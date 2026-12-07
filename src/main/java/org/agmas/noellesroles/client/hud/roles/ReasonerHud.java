@@ -15,7 +15,7 @@ public final class ReasonerHud {
             ReasonerPlayerComponent comp = ModComponents.REASONER.get(player);
             int solved = comp.getSolvedCount();
             int x = context.guiWidth() - 100;
-            int y = context.guiHeight() - 23;
+            int y = context.guiHeight() - 23 - org.agmas.noellesroles.client.hud.CommonClientHudRenderer.BOTTOM_RIGHT_HUD_LIFT;
             var font = Minecraft.getInstance().font;
             if (!comp.isCompassGiven()) {
                 int remainTicks = comp.getCompassRemainingTicks();

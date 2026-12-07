@@ -31,7 +31,7 @@ public class MagicianHud {
             int screenHeight = client.getWindow().getGuiScaledHeight();
             int textWidth = client.font.width(fullText);
             int x = screenWidth - textWidth - 10;
-            int y = screenHeight - 35;
+            int y = screenHeight - 35 - org.agmas.noellesroles.client.hud.CommonClientHudRenderer.BOTTOM_RIGHT_HUD_LIFT;
             context.drawString(client.font, fullText, x, y, 0xFFD700);
         };
         RoleHudRenderCallback.EVENT.register(THLostForestRoles.KAGUYA_ID, magicianHud);

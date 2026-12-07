@@ -23,7 +23,7 @@ public class NostalgistHud {
                 content = Component.translatable("hud.noellesroles.nostalgist.back_world", comp.aliveKillerCount);
             } else { content = Component.translatable("hud.noellesroles.nostalgist.manifest"); }
             context.drawString(client.font, content, context.guiWidth() - client.font.width(content) - 12,
-                    context.guiHeight() - 20, ModRoles.NOSTALGIST.color());
+                    context.guiHeight() - 20 - org.agmas.noellesroles.client.hud.CommonClientHudRenderer.BOTTOM_RIGHT_HUD_LIFT, ModRoles.NOSTALGIST.color());
         });
     }
 }

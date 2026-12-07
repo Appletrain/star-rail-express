@@ -13,7 +13,7 @@ public final class CakeMakerHud {
             if (client.player == null) return;
             var comp = ModComponents.CAKE_MAKER.get(client.player);
             int x = context.guiWidth() - 10;
-            int y = context.guiHeight() - 10 - client.font.lineHeight;
+            int y = context.guiHeight() - 10 - org.agmas.noellesroles.client.hud.CommonClientHudRenderer.BOTTOM_RIGHT_HUD_LIFT - client.font.lineHeight;
             var font = client.font;
             if (comp.cooldown > 0) {
                 int seconds = (comp.cooldown + 19) / 20;

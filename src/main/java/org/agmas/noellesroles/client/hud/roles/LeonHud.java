@@ -20,7 +20,7 @@ public final class LeonHud {
             int lineHeight = font.lineHeight + 2;
             SREAbilityPlayerComponent abilityComponent = SREAbilityPlayerComponent.KEY.get(client.player);
             LeonRoleData leonComponent = RoleData.getOrCreate(LeonRoleData.class, client.player);
-            int y = screenHeight - 10 - font.lineHeight;
+            int y = screenHeight - 10 - org.agmas.noellesroles.client.hud.CommonClientHudRenderer.BOTTOM_RIGHT_HUD_LIFT - font.lineHeight;
             Component skillText;
             int skillColor;
             if (abilityComponent.cooldown > 0) {

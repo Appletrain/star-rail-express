@@ -74,6 +74,7 @@ public class CommonClientHudRenderer {
   static SRERole lastRenderRole = null;
   public static int effectStartY = 0;
   public static final int INFO_LINES_TOP_Y = 20;
+  public static final int BOTTOM_RIGHT_HUD_LIFT = 34;
   public static MessageDetail foldHelpDisplayTip = new MessageDetail(Component
       .translatable("noellesroles.hud.fold_help_display_tip", Component.keybind("key.noellesroles.show_help_display"))
       .withStyle(ChatFormatting.GRAY), false);
@@ -435,7 +436,7 @@ public class CommonClientHudRenderer {
       if (component.permanentShield) {
         Component shieldText = Component.translatable("message.noellesroles.ma_chen_xu.shield").withStyle(ChatFormatting.GOLD);
         context.drawString(textRenderer, shieldText, context.guiWidth() - textRenderer.width(shieldText) - 10,
-            context.guiHeight() - 20, 0xFFFFFFFF);
+            context.guiHeight() - 20 - BOTTOM_RIGHT_HUD_LIFT, 0xFFFFFFFF);
       }
     });
     RoleHudRenderCallback.EVENT.register(ModRoles.GLITCH_ROBOT_ID, (context, tickCounter) -> {
@@ -451,7 +452,7 @@ public class CommonClientHudRenderer {
       int screenHeight = client.getWindow().getGuiScaledHeight();
       int textWidth = client.font.width(text);
       int x = screenWidth - textWidth - 10;
-      int y = screenHeight - 20;
+      int y = screenHeight - 20 - BOTTOM_RIGHT_HUD_LIFT;
       context.drawString(client.font, text, x, y, color);
     });
     RoleHudRenderCallback.EVENT.register(ModRoles.NOISEMAKER_ID, (context, tickCounter) -> {
@@ -480,7 +481,7 @@ public class CommonClientHudRenderer {
       int screenHeight = context.guiHeight();
       int textWidth = client.font.width(text);
       int x = screenWidth - textWidth - 10;
-      int y = screenHeight - 20;
+      int y = screenHeight - 20 - BOTTOM_RIGHT_HUD_LIFT;
       context.drawString(client.font, text, x, y, color);
     });
     RoleHudRenderCallback.EVENT.register(ModRoles.GHOST_ID, (context, tickCounter) -> {
@@ -520,7 +521,7 @@ public class CommonClientHudRenderer {
       int screenHeight = client.getWindow().getGuiScaledHeight();
       int textWidth = client.font.width(text);
       int x = screenWidth - textWidth - 10;
-      int y = screenHeight - 20;
+      int y = screenHeight - 20 - BOTTOM_RIGHT_HUD_LIFT;
       context.drawString(client.font, text, x, y, color);
     });
     RoleHudRenderCallback.EVENT.register(ModRoles.SPELLBREAKER_ID, (context, tickCounter) -> {
@@ -549,7 +550,7 @@ public class CommonClientHudRenderer {
       int screenHeight = client.getWindow().getGuiScaledHeight();
       int textWidth = client.font.width(text);
       int x = screenWidth - textWidth - 10;
-      int y = screenHeight - 20;
+      int y = screenHeight - 20 - BOTTOM_RIGHT_HUD_LIFT;
       context.drawString(client.font, text, x, y, color);
     });
     RoleHudRenderCallback.EVENT.register(ModRoles.INFECTED_ID, (context, tickCounter) -> {
@@ -561,7 +562,7 @@ public class CommonClientHudRenderer {
       int screenWidth = client.getWindow().getGuiScaledWidth();
       int screenHeight = client.getWindow().getGuiScaledHeight();
       int x = screenWidth - 10;
-      int y = screenHeight - 20;
+      int y = screenHeight - 20 - BOTTOM_RIGHT_HUD_LIFT;
       Font font = client.font;
       Component infectedTimeText;
       int infectedTimeColor;
@@ -600,7 +601,7 @@ public class CommonClientHudRenderer {
       int screenWidth = client.getWindow().getGuiScaledWidth();
       int screenHeight = client.getWindow().getGuiScaledHeight();
       int x = screenWidth - 10;
-      int y = screenHeight - 20;
+      int y = screenHeight - 20 - BOTTOM_RIGHT_HUD_LIFT;
       Font font = client.font;
       Component progressText = Component.translatable("gui.noellesroles.candlebearer.progress", component.successfulCandles,
           component.requiredCandles).withStyle(ChatFormatting.GOLD);
@@ -645,7 +646,7 @@ public class CommonClientHudRenderer {
       int screenWidth = guiGraphics.guiWidth();
       int screenHeight = guiGraphics.guiHeight();
       var font = client.font;
-      int yOffset = screenHeight - 10 - font.lineHeight;
+      int yOffset = screenHeight - 10 - BOTTOM_RIGHT_HUD_LIFT - font.lineHeight;
       int xOffset = screenWidth - 10;
       Component text = Component.translatable("hud.noellesroles.recorder.requirement", abpc.requiredCorrectCount)
           .withStyle(ChatFormatting.GOLD);
@@ -665,7 +666,7 @@ public class CommonClientHudRenderer {
       int screenWidth = guiGraphics.guiWidth();
       int screenHeight = guiGraphics.guiHeight();
       var font = client.font;
-      int yOffset = screenHeight - 10 - font.lineHeight;
+      int yOffset = screenHeight - 10 - BOTTOM_RIGHT_HUD_LIFT - font.lineHeight;
       int xOffset = screenWidth - 10;
       Component text = Component.translatable("hud.noellesroles.clockmaker.use",
               NoellesrolesClient.abilityBind.getTranslatedKeyMessage()).withStyle(ChatFormatting.GOLD);
@@ -685,7 +686,7 @@ public class CommonClientHudRenderer {
       int screenWidth = guiGraphics.guiWidth();
       int screenHeight = guiGraphics.guiHeight();
       var font = client.font;
-      int yOffset = screenHeight - 10 - font.lineHeight;
+      int yOffset = screenHeight - 10 - BOTTOM_RIGHT_HUD_LIFT - font.lineHeight;
       int xOffset = screenWidth - 10;
       if (abpc.cooldown > 0) {
         var text = Component.translatable("hud.cleaner.cooldown", abpc.cooldown / 20).withStyle(ChatFormatting.AQUA);
@@ -708,7 +709,7 @@ public class CommonClientHudRenderer {
       int screenHeight = guiGraphics.guiHeight();
       var font = client.font;
       int x = screenWidth - 10;
-      int y = screenHeight - 20;
+      int y = screenHeight - 20 - BOTTOM_RIGHT_HUD_LIFT;
       Component text = null;
       int color = 0xFFFFFFFF;
       if (ninjaComp.isAbilityActive()) {
@@ -736,7 +737,7 @@ public class CommonClientHudRenderer {
       int screenWidth = guiGraphics.guiWidth();
       int screenHeight = guiGraphics.guiHeight();
       var font = client.font;
-      int yOffset = screenHeight - 10 - font.lineHeight;
+      int yOffset = screenHeight - 10 - BOTTOM_RIGHT_HUD_LIFT - font.lineHeight;
       int xOffset = screenWidth - 10;
       if (abpc.cooldown > 0) {
         var text = Component.translatable("hud.jojo.cooldown", abpc.cooldown / 20).withStyle(ChatFormatting.AQUA);
@@ -760,7 +761,7 @@ public class CommonClientHudRenderer {
       int screenWidth = guiGraphics.guiWidth();
       int screenHeight = guiGraphics.guiHeight();
       var font = client.font;
-      int yOffset = screenHeight - 10 - font.lineHeight;
+      int yOffset = screenHeight - 10 - BOTTOM_RIGHT_HUD_LIFT - font.lineHeight;
       int xOffset = screenWidth - 10;
       if (abpc.cooldown > 0) {
         var text = Component.translatable("hud.maid_sakuya.cooldown", abpc.cooldown / 20).withStyle(ChatFormatting.AQUA);
@@ -782,7 +783,7 @@ public class CommonClientHudRenderer {
       int screenWidth = guiGraphics.guiWidth();
       int screenHeight = guiGraphics.guiHeight();
       var font = client.font;
-      int yOffset = screenHeight - 10 - font.lineHeight;
+      int yOffset = screenHeight - 10 - BOTTOM_RIGHT_HUD_LIFT - font.lineHeight;
       int xOffset = screenWidth - 10;
       if (abpc.speedTicks > 0) {
         var text = Component.translatable("hud.noellesroles.athlete.active", abpc.speedTicks / 20)
@@ -824,7 +825,7 @@ public class CommonClientHudRenderer {
       int screenHeight = guiGraphics.guiHeight();
       var font = client.font;
       int xOffset = screenWidth - 10;
-      int yOffset = screenHeight - 10 - font.lineHeight;
+      int yOffset = screenHeight - 10 - BOTTOM_RIGHT_HUD_LIFT - font.lineHeight;
       var abpc = SREArmorPlayerComponent.KEY.getNullable(client.player);
       var wtpc = WatcherPlayerComponent.KEY.getNullable(client.player);
       if (wtpc == null)
@@ -859,7 +860,7 @@ public class CommonClientHudRenderer {
       int screenWidth = guiGraphics.guiWidth();
       int screenHeight = guiGraphics.guiHeight();
       var font = client.font;
-      int yOffset = screenHeight - 10 - font.lineHeight;
+      int yOffset = screenHeight - 10 - BOTTOM_RIGHT_HUD_LIFT - font.lineHeight;
       int xOffset = screenWidth - 10;
       var abpc = RoleData.getOrCreate(HoanMeirinRoleData.class, client.player);
       if (abpc == null)
@@ -903,7 +904,7 @@ public class CommonClientHudRenderer {
       int screenWidth = guiGraphics.guiWidth();
       int screenHeight = guiGraphics.guiHeight();
       var font = client.font;
-      int yOffset = screenHeight - 10 - font.lineHeight;
+      int yOffset = screenHeight - 10 - BOTTOM_RIGHT_HUD_LIFT - font.lineHeight;
       int xOffset = screenWidth - 10;
       if (abpc.cooldown > 0) {
         var text = Component.translatable("hud.wind_yaose.cooldown", abpc.cooldown / 20).withStyle(ChatFormatting.AQUA);
@@ -926,7 +927,7 @@ public class CommonClientHudRenderer {
       int screenHeight = guiGraphics.guiHeight();
       var font = client.font;
       int x = screenWidth - 10;
-      int y = screenHeight - 10 - font.lineHeight;
+      int y = screenHeight - 10 - BOTTOM_RIGHT_HUD_LIFT - font.lineHeight;
       if (ability.cooldown > 0) {
         double seconds = ability.cooldown / 20.0;
         var text = Component.translatable("hud.jade_general.cooldown", String.format("%.1f", seconds))
@@ -948,7 +949,7 @@ public class CommonClientHudRenderer {
       int screenWidth = guiGraphics.guiWidth();
       int screenHeight = guiGraphics.guiHeight();
       var font = client.font;
-      int yOffset = screenHeight - 10 - font.lineHeight;
+      int yOffset = screenHeight - 10 - BOTTOM_RIGHT_HUD_LIFT - font.lineHeight;
       int xOffset = screenWidth - 10;
       if (abpc.cooldown > 0) {
         var text = Component.translatable("hud.exampler.cooldown", abpc.cooldown / 20).withStyle(ChatFormatting.RED);
@@ -982,7 +983,7 @@ public class CommonClientHudRenderer {
       int screenWidth = guiGraphics.guiWidth();
       int screenHeight = guiGraphics.guiHeight();
       var font = client.font;
-      int yOffset = screenHeight - 10 - font.lineHeight;
+      int yOffset = screenHeight - 10 - BOTTOM_RIGHT_HUD_LIFT - font.lineHeight;
       int xOffset = screenWidth - 10;
       if (!fpc.protectedPlayers.isEmpty()) {
         int dy = yOffset - font.lineHeight * 2 - 12;
@@ -1016,7 +1017,7 @@ public class CommonClientHudRenderer {
       int screenWidth = guiGraphics.guiWidth();
       int screenHeight = guiGraphics.guiHeight();
       var font = client.font;
-      int yOffset = screenHeight - 10 - font.lineHeight;
+      int yOffset = screenHeight - 10 - BOTTOM_RIGHT_HUD_LIFT - font.lineHeight;
       int xOffset = screenWidth - 10;
       if (client.player.getVehicle() != null && client.player.getVehicle() instanceof WheelchairEntity) {
         var text = Component.translatable("hud.oldman.get_back", NoellesrolesClient.abilityBind.getTranslatedKeyMessage())
@@ -1037,7 +1038,7 @@ public class CommonClientHudRenderer {
       int screenWidth = guiGraphics.guiWidth();
       int screenHeight = guiGraphics.guiHeight();
       var font = client.font;
-      int yOffset = screenHeight - 10 - font.lineHeight;
+      int yOffset = screenHeight - 10 - BOTTOM_RIGHT_HUD_LIFT - font.lineHeight;
       int xOffset = screenWidth - 10;
       var text = Component.translatable("hud.bartender.has_armor", comc.getArmor()).withStyle(ChatFormatting.GOLD);
       guiGraphics.drawString(font, text, xOffset - font.width(text), yOffset, Color.WHITE.getRGB());
@@ -1053,7 +1054,7 @@ public class CommonClientHudRenderer {
       int screenWidth = guiGraphics.guiWidth();
       int screenHeight = guiGraphics.guiHeight();
       var font = client.font;
-      int yOffset = screenHeight - 10 - font.lineHeight;
+      int yOffset = screenHeight - 10 - BOTTOM_RIGHT_HUD_LIFT - font.lineHeight;
       int xOffset = screenWidth - 10;
       var text = Component.literal("");
       if (comc.cooldown <= 0) {
@@ -1074,7 +1075,7 @@ public class CommonClientHudRenderer {
       int screenWidth = guiGraphics.guiWidth();
       int screenHeight = guiGraphics.guiHeight();
       var font = client.font;
-      int yOffset = screenHeight - 10 - font.lineHeight;
+      int yOffset = screenHeight - 10 - BOTTOM_RIGHT_HUD_LIFT - font.lineHeight;
       int xOffset = screenWidth - 10;
       var thiefComponent = ThiefPlayerComponent.KEY.getNullable(client.player);
       if (thiefComponent == null)
@@ -1127,7 +1128,7 @@ public class CommonClientHudRenderer {
       int screenHeight = guiGraphics.guiHeight();
       Font font = client.font;
       int xOffset = screenWidth - 10;
-      int yOffset = screenHeight - 10 - font.lineHeight;
+      int yOffset = screenHeight - 10 - BOTTOM_RIGHT_HUD_LIFT - font.lineHeight;
       int dy = yOffset;
       var armorComp = SREArmorPlayerComponent.KEY.getNullable(client.player);
       int armor = armorComp != null ? armorComp.getArmor() : 0;
@@ -1163,7 +1164,7 @@ public class CommonClientHudRenderer {
       int screenWidth = guiGraphics.guiWidth();
       int screenHeight = guiGraphics.guiHeight();
       var font = client.font;
-      int yOffset = screenHeight - 10 - font.lineHeight;
+      int yOffset = screenHeight - 10 - BOTTOM_RIGHT_HUD_LIFT - font.lineHeight;
       int xOffset = screenWidth - 10;
       BloodFeudistPlayerComponent bfComponent = ModComponents.BLOOD_FEUDIST.getNullable(client.player);
       if (bfComponent == null)
@@ -1203,7 +1204,7 @@ public class CommonClientHudRenderer {
       int screenWidth = guiGraphics.guiWidth();
       int screenHeight = guiGraphics.guiHeight();
       var font = client.font;
-      int yOffset = screenHeight - 10 - font.lineHeight;
+      int yOffset = screenHeight - 10 - BOTTOM_RIGHT_HUD_LIFT - font.lineHeight;
       int xOffset = screenWidth - 10;
       var cca = SREAbilityPlayerComponent.KEY.getNullable(client.player);
       if (cca == null)
@@ -1226,7 +1227,7 @@ public class CommonClientHudRenderer {
       int screenWidth = guiGraphics.guiWidth();
       int screenHeight = guiGraphics.guiHeight();
       var font = client.font;
-      int yOffset = screenHeight - 10 - font.lineHeight;
+      int yOffset = screenHeight - 10 - BOTTOM_RIGHT_HUD_LIFT - font.lineHeight;
       int xOffset = screenWidth - 10;
       var accountantComponent = AccountantPlayerComponent.KEY.getNullable(client.player);
       if (accountantComponent == null)
@@ -1262,7 +1263,7 @@ public class CommonClientHudRenderer {
       int screenWidth = guiGraphics.guiWidth();
       int screenHeight = guiGraphics.guiHeight();
       var font = client.font;
-      int yOffset = screenHeight - 10 - font.lineHeight;
+      int yOffset = screenHeight - 10 - BOTTOM_RIGHT_HUD_LIFT - font.lineHeight;
       int xOffset = screenWidth - 10;
       var alchemistComponent = AlchemistPlayerComponent.KEY.getNullable(client.player);
       if (alchemistComponent == null)
@@ -1305,7 +1306,7 @@ public class CommonClientHudRenderer {
       int screenWidth = client.getWindow().getGuiScaledWidth();
       int screenHeight = client.getWindow().getGuiScaledHeight();
       int x = screenWidth - 10;
-      int y = screenHeight - 30;
+      int y = screenHeight - 30 - BOTTOM_RIGHT_HUD_LIFT;
       Font font = client.font;
       var abilityKey = NoellesrolesClient.abilityBind.getTranslatedKeyMessage();
       var tipText = Component.translatable("hud.diver.remove_equipment_tip", abilityKey).withStyle(ChatFormatting.AQUA);
@@ -1320,7 +1321,7 @@ public class CommonClientHudRenderer {
       int screenWidth = guiGraphics.guiWidth();
       int screenHeight = guiGraphics.guiHeight();
       var font = client.font;
-      int yOffset = screenHeight - 10 - font.lineHeight;
+      int yOffset = screenHeight - 10 - BOTTOM_RIGHT_HUD_LIFT - font.lineHeight;
       int xOffset = screenWidth - 10;
       if (creeperComponent.ignited) {
         int secondsLeft = creeperComponent.igniteTimeLeft / 20;
@@ -1345,7 +1346,7 @@ public class CommonClientHudRenderer {
       int screenWidth = guiGraphics.guiWidth();
       int screenHeight = guiGraphics.guiHeight();
       var font = client.font;
-      int yOffset = screenHeight - 10 - font.lineHeight;
+      int yOffset = screenHeight - 10 - BOTTOM_RIGHT_HUD_LIFT - font.lineHeight;
       int xOffset = screenWidth - 10;
       int dy = yOffset;
       int shieldLayers = shadowFalconComponent.temporaryShield;
@@ -1386,7 +1387,7 @@ public class CommonClientHudRenderer {
       if (morticianComponent == null)
         return;
       var font = client.font;
-      int yOffset = guiGraphics.guiHeight() - 10 - font.lineHeight;
+      int yOffset = guiGraphics.guiHeight() - 10 - BOTTOM_RIGHT_HUD_LIFT - font.lineHeight;
       int xOffset = guiGraphics.guiWidth() - 10;
       Component modeLabel = Component.translatable("message.noellesroles.mortician_bodymaker.current_mode");
       Component modeText = switch (morticianComponent.currentMode) {

@@ -15,7 +15,7 @@ public class BoxerHud {
             int screenWidth = client.getWindow().getGuiScaledWidth();
             int screenHeight = client.getWindow().getGuiScaledHeight();
             int x = screenWidth - 150;
-            int y = screenHeight - 30;
+            int y = screenHeight - 30 - org.agmas.noellesroles.client.hud.CommonClientHudRenderer.BOTTOM_RIGHT_HUD_LIFT;
             Font textRenderer = client.font;
             if (boxerComponent.isInvulnerable) {
                 Component activeText = Component.translatable("hud.noellesroles.boxer.active",

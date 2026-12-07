@@ -30,7 +30,7 @@ public class NecromancerHud {
             int screenWidth = client.getWindow().getGuiScaledWidth();
             int screenHeight = client.getWindow().getGuiScaledHeight();
             int x = screenWidth - 10;
-            int y = screenHeight - 20;
+            int y = screenHeight - 20 - org.agmas.noellesroles.client.hud.CommonClientHudRenderer.BOTTOM_RIGHT_HUD_LIFT;
             Font textRenderer = client.font;
             if (pc.cooldown > 0) {
                 int cdSeconds = (int) pc.getCooldownSeconds();

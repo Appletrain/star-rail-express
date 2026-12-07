@@ -144,7 +144,7 @@ public class NoellesrolesClient implements ClientModInitializer {
             .registerKeyBinding(new KeyMapping("key.noellesroles.show_help_display",
                     InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_H, "category.starrailexpress.keybinds"));
     public static KeyMapping foolPrayerBind = KeyBindingHelper.registerKeyBinding(new KeyMapping("key.noellesroles.fool_prayer",
-                    InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_J, "category.starrailexpress.keybinds"));
+                    InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_K, "category.starrailexpress.keybinds"));
     public static boolean isTaskInstinctEnabled = false;
     public static Set<BlockPos> enabledTaskMarkerPositions = new HashSet<>();
     public static boolean isShowHelpDisplay = true;

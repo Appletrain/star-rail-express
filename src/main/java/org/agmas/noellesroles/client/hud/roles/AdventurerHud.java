@@ -14,7 +14,7 @@ public final class AdventurerHud {
             var player = Minecraft.getInstance().player;
             AdventurerPlayerComponent adv = ModComponents.ADVENTURER.get(player);
             int x = context.guiWidth() - 180;
-            int y = context.guiHeight() - 40;
+            int y = context.guiHeight() - 40 - org.agmas.noellesroles.client.hud.CommonClientHudRenderer.BOTTOM_RIGHT_HUD_LIFT;
             var font = Minecraft.getInstance().font;
             context.drawString(font, Component.translatable("hud.noellesroles.adventurer.immunities"), x, y, 0x55FF55);
             if (adv.waypointCooldown > 0) {

@@ -19,7 +19,7 @@ public class MorticianHud {
             int screenWidth = client.getWindow().getGuiScaledWidth();
             int screenHeight = client.getWindow().getGuiScaledHeight();
             int x = screenWidth - 120;
-            int y = screenHeight - 25;
+            int y = screenHeight - 25 - org.agmas.noellesroles.client.hud.CommonClientHudRenderer.BOTTOM_RIGHT_HUD_LIFT;
             if (component.isCooldownReady()) {
                 Component readyText = Component.translatable("hud.noellesroles.mortician.ready").withStyle(ChatFormatting.GREEN);
                 guiGraphics.drawString(client.font, readyText, x, y, 0xFFFFFF);

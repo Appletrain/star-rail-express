@@ -26,14 +26,14 @@ public class GhostEyeHud {
                 scanLine = Component.translatable("hud.ghost_eye.scan_countdown",
                         String.format("%s", ghostComp.scanCountdown / 20));
             }
-            int y = context.guiHeight() - 20 - font.lineHeight - 2;
+            int y = context.guiHeight() - 20 - org.agmas.noellesroles.client.hud.CommonClientHudRenderer.BOTTOM_RIGHT_HUD_LIFT - font.lineHeight - 2;
             context.drawString(font, scanLine, x - font.width(scanLine), y, color);
             final var abilityComp = (SREAbilityPlayerComponent) SREAbilityPlayerComponent.KEY.get(client.player);
             MutableComponent abilityLine;
             if (abilityComp.cooldown > 0) {
                 abilityLine = Component.translatable("hud.ghost_eye.cooldown", abilityComp.cooldown / 20);
             } else { abilityLine = Component.translatable("hud.ghost_eye.ready"); }
-            context.drawString(font, abilityLine, x - font.width(abilityLine), context.guiHeight() - 20, color);
+            context.drawString(font, abilityLine, x - font.width(abilityLine), context.guiHeight() - 20 - org.agmas.noellesroles.client.hud.CommonClientHudRenderer.BOTTOM_RIGHT_HUD_LIFT, color);
         });
     }
 }

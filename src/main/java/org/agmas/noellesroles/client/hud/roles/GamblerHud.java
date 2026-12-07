@@ -19,7 +19,7 @@ public class GamblerHud {
             int screenWidth = client.getWindow().getGuiScaledWidth();
             int screenHeight = client.getWindow().getGuiScaledHeight();
             int x = screenWidth - 120;
-            int y = screenHeight - 30;
+            int y = screenHeight - 30 - org.agmas.noellesroles.client.hud.CommonClientHudRenderer.BOTTOM_RIGHT_HUD_LIFT;
             Font textRenderer = client.font;
             int roleDrawLeft = gamblerComponent.drawInterval - gamblerComponent.roleDrawTimer;
             if (gamblerComponent.selectedRole != null) {

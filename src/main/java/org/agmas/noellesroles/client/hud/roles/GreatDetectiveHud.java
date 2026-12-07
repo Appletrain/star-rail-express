@@ -15,7 +15,7 @@ public class GreatDetectiveHud {
             int screenWidth = client.getWindow().getGuiScaledWidth();
             int screenHeight = client.getWindow().getGuiScaledHeight();
             int x = screenWidth - 10;
-            int y = screenHeight - 20;
+            int y = screenHeight - 20 - org.agmas.noellesroles.client.hud.CommonClientHudRenderer.BOTTOM_RIGHT_HUD_LIFT;
             Font font = client.font;
             if (detectiveComponent.isInCooldown()) {
                 long time = detectiveComponent.getCooldownLeftTime();

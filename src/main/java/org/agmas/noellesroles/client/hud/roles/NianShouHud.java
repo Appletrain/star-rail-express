@@ -15,7 +15,7 @@ public class NianShouHud {
             int redPacketCount = nianShouComponent.getRedPacketCount();
             var font = client.font;
             int x = guiGraphics.guiWidth() - 10;
-            int y = guiGraphics.guiHeight() - 30;
+            int y = guiGraphics.guiHeight() - 30 - org.agmas.noellesroles.client.hud.CommonClientHudRenderer.BOTTOM_RIGHT_HUD_LIFT;
             MutableComponent text = net.minecraft.network.chat.Component
                     .translatable("hud.noellesroles.nianshou.red_packets", redPacketCount);
             guiGraphics.drawString(font, text, x - font.width(text), y, 0xFFD700, true);

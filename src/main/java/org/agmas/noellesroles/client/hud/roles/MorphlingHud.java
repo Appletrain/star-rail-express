@@ -30,14 +30,14 @@ public class MorphlingHud {
             } else
                 content = Component.translatable("morphling.ready");
             context.drawString(client.font, content, context.guiWidth() - client.font.width(content) - 12,
-                    context.guiHeight() - 20, ModRoles.MORPHLING.color());
+                    context.guiHeight() - 20 - org.agmas.noellesroles.client.hud.CommonClientHudRenderer.BOTTOM_RIGHT_HUD_LIFT, ModRoles.MORPHLING.color());
             final var abilityComp = (SREAbilityPlayerComponent) SREAbilityPlayerComponent.KEY.get(client.player);
             MutableComponent dummyLine;
             if (abilityComp.cooldown > 0) {
                 dummyLine = Component.translatable("morphling.dummy.cooldown", abilityComp.cooldown / 20);
             } else { dummyLine = Component.translatable("morphling.dummy.ready"); }
             context.drawString(client.font, dummyLine, context.guiWidth() - client.font.width(dummyLine) - 12,
-                    context.guiHeight() - 32, ModRoles.MORPHLING.color());
+                    context.guiHeight() - 32 - org.agmas.noellesroles.client.hud.CommonClientHudRenderer.BOTTOM_RIGHT_HUD_LIFT, ModRoles.MORPHLING.color());
         });
     }
 }

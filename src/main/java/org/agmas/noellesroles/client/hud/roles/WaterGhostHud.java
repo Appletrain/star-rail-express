@@ -17,7 +17,7 @@ public class WaterGhostHud {
             int screenWidth = client.getWindow().getGuiScaledWidth();
             int screenHeight = client.getWindow().getGuiScaledHeight();
             int x = screenWidth - 120;
-            int y = screenHeight - 40;
+            int y = screenHeight - 40 - org.agmas.noellesroles.client.hud.CommonClientHudRenderer.BOTTOM_RIGHT_HUD_LIFT;
             int dryDeathRemaining = component.getDryDeathRemaining();
             if (dryDeathRemaining > 0) {
                 ChatFormatting color = ChatFormatting.WHITE;

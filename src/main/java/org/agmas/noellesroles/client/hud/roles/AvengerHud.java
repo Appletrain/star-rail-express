@@ -20,7 +20,7 @@ public class AvengerHud {
             context.pose().pushPose();
             int screenWidth = context.guiWidth();
             int screenHeight = context.guiHeight();
-            int yOffset = screenHeight - 28;
+            int yOffset = screenHeight - 28 - org.agmas.noellesroles.client.hud.CommonClientHudRenderer.BOTTOM_RIGHT_HUD_LIFT;
             int xOffset = screenWidth - 180;
             var refugeeC = RefugeeComponent.KEY.get(player.level());
             boolean isRefugeeAlive = false;

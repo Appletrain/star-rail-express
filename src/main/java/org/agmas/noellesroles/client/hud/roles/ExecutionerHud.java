@@ -19,7 +19,7 @@ public abstract class ExecutionerHud {
             context.pose().pushPose();
             int screenWidth = context.guiWidth();
             int screenHeight = context.guiHeight();
-            int yOffset = screenHeight - 28;
+            int yOffset = screenHeight - 28 - org.agmas.noellesroles.client.hud.CommonClientHudRenderer.BOTTOM_RIGHT_HUD_LIFT;
             int xOffset = screenWidth - 180;
             if (component.targetSelected && component.target != null) {
                 var info = client.player.connection.getPlayerInfo(component.target);

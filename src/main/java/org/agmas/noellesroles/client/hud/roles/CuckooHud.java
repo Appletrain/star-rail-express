@@ -16,7 +16,7 @@ public abstract class CuckooHud {
             int screenWidth = guiGraphics.guiWidth();
             int screenHeight = guiGraphics.guiHeight();
             Font font = client.font;
-            int yOffset = screenHeight - 10 - font.lineHeight;
+            int yOffset = screenHeight - 10 - org.agmas.noellesroles.client.hud.CommonClientHudRenderer.BOTTOM_RIGHT_HUD_LIFT - font.lineHeight;
             int xOffset = screenWidth - 10;
             CuckooPlayerComponent comp = CuckooPlayerComponent.KEY.get(client.player);
             if (comp == null) return;

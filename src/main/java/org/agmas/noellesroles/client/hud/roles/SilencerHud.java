@@ -22,7 +22,7 @@ public class SilencerHud {
                 content = Component.translatable("hud.silencer.cooldown", -comp.skillCooldownTicks / 20);
             } else { content = Component.translatable("hud.silencer.ready"); }
             context.drawString(client.font, content, context.guiWidth() - client.font.width(content) - 12,
-                    context.guiHeight() - 20, ModRoles.SILENCER.color());
+                    context.guiHeight() - 20 - org.agmas.noellesroles.client.hud.CommonClientHudRenderer.BOTTOM_RIGHT_HUD_LIFT, ModRoles.SILENCER.color());
         });
     }
 }

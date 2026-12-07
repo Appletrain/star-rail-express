@@ -35,7 +35,7 @@ public class GodfatherRecruitScreen extends Screen {
             int x = cx + (col == 0 ? -bw - gap / 2 : gap / 2);
             int y = midY + row * (bh + gap);
             var id = role.identifier();
-            addRenderableWidget(Button.builder(Component.translatable("role." + id.getNamespace() + "." + id.getPath()),
+            addRenderableWidget(Button.builder(Component.translatable("announcement.star.role." + id.getNamespace() + "." + id.getPath()),
                     btn -> sendRecruit(id.toString())).pos(x, y).size(bw, bh).build());
         }
         int closeY = midY + rows * (bh + gap) + 10;

@@ -17,7 +17,7 @@ public class THReimuHud {
                 return;
             Font font = client.font;
             int x = context.guiWidth() - 10;
-            int y = context.guiHeight() - 20;
+            int y = context.guiHeight() - 20 - org.agmas.noellesroles.client.hud.CommonClientHudRenderer.BOTTOM_RIGHT_HUD_LIFT;
             var abilityCCA = SREAbilityPlayerComponent.KEY.get(client.player);
             Component text = Component.translatable("skill.noellesroles.reimu.tip",
                     NoellesrolesClient.abilityBind.getTranslatedKeyMessage()).withStyle(ChatFormatting.GREEN);

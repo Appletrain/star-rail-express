@@ -33,7 +33,7 @@ public class PhantomHud {
                         Component.translatable("hud.sre.skill.cooldown", String.format("%.1f", cooldownTicks / 20.0F)));
                 skillColor = 0xFFFF7755;
             }
-            int baseY = screenHeight - font.lineHeight - 12;
+            int baseY = screenHeight - font.lineHeight - 12 - org.agmas.noellesroles.client.hud.CommonClientHudRenderer.BOTTOM_RIGHT_HUD_LIFT;
             context.drawString(font, skillLine, screenWidth - font.width(skillLine) - 12, baseY, skillColor);
             var invisibility = client.player.getEffect(MobEffects.INVISIBILITY);
             if (invisibility == null || invisibility.getDuration() <= 0) { return; }

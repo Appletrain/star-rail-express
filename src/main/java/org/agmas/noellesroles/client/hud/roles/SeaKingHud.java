@@ -18,7 +18,7 @@ public class SeaKingHud {
             int screenWidth = client.getWindow().getGuiScaledWidth();
             int screenHeight = client.getWindow().getGuiScaledHeight();
             int x = screenWidth - 120;
-            int y = screenHeight - 40;
+            int y = screenHeight - 40 - org.agmas.noellesroles.client.hud.CommonClientHudRenderer.BOTTOM_RIGHT_HUD_LIFT;
             if (ability.cooldown > 0) {
                 int seconds = (ability.cooldown + 19) / 20;
                 Component cooldownText = Component.translatable("hud.noellesroles.sea_king.skill_cooldown", seconds)

@@ -49,11 +49,11 @@ public class WizardHud {
             Component statusLine = getSpellStatus(comp, client, config);
             int textRight = screenWidth - 8;
             if (statusLine != null) {
-                context.drawString(font, statusLine, textRight - font.width(statusLine), context.guiHeight() - 34, -1);
+                context.drawString(font, statusLine, textRight - font.width(statusLine), context.guiHeight() - 34 - org.agmas.noellesroles.client.hud.CommonClientHudRenderer.BOTTOM_RIGHT_HUD_LIFT, -1);
             }
             Component manaText = Component.translatable("hud.noellesroles.wizard.mana",
                     Math.round(comp.mana), Math.round(maxMana), spell);
-            context.drawString(font, manaText, textRight - font.width(manaText), context.guiHeight() - 24, 0xFFE6D7FF);
+            context.drawString(font, manaText, textRight - font.width(manaText), context.guiHeight() - 24 - org.agmas.noellesroles.client.hud.CommonClientHudRenderer.BOTTOM_RIGHT_HUD_LIFT, 0xFFE6D7FF);
         });
     }
     private static Component getSpellStatus(WizardPlayerComponent comp, Minecraft client, NoellesRolesConfig config) {

@@ -19,7 +19,7 @@ public class PelicanHud {
             Component progressLine = Component.translatable("hud.noellesroles.pelican.progress",
                     comp.eatenCount, comp.requiredEaten);
             int progressX = guiWidth - client.font.width(progressLine) - 10;
-            int progressY = guiHeight - 30;
+            int progressY = guiHeight - 30 - org.agmas.noellesroles.client.hud.CommonClientHudRenderer.BOTTOM_RIGHT_HUD_LIFT;
             context.drawString(client.font, progressLine, progressX, progressY, ModRoles.PELICAN.color(), true);
             if (comp.cooldownTicks > 0) {
                 Component cooldownLine = Component.translatable("tip.noellesroles.cooldown", comp.cooldownTicks / 20);

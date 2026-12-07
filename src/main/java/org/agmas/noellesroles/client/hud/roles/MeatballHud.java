@@ -23,7 +23,7 @@ public class MeatballHud {
             int bounty = component.getBounty();
             int screenWidth = client.getWindow().getGuiScaledWidth();
             int screenHeight = client.getWindow().getGuiScaledHeight();
-            int bountyY = screenHeight - 25;
+            int bountyY = screenHeight - 25 - org.agmas.noellesroles.client.hud.CommonClientHudRenderer.BOTTOM_RIGHT_HUD_LIFT;
             int bountyX = screenWidth - 120;
             int statusX = screenWidth - 160;
             int statusY = bountyY - 12;

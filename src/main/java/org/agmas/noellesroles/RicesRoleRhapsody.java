@@ -160,8 +160,7 @@ public class RicesRoleRhapsody implements ModInitializer {
             athleteComponent.init();
         }
         if (role.equals(ModRoles.ADMIRER)) {
-            AdmirerPlayerComponent admirerComponent = ModComponents.ADMIRER.get(player);
-            admirerComponent.init();
+            // RoleMethodDispatcher.onInit already initializes AdmirerPlayerComponent via autoReset sparse slot.
         }
         if (role.equals(ModRoles.TRAPPER)) {
             TrapperPlayerComponent trapperComponent = ModComponents.TRAPPER.get(player);

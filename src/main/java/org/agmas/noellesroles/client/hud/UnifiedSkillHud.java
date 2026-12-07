@@ -112,7 +112,7 @@ public final class UnifiedSkillHud {
             int panelW = maxRowW + PAD * 2 + ACCENT_W + 3;
             int panelH = rowCount * ROW_H + PAD * 2 + (passives.isEmpty() ? 0 : 2);
             int baseX = graphics.guiWidth() - panelW - 6;
-            int baseY = graphics.guiHeight() - panelH - 20;
+            int baseY = graphics.guiHeight() - panelH - 20 - CommonClientHudRenderer.BOTTOM_RIGHT_HUD_LIFT;
             int textX = baseX + PAD + ACCENT_W + 3;
             for (int r = 0; r < rowCount; r++) {
                 boolean passiveRow = !passives.isEmpty() && r == rowCount - 1;

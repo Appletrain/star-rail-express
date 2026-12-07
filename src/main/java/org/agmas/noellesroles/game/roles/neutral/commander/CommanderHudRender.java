@@ -24,7 +24,7 @@ public class CommanderHudRender {
                 int screenWidth = guiGraphics.guiWidth();
                 int screenHeight = guiGraphics.guiHeight();
                 var font = client.font;
-                int yOffset = screenHeight - 14 - font.lineHeight * 3;
+                int yOffset = screenHeight - 14 - org.agmas.noellesroles.client.hud.CommonClientHudRenderer.BOTTOM_RIGHT_HUD_LIFT - font.lineHeight * 3;
                 int xOffset = screenWidth - 10;
                 var channelText = Component.translatable("message.commander.channel.normal").withStyle(ChatFormatting.GREEN);
                 var channelTip = Component.translatable("message.commander.channel.normal.tip").withStyle(ChatFormatting.WHITE);

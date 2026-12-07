@@ -30,7 +30,7 @@ public class MonitorHud {
             int screenHeight = client.getWindow().getGuiScaledHeight();
             int textWidth = client.font.width(text);
             int x = screenWidth - 20;
-            int y = screenHeight - 30;
+            int y = screenHeight - 30 - org.agmas.noellesroles.client.hud.CommonClientHudRenderer.BOTTOM_RIGHT_HUD_LIFT;
             if (target != null) {
                 var player = client.player.connection.getPlayerInfo(target);
                 var player_text = Component.translatable("gui.noellesroles.monitor.target_not_found")

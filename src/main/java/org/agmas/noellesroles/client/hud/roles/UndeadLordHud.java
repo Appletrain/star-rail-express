@@ -20,7 +20,7 @@ public class UndeadLordHud {
             int screenWidth = client.getWindow().getGuiScaledWidth();
             int screenHeight = client.getWindow().getGuiScaledHeight();
             int x = screenWidth - 10;
-            int y = screenHeight - 20;
+            int y = screenHeight - 20 - org.agmas.noellesroles.client.hud.CommonClientHudRenderer.BOTTOM_RIGHT_HUD_LIFT;
             Component countText = Component.translatable("hud.noellesroles.undead_lord.count",
                     comp.syncedUndeadCount, Math.max(1, comp.syncedMaxUndead));
             context.drawString(font, countText, x - font.width(countText), y - font.lineHeight - 2, 0x9457FF);

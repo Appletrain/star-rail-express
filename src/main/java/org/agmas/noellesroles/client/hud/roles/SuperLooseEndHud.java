@@ -30,7 +30,7 @@ public class SuperLooseEndHud {
                     .withStyle(ChatFormatting.GOLD);
             guiGraphics.drawString(font, armorText, 10, yOffset - font.lineHeight - 4, Color.WHITE.getRGB());
             int x = guiGraphics.guiWidth() - guiGraphics.guiWidth() / 4;
-            int y = guiGraphics.guiHeight() - font.lineHeight * 5 - 5;
+            int y = guiGraphics.guiHeight() - font.lineHeight * 5 - 5 - org.agmas.noellesroles.client.hud.CommonClientHudRenderer.BOTTOM_RIGHT_HUD_LIFT;
             yOffset = 0;
             Component text = Component.translatable("hud.super_loose_end.switch_tip").withStyle(ChatFormatting.GRAY);
             Component consumeText = Component.empty();

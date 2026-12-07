@@ -14,7 +14,7 @@ public final class DoomedSinnerHud {
             if (player == null) return;
             DoomedSinnerPlayerComponent component = DoomedSinnerPlayerComponent.KEY.get(player);
             int x = context.guiWidth() - 180;
-            int y = context.guiHeight() - 40;
+            int y = context.guiHeight() - 40 - org.agmas.noellesroles.client.hud.CommonClientHudRenderer.BOTTOM_RIGHT_HUD_LIFT;
             context.drawString(Minecraft.getInstance().font, Component.translatable("hud.noellesroles.doomed_sinner.progress",
                             component.getDistinctCount(), component.requiredReasons), x, y, 0xC07ED8);
         });

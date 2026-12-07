@@ -13,7 +13,7 @@ public final class VeteranHud {
             if (client.player == null) return;
             var ability = SREAbilityPlayerComponent.KEY.get(client.player);
             int x = context.guiWidth() - 10;
-            int y = context.guiHeight() - 10 - client.font.lineHeight;
+            int y = context.guiHeight() - 10 - org.agmas.noellesroles.client.hud.CommonClientHudRenderer.BOTTOM_RIGHT_HUD_LIFT - client.font.lineHeight;
             var font = client.font;
             if (ability.cooldown > 0) {
                 double seconds = ability.cooldown / 20.0;

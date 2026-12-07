@@ -19,7 +19,7 @@ public class BuilderHud {
             int screenWidth = client.getWindow().getGuiScaledWidth();
             int screenHeight = client.getWindow().getGuiScaledHeight();
             int x = screenWidth - 10;
-            int y = screenHeight - 12 * 4;
+            int y = screenHeight - 12 * 4 - org.agmas.noellesroles.client.hud.CommonClientHudRenderer.BOTTOM_RIGHT_HUD_LIFT;
             Component toggleText = Component.translatable("hud.builder.toggle_mode",
                     NoellesrolesClient.nextAbilityBind.getTranslatedKeyMessage());
             context.drawString(textRenderer, toggleText, x - textRenderer.width(toggleText), y, 0xAAAAAA);

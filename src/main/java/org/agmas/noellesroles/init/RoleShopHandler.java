@@ -1070,7 +1070,7 @@ public class RoleShopHandler {
         }
         {
             var MA_CHEN_XU_SHOP = new ArrayList<ShopEntry>();
-            ItemStack turbidRainItem = Items.BARRIER.getDefaultInstance();
+            ItemStack turbidRainItem = Items.HEART_OF_THE_SEA.getDefaultInstance();
             turbidRainItem.set(DataComponents.ITEM_NAME, Component.translatable("item.noellesroles.ma_chen_xu.turbid_rain")
                             .withStyle(ChatFormatting.DARK_AQUA, ChatFormatting.BOLD));
             var turbidRainLore = new ArrayList<Component>();
