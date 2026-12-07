@@ -1,0 +1,401 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+package io.wifi.starrailexpress.cca;
+import io.wifi.starrailexpress.SRE;
+import io.wifi.starrailexpress.api.RoleComponent;
+import io.wifi.starrailexpress.api.SRERole;
+import io.wifi.starrailexpress.api.SparseRoleSlotKey;
+import io.wifi.starrailexpress.api.TMMRoles;
+import io.wifi.starrailexpress.api.data.RoleData;
+import io.wifi.starrailexpress.api.data.RoleDataContext;
+import it.unimi.dsi.fastutil.objects.Object2ObjectOpenHashMap;
+import it.unimi.dsi.fastutil.objects.ObjectArrayList;
+import it.unimi.dsi.fastutil.objects.ObjectOpenHashSet;
+import net.fabricmc.api.EnvType;
+import net.minecraft.core.HolderLookup.Provider;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.network.RegistryFriendlyByteBuf;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.entity.player.Player;
+import org.jetbrains.annotations.Nullable;
+import org.ladysnake.cca.api.v3.component.ComponentKey;
+import org.ladysnake.cca.api.v3.component.ComponentRegistry;
+import org.ladysnake.cca.api.v3.component.sync.AutoSyncedComponent;
+import org.ladysnake.cca.api.v3.component.sync.ComponentPacketWriter;
+import org.ladysnake.cca.api.v3.component.sync.PlayerSyncPredicate;
+import org.ladysnake.cca.api.v3.component.tick.ClientTickingComponent;
+import org.ladysnake.cca.api.v3.component.tick.ServerTickingComponent;
+import org.ladysnake.cca.api.v3.util.CheckEnvironment;
+import java.util.List;
+import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
+public class SRERoleDataPlayerComponent implements RoleComponent, ServerTickingComponent, ClientTickingComponent {
+    private static final Set<ResourceLocation> LOGGED_UNKNOWN_SLOTS = ConcurrentHashMap.newKeySet();
+    public static final ComponentKey<SRERoleDataPlayerComponent> KEY = ComponentRegistry.getOrCreate(
+            SRE.id("role_data"), SRERoleDataPlayerComponent.class);
+    private static final byte MODE_FULL = 0;
+    private static final byte MODE_SLOTS_DELTA = 1;
+    private static final byte MODE_CLEAR_ALL_SLOTS = 2;
+    private static final byte MODE_REMOVE_SLOT = 3;
+    private final Player player;
+    public RoleData roleData = null;
+    public SRERole playerRole = null;
+    private boolean initSync = false;
+    private boolean clearingAllSlots = false;
+    private @Nullable Object2ObjectOpenHashMap<ResourceLocation, AutoSyncedComponent> activeSlots;
+    private @Nullable ObjectArrayList<ServerTickingComponent> serverTickSlots;
+    private @Nullable ObjectArrayList<ClientTickingComponent> clientTickSlots;
+    private @Nullable ObjectOpenHashSet<ResourceLocation> dirtySlotIds;
+    private transient ServerTickingComponent @Nullable [] cachedServerTickSlots;
+    private transient boolean serverTickSlotsDirty = false;
+    private transient ClientTickingComponent @Nullable [] cachedClientTickSlots;
+    private transient boolean clientTickSlotsDirty = false;
+    public SRERoleDataPlayerComponent(Player player) { this.player = player; }
+    @Override public Player getPlayer() { return player; }
+    @SuppressWarnings("unchecked")
+    public <C extends AutoSyncedComponent> @Nullable C peekSlot(SparseRoleSlotKey<C> key) {
+        return (activeSlots == null || activeSlots.isEmpty()) ? null : (C) activeSlots.get(key.getId());
+    }
+    @SuppressWarnings("unchecked")
+    public <C extends AutoSyncedComponent> C getOrCreateSlot(SparseRoleSlotKey<C> key) {
+        if (activeSlots == null) activeSlots = new Object2ObjectOpenHashMap<>(4);
+        AutoSyncedComponent existing = activeSlots.get(key.getId());
+        if (existing != null) return (C) existing;
+        C created = key.createInstance(player);
+        activeSlots.put(key.getId(), created);
+        if (created instanceof ServerTickingComponent st) {
+            if (serverTickSlots == null) serverTickSlots = new ObjectArrayList<>(2);
+            serverTickSlots.add(st);
+            serverTickSlotsDirty = true;
+        }
+        if (created instanceof ClientTickingComponent ct) {
+            if (clientTickSlots == null) clientTickSlots = new ObjectArrayList<>(2);
+            clientTickSlots.add(ct);
+            clientTickSlotsDirty = true;
+        }
+        return created;
+    }
+    public void removeSlot(SparseRoleSlotKey<?> key, boolean sendSync) {
+        if (key != null) removeSlotById(key.getId(), sendSync);
+    }
+    private void removeSlotById(ResourceLocation id, boolean sendSync) {
+        AutoSyncedComponent removed = null;
+        if (activeSlots != null) {
+            removed = activeSlots.remove(id);
+            if (removed != null) {
+                if (removed instanceof RoleComponent rc) {
+                    try {
+                        rc.clear();
+                    } catch (Exception e) {
+                        SRE.LOGGER.warn("Failed clearing role data/slot for {}", player.getScoreboardName(), e);
+                    }
+                }
+                if (serverTickSlots != null && serverTickSlots.remove(removed)) { serverTickSlotsDirty = true; }
+                if (clientTickSlots != null && clientTickSlots.remove(removed)) { clientTickSlotsDirty = true; }
+            }
+        }
+        if (dirtySlotIds != null) dirtySlotIds.remove(id);
+        if (sendSync && !player.level().isClientSide()) {
+            final AutoSyncedComponent removedSlot = removed;
+            KEY.sync(player, (buf, rec) -> { buf.writeByte(MODE_REMOVE_SLOT); buf.writeResourceLocation(id); },
+                    rec -> removedSlot != null ? removedSlot.shouldSyncWith(rec) : rec == player);
+        }
+    }
+    private static void writeFramedSlot(RegistryFriendlyByteBuf buf, ResourceLocation id, ComponentPacketWriter writer, ServerPlayer rec) {
+        buf.writeResourceLocation(id);
+        int lenPos = buf.writerIndex();
+        buf.writeInt(0);
+        int startPos = buf.writerIndex();
+        writer.writeSyncPacket(buf, rec);
+        buf.setInt(lenPos, buf.writerIndex() - startPos);
+    }
+    public void flushCustomSlot(SparseRoleSlotKey<?> key, ComponentPacketWriter writer, @Nullable PlayerSyncPredicate pred) {
+        if (player.level().isClientSide() || clearingAllSlots || activeSlots == null) return;
+        AutoSyncedComponent comp = activeSlots.get(key.getId());
+        if (comp == null) return;
+        KEY.sync(player, (buf, rec) -> { buf.writeByte(MODE_SLOTS_DELTA); buf.writeVarInt(1); writeFramedSlot(buf, key.getId(), writer, rec); },
+                rec -> pred != null ? pred.shouldSyncWith(rec) : comp.shouldSyncWith(rec));
+    }
+    public void flushCustomSlotTo(SparseRoleSlotKey<?> key, ServerPlayer recipient, ComponentPacketWriter writer) {
+        if (clearingAllSlots || activeSlots == null || activeSlots.get(key.getId()) == null) return;
+        KEY.syncWith(recipient, player.asComponentProvider(), (buf, rec) -> {
+            buf.writeByte(MODE_SLOTS_DELTA); buf.writeVarInt(1); writeFramedSlot(buf, key.getId(), writer, rec);
+        }, r -> r == recipient);
+    }
+    public int activeSlotCount() { return activeSlots == null ? 0 : activeSlots.size(); }
+    public void markSlotDirty(SparseRoleSlotKey<?> key) {
+        if (player.level().isClientSide() || clearingAllSlots) return;
+        if (dirtySlotIds == null) dirtySlotIds = new ObjectOpenHashSet<>(4);
+        dirtySlotIds.add(key.getId());
+    }
+    public void flushSingleSlotTo(SparseRoleSlotKey<?> key, ServerPlayer recipient) {
+        if (activeSlots == null) return;
+        AutoSyncedComponent comp = activeSlots.get(key.getId());
+        if (comp == null || !comp.shouldSyncWith(recipient)) return;
+        KEY.syncWith(recipient, player.asComponentProvider(), (buf, rec) -> {
+            buf.writeByte(MODE_SLOTS_DELTA);
+            buf.writeVarInt(1);
+            writeFramedSlot(buf, key.getId(), comp::writeSyncPacket, rec);
+        }, r -> r == recipient);
+    }
+    public void flushDirtySlots() {
+        if (dirtySlotIds == null || dirtySlotIds.isEmpty() || activeSlots == null || player.level().isClientSide()) return;
+        List<ResourceLocation> snapshot = new ObjectArrayList<>(dirtySlotIds);
+        dirtySlotIds.clear();
+        KEY.sync(player, (buf, recipient) -> {
+            buf.writeByte(MODE_SLOTS_DELTA);
+            List<ResourceLocation> allowed = new ObjectArrayList<>(snapshot.size());
+            for (int i = 0, n = snapshot.size(); i < n; i++) {
+                ResourceLocation id = snapshot.get(i);
+                AutoSyncedComponent comp = activeSlots.get(id);
+                if (comp != null && comp.shouldSyncWith(recipient)) allowed.add(id);
+            }
+            buf.writeVarInt(allowed.size());
+            for (int i = 0, n = allowed.size(); i < n; i++) {
+                ResourceLocation id = allowed.get(i);
+                AutoSyncedComponent comp = activeSlots.get(id);
+                writeFramedSlot(buf, id, comp::writeSyncPacket, recipient);
+            }
+        }, recipient -> {
+            for (int i = 0, n = snapshot.size(); i < n; i++) {
+                AutoSyncedComponent comp = activeSlots.get(snapshot.get(i));
+                if (comp != null && comp.shouldSyncWith(recipient)) return true;
+            }
+            return false;
+        });
+    }
+    public void clearAllSlots(boolean sendSync) {
+        boolean hadSlots = activeSlots != null && !activeSlots.isEmpty();
+        if (hadSlots) {
+            ObjectArrayList<AutoSyncedComponent> vals = new ObjectArrayList<>(activeSlots.values());
+            clearingAllSlots = true;
+            try {
+                for (int i = 0, n = vals.size(); i < n; i++) {
+                    if (vals.get(i) instanceof RoleComponent rc) {
+                        try {
+                            rc.clear();
+                        } catch (Exception e) {
+                            SRE.LOGGER.warn("Failed clearing role data/slot for {}", player.getScoreboardName(), e);
+                        }
+                    }
+                }
+            } finally {
+                clearingAllSlots = false;
+            }
+            activeSlots.clear();
+        }
+        if (serverTickSlots != null) serverTickSlots.clear();
+        if (clientTickSlots != null) clientTickSlots.clear();
+        cachedServerTickSlots = null;
+        serverTickSlotsDirty = false;
+        cachedClientTickSlots = null;
+        clientTickSlotsDirty = false;
+        if (dirtySlotIds != null) dirtySlotIds.clear();
+        if (sendSync && !player.level().isClientSide()) {
+            KEY.sync(player, (buf, rec) -> buf.writeByte(MODE_CLEAR_ALL_SLOTS), rec -> true);
+        }
+    }
+    @Override public boolean shouldSyncWith(ServerPlayer sp) {
+        if (this.player == sp) return true;
+        if (roleData != null && roleData.shouldSyncWith(sp)) return true;
+        if (activeSlots != null && !activeSlots.isEmpty()) {
+            for (AutoSyncedComponent c : activeSlots.values()) { if (c.shouldSyncWith(sp)) return true; }
+        }
+        return false;
+    }
+    @Override public void writeSyncPacket(RegistryFriendlyByteBuf buf, ServerPlayer recipient) {
+        buf.writeByte(MODE_FULL);
+        CompoundTag tag = new CompoundTag();
+        if (this.player == recipient || (roleData != null && roleData.shouldSyncWith(recipient))) {
+            this.writeToSyncNbtWithPlayer(tag, buf.registryAccess(), recipient);
+        }
+        buf.writeNbt(tag);
+        if (activeSlots == null || activeSlots.isEmpty()) {
+            buf.writeVarInt(0);
+            return;
+        }
+        List<ResourceLocation> allowed = new ObjectArrayList<>(activeSlots.size());
+        for (var e : activeSlots.object2ObjectEntrySet()) {
+            if (e.getValue().shouldSyncWith(recipient)) allowed.add(e.getKey());
+        }
+        buf.writeVarInt(allowed.size());
+        for (int i = 0, n = allowed.size(); i < n; i++) {
+            ResourceLocation id = allowed.get(i);
+            writeFramedSlot(buf, id, activeSlots.get(id)::writeSyncPacket, recipient);
+        }
+    }
+    @CheckEnvironment(EnvType.CLIENT)
+    private boolean readFramedSlots(RegistryFriendlyByteBuf buf, int count, @Nullable ObjectOpenHashSet<ResourceLocation> seenIds) {
+        if (count < 0) return false;
+        try {
+            for (int i = 0; i < count; i++) {
+                ResourceLocation id = buf.readResourceLocation();
+                int len = buf.readInt();
+                if (len < 0 || len > buf.readableBytes()) { buf.readerIndex(buf.writerIndex()); return false; }
+                int endIdx = buf.readerIndex() + len;
+                if (seenIds != null) seenIds.add(id);
+                SparseRoleSlotKey<?> key = SparseRoleSlotKey.byId(id);
+                if (key != null) {
+                    try { getOrCreateSlot(key).applySyncPacket(buf); } finally { buf.readerIndex(endIdx); }
+                } else {
+                    if (LOGGED_UNKNOWN_SLOTS.add(id)) {
+                        SRE.LOGGER.warn("Received unknown sparse role slot {} for {}", id, player.getScoreboardName());
+                    }
+                    buf.readerIndex(endIdx);
+                }
+            }
+            return true;
+        } catch (Throwable t) {
+            SRE.LOGGER.warn("Failed reading framed sparse role slots for {}", player.getScoreboardName(), t);
+            return false;
+        }
+    }
+    @Override
+    @CheckEnvironment(EnvType.CLIENT)
+    public void applySyncPacket(RegistryFriendlyByteBuf buf) {
+        byte mode = buf.readByte();
+        if (mode == MODE_CLEAR_ALL_SLOTS) { clearAllSlots(false); return; }
+        if (mode == MODE_REMOVE_SLOT) { removeSlotById(buf.readResourceLocation(), false); return; }
+        if (mode == MODE_SLOTS_DELTA) { readFramedSlots(buf, buf.readVarInt(), null); return; }
+        if (mode != MODE_FULL) return;
+        CompoundTag tag = buf.readNbt();
+        if (tag != null && !tag.isEmpty()) { this.readFromSyncNbt(tag, buf.registryAccess()); }
+        int count = buf.readVarInt();
+        ObjectOpenHashSet<ResourceLocation> seenIds = new ObjectOpenHashSet<>(Math.max(0, count));
+        if (readFramedSlots(buf, count, seenIds) && activeSlots != null && !activeSlots.isEmpty()) {
+            List<ResourceLocation> staleIds = null;
+            for (ResourceLocation existingId : activeSlots.keySet()) {
+                if (!seenIds.contains(existingId)) {
+                    if (staleIds == null) staleIds = new ObjectArrayList<>();
+                    staleIds.add(existingId);
+                }
+            }
+            if (staleIds != null) {
+                for (int i = 0, n = staleIds.size(); i < n; i++) {
+                    removeSlotById(staleIds.get(i), false);
+                }
+            }
+        }
+    }
+    @Override public void clientTick() {
+        if (SREGameWorldComponent.getInstance(player).isRunning() && roleData != null) roleData.clientTick();
+        if (clientTickSlots != null && !clientTickSlots.isEmpty()) {
+            if (clientTickSlotsDirty || cachedClientTickSlots == null) {
+                cachedClientTickSlots = clientTickSlots.toArray(ClientTickingComponent[]::new);
+                clientTickSlotsDirty = false;
+            }
+            ClientTickingComponent[] snapshot = cachedClientTickSlots;
+            for (int i = 0, n = snapshot.length; i < n; i++) {
+                ClientTickingComponent ct = snapshot[i];
+                if (ct != null && (!clientTickSlotsDirty || (clientTickSlots != null && clientTickSlots.contains(ct)))) {
+                    ct.clientTick();
+                }
+            }
+        }
+    }
+    @Override public void serverTick() {
+        if (SREGameWorldComponent.getInstance(player).isRunning() && roleData != null) roleData.serverTick();
+        if (serverTickSlots != null && !serverTickSlots.isEmpty()) {
+            if (serverTickSlotsDirty || cachedServerTickSlots == null) {
+                cachedServerTickSlots = serverTickSlots.toArray(ServerTickingComponent[]::new);
+                serverTickSlotsDirty = false;
+            }
+            ServerTickingComponent[] snapshot = cachedServerTickSlots;
+            for (int i = 0, n = snapshot.length; i < n; i++) {
+                ServerTickingComponent st = snapshot[i];
+                if (st != null && (!serverTickSlotsDirty || (serverTickSlots != null && serverTickSlots.contains(st)))) {
+                    st.serverTick();
+                }
+            }
+        }
+        flushDirtySlots();
+    }
+    @Override public void init() { serverInit(); }
+    public void serverInit() {
+        final var cca = SREGameWorldComponent.getInstance(player);
+        playerRole = cca.getRole(player);
+        if (playerRole == null) { clear(); return; }
+        final var roleDataFunc = playerRole.getRoleDataFunc();
+        final RoleDataContext ctx = new RoleDataContext(player, playerRole, this::sync);
+        if (roleDataFunc != null) roleData = roleDataFunc.apply(ctx);
+        if (roleData != null) {
+            initSync = true;
+            sync();
+            roleData.init();
+        }
+    }
+    public void clientInit() {
+        final var cca = SREGameWorldComponent.getInstance(player);
+        playerRole = cca.getRole(player);
+        if (playerRole == null) { clearLocalOnly(); return; }
+        final var roleDataFunc = playerRole.getRoleDataFunc();
+        final RoleDataContext ctx = new RoleDataContext(player, playerRole, null);
+        if (roleDataFunc != null) roleData = roleDataFunc.apply(ctx);
+    }
+    private void clearLocalOnly() {
+        playerRole = null;
+        roleData = null;
+        initSync = false;
+    }
+    public void clearRoleDataOnly() {
+        boolean hadRoleOrData = playerRole != null || roleData != null || initSync;
+        if (roleData != null) {
+            try {
+                roleData.clear();
+            } catch (Exception e) {
+                SRE.LOGGER.warn("Failed clearing role data/slot for {}", player.getScoreboardName(), e);
+            }
+        }
+        clearLocalOnly();
+        if (hadRoleOrData && !player.level().isClientSide()) sync();
+    }
+    @Override public void clear() {
+        boolean hadRoleOrData = playerRole != null || roleData != null || initSync;
+        clearAllSlots(!player.level().isClientSide());
+        clearLocalOnly();
+        if (hadRoleOrData && !player.level().isClientSide()) sync();
+    }
+    public void sync() {
+        if (!player.level().isClientSide()) KEY.sync(this.player);
+        initSync = false;
+    }
+    @Override public void writeToSyncNbt(CompoundTag tag, Provider registryLookup) {
+        if (playerRole != null) { tag.putString("__role__", playerRole.identifier().toString()); }
+        if (initSync) { tag.putBoolean("__init__", true); return; }
+        if (roleData == null) { tag.putBoolean("__clear__", true); return; }
+        roleData.writeToSyncNbt(tag, registryLookup);
+    }
+    @Override public void readFromSyncNbt(CompoundTag tag, Provider registryLookup) {
+        if (tag.contains("__init__")) {
+            SRERole syncedRole = resolveSyncedRole(tag);
+            if (syncedRole != null) {
+                initRoleDataClient(syncedRole);
+            } else {
+                clientInit();
+            }
+            return;
+        }
+        if (tag.contains("__clear__")) { clearLocalOnly(); return; }
+        SRERole syncedRole = resolveSyncedRole(tag);
+        if (syncedRole != null && (this.playerRole != syncedRole || this.roleData == null)) {
+            initRoleDataClient(syncedRole);
+        } else if (this.roleData == null) {
+            clientInit();
+        }
+        if (roleData != null) roleData.readFromSyncNbt(tag, registryLookup);
+    }
+    private @Nullable SRERole resolveSyncedRole(CompoundTag tag) {
+        if (!tag.contains("__role__", CompoundTag.TAG_STRING)) { return null; }
+        ResourceLocation roleId = ResourceLocation.tryParse(tag.getString("__role__"));
+        return roleId == null ? null : TMMRoles.getRole(roleId);
+    }
+    private void initRoleDataClient(SRERole role) {
+        this.playerRole = role;
+        final var roleDataFunc = role.getRoleDataFunc();
+        final RoleDataContext ctx = new RoleDataContext(player, role, null);
+        this.roleData = roleDataFunc != null ? roleDataFunc.apply(ctx) : null;
+    }
+    public void onRemoveRole() {
+        clearRoleDataOnly();
+    }
+}

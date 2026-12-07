@@ -1,0 +1,64 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+package org.agmas.noellesroles.packet;
+import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
+import net.minecraft.core.BlockPos;
+import net.minecraft.network.RegistryFriendlyByteBuf;
+import net.minecraft.network.codec.StreamCodec;
+import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.level.block.entity.BlockEntity;
+import org.agmas.noellesroles.Noellesroles;
+import org.agmas.noellesroles.content.block_entity.SupplyCrateBlockEntity;
+import java.util.ArrayList;
+import java.util.List;
+public record SupplyCrateSaveConfigC2SPacket(BlockPos blockPos, List<SupplyCrateBlockEntity.SupplyCrateEntry> configItems,
+        int refreshIntervalTicks, boolean refreshAll, boolean shared
+) implements CustomPacketPayload {
+    public static final ResourceLocation ID_LOC = ResourceLocation.fromNamespaceAndPath(
+            Noellesroles.MOD_ID, "supply_crate_save_config_c2s");
+    public static final CustomPacketPayload.Type<SupplyCrateSaveConfigC2SPacket> ID =
+            new CustomPacketPayload.Type<>(ID_LOC);
+    public static final StreamCodec<RegistryFriendlyByteBuf, SupplyCrateSaveConfigC2SPacket> CODEC =
+            StreamCodec.ofMember(SupplyCrateSaveConfigC2SPacket::encode, SupplyCrateSaveConfigC2SPacket::decode);
+    @Override public Type<? extends CustomPacketPayload> type() { return ID; }
+    public void encode(RegistryFriendlyByteBuf buf) {
+        buf.writeBlockPos(blockPos);
+        buf.writeVarInt(configItems.size());
+        for (var entry : configItems) {
+            buf.writeUtf(entry.itemId());
+            buf.writeVarInt(entry.count());
+            buf.writeDouble(entry.probability());
+        }
+        buf.writeVarInt(refreshIntervalTicks);
+        buf.writeBoolean(refreshAll);
+        buf.writeBoolean(shared);
+    }
+    public static SupplyCrateSaveConfigC2SPacket decode(RegistryFriendlyByteBuf buf) {
+        BlockPos pos = buf.readBlockPos();
+        int size = buf.readVarInt();
+        if (size < 0 || size > 64) throw new io.netty.handler.codec.DecoderException("Too many supply crate entries: " + size);
+        List<SupplyCrateBlockEntity.SupplyCrateEntry> entries = new ArrayList<>(size);
+        for (int i = 0; i < size; i++) {
+            String itemId = buf.readUtf(256);
+            int count = buf.readVarInt();
+            double prob = buf.readDouble();
+            entries.add(new SupplyCrateBlockEntity.SupplyCrateEntry(itemId, count, prob));
+        }
+        int interval = buf.readVarInt();
+        boolean refreshAll = buf.readBoolean();
+        boolean shared = buf.readBoolean();
+        return new SupplyCrateSaveConfigC2SPacket(pos, entries, interval, refreshAll, shared);
+    }
+    public static void handle(SupplyCrateSaveConfigC2SPacket packet, ServerPlayNetworking.Context context) {
+        ServerPlayer player = context.player();
+        if (!player.isCreative() || !player.hasPermissions(2) || packet.blockPos() == null || !player.level().isLoaded(packet.blockPos())) return;
+        BlockEntity be = player.level().getBlockEntity(packet.blockPos());
+        if (be instanceof SupplyCrateBlockEntity crate) {
+            crate.setConfigItems(packet.configItems());
+            crate.setRefreshIntervalTicks(packet.refreshIntervalTicks());
+            crate.setRefreshAllSimultaneously(packet.refreshAll());
+            crate.setSharedSupplies(packet.shared());
+        }
+    }
+}

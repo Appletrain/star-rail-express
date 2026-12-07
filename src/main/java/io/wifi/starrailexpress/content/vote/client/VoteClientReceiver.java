@@ -1,0 +1,22 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+package io.wifi.starrailexpress.content.vote.client;
+import io.wifi.starrailexpress.content.vote.network.VoteSyncS2CPacket;
+import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
+import net.minecraft.client.Minecraft;
+public class VoteClientReceiver {
+    public static void register() {
+        ClientPlayNetworking.registerGlobalReceiver(VoteSyncS2CPacket.TYPE, (packet, context) -> {
+            Minecraft client = context.client();
+            client.execute(() -> {
+                ClientVoteCache.updateFromPacket(packet);
+                if (packet.active()) {
+                    if (client.screen instanceof VoteScreen screen) {
+                        screen.updateData(packet);
+                    } else if (packet.hasOptions()) { client.setScreen(new VoteScreen()); }
+                } else {
+                    if (client.screen instanceof VoteScreen) { client.screen.onClose(); }
+                }
+            });
+        });
+    }
+}

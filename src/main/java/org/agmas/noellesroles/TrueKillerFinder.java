@@ -1,0 +1,53 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+package org.agmas.noellesroles;
+import io.wifi.starrailexpress.SRE;
+import io.wifi.starrailexpress.cca.SREGameWorldComponent;
+import io.wifi.starrailexpress.cca.SREPlayerPoisonComponent;
+import io.wifi.starrailexpress.event.EarlyKillPlayer;
+import io.wifi.starrailexpress.game.GameUtils;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.entity.player.Player;
+import org.agmas.noellesroles.content.item.BombItem;
+import org.agmas.noellesroles.game.roles.killer.conspirator.ConspiratorPlayerComponent;
+import org.agmas.noellesroles.role.ModRoles;
+public class TrueKillerFinder {
+    public static void registerEvents() {
+        EarlyKillPlayer.FIND_KILLER_EVENT.register((victim, originalKiller, deathReason, force) -> {
+            if (!(victim instanceof ServerPlayer serverVictim))
+                return null;
+            Player bomber = BombItem.findBomber(victim, originalKiller, deathReason);
+            if (bomber != null) {
+                BombItem.explode(serverVictim, bomber);
+                return originalKiller;
+            }
+            var gameWorldComponent = SREGameWorldComponent.KEY.get(victim.level());
+            var poisonerC = SREPlayerPoisonComponent.KEY.maybeGet(victim).orElse(null);
+            if (poisonerC != null) {
+                if (poisonerC.poisoner != null && poisonerC.poisonTicks >= 0) {
+                    var poisonerP = serverVictim.level().getPlayerByUUID(poisonerC.poisoner);
+                    if (poisonerP != null && !deathReason.getPath().equals("poison") && originalKiller != null
+                            && !poisonerC.poisoner.equals(originalKiller.getUUID())) {
+                        GameUtils.killPlayer(victim, false, poisonerP, SRE.id("poison"));
+                        return null;
+                    }
+                    if (originalKiller != null)
+                        return null;
+                    return poisonerP;
+                }
+            }
+            if (originalKiller != null)
+                return null;
+            if (gameWorldComponent.isRole(serverVictim, ModRoles.CONSPIRATOR))
+                return null;
+            for (var player : serverVictim.level().players()) {
+                if (gameWorldComponent.isRole(player, ModRoles.CONSPIRATOR)) {
+                    var consC = ConspiratorPlayerComponent.KEY.maybeGet(player).orElse(null);
+                    if (consC != null) {
+                        if (consC.hasBeenGuessedToDie(victim.getUUID())) { return player; }
+                    }
+                }
+            }
+            return null;
+        });
+    }
+}

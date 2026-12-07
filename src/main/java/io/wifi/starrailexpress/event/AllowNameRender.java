@@ -1,0 +1,15 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+package io.wifi.starrailexpress.event;
+import net.fabricmc.fabric.api.event.Event;
+import net.minecraft.world.entity.player.Player;
+import static net.fabricmc.fabric.api.event.EventFactory.createArrayBacked;
+public interface AllowNameRender {
+    Event<AllowNameRender> EVENT = createArrayBacked(AllowNameRender.class, listeners -> (player) -> {
+        for (AllowNameRender listener : listeners) {
+            if (!listener.allowRenderName(player)) { return false; }
+        }
+        return true;
+    });
+    @SuppressWarnings("BooleanMethodIsAlwaysInverted")
+    boolean allowRenderName(Player player);
+}

@@ -1,0 +1,35 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+package org.agmas.noellesroles.role.touhou.roles;
+import io.wifi.starrailexpress.api.TouhouRole;
+import io.wifi.starrailexpress.util.ShopEntry;
+import net.minecraft.ChatFormatting;
+import net.minecraft.core.component.DataComponents;
+import net.minecraft.network.chat.Component;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import org.agmas.noellesroles.init.ModItems;
+import java.util.List;
+public class THTenshiRole extends TouhouRole {
+    public static final List<ShopEntry> SHOP = createShop();
+    private static List<ShopEntry> createShop() {
+        var displayer = Items.BARRIER.getDefaultInstance();
+        displayer.set(DataComponents.ITEM_NAME, Component.translatable("gui.noellesroles.tenshi.cooldown_item")
+                        .withStyle(ChatFormatting.RED));
+        return List.of(new ShopEntry(displayer, 0, ShopEntry.Type.TOOL) {
+            @Override public boolean onBuy(Player player) { return false; }
+        });
+    }
+    public THTenshiRole(ResourceLocation identifier, int color, boolean isInnocent, boolean canUseKiller,
+            MoodType moodType, int maxSprintTime, boolean canSeeTime) {
+        super(identifier, color, isInnocent, canUseKiller, moodType, maxSprintTime, canSeeTime);
+        addFlag("th_misc");
+        setVigilanteTeam(true);
+        setSpecialVigilante(true);
+    }
+    @Override public List<ItemStack> getDefaultItems() {
+        return List.of(ModItems.SCARLET_PERCEPTION_SWORD.getDefaultInstance());
+    }
+    @Override public List<ShopEntry> getShopEntries() { return SHOP; }
+}

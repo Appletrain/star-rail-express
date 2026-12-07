@@ -1,0 +1,51 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+package org.agmas.noellesroles.modifier;
+import io.wifi.starrailexpress.SRE;
+import io.wifi.starrailexpress.api.replay.GameReplayUtils;
+import io.wifi.starrailexpress.event.OnPlayerDeath;
+import io.wifi.starrailexpress.game.GameUtils;
+import io.wifi.starrailexpress.util.SRENetworkMessageUtils;
+import net.exmo.sre.subtitle.SubtitleS2CPayload;
+import net.minecraft.ChatFormatting;
+import net.minecraft.network.chat.Component;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.server.level.ServerPlayer;
+import org.agmas.harpymodloader.component.WorldModifierComponent;
+import org.agmas.harpymodloader.modifiers.EggModifier;
+import org.agmas.harpymodloader.modifiers.HMLModifiers;
+import org.agmas.harpymodloader.modifiers.SREModifier;
+import org.agmas.noellesroles.content.effects.TimeStopEffect;
+import java.awt.*;
+import java.util.ArrayList;
+public class AnimeModifiers {
+    public static final String NAMESPACE = "anime";
+    public static ResourceLocation id(String path) { return ResourceLocation.fromNamespaceAndPath(NAMESPACE, path); }
+    public static final ResourceLocation RE0_486_ID = id("re0_486");
+    public static SREModifier RE0_486 = HMLModifiers
+            .register(new EggModifier(RE0_486_ID, new Color(243, 207, 180).getRGB(), null, null, false, false), "anime")
+            .setHidden(true).setDefaultEnableChance(200).setDefaultEnableNeededPlayerCount(12);
+    public static void init() { registerEvents(); }
+    public static void registerEvents() {
+        OnPlayerDeath.EVENT.register((np, deathReason) -> {
+            if (!(np instanceof ServerPlayer player))
+                return;
+            var wmc = WorldModifierComponent.getInstance(player);
+            if (!wmc.isModifier(player, RE0_486))
+                return;
+            var level = player.level();
+            final var players = new ArrayList<>(level.players());
+            players.removeIf((p) -> !GameUtils.isPlayerAliveAndSurvival(p));
+            wmc.removeModifier(player, RE0_486);
+            GameUtils.revivePlayerToItsRoom(player);
+            for (var p : players) { GameUtils.teleportBackToRoom(p); }
+            SRENetworkMessageUtils.sendCODSubtitleToAll(Component.translatable("message.anime.re0_486.trigger.title")
+                                    .withStyle(ChatFormatting.GOLD),
+                            Component.translatable("message.anime.re0_486.trigger.subtitle"), 100, RE0_486.color(),
+                            false, SubtitleS2CPayload.POS_CENTER);
+            SRE.REPLAY_MANAGER.recordCustomEvent(Component.translatable("message.anime.re0_486.trigger.text",
+                                    GameReplayUtils.getReplayPlayerDisplayText(player, true)).withStyle(ChatFormatting.YELLOW),
+                    false);
+            TimeStopEffect.tryTriggerStart(player, 20 * 2, Component.translatable("message.anime.re0_486.trigger.time_stop"));
+        });
+    }
+}

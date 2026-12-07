@@ -1,0 +1,46 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+package org.agmas.noellesroles.mixin.client;
+import com.llamalad7.mixinextras.injector.ModifyReturnValue;
+import io.wifi.starrailexpress.SRE;
+import io.wifi.starrailexpress.client.SREClient;
+import net.minecraft.client.KeyMapping;
+import net.minecraft.client.Minecraft;
+import org.agmas.noellesroles.content.item.HandCuffsItem;
+import org.spongepowered.asm.mixin.Mixin;
+import org.spongepowered.asm.mixin.Shadow;
+import org.spongepowered.asm.mixin.Unique;
+import org.spongepowered.asm.mixin.injection.At;
+@Mixin(KeyMapping.class)
+public abstract class HandCuffsKeyBindingMixin {
+    @Shadow
+    public abstract boolean same(KeyMapping other);
+    @Unique
+    private boolean handcuffs$shouldSuppressKey() {
+        if (SRE.isLobby)
+            return false;
+        final var instance = Minecraft.getInstance();
+        if (instance == null)
+            return false;
+        final var player = instance.player;
+        if (player == null)
+            return false;
+        final var options = instance.options;
+        if (SREClient.gameComponent != null && SREClient.gameComponent.isRunning()) {
+            if (this.same(options.keySpectatorOutlines))
+                return true;
+            if (!SREClient.isPlayerAliveAndInSurvival()) { return false; }
+            if (HandCuffsItem.hasHandCuff(player)) {
+                return this.same(options.keySwapOffhand) || this.same(options.keyJump) ||
+                        this.same(options.keyTogglePerspective) || this.same(options.keyDrop) || this.same(options.keyAttack) ||
+                        this.same(options.keyUse) || this.same(options.keyAdvancements);
+            }
+        }
+        return false;
+    }
+    @ModifyReturnValue(method = "consumeClick", at = @At("RETURN"))
+    private boolean handcuffs$restrainWasPressedKeys(boolean original) { return original && !this.handcuffs$shouldSuppressKey(); }
+    @ModifyReturnValue(method = "isDown", at = @At("RETURN"))
+    private boolean handcuffs$restrainIsPressedKeys(boolean original) { return original && !this.handcuffs$shouldSuppressKey(); }
+    @ModifyReturnValue(method = "matches", at = @At("RETURN"))
+    private boolean handcuffs$restrainMatchesKey(boolean original) { return original && !this.handcuffs$shouldSuppressKey(); }
+}

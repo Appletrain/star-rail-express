@@ -1,0 +1,161 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+package org.agmas.noellesroles.game.roles.neutral.cuckoo;
+import com.mojang.math.Transformation;
+import io.wifi.starrailexpress.api.RoleComponent;
+import io.wifi.starrailexpress.cca.SREGameWorldComponent;
+import io.wifi.starrailexpress.game.GameUtils;
+import net.minecraft.core.HolderLookup;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.network.chat.Component;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.entity.Display;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.player.Player;
+import org.agmas.noellesroles.Noellesroles;
+import org.agmas.noellesroles.init.ModEffects;
+import org.agmas.noellesroles.role.ModRoles;
+import org.agmas.noellesroles.utils.RoleUtils;
+import org.jetbrains.annotations.NotNull;
+import org.joml.AxisAngle4f;
+import org.joml.Quaternionf;
+import org.joml.Vector3f;
+import io.wifi.starrailexpress.api.SparseRoleSlotKey;
+import org.ladysnake.cca.api.v3.component.tick.ClientTickingComponent;
+import org.ladysnake.cca.api.v3.component.tick.ServerTickingComponent;
+public class CuckooPlayerComponent implements RoleComponent, ServerTickingComponent, ClientTickingComponent {
+    public static final io.wifi.starrailexpress.api.SparseRoleSlotKey<CuckooPlayerComponent> KEY = io.wifi.starrailexpress.api.SparseRoleSlotKey.getOrCreate(
+            net.minecraft.resources.ResourceLocation.fromNamespaceAndPath(Noellesroles.MOD_ID, "cuckoo"), CuckooPlayerComponent.class, CuckooPlayerComponent::new);
+    private final Player player;
+    public int startPlayers = 0;
+    public int requiredEggs = 5;
+    public int survivingEggs = 0;
+    public int placeCooldown = 0;
+    private int reconcileCooldown = 0;
+    public CuckooPlayerComponent(Player player) { this.player = player; }
+    @Override public Player getPlayer() { return player; }
+    @Override public void init() {
+        CuckooEggData.discardOwnedEggs(player.getUUID());
+        survivingEggs = 0;
+        placeCooldown = 0;
+        reconcileCooldown = 0;
+        if (player.level() instanceof ServerLevel serverLevel) {
+            var gameWorld = SREGameWorldComponent.KEY.get(serverLevel);
+            startPlayers = gameWorld.getPlayerCount();
+            requiredEggs = Math.max(4, (startPlayers * 3) / 8 - 1);
+        }
+        sync();
+    }
+    @Override public void clear() {
+        CuckooEggData.discardOwnedEggs(player.getUUID());
+        startPlayers = 0;
+        requiredEggs = 5;
+        survivingEggs = 0;
+        placeCooldown = 0;
+        reconcileCooldown = 0;
+        sync();
+    }
+    public void sync() { KEY.sync(player); }
+    @Override public void clientTick() { if (placeCooldown > 0) placeCooldown--; }
+    @Override public void serverTick() {
+        if (!(player instanceof ServerPlayer sp)) return;
+        var level = sp.serverLevel();
+        var gameWorld = SREGameWorldComponent.KEY.get(level);
+        if (!gameWorld.isRole(player, ModRoles.CUCKOO)) return;
+        if (reconcileCooldown > 0) reconcileCooldown--;
+        if (reconcileCooldown <= 0) {
+            int actual = CuckooEggData.countOwnedEggs(player.getUUID());
+            if (actual != survivingEggs) {
+                survivingEggs = actual;
+                sync();
+            }
+            reconcileCooldown = 100;
+        }
+        if (!gameWorld.isRunning() || !GameUtils.isPlayerAliveAndSurvival(player)) return;
+        if (placeCooldown > 0) placeCooldown--;
+    }
+    public boolean canPlaceEgg() { return placeCooldown == 0 && player.onGround() && survivingEggs < requiredEggs + 2; }
+    public boolean placeEgg(ServerPlayer serverPlayer) {
+        if (serverPlayer == null || !(serverPlayer.level() instanceof ServerLevel level)) return false;
+        var gameWorld = SREGameWorldComponent.KEY.get(level);
+        if (!gameWorld.isRunning() || !gameWorld.isRole(serverPlayer, ModRoles.CUCKOO)
+                || !GameUtils.isPlayerAliveAndSurvival(serverPlayer)) {
+            return false;
+        }
+        if (serverPlayer.hasEffect(ModEffects.SAFE_TIME)
+                || serverPlayer.hasEffect(ModEffects.SKILL_BANED)
+                || serverPlayer.hasEffect(ModEffects.SKILL_FREEZED)) {
+            return false;
+        }
+        survivingEggs = CuckooEggData.countOwnedEggs(serverPlayer.getUUID());
+        if (!canPlaceEgg()) {
+            if (placeCooldown == 0 && !serverPlayer.onGround()) {
+                serverPlayer.displayClientMessage(Component.translatable("message.noellesroles.cuckoo.place_fail_air"), true);
+            } else if (placeCooldown == 0 && survivingEggs >= requiredEggs + 2) {
+                serverPlayer.displayClientMessage(Component.translatable("message.noellesroles.cuckoo.place_fail_max"), true);
+            }
+            return false;
+        }
+        var aabb = serverPlayer.getBoundingBox().inflate(10.0, 3.0, 10.0);
+        if (CuckooEggData.hasNearbyEgg(level, aabb)) {
+            serverPlayer.displayClientMessage(Component.translatable("message.noellesroles.cuckoo.place_fail_near"), true);
+            return false;
+        }
+        var egg = new Display.BlockDisplay(EntityType.BLOCK_DISPLAY, level);
+        egg.setBlockState(net.minecraft.world.level.block.Blocks.SNIFFER_EGG.defaultBlockState());
+        egg.setPos(serverPlayer.getX(), serverPlayer.getY() + 0.15, serverPlayer.getZ());
+        egg.setTransformation(new Transformation(new Vector3f(0, 0, 0), new Quaternionf(new AxisAngle4f(0, 0, 1, 0)),
+                new Vector3f(0.5f, 0.5f, 0.5f), new Quaternionf(new AxisAngle4f(0, 0, 1, 0))
+        ));
+        level.addFreshEntity(egg);
+        CuckooEggData.registerEgg(egg, serverPlayer.getUUID());
+        survivingEggs = CuckooEggData.countOwnedEggs(serverPlayer.getUUID());
+        placeCooldown = 20 * 20;
+        sync();
+        serverPlayer.displayClientMessage(Component.translatable("message.noellesroles.cuckoo.place_success"), true);
+        return true;
+    }
+    public void onEggBroken(Entity egg) {
+        survivingEggs = CuckooEggData.countOwnedEggs(player.getUUID());
+        sync();
+        if (player instanceof ServerPlayer sp) {
+            sp.displayClientMessage(Component.translatable("message.noellesroles.cuckoo.egg_broken"), false);
+        }
+    }
+    public static boolean checkCuckooVictory(ServerLevel serverLevel) {
+        var gameWorld = SREGameWorldComponent.KEY.get(serverLevel);
+        if (!gameWorld.isRunning()) { return false; }
+        for (var p : serverLevel.players()) {
+            if (!gameWorld.isRole(p, ModRoles.CUCKOO)) continue;
+            CuckooPlayerComponent comp = KEY.getNullable(p);
+            if (comp == null || comp.requiredEggs <= 0) continue;
+            int liveEggs = CuckooEggData.countOwnedEggs(p.getUUID());
+            if (comp.survivingEggs != liveEggs) {
+                comp.survivingEggs = liveEggs;
+                comp.sync();
+            }
+            if (liveEggs >= comp.requiredEggs) {
+                RoleUtils.customWinnerWin(serverLevel, GameUtils.WinStatus.CUSTOM, ModRoles.CUCKOO_ID.getPath(), java.util.OptionalInt.of(ModRoles.CUCKOO.color()));
+                return true;
+            }
+        }
+        return false;
+    }
+    @Override public void writeToSyncNbt(@NotNull CompoundTag tag, HolderLookup.Provider registryLookup) {
+        tag.putInt("SurvivingEggs", survivingEggs);
+        tag.putInt("RequiredEggs", requiredEggs);
+        tag.putInt("PlaceCooldown", placeCooldown);
+        CuckooEggData.writeServerSync(tag, player.getUUID());
+    }
+    @Override public void readFromSyncNbt(@NotNull CompoundTag tag, HolderLookup.Provider registryLookup) {
+        survivingEggs = tag.getInt("SurvivingEggs");
+        requiredEggs = tag.getInt("RequiredEggs");
+        placeCooldown = tag.getInt("PlaceCooldown");
+        CuckooEggData.readClientSync(tag);
+    }
+    @Override public void writeToNbt(@NotNull CompoundTag tag, HolderLookup.Provider registryLookup) {
+    }
+    @Override public void readFromNbt(@NotNull CompoundTag tag, HolderLookup.Provider registryLookup) {
+    }
+}

@@ -1,0 +1,122 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+package org.agmas.noellesroles.client.widget;
+import io.wifi.starrailexpress.cca.SREAbilityPlayerComponent;
+import io.wifi.starrailexpress.client.SREClient;
+import io.wifi.starrailexpress.client.gui.screen.ingame.LimitedInventoryScreen;
+import io.wifi.starrailexpress.util.ShopEntry;
+import net.fabricmc.api.EnvType;
+import net.fabricmc.api.Environment;
+import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
+import net.minecraft.ChatFormatting;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.Font;
+import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.components.Button;
+import net.minecraft.client.gui.components.PlayerFaceRenderer;
+import net.minecraft.client.multiplayer.PlayerInfo;
+import net.minecraft.client.renderer.RenderType;
+import net.minecraft.network.chat.Component;
+import net.minecraft.world.level.GameType;
+import org.agmas.noellesroles.init.ModEffects;
+import org.agmas.noellesroles.packet.SwapperC2SPacket;
+import org.jetbrains.annotations.NotNull;
+import java.awt.*;
+import java.util.UUID;
+@Environment(EnvType.CLIENT)
+public class SwapperPlayerWidget extends Button {
+    public final LimitedInventoryScreen screen;
+    public final PlayerInfo disguiseTarget;
+    private Component displayText = Component.empty();
+    private java.util.List<net.minecraft.util.FormattedCharSequence> cachedLines = new java.util.ArrayList<>();
+    public static UUID playerChoiceOne = null;
+    public SwapperPlayerWidget(LimitedInventoryScreen screen, int x, int y, @NotNull PlayerInfo disguiseTarget) {
+        super(x, y, 16, 16, Component.nullToEmpty(disguiseTarget.getProfile().getName()), (a) -> {
+            net.minecraft.client.player.AbstractClientPlayer player = Minecraft.getInstance().player;
+            var abilityComp = player != null ? SREAbilityPlayerComponent.KEY.getNullable(player) : null;
+            if (player != null && abilityComp != null && abilityComp.cooldown == 0) {
+                if (player.level() == null || player.level().getPlayerByUUID(disguiseTarget.getProfile().getId()) == null)
+                    return;
+                if (playerChoiceOne != null) {
+                    ClientPlayNetworking.send(new SwapperC2SPacket(playerChoiceOne, disguiseTarget.getProfile().getId()));
+                    playerChoiceOne = null;
+                } else { playerChoiceOne = disguiseTarget.getProfile().getId(); }
+            }
+        }, DEFAULT_NARRATION);
+        this.screen = screen;
+        this.disguiseTarget = disguiseTarget;
+        if (disguiseTarget.getGameMode() != GameType.ADVENTURE) {
+            setDisplayText(Component.translatable("hud.general.dead").withStyle(ChatFormatting.DARK_RED));
+        } else {
+            if (SREClient.gameComponent != null && SREClient.gameComponent.getRole(disguiseTarget.getProfile().getId()) != null
+                    && org.agmas.noellesroles.role.ModRoles.isVisibleKillerTeammate(
+                        SREClient.gameComponent.getRole(disguiseTarget.getProfile().getId()))) {
+                setDisplayText(Component.translatable("hud.general.killer_friend").withStyle(ChatFormatting.GOLD));
+            }
+        }
+    }
+    @Override protected void renderWidget(GuiGraphics context, int mouseX, int mouseY, float delta) {
+        net.minecraft.client.player.AbstractClientPlayer player = Minecraft.getInstance().player;
+        if (player == null || disguiseTarget == null)
+            return;
+        SREAbilityPlayerComponent abilityComp = SREAbilityPlayerComponent.KEY.getNullable(player);
+        var skin = disguiseTarget.getSkin();
+        var font = Minecraft.getInstance().font;
+        if (abilityComp == null || skin == null || skin.texture() == null || font == null)
+            return;
+        super.renderWidget(context, mouseX, mouseY, delta);
+        if (abilityComp.cooldown == 0) {
+            context.blitSprite(ShopEntry.Type.POISON.getTexture(), this.getX() - 7, this.getY() - 7, 30, 30);
+            PlayerFaceRenderer.draw(context, skin.texture(), this.getX(), this.getY(), 16);
+            if (this.isHovered()) {
+                this.drawShopSlotHighlight(context, this.getX(), this.getY(), 0);
+                context.renderTooltip(font, Component.nullToEmpty(disguiseTarget.getProfile().getName()),
+                        this.getX() - 4 - font.width(disguiseTarget.getProfile().getName()) / 2,
+                        this.getY() - 9);
+            }
+        }
+        if (abilityComp.cooldown > 0 || player.hasEffect(ModEffects.SAFE_TIME)) {
+            context.setColor(0.25f, 0.25f, 0.25f, 0.5f);
+            context.blitSprite(ShopEntry.Type.POISON.getTexture(), this.getX() - 7, this.getY() - 7, 30, 30);
+            PlayerFaceRenderer.draw(context, skin.texture(), this.getX(), this.getY(), 16);
+            if (this.isHovered()) {
+                this.drawShopSlotHighlight(context, this.getX(), this.getY(), 0);
+                context.renderTooltip(font, Component.nullToEmpty(disguiseTarget.getProfile().getName()),
+                        this.getX() - 4 - font.width(disguiseTarget.getProfile().getName()) / 2,
+                        this.getY() - 9);
+            }
+            context.setColor(1f, 1f, 1f, 1f);
+            context.drawString(font, String.valueOf(abilityComp.cooldown / 20), this.getX(),
+                    this.getY(), Color.RED.getRGB(), true);
+        }
+        renderDisplayText(context);
+    }
+    private void drawShopSlotHighlight(GuiGraphics context, int x, int y, int z) {
+        int color = -1862287543;
+        context.fillGradient(RenderType.guiOverlay(), x, y, x + 16, y + 14, color, color, 0);
+        context.fillGradient(RenderType.guiOverlay(), x, y + 14, x + 15, y + 15, color, color, 0);
+        context.fillGradient(RenderType.guiOverlay(), x, y + 15, x + 14, y + 16, color, color, 0);
+    }
+    public void setDisplayText(Component text) {
+        this.displayText = text;
+        this.cachedLines.clear();
+    }
+    private void renderDisplayText(GuiGraphics context) {
+        if (displayText == null || displayText.getString().isEmpty()) { return; }
+        Font font = Minecraft.getInstance().font;
+        int maxWidth = 50;
+        int lineHeight = font.lineHeight + 1;
+        int yOffset = 4;
+        if (cachedLines.isEmpty()) { cachedLines = font.split(displayText, maxWidth); }
+        int startY = this.getY() + this.getHeight() + yOffset;
+        for (int i = 0; i < cachedLines.size(); i++) {
+            net.minecraft.util.FormattedCharSequence line = cachedLines.get(i);
+            int lineWidth = font.width(line);
+            int x = this.getX() + (this.getWidth() - lineWidth) / 2;
+            int y = startY + (i * lineHeight);
+            context.fill(x - 2, y - 1, x + lineWidth + 2, y + font.lineHeight + 1, 0x80000000);
+            context.drawString(font, line, x, y, 0xFFFFFF, true);
+        }
+    }
+    @Override public void renderString(GuiGraphics context, Font textRenderer, int color) {
+    }
+}

@@ -1,0 +1,518 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+package io.wifi.starrailexpress.game.modes;
+import io.wifi.starrailexpress.SREConfig;
+import io.wifi.starrailexpress.api.GameMode;
+import io.wifi.starrailexpress.api.SRERole;
+import io.wifi.starrailexpress.api.TMMRoles;
+import io.wifi.starrailexpress.cca.*;
+import io.wifi.starrailexpress.event.AllowGameEnd;
+import io.wifi.starrailexpress.game.GameConstants;
+import io.wifi.starrailexpress.game.GameUtils;
+import io.wifi.starrailexpress.game.utils.RoleInstance;
+import io.wifi.starrailexpress.network.original.AnnounceWelcomePayload;
+import io.wifi.starrailexpress.progression.ProgressionDataManager;
+import io.wifi.starrailexpress.progression.ProgressionState.FactionCardType;
+import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
+import net.fabricmc.loader.impl.util.log.Log;
+import net.fabricmc.loader.impl.util.log.LogCategory;
+import net.minecraft.ChatFormatting;
+import net.minecraft.commands.CommandSourceStack;
+import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.ComponentUtils;
+import net.minecraft.network.chat.MutableComponent;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.util.RandomSource;
+import net.minecraft.world.entity.player.Player;
+import org.agmas.harpymodloader.Harpymodloader;
+import org.agmas.harpymodloader.RoleWeightedUtil;
+import org.agmas.harpymodloader.SREDisableManager;
+import org.agmas.harpymodloader.commands.RoleCountManager;
+import org.agmas.harpymodloader.component.WorldModifierComponent;
+import org.agmas.harpymodloader.config.HarpyModLoaderConfig;
+import org.agmas.harpymodloader.events.ModdedRoleAssigned;
+import org.agmas.harpymodloader.events.ModifierAssigned;
+import org.agmas.harpymodloader.events.OnGamePlayerRolesConfirm;
+import org.agmas.harpymodloader.modded_murder.PlayerRoleAssigner;
+import org.agmas.harpymodloader.modded_murder.PlayerRoleWeightManager;
+import org.agmas.harpymodloader.modded_murder.RoleAssignmentManager;
+import org.agmas.harpymodloader.modded_murder.RoleAssignmentPool;
+import org.agmas.harpymodloader.modifiers.HMLModifiers;
+import org.agmas.harpymodloader.modifiers.SREModifier;
+import org.agmas.noellesroles.commands.BroadcastCommand;
+import org.agmas.noellesroles.role.ModRoles;
+import java.util.*;
+import java.util.stream.Collectors;
+public class SREMurderGameMode extends GameMode {
+    private static final int VIGILANTE_PASSIVE_MONEY_AMOUNT = 5;
+    private static final int VIGILANTE_PASSIVE_MONEY_INTERVAL_TICKS = 15 * 20;
+    public SREMurderGameMode(ResourceLocation identifier) {
+        super(identifier, SREConfig.instance().defaultStartTimeForMurder, 6);
+    }
+    @Override public boolean shouldRecordPlayerStats() { return true; }
+    public SREMurderGameMode(ResourceLocation identifier, int defaultStartTime, int minPlayerCount) {
+        super(identifier, defaultStartTime, minPlayerCount);
+    }
+    @Override public void finalizeGame(ServerLevel serverWorld, SREGameWorldComponent gameWorldComponent) {
+        executeFunction(serverWorld.getServer().createCommandSourceStack(), "harpymodloader:end_game");
+        MurderTimeEventComponent.KEY.get(serverWorld).clear();
+        removePlayersFromTeam(serverWorld.getServer().createCommandSourceStack(), "harpymodloader_game");
+        super.finalizeGame(serverWorld, gameWorldComponent);
+    }
+    @Override
+    public void initializeGame(ServerLevel serverWorld, SREGameWorldComponent gameWorldComponent, List<ServerPlayer> players) {
+        Harpymodloader.refreshRoles();
+        gameWorldComponent.clearRoleMap();
+        addPlayersToTeam(serverWorld.getServer().createCommandSourceStack(), players, "harpymodloader_game");
+        executeFunction(serverWorld.getServer().createCommandSourceStack(), "harpymodloader:start_game");
+        MurderTimeEventComponent.KEY.get(serverWorld).initializeDefaults();
+        Harpymodloader.setRoleMaximum(ModRoles.SHERIFF_ID, 100);
+        assignRole(serverWorld, gameWorldComponent, players);
+    }
+    public static void assignRole(ServerLevel serverWorld, SREGameWorldComponent gameWorldComponent, List<ServerPlayer> players) {
+        Map<Player, SRERole> roleAssignments = assignRolesToPlayers(serverWorld, players);
+        OnGamePlayerRolesConfirm.EVENT.invoker().beforeAssignRole(serverWorld, roleAssignments);
+        long killCount = roleAssignments.values().stream()
+                .filter(role -> role != null && role != TMMRoles.CIVILIAN && role.isKiller()).count();
+        for (Map.Entry<Player, SRERole> entry : roleAssignments.entrySet()) {
+            final var key = entry.getKey();
+            final var value = entry.getValue();
+            if (value != null) {
+                gameWorldComponent.addRole(key, value, false);
+                Harpymodloader.LOGGER.debug("Assigned role " + value.getIdentifier() + " to " + key.getName());
+                if (value.canUseKiller()) {
+                    SREPlayerShopComponent playerShopComponent = SREPlayerShopComponent.KEY.get(key);
+                    if (playerShopComponent.balance < GameConstants.getMoneyStart())
+                        playerShopComponent.setBalance(GameConstants.getMoneyStart());
+                }
+            } else {
+                gameWorldComponent.addRole(key, TMMRoles.CIVILIAN, false);
+                Harpymodloader.LOGGER.debug("Assigned role " + TMMRoles.CIVILIAN.getIdentifier() + " to " + key.getName());
+            }
+        }
+        gameWorldComponent.syncRoles();
+        for (ServerPlayer player : players) {
+            var role = gameWorldComponent.getRole(player);
+            var roleType = PlayerRoleWeightManager.getRoleType(role);
+            PlayerRoleWeightManager.addWeight(player, roleType, 1);
+            ServerPlayNetworking.send(player, new AnnounceWelcomePayload(role.getIdentifier().toString(), (int) killCount,
+                            (int) (players.size() - killCount)));
+            ModdedRoleAssigned.EVENT.invoker().assignModdedRole(player, role);
+        }
+        int modifierRoleCount = (int) ((float) players.size()
+                * HarpyModLoaderConfig.HANDLER.instance().modifierMultiplier);
+        assignModifiers(modifierRoleCount, serverWorld, gameWorldComponent, players);
+        Harpymodloader.FORCED_MODDED_ROLE.clear();
+        Harpymodloader.FORCED_MODDED_ROLE_FLIP.clear();
+        Harpymodloader.FORCED_MODDED_MODIFIER.clear();
+        PlayerRoleWeightManager.ForcePlayerTeam.clear();
+    }
+    public void executeFunction(CommandSourceStack source, String function) {
+        try {
+            source.getServer().getCommands().performPrefixedCommand(source, "function " + function);
+        } catch (Exception e) {
+            Log.warn(LogCategory.GENERAL, "Failed to execute function: " + function + ", error: " + e.getMessage());
+        }
+    }
+    public void addPlayersToTeam(CommandSourceStack source, List<ServerPlayer> players, String teamName) {
+        var scoreboard = source.getServer().getScoreboard();
+        var team = scoreboard.getPlayerTeam(teamName);
+        if (team == null) team = scoreboard.addPlayerTeam(teamName);
+        team.setSeeFriendlyInvisibles(false);
+        for (ServerPlayer p : players) {
+            if (!io.wifi.starrailexpress.api.PlayerParticipationFilter.isExcluded(p)) {
+                scoreboard.addPlayerToTeam(p.getScoreboardName(), team);
+            }
+        }
+    }
+    public void removePlayersFromTeam(CommandSourceStack source, String teamName) {
+        var scoreboard = source.getServer().getScoreboard();
+        var team = scoreboard.getPlayerTeam(teamName);
+        if (team != null) scoreboard.removePlayerTeam(team);
+    }
+    public static void assignModifiers(int desiredModifierCount, ServerLevel serverWorld,
+            SREGameWorldComponent gameWorldComponent, List<ServerPlayer> players) {
+        WorldModifierComponent worldModifierComponent = WorldModifierComponent.KEY.get(serverWorld);
+        worldModifierComponent.getModifiers().clear();
+        Map<UUID, List<SREModifier>> tempModifierAssignments = new HashMap<>();
+        int maxModifiersPerPlayer = Math.max(0, HarpyModLoaderConfig.HANDLER.instance().modifierMaximum);
+        var allModifiers = new ArrayList<>(HMLModifiers.MODIFIERS);
+        int killerMods = (int) allModifiers.stream().filter(modifier -> modifier.killerOnly).count();
+        Collections.shuffle(allModifiers);
+        ArrayList<ServerPlayer> shuffledPlayers = new ArrayList<>(players);
+        for (var mod : allModifiers) {
+            Collections.shuffle(shuffledPlayers);
+            Collections.shuffle(shuffledPlayers);
+            int playersAssigned = 0;
+            int specificDesiredRoleCount = desiredModifierCount;
+            if (mod.killerOnly) {
+                specificDesiredRoleCount = (int) Math.floor(Math.floor((double) players.size() / 7) / killerMods);
+                specificDesiredRoleCount = Math.max(specificDesiredRoleCount, 1);
+            }
+            if (Harpymodloader.FORCED_MODDED_MODIFIER.containsKey(mod)) {
+                for (ServerPlayer player : shuffledPlayers) {
+                    if (Harpymodloader.FORCED_MODDED_MODIFIER.get(mod).contains(player.getUUID())) {
+                        if (getAssignedModifierCount(tempModifierAssignments, player.getUUID()) >= maxModifiersPerPlayer) {
+                            continue;
+                        }
+                        if (addModifierAssignment(tempModifierAssignments, player.getUUID(), mod)) { playersAssigned++; }
+                    }
+                }
+            }
+            if (SREDisableManager.isModifierDisabled(mod)) { continue; }
+            int m_max = Harpymodloader.MODIFIER_MAX.getOrDefault(mod.identifier(), 1);
+            int targetAssignments = specificDesiredRoleCount;
+            if (m_max == -1 || m_max == 0)
+                continue;
+            if (m_max != -2) { targetAssignments = Math.min(targetAssignments, m_max); }
+            if (playersAssigned >= targetAssignments) { continue; }
+            List<ServerPlayer> candidates = new ArrayList<>(shuffledPlayers);
+            candidates.removeIf(player -> !canAssignModifierToPlayer(mod, player, gameWorldComponent,
+                    tempModifierAssignments, maxModifiersPerPlayer));
+            Collections.shuffle(candidates);
+            candidates.sort(Comparator.comparingInt(
+                    player -> getAssignedModifierCount(tempModifierAssignments, player.getUUID())));
+            for (ServerPlayer player : candidates) {
+                if (playersAssigned >= targetAssignments) { break; }
+                if (addModifierAssignment(tempModifierAssignments, player.getUUID(), mod)) { playersAssigned++; }
+            }
+        }
+        for (Map.Entry<UUID, List<SREModifier>> entry : tempModifierAssignments.entrySet()) {
+            UUID playerUuid = entry.getKey();
+            for (SREModifier mod : entry.getValue()) {
+                Player p = serverWorld.getPlayerByUUID(playerUuid);
+                if (p == null) {
+                    p = serverWorld.getServer().getPlayerList().getPlayer(playerUuid);
+                }
+                if (p == null) {
+                    continue;
+                }
+                worldModifierComponent.addModifier(playerUuid, mod, false);
+                ModifierAssigned.EVENT.invoker().assignModifier(p, mod);
+            }
+        }
+        worldModifierComponent.sync();
+        for (ServerPlayer player : players) {
+            var modifiers = worldModifierComponent.getDisplayableModifiers(player);
+            if (!modifiers.isEmpty()) {
+                MutableComponent modifiersText = Component.translatable("announcement.star.modifier")
+                        .withStyle(ChatFormatting.GRAY).append(ComponentUtils.formatList(modifiers, Component.literal(", "),
+                                modifier -> modifier.getName(false).withColor(modifier.color)));
+                player.displayClientMessage(modifiersText, true);
+            } else {
+                if (!HMLModifiers.MODIFIERS.isEmpty()) {
+                    player.displayClientMessage(Component.translatable("announcement.star.no_modifiers")
+                                    .withStyle(ChatFormatting.DARK_GRAY), true);
+                }
+            }
+        }
+    }
+    private static boolean addModifierAssignment(Map<UUID, List<SREModifier>> modifierAssignments, UUID playerUuid,
+            SREModifier modifier) {
+        List<SREModifier> playerModifiers = modifierAssignments.computeIfAbsent(playerUuid, k -> new ArrayList<>());
+        if (playerModifiers.contains(modifier)) { return false; }
+        playerModifiers.add(modifier);
+        return true;
+    }
+    private static boolean canAssignModifierToPlayer(SREModifier modifier, ServerPlayer player,
+            SREGameWorldComponent gameWorldComponent, Map<UUID, List<SREModifier>> modifierAssignments,
+            int maxModifiersPerPlayer) {
+        UUID playerUuid = player.getUUID();
+        if (getAssignedModifierCount(modifierAssignments, playerUuid) >= maxModifiersPerPlayer) { return false; }
+        List<SREModifier> playerModifiers = modifierAssignments.get(playerUuid);
+        if (playerModifiers != null) {
+            if (playerModifiers.contains(modifier)) { return false; }
+        }
+        var role = gameWorldComponent.getRole(player);
+        if (modifier.canOnlyBeAppliedTo != null && !modifier.canOnlyBeAppliedTo.isEmpty() && role != null
+                && !modifier.canOnlyBeAppliedTo.contains(role)) { return false; }
+        if (modifier.cannotBeAppliedTo != null && role != null && modifier.cannotBeAppliedTo.contains(role)) { return false; }
+        if (modifier.killerOnly && (role == null || !role.canUseKiller())) { return false; }
+        if (modifier.civilianOnly && !gameWorldComponent.isInnocent(player)) { return false; }
+        if (modifier.notVigilante && gameWorldComponent.isVigilanteTeam(player)) { return false; }
+        return true;
+    }
+    private static int getAssignedModifierCount(Map<UUID, List<SREModifier>> modifierAssignments, UUID playerUuid) {
+        List<SREModifier> playerModifiers = modifierAssignments.get(playerUuid);
+        return playerModifiers == null ? 0 : playerModifiers.size();
+    }
+    public static List<RoleInstance> getAllRoles(int killerCount, int vigilanteCount, int neutralsCount, int playerSize,
+            int forcedRoleSize) {
+        HarpyModLoaderConfig config = HarpyModLoaderConfig.HANDLER.instance();
+        boolean enableCivilianInPool = config.enableCivilianInPool;
+        RoleAssignmentPool killerPool = RoleAssignmentPool.create("Killer",
+                role -> !Harpymodloader.VANNILA_ROLES.contains(role) && !role.isOtherModeRole() &&
+                        !role.isNeutrals() && !role.isNeutralForKiller() && role.canUseKiller() && !role.isInnocent() &&
+                        role != TMMRoles.CIVILIAN);
+        RoleAssignmentPool vigilantePool = RoleAssignmentPool.create("Vigilante",
+                role -> !Harpymodloader.VANNILA_ROLES.contains(role) && role.isVigilanteTeam() && !role.isOtherModeRole());
+        RoleAssignmentPool neutralsPool = RoleAssignmentPool.create("Neutrals",
+                role -> (!Harpymodloader.VANNILA_ROLES.contains(role) && !role.isOtherModeRole() && ((!role.canUseKiller() &&
+                                !role.isInnocent()) || role.isNeutrals()) && role != TMMRoles.CIVILIAN));
+        RoleAssignmentPool civilianPool = RoleAssignmentPool.create("Civilian",
+                role -> !Harpymodloader.VANNILA_ROLES.contains(role) && !role.isOtherModeRole() && !role.isVigilanteTeam() &&
+                        !role.canUseKiller() && !role.isNeutrals() && role.isInnocent() &&
+                        (enableCivilianInPool || role != TMMRoles.CIVILIAN));
+        if (enableCivilianInPool) { Harpymodloader.setRoleMaximum(TMMRoles.CIVILIAN.getIdentifier(), 1); }
+        return getAllRoles(killerCount, vigilanteCount, neutralsCount, playerSize, forcedRoleSize, killerPool,
+                neutralsPool, vigilantePool, civilianPool, true);
+    }
+    public static List<RoleInstance> getAllRoles(int killerCount, int vigilanteCount, int neutralsCount, int playerSize,
+            int forcedRoleSize, RoleAssignmentPool killerPool, RoleAssignmentPool neutralsPool,
+            RoleAssignmentPool vigilantePool, RoleAssignmentPool civilianPool, boolean haveOccupationRoles) {
+        return getAllRoles(killerCount, vigilanteCount, neutralsCount, playerSize, forcedRoleSize, killerPool,
+                neutralsPool, vigilantePool, civilianPool, haveOccupationRoles, 10);
+    }
+    public static List<RoleInstance> getAllRoles(int killerCount, int vigilanteCount, int neutralsCount, int playerSize,
+            int forcedRoleSize, RoleAssignmentPool killerPool, RoleAssignmentPool neutralsPool,
+            RoleAssignmentPool vigilantePool, RoleAssignmentPool civilianPool, boolean haveOccupationRoles, int maxDepth) {
+        if (playerSize - forcedRoleSize <= 0)
+            return List.of();
+        List<SRERole> assignedKillers = killerPool.selectRoles(killerCount);
+        Harpymodloader.setRoleMaximum(ModRoles.SHERIFF_ID, 100);
+        List<SRERole> assignedVigilantes = vigilantePool.selectRoles(vigilanteCount);
+        List<SRERole> assignedNatures = neutralsPool.selectRoles(neutralsCount);
+        long zeroKillers = assignedKillers.stream().filter(r -> r.getOccupiedRoleCount() <= 0).count();
+        long zeroVigilantes = assignedVigilantes.stream().filter(r -> r.getOccupiedRoleCount() <= 0).count();
+        long zeroNeutrals = assignedNatures.stream().filter(r -> r.getOccupiedRoleCount() <= 0).count();
+        if (zeroKillers > 0) { assignedKillers.addAll(killerPool.selectRoles((int) zeroKillers)); }
+        if (zeroVigilantes > 0) { assignedVigilantes.addAll(vigilantePool.selectRoles((int) zeroVigilantes)); }
+        if (zeroNeutrals > 0) { assignedNatures.addAll(neutralsPool.selectRoles((int) zeroNeutrals)); }
+        int assignedSpecialCount = assignedKillers.size() + assignedVigilantes.size() + assignedNatures.size();
+        int civilianCount = playerSize - assignedSpecialCount - forcedRoleSize;
+        civilianPool.setIgnoreRoleOccupiedCount(true);
+        List<SRERole> assignedCivilians = civilianPool.selectRoles(civilianCount);
+        for (SRERole civilian : assignedCivilians) {
+            if (!civilian.isVigilanteTeam() && civilian.getOccupiedRoleCount() <= 0) { civilian.setOccupiedRoleCount(1); }
+        }
+        List<SRERole> allRoles = new ArrayList<>();
+        allRoles.addAll(assignedKillers);
+        allRoles.addAll(assignedVigilantes);
+        allRoles.addAll(assignedNatures);
+        allRoles.addAll(assignedCivilians);
+        List<RoleInstance> roleInstantList = new ArrayList<>();
+        for (SRERole role : allRoles) { roleInstantList.add(new RoleInstance(UUID.randomUUID(), role)); }
+        List<RoleInstance> newRoleInstantList = RoleAssignmentManager.removeOpposingJobs(roleInstantList, killerPool,
+                neutralsPool, vigilantePool, civilianPool, false, maxDepth);
+        List<RoleInstance> resultRoleInstances = newRoleInstantList;
+        if (haveOccupationRoles) { resultRoleInstances = RoleAssignmentManager.expandWithCompanionRoles(newRoleInstantList); }
+        int needCivilian = (playerSize - forcedRoleSize) - resultRoleInstances.size();
+        for (int i = 0; i < needCivilian; i++)
+            resultRoleInstances.add(new RoleInstance(UUID.randomUUID(), TMMRoles.CIVILIAN));
+        return resultRoleInstances;
+    }
+    private static Map<Player, SRERole> assignRolesToPlayers(ServerLevel serverWorld, List<ServerPlayer> players) {
+        Map<Player, SRERole> roleAssignments = new HashMap<>();
+        for (Player player : players) { roleAssignments.put(player, null); }
+        Map<UUID, SRERole> forcedRoles = new HashMap<>(Harpymodloader.FORCED_MODDED_ROLE_FLIP);
+        int killerCount = RoleCountManager.getKillerCount(players.size());
+        int vigilanteCount = RoleCountManager.getVigilanteCount(players.size());
+        int neutralsCount = RoleCountManager.getNeutralCount(players.size());
+        for (Map.Entry<UUID, SRERole> entry : forcedRoles.entrySet()) {
+            Player player = serverWorld.getPlayerByUUID(entry.getKey());
+            if (player != null) {
+                SRERole role = entry.getValue();
+                if (role != null) {
+                    roleAssignments.put(player, role);
+                    if (role.isKiller()) {
+                        killerCount--;
+                    } else if (role.isVigilanteTeam()) {
+                        vigilanteCount--;
+                    } else if (role.isNeutrals() || !role.isInnocent()) { neutralsCount--; }
+                }
+            }
+        }
+        killerCount = Math.max(0, killerCount);
+        vigilanteCount = Math.max(0, vigilanteCount);
+        neutralsCount = Math.max(0, neutralsCount);
+        List<RoleInstance> expandedRoles = getAllRoles(killerCount, vigilanteCount, neutralsCount, players.size(),
+                forcedRoles.size());
+        RandomSource random = serverWorld.random;
+        List<ServerPlayer> unassignedPlayers = new ArrayList<>();
+        for (ServerPlayer player : players) {
+            if (roleAssignments.get(player) == null) { unassignedPlayers.add(player); }
+        }
+        for (var p : players) {
+            if (PlayerRoleWeightManager.ForcePlayerTeam.containsKey(p.getUUID()))
+                continue;
+            var manager = PlayerRoleWeightManager.playerWeights.get(p.getUUID());
+            if (manager != null) {
+                if (manager.getStreakCount() >= random.nextInt(4, 7)) {
+                    int highestWeightType = PlayerRoleWeightManager.getHighestScoredType(p.getUUID());
+                    if (highestWeightType == manager.getLastAssignedFactionGroup())
+                        continue;
+                    PlayerRoleWeightManager.forceTeam(p.getUUID(), highestWeightType);
+                }
+            }
+        }
+        List<Map.Entry<RoleInstance, Float>> roleWeights = new ArrayList<>();
+        for (var role : expandedRoles) {
+            roleWeights.add(new AbstractMap.SimpleEntry<>(role,
+                    HarpyModLoaderConfig.HANDLER.instance().roleWeights.getOrDefault(role.role().identifier(), 1f)));
+        }
+        Collections.shuffle(roleWeights);
+        final var collect = roleWeights.stream().collect(Collectors.toMap(a -> a.getKey(), a -> a.getValue(),
+                        (existing, replacement) -> existing, LinkedHashMap::new));
+        var hashMap = new LinkedHashMap<>(collect);
+        {
+            var roleSelectors = new HashMap<Integer, RoleWeightedUtil>();
+            {
+                var roleIdToRoleMaps = new HashMap<Integer, HashMap<RoleInstance, Float>>();
+                for (var entry : hashMap.entrySet()) {
+                    var role = entry.getKey();
+                    Float roleWeight = entry.getValue();
+                    int roleType = PlayerRoleWeightManager.getRoleType(role.role());
+                    if (!roleIdToRoleMaps.containsKey(roleType)) { roleIdToRoleMaps.put(roleType, new HashMap<>()); }
+                    roleIdToRoleMaps.get(roleType).put(role, roleWeight);
+                }
+                for (var entry : roleIdToRoleMaps.entrySet()) {
+                    roleSelectors.putIfAbsent(entry.getKey(), new RoleWeightedUtil(entry.getValue()));
+                }
+            }
+            {
+                for (var entry : PlayerRoleWeightManager.ForcePlayerTeam.entrySet()) {
+                    UUID playerUid = entry.getKey();
+                    var selectedPlayer = unassignedPlayers.stream().filter((p) -> p.getUUID().equals(playerUid))
+                            .findFirst().orElse(null);
+                    if (selectedPlayer == null)
+                        continue;
+                    int roleType = entry.getValue();
+                    var roleSelector = roleSelectors.get(roleType);
+                    if (roleSelector == null)
+                        continue;
+                    RoleInstance roleInstant = roleSelector.selectRandomKeyBasedOnWeightsAndRemoved();
+                    SRERole selectedRole = null;
+                    if (roleInstant != null) {
+                        hashMap.remove(roleInstant);
+                        selectedRole = roleInstant.role();
+                        roleAssignments.put(selectedPlayer, selectedRole);
+                        unassignedPlayers.remove(selectedPlayer);
+                        Harpymodloader.LOGGER.debug("Assign player [{}] to {} ({})",
+                                playerUid, selectedRole.getIdentifier().toString(), roleType);
+                    } else {
+                        PlayerRoleWeightManager.boostKillerSideAfterForceFailure(playerUid);
+                        Harpymodloader.LOGGER.warn(
+                                "Couldn't force player [{}]'s role to {} because there are no roles available for him.",
+                                playerUid, roleType);
+                        FactionCardType cardType = FactionCardType.fromRoleType(roleType);
+                        if (cardType != FactionCardType.NONE) {
+                            ProgressionDataManager.addFactionCard((ServerPlayer) selectedPlayer, cardType, 1);
+                            BroadcastCommand.BroadcastMessage(selectedPlayer,
+                                    Component.translatable("message.sre.pass.faction.assign_failed")
+                                            .withStyle(ChatFormatting.RED));
+                        }
+                    }
+                }
+            }
+        }
+        RoleWeightedUtil roleSelector = new RoleWeightedUtil(hashMap);
+        Collections.shuffle(unassignedPlayers);
+        while (unassignedPlayers.size() > 0 && roleSelector.size() > 0) {
+            RoleInstance roleInstant = roleSelector.selectRandomKeyBasedOnWeightsAndRemoved();
+            SRERole selectedRole = null;
+            if (roleInstant != null) { selectedRole = roleInstant.role(); }
+            if (selectedRole != null) {
+                int selectedRoleType = PlayerRoleWeightManager.getRoleType(selectedRole);
+                Player selectedPlayer = pickPlayerWithProgressBias(serverWorld, unassignedPlayers, selectedRoleType);
+                if (selectedPlayer != null) {
+                    unassignedPlayers.remove(selectedPlayer);
+                    roleAssignments.put(selectedPlayer, selectedRole);
+                    ProgressionDataManager.onRoleAssigned((ServerPlayer) selectedPlayer, selectedRole);
+                }
+            }
+        }
+        for (var up : unassignedPlayers) {
+            roleAssignments.put(up, TMMRoles.CIVILIAN);
+            ProgressionDataManager.onRoleAssigned((ServerPlayer) up, TMMRoles.CIVILIAN);
+        }
+        return roleAssignments;
+    }
+    public static Player pickPlayerWithProgressBias(ServerLevel serverWorld, List<ServerPlayer> unassignedPlayers,
+            int selectedRoleType) { return PlayerRoleAssigner.pickByInverseWeight(unassignedPlayers, selectedRoleType); }
+    @Override public void tickServerGameLoop(ServerLevel serverWorld, SREGameWorldComponent gameWorldComponent) {
+        super.tickServerGameLoop(serverWorld, gameWorldComponent);
+        GameUtils.WinStatus winStatus = GameUtils.WinStatus.NONE;
+        boolean civilianAlive = false;
+        boolean killerAlive = false;
+        boolean anyAlive = false;
+        for (ServerPlayer player : serverWorld.players()) {
+            if (gameWorldComponent.canAutoAddMoney(player)) {
+                Integer balanceToAdd = GameConstants.getPassiveMoneyTicker().apply(serverWorld.getGameTime());
+                if (balanceToAdd > 0)
+                    SREPlayerShopComponent.KEY.get(player).addToBalance(balanceToAdd);
+            }
+            if (gameWorldComponent.isRole(player, TMMRoles.VIGILANTE) && !GameUtils.isPlayerEliminated(player)
+                    && serverWorld.getGameTime() % VIGILANTE_PASSIVE_MONEY_INTERVAL_TICKS == 0) {
+                SREPlayerShopComponent.KEY.get(player).addToBalance(VIGILANTE_PASSIVE_MONEY_AMOUNT);
+            }
+            if (gameWorldComponent.canIncreaseSurvivingInnocents(player) && !GameUtils.isPlayerEliminated(player)) {
+                civilianAlive = true;
+            }
+            if (gameWorldComponent.canIncreaseSurvivingKillers(player) && !GameUtils.isPlayerEliminated(player)) {
+                killerAlive = true;
+            }
+            if (GameUtils.isPlayerAliveAndSurvival(player)) { anyAlive = true; }
+        }
+        if (!anyAlive) {
+            winStatus = GameUtils.WinStatus.NO_PLAYER;
+        } else if (!civilianAlive) {
+            winStatus = GameUtils.WinStatus.KILLERS;
+        } else if (!killerAlive) { winStatus = GameUtils.WinStatus.PASSENGERS; }
+        ServerPlayer looseEndWinnerPlayer = null;
+        if (winStatus != GameUtils.WinStatus.NONE) {
+            boolean hasLooseEndAlive = false;
+            ServerPlayer lastLooseEnd = null;
+            int looseEndCount = 0;
+            for (ServerPlayer player : serverWorld.players()) {
+                if (gameWorldComponent.isRole(player, TMMRoles.LOOSE_END) && !GameUtils.isPlayerEliminated(player)) {
+                    hasLooseEndAlive = true;
+                    looseEndCount++;
+                    lastLooseEnd = player;
+                }
+            }
+            if (hasLooseEndAlive && looseEndCount == 1 && lastLooseEnd != null) {
+                boolean hasOtherAlive = false;
+                for (ServerPlayer player : serverWorld.players()) {
+                    if (!gameWorldComponent.isRole(player, TMMRoles.LOOSE_END) && !GameUtils.isPlayerEliminated(player)) {
+                        hasOtherAlive = true;
+                        break;
+                    }
+                }
+                if (!hasOtherAlive) {
+                    winStatus = GameUtils.WinStatus.LOOSE_END;
+                    looseEndWinnerPlayer = lastLooseEnd;
+                } else { winStatus = GameUtils.WinStatus.NONE; }
+            } else if (hasLooseEndAlive) { winStatus = GameUtils.WinStatus.NONE; }
+        }
+        if (!SREGameTimeComponent.KEY.get(serverWorld).hasTime())
+            winStatus = GameUtils.WinStatus.TIME;
+        GameUtils.WinStatus modifiedWinStatus = allowGameEnd(serverWorld, winStatus, this.isLooseEndMode(), gameWorldComponent);
+        if (!modifiedWinStatus.equals(GameUtils.WinStatus.NOT_MODIFY)) { winStatus = modifiedWinStatus; }
+        if (winStatus != GameUtils.WinStatus.NONE
+                && gameWorldComponent.getGameStatus() == SREGameWorldComponent.GameStatus.ACTIVE) {
+            var roundEnd = SREGameRoundEndComponent.KEY.get(serverWorld);
+            if (winStatus == GameUtils.WinStatus.LOOSE_END) {
+                if (looseEndWinnerPlayer == null) {
+                    for (ServerPlayer player : serverWorld.players()) {
+                        if (gameWorldComponent.isRole(player, TMMRoles.LOOSE_END) && !GameUtils.isPlayerEliminated(player)) {
+                            looseEndWinnerPlayer = player;
+                            break;
+                        }
+                    }
+                }
+                roundEnd.CustomWinnerID = "loose_end";
+                if (looseEndWinnerPlayer != null) {
+                    roundEnd.CustomWinnerPlayers.add(looseEndWinnerPlayer.getUUID());
+                }
+            }
+            roundEnd.setRoundEndData(new ArrayList<>(serverWorld.players()), winStatus);
+            GameUtils.stopGame(serverWorld);
+        }
+    }
+    public GameUtils.WinStatus allowGameEnd(ServerLevel serverWorld, GameUtils.WinStatus winStatus,
+            boolean isLooseEndsMode, SREGameWorldComponent gameWorldComponent) {
+        return AllowGameEnd.EVENT.invoker().allowGameEnd(serverWorld, winStatus, isLooseEndsMode);
+    }
+    @Override public boolean canHaveMeeting() { return true; }
+}

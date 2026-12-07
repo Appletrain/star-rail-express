@@ -1,0 +1,575 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+package org.agmas.noellesroles.utils;
+import com.google.common.collect.ArrayListMultimap;
+import com.google.common.collect.Multimap;
+import io.wifi.starrailexpress.SRE;
+import io.wifi.starrailexpress.api.AreasSettings;
+import io.wifi.starrailexpress.api.SREAbstractInfoClass;
+import io.wifi.starrailexpress.api.SRERole;
+import io.wifi.starrailexpress.api.TMMRoles;
+import io.wifi.starrailexpress.cca.SREGameRoundEndComponent;
+import io.wifi.starrailexpress.cca.SREGameWorldComponent;
+import io.wifi.starrailexpress.cca.SRERoleWorldComponent;
+import io.wifi.starrailexpress.client.SREClient;
+import io.wifi.starrailexpress.game.GameUtils;
+import io.wifi.starrailexpress.game.GameUtils.WinStatus;
+import io.wifi.starrailexpress.index.TMMItems;
+import io.wifi.starrailexpress.index.tag.TMMItemTags;
+import io.wifi.starrailexpress.network.original.AnnounceWelcomePayload;
+import io.wifi.starrailexpress.stats.PlayerStats;
+import io.wifi.starrailexpress.stats.PlayerStatsManager;
+import net.fabricmc.api.EnvType;
+import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
+import net.fabricmc.loader.api.FabricLoader;
+import net.minecraft.ChatFormatting;
+import net.minecraft.core.Holder;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.locale.Language;
+import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.MutableComponent;
+import net.minecraft.network.protocol.game.ClientboundSoundPacket;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.sounds.SoundEvent;
+import net.minecraft.sounds.SoundSource;
+import net.minecraft.tags.TagKey;
+import net.minecraft.world.entity.ai.attributes.Attribute;
+import net.minecraft.world.entity.ai.attributes.AttributeModifier;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
+import org.agmas.harpymodloader.component.WorldModifierComponent;
+import org.agmas.harpymodloader.events.ModdedRoleAssigned;
+import org.agmas.harpymodloader.events.ModdedRoleRemoved;
+import org.agmas.harpymodloader.modded_murder.PlayerRoleWeightManager;
+import org.agmas.harpymodloader.modifiers.HMLModifiers;
+import org.agmas.harpymodloader.modifiers.SREModifier;
+import org.agmas.noellesroles.init.RoleInitialItems;
+import org.agmas.noellesroles.role.ModRoles;
+import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
+import java.util.ArrayList;
+import java.util.OptionalInt;
+import java.util.Set;
+public class RoleUtils extends MCItemsUtils {
+    public static void customWinnerWin(ServerLevel serverWorld,
+            @NotNull String winnerId, @NotNull int winnerColor) {
+        customWinnerWin(serverWorld, WinStatus.CUSTOM, winnerId, OptionalInt.of(winnerColor));
+    }
+    public static void customWinnerWin(ServerLevel serverWorld, GameUtils.WinStatus WinStatus,
+            @Nullable String winnerId, @Nullable OptionalInt winnerColor) {
+        var roundComponent = SREGameRoundEndComponent.KEY.get(serverWorld);
+        if (winnerId != null) {
+            if (roundComponent != null) { roundComponent.CustomWinnerID = winnerId; }
+        }
+        if (winnerColor != null) {
+            if (!winnerColor.isEmpty()) {
+                if (roundComponent != null) { roundComponent.CustomWinnerColor = winnerColor.getAsInt(); }
+            }
+        }
+        SREGameRoundEndComponent.KEY.get(serverWorld).setRoundEndData(serverWorld.players(), WinStatus);
+        GameUtils.stopGame(serverWorld);
+    }
+    public static void playSound(ServerPlayer serverPlayer, SoundEvent soundEvent, SoundSource soundSource, float volume,
+            float pitch) {
+        double x = serverPlayer.getX();
+        double y = serverPlayer.getY();
+        double z = serverPlayer.getZ();
+        playSound(serverPlayer, soundEvent, soundSource, x, y, z, volume, pitch);
+    }
+    public static void playSound(ServerPlayer serverPlayer, SoundEvent soundEvent, SoundSource soundSource, double x,
+            double y, double z, float volume, float pitch) {
+        serverPlayer.connection.send(new ClientboundSoundPacket(BuiltInRegistries.SOUND_EVENT.wrapAsHolder(soundEvent),
+                soundSource, x, y, z, volume, pitch, serverPlayer.getRandom().nextLong()));
+    }
+    public static void removeAllPlayerAttributes(ServerPlayer serverPlayer) {
+        var attris = serverPlayer.getAttributes();
+        if (attris != null) {
+            var allAttris = attris.getSyncableAttributes();
+            if (allAttris != null && !allAttris.isEmpty()) {
+                Multimap<Holder<Attribute>, AttributeModifier> multimap1 = ArrayListMultimap.create();
+                for (var attri : allAttris) {
+                    var amodifiers = attri.getModifiers();
+                    if (amodifiers != null) {
+                        for (var mo : amodifiers) { multimap1.put(attri.getAttribute(), mo); }
+                    }
+                }
+                attris.removeAttributeModifiers(multimap1);
+            }
+        }
+    }
+    public static boolean removeAllEffects(Player entity) {
+        if (entity.getActiveEffects() != null && !entity.getActiveEffects().isEmpty())
+            return entity.removeAllEffects();
+        return false;
+    }
+    public static boolean isPlayerHasFreeSlot(@NotNull Player player) {
+        for (int i = 0; i < 9; ++i) {
+            ItemStack stack = player.getInventory().getItem(i);
+            if (stack.isEmpty()) { return true; }
+        }
+        return false;
+    }
+    public static void removeStackItem(ServerPlayer player, int slot) {
+        player.getInventory().setItem(slot, net.minecraft.world.item.ItemStack.EMPTY);
+    }
+    public static int dropAndClearAllSatisfiedItems(ServerPlayer player, Item item) {
+        int count = 0;
+        for (int i = 0; i < player.getInventory().getContainerSize(); i++) {
+            if (player.getInventory().getItem(i).is(item)) {
+                player.drop(player.getInventory().getItem(i), false);
+                player.getInventory().setItem(i, net.minecraft.world.item.ItemStack.EMPTY);
+                count++;
+            }
+        }
+        return count;
+    }
+    public static int dropAndClearAllGuns(ServerPlayer player) {
+        int count = MCItemsUtils.clearItem(player, TMMItemTags.GUNS);
+        for (int i = 0; i < count; i++) { player.drop(TMMItems.REVOLVER.getDefaultInstance(), false); }
+        return count;
+    }
+    public static int dropAndClearAllSatisfiedItems(ServerPlayer player, TagKey<Item> tagKey) {
+        int count = 0;
+        for (int i = 0; i < player.getInventory().getContainerSize(); i++) {
+            if (player.getInventory().getItem(i).is(tagKey)) {
+                player.drop(player.getInventory().getItem(i), false);
+                player.getInventory().setItem(i, net.minecraft.world.item.ItemStack.EMPTY);
+                count++;
+            }
+        }
+        return count;
+    }
+    public static int clearAllSatisfiedItems(ServerPlayer player, Item item) {
+        int count = 0;
+        for (int i = 0; i < player.getInventory().getContainerSize(); i++) {
+            if (player.getInventory().getItem(i).is(item)) {
+                player.getInventory().setItem(i, net.minecraft.world.item.ItemStack.EMPTY);
+                count++;
+            }
+        }
+        return count;
+    }
+    public static int clearAllSatisfiedItems(ServerPlayer player, TagKey<Item> tagKey) {
+        int count = 0;
+        for (int i = 0; i < player.getInventory().getContainerSize(); i++) {
+            if (player.getInventory().getItem(i).is(tagKey)) {
+                player.getInventory().setItem(i, net.minecraft.world.item.ItemStack.EMPTY);
+                count++;
+            }
+        }
+        return count;
+    }
+    public static int clearAllKnives(ServerPlayer player) {
+        int count = 0;
+        for (int i = 0; i < player.getInventory().getContainerSize(); i++) {
+            if (player.getInventory().getItem(i).is(TMMItems.KNIFE)) {
+                player.getInventory().setItem(i, net.minecraft.world.item.ItemStack.EMPTY);
+                count++;
+            }
+        }
+        return count;
+    }
+    public static int clearAllRevolver(ServerPlayer player) {
+        int count = 0;
+        for (int i = 0; i < player.getInventory().getContainerSize(); i++) {
+            if (player.getInventory().getItem(i).is(TMMItemTags.GUNS)) {
+                player.getInventory().setItem(i, net.minecraft.world.item.ItemStack.EMPTY);
+                count++;
+            }
+        }
+        return count;
+    }
+    public static void sendWelcomeAnnouncement(ServerPlayer player, ResourceLocation identifier, final int size) {
+        if (identifier == null)
+            return;
+        ServerPlayNetworking.send(player, new AnnounceWelcomePayload(identifier.toString(), size, 0));
+    }
+    public static void sendWelcomeAnnouncement(ServerPlayer player, ResourceLocation identifier) {
+        SREGameWorldComponent gameWorldComponent = (SREGameWorldComponent) SREGameWorldComponent.KEY.get(player.level());
+        final var size = gameWorldComponent.getAllKillerPlayers().size();
+        long magicianCount = ((ServerLevel) player.level()).players().stream()
+                .filter(p -> gameWorldComponent.isRole(p, ModRoles.MAGICIAN)).count();
+        final int totalKillers = size + (int) magicianCount;
+        if (identifier == null)
+            return;
+        sendWelcomeAnnouncement(player, identifier, totalKillers);
+    }
+    public static void sendWelcomeAnnouncement(ServerPlayer player, SRERole role) {
+        if (role == null) { return; }
+        var identifier = role.getIdentifier();
+        sendWelcomeAnnouncement(player, identifier);
+    }
+    public static void sendWelcomeAnnouncement(ServerPlayer player) {
+        SREGameWorldComponent gameWorldComponent = (SREGameWorldComponent) SREGameWorldComponent.KEY.get(player.level());
+        SRERole role = gameWorldComponent.getRole(player);
+        sendWelcomeAnnouncement(player, role);
+    }
+    public static void changeRole(Player player, SRERole role) { changeRole(player, role, true); }
+    public static void changeRole(Player player, SRERole role, boolean record) { changeRole(player, role, record, record); }
+    public static void changeRole(Player player, SRERole role, boolean record, boolean addStats) {
+        changeRole(player, role, record, addStats, false);
+    }
+    public static void changeRole(Player player, SRERole role, boolean record, boolean addStats, boolean clearOldItems) {
+        changeRole(player, role, record, addStats, clearOldItems, false);
+    }
+    public static boolean giveOrDropItem(Player player, ItemStack stack) {
+        if (player == null || stack == null || stack.isEmpty()) {
+            return false;
+        }
+        ItemStack copy = stack.copy();
+        if (MCItemsUtils.insertStackInFreeSlot(player, copy)) {
+            return true;
+        }
+        if (!player.level().isClientSide()) {
+            player.drop(copy, false);
+        }
+        return false;
+    }
+    public static void changeRole(Player player, SRERole role, boolean record, boolean addStats,
+            boolean clearOldItems, boolean noEventCall) {
+        SREGameWorldComponent gameWorldComponent = SREGameWorldComponent.KEY.get(player.level());
+        var oldRole = gameWorldComponent.getRole(player);
+        if (oldRole != null) {
+            if (record) { SRE.REPLAY_MANAGER.recordPlayerRoleChange(player.getUUID(), oldRole, role); }
+            if (clearOldItems) {
+                var initialItems = RoleInitialItems.getInitialItemsForRole(oldRole);
+                var cacheItems = new ArrayList<ItemStack>();
+                player.getInventory().items.forEach(itemStack -> {
+                            if (!itemStack.isEmpty() && initialItems.stream()
+                                    .anyMatch(itemStack1 -> itemStack1.getItem().equals(itemStack.getItem()))) {
+                                cacheItems.add(itemStack);
+                            }
+                        });
+                cacheItems.forEach(itemStack -> {
+                            player.getInventory().removeItem(itemStack);
+                        });
+            }
+            if (!noEventCall)
+                ((ModdedRoleRemoved) ModdedRoleRemoved.EVENT.invoker()).removeModdedRole(player, oldRole);
+        }
+        if (addStats) {
+            PlayerStats stats = PlayerStatsManager.get(player);
+            stats.getOrCreateRoleStats(role.identifier()).incrementTimesPlayed();
+            if (role.isVigilanteTeam()) {
+                stats.incrementTotalSheriffGames();
+            } else if (role.canUseKiller()) {
+                stats.incrementTotalKillerGames();
+            } else if (role.isNeutrals()) {
+                stats.incrementTotalNeutralGames();
+            } else if (role.isInnocent() && !role.isVigilanteTeam()) { stats.incrementTotalCivilianGames(); }
+        }
+        gameWorldComponent.addRole(player, role);
+        if (player instanceof ServerPlayer sp) {
+            if (!noEventCall)
+                (ModdedRoleAssigned.EVENT.invoker()).assignModdedRole(sp, role);
+        }
+    }
+    public static MutableComponent getRoleName(ResourceLocation roleIdentifier) {
+        if (roleIdentifier == null)
+            return null;
+        SRERole role = TMMRoles.ROLES.getOrDefault(roleIdentifier, null);
+        if (role == null) { return Component.translatable("announcement.star.role." + roleIdentifier.getPath()); }
+        return role.getName().copy();
+    }
+    public static MutableComponent getRoleName(SRERole role) { return role.getName().copy(); }
+    public static boolean compareRole(SRERole role_a, SRERole role_b) {
+        if (role_a == null && role_b == null)
+            return true;
+        if (role_a == null || role_b == null)
+            return false;
+        return role_a.equals(role_b);
+    }
+    public static SRERole getRole(String roleName) {
+        var roles = ResourceLocation.tryParse(roleName);
+        if (roles == null)
+            return null;
+        return TMMRoles.ROLES.get(roles);
+    }
+    public static SRERole getRole(ResourceLocation role) {
+        if (role == null)
+            return null;
+        return TMMRoles.ROLES.get(role);
+    }
+    public static MutableComponent getModifierDescription(String modifierName) {
+        var res = ResourceLocation.tryParse(modifierName);
+        if (res == null) { return Component.translatable("info.screen.modifier." + modifierName); }
+        var m = HMLModifiers.getModifier(res);
+        if (m == null)
+            return Component.translatable("info.screen.modifier." + res.getPath());
+        return m.getDescription().copy();
+    }
+    public static MutableComponent getRoleDescription(String roleName) {
+        var res = ResourceLocation.tryParse(roleName);
+        if (res == null)
+            return Component.literal(roleName);
+        var role = TMMRoles.ROLES.getOrDefault(res, null);
+        if (role == null) { return Component.translatable("info.screen.roleid." + res.getPath()); }
+        return role.getDescription().copy();
+    }
+    public static MutableComponent getRoleDescription(SRERole role) {
+        if (role == null)
+            return Component.literal("");
+        return role.getDescription().copy();
+    }
+    public static MutableComponent getModifierName(ResourceLocation modifier) {
+        var m = HMLModifiers.getModifier(modifier);
+        if (m != null)
+            return m.getName(false);
+        return null;
+    }
+    public static MutableComponent getModifierName(SREModifier modifier) {
+        if (modifier == null)
+            return null;
+        return modifier.getName(false);
+    }
+    public static MutableComponent getModifierNameWithColor(SREModifier modifier) {
+        if (modifier == null)
+            return null;
+        return modifier.getName(true);
+    }
+    public static MutableComponent getModifierDescription(SREModifier modifier) { return modifier.getDescription().copy(); }
+    public static Component getRoleOrModifierName(Object role) {
+        if (role instanceof SRERole r) {
+            return getRoleName(r);
+        } else if (role instanceof SREModifier m) {
+            return getModifierName(m);
+        } else { return Component.translatable("Unknown"); }
+    }
+    public static MutableComponent getRoleOrModifierNameWithColor(Object role) {
+        if (role == null)
+            return Component.translatable("Unknown");
+        if (role instanceof SRERole r) {
+            return getRoleName(r).withColor(0xff000000 | r.color());
+        } else if (role instanceof SREModifier m) {
+            return m.getName(true);
+        } else { return Component.translatable("Unknown"); }
+    }
+    public static MutableComponent getRoleOrModifierSimpleDescription(Object role) {
+        if (role instanceof SRERole r) {
+            return getRoleSimpleDescription(r);
+        } else if (role instanceof SREModifier m) {
+            return getModifierSimpleDescription(m);
+        } else { return Component.translatable("Unknown"); }
+    }
+    public static MutableComponent getAbstactInfoObjectName(SREAbstractInfoClass obj) {
+        return getAbstactInfoObjectName(obj, false);
+    }
+    public static MutableComponent getAbstactInfoObjectName(SREAbstractInfoClass obj, boolean color) {
+        return obj.getDescription().copy();
+    }
+    public static MutableComponent getAbstactInfoObjectDescription(SREAbstractInfoClass obj) {
+        return obj.getDescription().copy();
+    }
+    public static MutableComponent getAbstactInfoObjectSimpleDescription(SREAbstractInfoClass obj) {
+        return obj.getSimpleDescription().copy();
+    }
+    public static MutableComponent getRoleSimpleDescription(SRERole role) { return role.getSimpleDescription().copy(); }
+    public static MutableComponent getModifierSimpleDescription(SREModifier modifier) {
+        return modifier.getSimpleDescription().copy();
+    }
+    public static MutableComponent getRoleOrModifierDescription(Object role) {
+        if (role instanceof SRERole r) {
+            return getRoleDescription(r);
+        } else if (role instanceof SREModifier m) {
+            return getModifierDescription(m);
+        } else { return Component.translatable("Unknown"); }
+    }
+    public static int getRoleOrModifierColor(Object role) {
+        if (role instanceof SRERole r) {
+            return 0xff000000 | r.color();
+        } else if (role instanceof SREModifier m) {
+            return 0xff000000 | m.color();
+        } else if (role instanceof Item) {
+            return java.awt.Color.CYAN.getRGB();
+        } else if (role instanceof AreasSettings) { return java.awt.Color.WHITE.getRGB(); }
+        return java.awt.Color.WHITE.getRGB();
+    }
+    public static MutableComponent getRoleOrModifierTypeName(Object role) {
+        if (role instanceof SRERole) {
+            return Component.translatable("display.type.role");
+        } else if (role instanceof SREModifier) {
+            return Component.translatable("display.type.modifier");
+        } else { return Component.translatable("display.type.unknown"); }
+    }
+    public static ResourceLocation getRoleOrModifierIdentifier(Object role) {
+        if (role instanceof SRERole r) {
+            return r.identifier();
+        } else if (role instanceof SREModifier m) {
+            return m.identifier();
+        } else { return null; }
+    }
+    public static MutableComponent getRoleOrModifierOrItemNameWithColor(Object selectedRole) {
+        if (selectedRole instanceof Item it) {
+            return it.getDescription().copy().withStyle(ChatFormatting.WHITE);
+        } else if (selectedRole instanceof AreasSettings) {
+            return Component.translatable("screen.roleintroduce.detail.map_areas_settings").withStyle(ChatFormatting.GREEN);
+        } else { return getRoleOrModifierNameWithColor(selectedRole); }
+    }
+    public static int getRoleOrModifierOrItemColor(Object obj) {
+        if (obj instanceof Item) {
+            return (ChatFormatting.WHITE.getColor());
+        } else { return getRoleOrModifierColor(obj); }
+    }
+    public static ResourceLocation getRoleOrModifierOrItemIdentifier(Object selectedRole) {
+        if (selectedRole instanceof Item it) {
+            return BuiltInRegistries.ITEM.getKey(it);
+        } else if (selectedRole instanceof AreasSettings) {
+            if (FabricLoader.getInstance().getEnvironmentType().equals(EnvType.CLIENT)) {
+                String a = SREClient.areaComponent.mapName;
+                if (a == null)
+                    a = "null";
+                return ResourceLocation.fromNamespaceAndPath("areas", a);
+            }
+            return ResourceLocation.fromNamespaceAndPath("areas", "areas_settings");
+        } else { return getRoleOrModifierIdentifier(selectedRole); }
+    }
+    public static Component getRoleOrModifierOrItemName(Object selectedRole) {
+        if (selectedRole instanceof Item it) {
+            return it.getDescription().copy();
+        } else if (selectedRole instanceof AreasSettings) {
+            return Component.translatable("screen.roleintroduce.detail.map_areas_settings");
+        } else { return getRoleOrModifierName(selectedRole); }
+    }
+    public static MutableComponent getRoleOrModifierOrItemTypeName(Object role) {
+        if (role instanceof Item) {
+            return Component.translatable("display.type.item");
+        } else if (role instanceof AreasSettings) {
+            return Component.translatable("screen.roleintroduce.detail.map_areas_settings");
+        } else { return getRoleOrModifierTypeName(role); }
+    }
+    public static MutableComponent getRoleOrModifierOrItemSimpleDescription(Object selectedRole) {
+        if (selectedRole instanceof Item it) {
+            String key = it.getDescriptionId() + ".desc.simple";
+            if (Language.getInstance().has(key))
+                return Component.translatable(key);
+            else {
+                String key2 = it.getDescriptionId() + ".tooltip";
+                if (Language.getInstance().has(key2))
+                    return Component.translatable(key2);
+                else
+                    return it.getDescription().copy();
+            }
+        } else { return getRoleOrModifierSimpleDescription(selectedRole); }
+    }
+    public static MutableComponent getRoleOrModifierOrItemDescription(Object selectedRole) {
+        if (selectedRole instanceof Item it) {
+            String key = it.getDescriptionId() + ".desc";
+            if (Language.getInstance().has(key))
+                return Component.translatable(key);
+            else {
+                String key2 = it.getDescriptionId() + ".tooltip";
+                if (Language.getInstance().has(key2))
+                    return Component.translatable(key2);
+                else
+                    return it.getDescription().copy();
+            }
+        } else { return getRoleOrModifierDescription(selectedRole); }
+    }
+    public static Component getTeamName(int roleType) {
+        Component teamName = Component.translatable("Unknown").withStyle(ChatFormatting.GRAY);
+        if (roleType == 1) {
+            teamName = Component.translatable("display.type.role.innocent").withStyle(ChatFormatting.GREEN);
+        } else if (roleType == 2) {
+            teamName = Component.translatable("display.type.role.neutral").withStyle(ChatFormatting.YELLOW);
+        } else if (roleType == 3) {
+            teamName = Component.translatable("display.type.role.neutral_for_killer").withStyle(ChatFormatting.LIGHT_PURPLE);
+        } else if (roleType == 4) {
+            teamName = Component.translatable("display.type.role.killer").withStyle(ChatFormatting.RED);
+        } else if (roleType == 5) {
+            teamName = Component.translatable("display.type.role.vigilante").withStyle(ChatFormatting.AQUA);
+        }
+        return teamName;
+    }
+    public static Component getTeamNameWithoutColor(int roleType) {
+        Component teamName = Component.translatable("Unknown").withStyle(ChatFormatting.GRAY);
+        if (roleType == 1) {
+            teamName = Component.translatable("display.type.role.innocent");
+        } else if (roleType == 2) {
+            teamName = Component.translatable("display.type.role.neutral");
+        } else if (roleType == 3) {
+            teamName = Component.translatable("display.type.role.neutral_for_killer");
+        } else if (roleType == 4) {
+            teamName = Component.translatable("display.type.role.killer");
+        } else if (roleType == 5) { teamName = Component.translatable("display.type.role.vigilante"); }
+        return teamName;
+    }
+    public static int getRoleType(SRERole role) { return PlayerRoleWeightManager.getRoleType(role); }
+    public static Component getRoleTypeName(SRERole role) {
+        return switch (PlayerRoleWeightManager.getRoleType(role)) {
+            case 0, 1 -> Component.translatable("display.type.role.innocent").withStyle(ChatFormatting.GREEN);
+            case 2 -> Component.translatable("display.type.role.neutral").withStyle(ChatFormatting.YELLOW);
+            case 3 -> Component.translatable("display.type.role.neutral_for_killer").withStyle(ChatFormatting.LIGHT_PURPLE);
+            case 4 -> Component.translatable("display.type.role.killer").withStyle(ChatFormatting.RED);
+            case 5 -> Component.translatable("display.type.role.vigilante").withStyle(ChatFormatting.AQUA);
+            default -> Component.literal("UNKNOWN");
+        };
+    }
+    public static Component getTeamNameWithoutColor(ResourceLocation roleId) {
+        SRERole role = getRole(roleId);
+        int roleType = PlayerRoleWeightManager.getRoleType(role);
+        return getTeamNameWithoutColor(roleType);
+    }
+    public static Component getTeamName(ResourceLocation roleId) {
+        SRERole role = getRole(roleId);
+        int roleType = PlayerRoleWeightManager.getRoleType(role);
+        return getTeamName(roleType);
+    }
+    public static Component getTeamNameWithoutColor(SRERole role) {
+        int roleType = PlayerRoleWeightManager.getRoleType(role);
+        return getTeamNameWithoutColor(roleType);
+    }
+    public static Component getTeamName(SRERole role) {
+        int roleType = PlayerRoleWeightManager.getRoleType(role);
+        return getTeamName(roleType);
+    }
+    public static Set<SREModifier> getPlayerModifier(Player player) {
+        if (player == null)
+            return null;
+        return WorldModifierComponent.KEY.get(player.level()).getModifiers(player);
+    }
+    public static boolean isPlayerTheModifier(Player player, Set<SREModifier> modifiers) {
+        if (player == null)
+            return false;
+        var cca = WorldModifierComponent.KEY.get(player.level());
+        for (var i : modifiers) {
+            if (!cca.isModifier(player, i))
+                return false;
+        }
+        return true;
+    }
+    public static boolean isPlayerTheModifier(Player player, SREModifier... modifier) {
+        if (player == null)
+            return false;
+        var cca = WorldModifierComponent.KEY.get(player.level());
+        for (var i : modifier) {
+            if (!cca.isModifier(player, i))
+                return false;
+        }
+        return true;
+    }
+    public static SRERole getPlayerRole(Player player) {
+        if (player == null)
+            return null;
+        return SRERoleWorldComponent.KEY.get(player.level()).getRole(player);
+    }
+    public static boolean isPlayerTheJob(Player player, SRERole role) {
+        if (player == null)
+            return false;
+        return SRERoleWorldComponent.KEY.get(player.level()).isRole(player, role);
+    }
+    public static MutableComponent getRoleGoal(SRERole role) { return role.getGoal().copy(); }
+    public static Component getRoleNameWithColor(ResourceLocation id) {
+        if (id == null)
+            return null;
+        SRERole role = TMMRoles.ROLES.getOrDefault(id, null);
+        if (role == null) { return Component.translatable("announcement.star.role." + id.getPath()); }
+        return role.getName().copy().withColor(role.color());
+    }
+    public static ArrayList<ServerPlayer> getAlivePlayers(ServerLevel level) {
+        ArrayList<ServerPlayer> players = new ArrayList<>(level.players());
+        players.removeIf(p -> !GameUtils.isPlayerAliveAndSurvival(p));
+        return players;
+    }
+}

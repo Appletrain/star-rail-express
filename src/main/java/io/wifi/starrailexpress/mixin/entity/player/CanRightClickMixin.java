@@ -1,0 +1,41 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+package io.wifi.starrailexpress.mixin.entity.player;
+import dev.upcraft.datasync.api.ext.DataSyncPlayerExt;
+import io.wifi.starrailexpress.SRE;
+import io.wifi.starrailexpress.game.GameUtils;
+import io.wifi.starrailexpress.util.CantRightClickBlocks;
+import net.minecraft.core.BlockPos;
+import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.LecternBlock;
+import net.minecraft.world.level.block.state.BlockState;
+import org.spongepowered.asm.mixin.Mixin;
+import org.spongepowered.asm.mixin.injection.At;
+import org.spongepowered.asm.mixin.injection.Inject;
+import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
+@Mixin(Player.class)
+public abstract class CanRightClickMixin extends LivingEntity implements DataSyncPlayerExt {
+    protected CanRightClickMixin(EntityType<? extends LivingEntity> entityType, Level world) { super(entityType, world); }
+    @Inject(method = "canInteractWithBlock", at = @At("TAIL"), cancellable = true)
+    public void canInteractWithBlockAt(BlockPos pos, double additionalRange, CallbackInfoReturnable<Boolean> cir) {
+        if (SRE.isLobby)
+            return;
+        if (!cir.getReturnValue())
+            return;
+        final var player = (Player) (Object) this;
+        if (!GameUtils.isPlayerAliveAndSurvivalIgnoreShitSplit(player)) { return; }
+        BlockState state = level().getBlockState(pos);
+        if (state.is(Blocks.LECTERN)) {
+            if (!state.getValue(LecternBlock.HAS_BOOK)) {
+                cir.setReturnValue(false);
+                return;
+            }
+        }
+        Block block = state.getBlock();
+        if (CantRightClickBlocks.shouldPreventInteraction(player, block, player.level())) { cir.setReturnValue(false); }
+    }
+}

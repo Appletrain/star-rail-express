@@ -1,0 +1,17 @@
+{
+  "required": true,
+  "package": "net.exmo.mixin",
+  "compatibilityLevel": "JAVA_21",
+  "plugin": "io.wifi.starrailexpress.mixin.SREMixinPlugin",
+  "mixins": [],
+  "injectors": {
+    "defaultRequire": 1
+  },
+  "client": [
+    "client.IrisShaderReload",
+    "client.IsNightVisionMixin",
+    "client.OnResourcePackReload",
+    "client.VolumeGetMixin",
+    "client.WindowsTitleMixin"
+  ]
+}

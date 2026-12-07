@@ -1,0 +1,463 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+package org.agmas.noellesroles.game.roles.neutral.doomedsinner;
+import io.wifi.starrailexpress.SRE;
+import io.wifi.starrailexpress.api.RoleComponent;
+import io.wifi.starrailexpress.api.replay.ReplayEvent;
+import io.wifi.starrailexpress.api.replay.ReplayEventTypes;
+import io.wifi.starrailexpress.cca.AreasWorldComponent;
+import io.wifi.starrailexpress.cca.PlayerBodyEntityComponent;
+import io.wifi.starrailexpress.cca.SREGameWorldComponent;
+import io.wifi.starrailexpress.content.entity.PlayerBodyEntity;
+import io.wifi.starrailexpress.event.OnPlayerDeathWithKiller;
+import io.wifi.starrailexpress.event.ShouldGiveKillerBalance;
+import io.wifi.starrailexpress.game.GameConstants;
+import io.wifi.starrailexpress.game.GameUtils;
+import io.wifi.starrailexpress.index.TMMEntities;
+import io.wifi.starrailexpress.util.TrueFalseResult;
+import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
+import net.minecraft.ChatFormatting;
+import net.minecraft.core.HolderLookup;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.ListTag;
+import net.minecraft.nbt.StringTag;
+import net.minecraft.nbt.Tag;
+import net.minecraft.network.chat.Component;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.sounds.SoundEvents;
+import net.minecraft.sounds.SoundSource;
+import net.minecraft.world.effect.MobEffectInstance;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.ai.attributes.Attributes;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
+import org.agmas.harpymodloader.component.WorldModifierComponent;
+import org.agmas.harpymodloader.events.ModdedRoleRemoved;
+import org.agmas.harpymodloader.events.ModifierAssigned;
+import org.agmas.noellesroles.Noellesroles;
+import org.agmas.noellesroles.config.NoellesRolesConfig;
+import org.agmas.noellesroles.content.entity.DoomedSinnerBodyEntity;
+import org.agmas.noellesroles.init.ModEffects;
+import org.agmas.noellesroles.init.ModEntities;
+import org.agmas.noellesroles.init.ModItems;
+import org.agmas.noellesroles.packet.DoomedSinnerFateRevealS2CPacket;
+import org.agmas.noellesroles.packet.SkincrawlerSkinS2CPacket;
+import org.agmas.noellesroles.role.ModRoles;
+import org.agmas.noellesroles.utils.RoleUtils;
+import org.jetbrains.annotations.NotNull;
+import io.wifi.starrailexpress.api.SparseRoleSlotKey;
+import org.ladysnake.cca.api.v3.component.tick.ServerTickingComponent;
+import pro.fazeclan.river.stupid_express.constants.SEModifiers;
+import java.util.*;
+public class DoomedSinnerPlayerComponent implements RoleComponent, ServerTickingComponent {
+    public static final io.wifi.starrailexpress.api.SparseRoleSlotKey<DoomedSinnerPlayerComponent> KEY = io.wifi.starrailexpress.api.SparseRoleSlotKey.getOrCreate(
+            Noellesroles.id("doomed_sinner"), DoomedSinnerPlayerComponent.class, DoomedSinnerPlayerComponent::new);
+    static {
+        OnPlayerDeathWithKiller.EVENT.register((player, killer, deathReason) -> {
+            if (!(player instanceof ServerPlayer)) { return; }
+            SREGameWorldComponent gameWorld = SREGameWorldComponent.KEY.get(player.level());
+            if (!gameWorld.isRunning()) { return; }
+            if (!gameWorld.isRole(player, ModRoles.DOOMED_SINNER)) { return; }
+            KEY.get(player).onDeath(deathReason);
+        });
+        ModifierAssigned.EVENT.register((player, modifier) -> {
+            if (modifier.equals(SEModifiers.REFUGEE) && player instanceof ServerPlayer serverPlayer) {
+                removeRefugeeIfDoomedSinner(serverPlayer);
+            }
+        });
+    }
+    private static final Item[] FALSE_DEATH_REASON_REWARDS = {
+            ModItems.FAKE_KNIFE, ModItems.FAKE_REVOLVER, ModItems.FAKE_BAT, ModItems.FAKE_CROWBAR, ModItems.FAKE_LOCKPICK
+    };
+    private final Player player;
+    private final Set<ResourceLocation> distinctReasons = new LinkedHashSet<>();
+    private final Map<ResourceLocation, Integer> reasonCounts = new HashMap<>();
+    private final Map<UUID, Integer> corpseTimers = new HashMap<>();
+    public int requiredReasons = 5;
+    private boolean roomCaptured = false;
+    private double roomX, roomY, roomZ;
+    private int roomCaptureDelay = 0;
+    private boolean pendingRevive = false;
+    private int reviveDelay = 0;
+    private boolean permanentlyDead = false;
+    private boolean disguisedSkinActive = false;
+    public DoomedSinnerPlayerComponent(Player player) { this.player = player; }
+    @Override public Player getPlayer() { return player; }
+    public void sync() { KEY.sync(this.player); }
+    private void resetState() {
+        distinctReasons.clear();
+        reasonCounts.clear();
+        corpseTimers.clear();
+        roomCaptured = false;
+        roomCaptureDelay = 0;
+        pendingRevive = false;
+        reviveDelay = 0;
+        permanentlyDead = false;
+        disguisedSkinActive = false;
+    }
+    @Override public void init() {
+        discardOwnedCorpses();
+        clearDisguisedSkin();
+        resetState();
+        if (player.level() instanceof ServerLevel) {
+            int totalPlayers = SREGameWorldComponent.KEY.get(player.level()).getPlayerCount();
+            requiredReasons = computeRequiredReasons(totalPlayers);
+            if (player instanceof ServerPlayer serverPlayer) { removeRefugeeModifier(serverPlayer); }
+        }
+        sync();
+    }
+    @Override public void clear() {
+        discardOwnedCorpses();
+        clearDisguisedSkin();
+        resetState();
+        requiredReasons = 5;
+        sync();
+    }
+    public static int computeRequiredReasons(int totalPlayers) {
+        NoellesRolesConfig config = NoellesRolesConfig.HANDLER.instance();
+        int min = Math.max(1, config.doomedSinnerMinReasons);
+        int max = Math.max(min, Math.min(config.doomedSinnerMaxReasons, 8));
+        if (totalPlayers <= 16) { return min; }
+        if (totalPlayers >= 32) { return max; }
+        double t = (totalPlayers - 16) / (32.0 - 16.0);
+        return Math.max(min, Math.min(max, (int) Math.round(min + t * (max - min))));
+    }
+    private void onDeath(ResourceLocation deathReason) {
+        if (deathReason == null) { deathReason = GameConstants.DeathReasons.GENERIC; }
+        if (permanentlyDead) { return; }
+        boolean nonRevivable = deathReason.equals(GameConstants.DeathReasons.DISCONNECT)
+                || deathReason.equals(GameConstants.DeathReasons.DEATH_AFK);
+        if (nonRevivable) {
+            permanentlyDead = true;
+            pendingRevive = false;
+            reviveDelay = 0;
+            clearDisguisedSkin();
+            broadcastPermanentDeath(deathReason);
+            sync();
+            return;
+        }
+        NoellesRolesConfig config = NoellesRolesConfig.HANDLER.instance();
+        int newCount = reasonCounts.getOrDefault(deathReason, 0) + 1;
+        reasonCounts.put(deathReason, newCount);
+        boolean isNewReason = distinctReasons.add(deathReason);
+        if (isNewReason && player instanceof ServerPlayer serverPlayer) { grantRandomFalseItem(serverPlayer); }
+        if (isNewReason && distinctReasons.size() >= requiredReasons && player.level() instanceof ServerLevel serverLevel) {
+            announceProgress(deathReason, true);
+            sync();
+            RoleUtils.customWinnerWin(serverLevel, GameUtils.WinStatus.CUSTOM, ModRoles.DOOMED_SINNER_ID.getPath(),
+                    OptionalInt.of(ModRoles.DOOMED_SINNER.color()));
+            return;
+        }
+        if (newCount >= Math.max(2, config.doomedSinnerSamePermanentCount)) {
+            permanentlyDead = true;
+            pendingRevive = false;
+            reviveDelay = 0;
+            clearDisguisedSkin();
+            broadcastPermanentDeath(deathReason);
+            sync();
+            return;
+        }
+        trackFreshCorpse();
+        pendingRevive = true;
+        reviveDelay = 2;
+        announceProgress(deathReason, false);
+        sync();
+    }
+    private void discardOwnedCorpses() {
+        if (!(player.level() instanceof ServerLevel serverLevel)) { return; }
+        for (UUID bodyId : new ArrayList<>(corpseTimers.keySet())) {
+            Entity body = serverLevel.getEntity(bodyId);
+            if (body != null && !body.isRemoved()) { body.discard(); }
+        }
+        discardCorpsesForPlayer(serverLevel, player.getUUID());
+        corpseTimers.clear();
+    }
+    private static void discardCorpsesForPlayer(ServerLevel serverLevel, UUID playerUuid) {
+        if (serverLevel == null || playerUuid == null) { return; }
+        for (DoomedSinnerBodyEntity body : serverLevel.getEntities(ModEntities.DOOMED_SINNER_BODY,
+                b -> playerUuid.equals(b.getPlayerUuid()))) {
+            if (!body.isRemoved()) { body.discard(); }
+        }
+    }
+    private void trackFreshCorpse() {
+        if (!(player.level() instanceof ServerLevel serverLevel)) { return; }
+        int despawnTicks = Math.max(20, NoellesRolesConfig.HANDLER.instance().doomedSinnerCorpseDespawnSeconds * 20);
+        for (PlayerBodyEntity body : serverLevel.getEntities(TMMEntities.PLAYER_BODY,
+                b -> player.getUUID().equals(b.getPlayerUuid()))) {
+            PlayerBodyEntity trackedBody = ensureDoomedSinnerBody(body);
+            corpseTimers.putIfAbsent(trackedBody.getUUID(), despawnTicks);
+        }
+    }
+    private PlayerBodyEntity ensureDoomedSinnerBody(PlayerBodyEntity body) {
+        if (body instanceof DoomedSinnerBodyEntity) {
+            PlayerBodyEntityComponent.KEY.get(body).isFakeBody = true;
+            PlayerBodyEntityComponent.KEY.get(body).sync();
+            return body;
+        }
+        if (!(body.level() instanceof ServerLevel serverLevel)) { return body; }
+        DoomedSinnerBodyEntity doomedBody = ModEntities.DOOMED_SINNER_BODY.create(serverLevel);
+        if (doomedBody == null) { return body; }
+        doomedBody.setPlayerUuid(body.getPlayerUuid());
+        doomedBody.moveTo(body.getX(), body.getY(), body.getZ(), body.getYRot(), body.getXRot());
+        doomedBody.setYRot(body.getYRot());
+        doomedBody.setYHeadRot(body.getYHeadRot());
+        doomedBody.yBodyRot = body.yBodyRot;
+        doomedBody.yBodyRotO = body.yBodyRotO;
+        if (body.getAttribute(Attributes.SCALE) != null && doomedBody.getAttribute(Attributes.SCALE) != null) {
+            doomedBody.getAttribute(Attributes.SCALE).setBaseValue(body.getAttributeValue(Attributes.SCALE));
+        }
+        doomedBody.setCorrupted(body.isCorrupted());
+        CompoundTag bodyTag = new CompoundTag();
+        PlayerBodyEntityComponent.KEY.get(body).writeToNbtFromBody(bodyTag, serverLevel.registryAccess());
+        PlayerBodyEntityComponent doomedComponent = PlayerBodyEntityComponent.KEY.get(doomedBody);
+        doomedComponent.readFromNbtFromBody(bodyTag, serverLevel.registryAccess());
+        doomedComponent.isFakeBody = true;
+        doomedComponent.playerRole = ModRoles.DOOMED_SINNER_ID;
+        serverLevel.addFreshEntity(doomedBody);
+        doomedComponent.sync();
+        body.discard();
+        return doomedBody;
+    }
+    @Override public void serverTick() {
+        if (!(player instanceof ServerPlayer serverPlayer)) { return; }
+        SREGameWorldComponent gameWorld = SREGameWorldComponent.KEY.get(player.level());
+        if (!gameWorld.isRole(player, ModRoles.DOOMED_SINNER)) { return; }
+        if (!gameWorld.isRunning()) { return; }
+        removeRefugeeModifier(serverPlayer);
+        tickCorpses();
+        if (pendingRevive) {
+            reviveDelay--;
+            if (reviveDelay <= 0) { doRevive(serverPlayer); }
+            return;
+        }
+        if (!GameUtils.isPlayerAliveAndSurvival(player)) { return; }
+        if (!roomCaptured) {
+            roomCaptureDelay++;
+            if (roomCaptureDelay >= 40) {
+                roomX = serverPlayer.getX();
+                roomY = serverPlayer.getY();
+                roomZ = serverPlayer.getZ();
+                roomCaptured = true;
+                sync();
+            }
+        }
+    }
+    private void tickCorpses() {
+        if (corpseTimers.isEmpty() || !(player.level() instanceof ServerLevel serverLevel)) { return; }
+        var iterator = corpseTimers.entrySet().iterator();
+        while (iterator.hasNext()) {
+            var entry = iterator.next();
+            int remaining = entry.getValue() - 1;
+            if (remaining <= 0) {
+                Entity body = serverLevel.getEntity(entry.getKey());
+                if (body != null) { body.discard(); }
+                iterator.remove();
+            } else { entry.setValue(remaining); }
+        }
+    }
+    private void doRevive(ServerPlayer serverPlayer) {
+        pendingRevive = false;
+        SREGameWorldComponent gameWorld = SREGameWorldComponent.KEY.get(serverPlayer.level());
+        if (permanentlyDead || !gameWorld.isRunning() || !gameWorld.isRole(serverPlayer, ModRoles.DOOMED_SINNER)) {
+            sync();
+            return;
+        }
+        if (!serverPlayer.isSpectator()) { return; }
+        double x = roomCaptured ? roomX : serverPlayer.getX();
+        double y = roomCaptured ? roomY : serverPlayer.getY();
+        double z = roomCaptured ? roomZ : serverPlayer.getZ();
+        GameUtils.revivePlayer(serverPlayer, x, y, z);
+        AreasWorldComponent areas = AreasWorldComponent.KEY.getNullable(serverPlayer.level());
+        if (areas != null && areas.getRoomCount() > 0) {
+            GameUtils.teleportToRandomRoom(serverPlayer);
+        }
+        applyRandomPlayerSkin(serverPlayer);
+        int invincibleTicks = Math.max(0, NoellesRolesConfig.HANDLER.instance().doomedSinnerReviveInvincibleSeconds * 20);
+        if (invincibleTicks > 0) {
+            serverPlayer.addEffect(new MobEffectInstance(ModEffects.INVINCIBLE, invincibleTicks, 0, false, false, false));
+        }
+        serverPlayer.playNotifySound(SoundEvents.RESPAWN_ANCHOR_CHARGE, SoundSource.PLAYERS, 0.8f, 1.4f);
+        sync();
+    }
+    public static boolean revealFate(ServerPlayer caster, ServerPlayer target) {
+        if (caster == null || !GameUtils.isPlayerAliveAndSurvival(caster)) { return false; }
+        SREGameWorldComponent gameWorld = SREGameWorldComponent.KEY.get(caster.level());
+        if (gameWorld == null || !gameWorld.isRunning() || !gameWorld.isRole(caster, ModRoles.DOOMED_SINNER)) {
+            return false;
+        }
+        if (target == null || target == caster || target.level() != caster.level()
+                || !GameUtils.isPlayerAliveAndSurvivalIgnoreShitSplit(target)) {
+            caster.displayClientMessage(Component.translatable("message.noellesroles.doomed_sinner.no_target")
+                    .withStyle(ChatFormatting.GRAY), true);
+            return false;
+        }
+        double range = NoellesRolesConfig.HANDLER.instance().doomedSinnerRevealRange;
+        if (range < 0 || caster.distanceToSqr(target) > range * range) {
+            caster.displayClientMessage(Component.translatable("message.noellesroles.doomed_sinner.too_far")
+                    .withStyle(ChatFormatting.GRAY), true);
+            return false;
+        }
+        List<String> methods = recentKillMethods(target.getUUID(), 3);
+        ServerPlayNetworking.send(caster, new DoomedSinnerFateRevealS2CPacket(target.getGameProfile().getName(), methods));
+        caster.playNotifySound(SoundEvents.AMETHYST_BLOCK_CHIME, SoundSource.PLAYERS, 0.8f, 1.2f);
+        return true;
+    }
+    private void applyRandomPlayerSkin(ServerPlayer player) {
+        if (!(player.level() instanceof ServerLevel level)) { return; }
+        List<ServerPlayer> candidates = level.players().stream()
+                .filter(p -> !p.getUUID().equals(player.getUUID()))
+                .filter(GameUtils::isPlayerAliveAndSurvival)
+                .toList();
+        if (candidates.isEmpty()) { return; }
+        UUID skinUuid = candidates.get(player.getRandom().nextInt(candidates.size())).getUUID();
+        SkincrawlerSkinS2CPacket packet = new SkincrawlerSkinS2CPacket(player.getUUID(), skinUuid);
+        for (ServerPlayer viewer : level.players()) { ServerPlayNetworking.send(viewer, packet); }
+        disguisedSkinActive = true;
+    }
+    private void clearDisguisedSkin() {
+        if (!disguisedSkinActive) { return; }
+        disguisedSkinActive = false;
+        if (!(player.level() instanceof ServerLevel level)) { return; }
+        SkincrawlerSkinS2CPacket packet = new SkincrawlerSkinS2CPacket(player.getUUID(), null);
+        for (ServerPlayer viewer : level.players()) { ServerPlayNetworking.send(viewer, packet); }
+    }
+    private static void grantRandomFalseItem(ServerPlayer player) {
+        if (FALSE_DEATH_REASON_REWARDS.length == 0) { return; }
+        Item item = FALSE_DEATH_REASON_REWARDS[player.getRandom().nextInt(FALSE_DEATH_REASON_REWARDS.length)];
+        RoleUtils.insertStackInFreeSlot(player, new ItemStack(item));
+    }
+    private static void removeRefugeeIfDoomedSinner(ServerPlayer player) {
+        SREGameWorldComponent gameWorld = SREGameWorldComponent.KEY.get(player.level());
+        if (gameWorld != null && gameWorld.isRole(player, ModRoles.DOOMED_SINNER)) { removeRefugeeModifier(player); }
+    }
+    private static void removeRefugeeModifier(ServerPlayer player) {
+        WorldModifierComponent modifiers = WorldModifierComponent.KEY.get(player.level());
+        if (modifiers != null && modifiers.isModifier(player.getUUID(), SEModifiers.REFUGEE)) {
+            modifiers.removeModifier(player.getUUID(), SEModifiers.REFUGEE);
+        }
+    }
+    public static List<String> recentKillMethods(UUID targetUuid, int limit) {
+        List<String> result = new ArrayList<>();
+        if (SRE.REPLAY_MANAGER == null) { return result; }
+        List<ReplayEvent> events = SRE.REPLAY_MANAGER.getEventsByPlayer(targetUuid);
+        events.stream().filter(e -> e.eventType() == ReplayEventTypes.EventType.PLAYER_KILL)
+                .filter(e -> e.details() instanceof ReplayEventTypes.PlayerKillDetails d && targetUuid.equals(d.killerUuid()))
+                .sorted(Comparator.comparingLong(ReplayEvent::timestamp).reversed()).limit(limit).forEach(e -> result
+                        .add(((ReplayEventTypes.PlayerKillDetails) e.details()).deathReason().toString()));
+        return result;
+    }
+    public static boolean reboot(ServerPlayer caster) {
+        if (caster == null || !GameUtils.isPlayerAliveAndSurvival(caster)) { return false; }
+        SREGameWorldComponent gameWorld = SREGameWorldComponent.KEY.get(caster.level());
+        if (gameWorld == null || !gameWorld.isRunning() || !gameWorld.isRole(caster, ModRoles.DOOMED_SINNER)) {
+            return false;
+        }
+        DoomedSinnerPlayerComponent component = KEY.get(caster);
+        if (component.permanentlyDead || component.pendingRevive) { return false; }
+        double x = component.roomCaptured ? component.roomX : caster.getX();
+        double y = component.roomCaptured ? component.roomY : caster.getY();
+        double z = component.roomCaptured ? component.roomZ : caster.getZ();
+        caster.teleportTo(x, y, z);
+        int invincibleTicks = Math.max(20, NoellesRolesConfig.HANDLER.instance().doomedSinnerReviveInvincibleSeconds * 20);
+        caster.addEffect(new MobEffectInstance(ModEffects.INVINCIBLE, invincibleTicks, 0, false, false, false));
+        caster.playNotifySound(SoundEvents.RESPAWN_ANCHOR_CHARGE, SoundSource.PLAYERS, 1.0f, 0.8f);
+        ResourceLocation randomReason = pickRandomDeathReason(caster);
+        caster.displayClientMessage(Component.translatable("message.noellesroles.doomed_sinner.reboot",
+                Component.translatable(deathReasonKey(randomReason))).withStyle(ChatFormatting.LIGHT_PURPLE), true);
+        return true;
+    }
+    private static ResourceLocation pickRandomDeathReason(ServerPlayer caster) {
+        List<ResourceLocation> reasons = new ArrayList<>(GameConstants.DeathReasons.getConstantDeathReasons());
+        if (reasons.isEmpty()) { return GameConstants.DeathReasons.GENERIC; }
+        int index = caster.getRandom().nextInt(reasons.size());
+        return reasons.get(index);
+    }
+    public static String deathReasonKey(ResourceLocation reason) {
+        return "death_reason." + reason.getNamespace() + "." + reason.getPath();
+    }
+    private void announceProgress(ResourceLocation deathReason, boolean isWin) {
+        if (!(player instanceof ServerPlayer serverPlayer)) { return; }
+        Component reasonText = Component.translatable(deathReasonKey(deathReason));
+        if (isWin) {
+            serverPlayer.displayClientMessage(Component.translatable(
+                    "message.noellesroles.doomed_sinner.final_reason", reasonText,
+                    distinctReasons.size(), requiredReasons).withStyle(ChatFormatting.GOLD), true);
+        } else {
+            serverPlayer.displayClientMessage(Component.translatable("message.noellesroles.doomed_sinner.reborn", reasonText,
+                    distinctReasons.size(), requiredReasons).withStyle(ChatFormatting.DARK_PURPLE), true);
+        }
+    }
+    private void broadcastPermanentDeath(ResourceLocation deathReason) {
+        if (!(player.level() instanceof ServerLevel serverLevel)) { return; }
+        Component message = Component.translatable("message.noellesroles.doomed_sinner.perish",
+                player.getDisplayName(), Component.translatable(deathReasonKey(deathReason))).withStyle(ChatFormatting.DARK_RED);
+        for (ServerPlayer p : serverLevel.players()) { p.sendSystemMessage(message); }
+    }
+    public static boolean checkDoomedSinnerVictory(ServerLevel serverLevel) {
+        SREGameWorldComponent gameWorld = SREGameWorldComponent.KEY.get(serverLevel);
+        if (!gameWorld.isRunning()) { return false; }
+        for (ServerPlayer player : serverLevel.players()) {
+            if (!gameWorld.isRole(player, ModRoles.DOOMED_SINNER)) { continue; }
+            DoomedSinnerPlayerComponent component = KEY.getNullable(player);
+            if (component != null && !component.permanentlyDead && component.requiredReasons > 0
+                    && component.distinctReasons.size() >= component.requiredReasons) {
+                RoleUtils.customWinnerWin(serverLevel, GameUtils.WinStatus.CUSTOM, ModRoles.DOOMED_SINNER_ID.getPath(),
+                        OptionalInt.of(ModRoles.DOOMED_SINNER.color()));
+                return true;
+            }
+        }
+        return false;
+    }
+    @Override public void writeToSyncNbt(@NotNull CompoundTag tag, HolderLookup.Provider registryLookup) {
+        tag.putInt("Required", requiredReasons);
+        tag.putBoolean("Dead", permanentlyDead);
+        ListTag reasonList = new ListTag();
+        for (ResourceLocation reason : distinctReasons) { reasonList.add(StringTag.valueOf(reason.toString())); }
+        tag.put("Reasons", reasonList);
+    }
+    @Override public void readFromSyncNbt(@NotNull CompoundTag tag, HolderLookup.Provider registryLookup) {
+        requiredReasons = tag.getInt("Required");
+        permanentlyDead = tag.getBoolean("Dead");
+        distinctReasons.clear();
+        if (tag.contains("Reasons", Tag.TAG_LIST)) {
+            ListTag reasonList = tag.getList("Reasons", Tag.TAG_STRING);
+            for (Tag t : reasonList) {
+                ResourceLocation reason = ResourceLocation.tryParse(t.getAsString());
+                if (reason != null) { distinctReasons.add(reason); }
+            }
+        }
+    }
+    @Override public void writeToNbt(@NotNull CompoundTag tag, HolderLookup.Provider registryLookup) {
+    }
+    @Override public void readFromNbt(@NotNull CompoundTag tag, HolderLookup.Provider registryLookup) {
+    }
+    public int getDistinctCount() { return distinctReasons.size(); }
+    public boolean isPermanentlyDead() { return permanentlyDead; }
+    public boolean shouldSuppressKillerReward() { return !permanentlyDead; }
+    public static void registerEvents() {
+        ShouldGiveKillerBalance.EVENT.register((victim, killer, deathReason) -> {
+            if (victim instanceof ServerPlayer serverVictim) {
+                SREGameWorldComponent gameWorld = SREGameWorldComponent.KEY.get(serverVictim.level());
+                if (gameWorld.isRole(serverVictim, ModRoles.DOOMED_SINNER)) {
+                    DoomedSinnerPlayerComponent comp = DoomedSinnerPlayerComponent.KEY.getNullable(serverVictim);
+                    if (comp != null && comp.shouldSuppressKillerReward()) {
+                        return TrueFalseResult.FALSE;
+                    }
+                }
+            }
+            return TrueFalseResult.PASS;
+        });
+        ModdedRoleRemoved.EVENT.register((removedPlayer, oldRole) -> {
+            if (ModRoles.DOOMED_SINNER.equals(oldRole) && removedPlayer instanceof ServerPlayer sp) {
+                DoomedSinnerPlayerComponent comp = KEY.getNullable(sp);
+                if (comp != null) {
+                    comp.clear();
+                } else {
+                    discardCorpsesForPlayer(sp.serverLevel(), sp.getUUID());
+                }
+            }
+        });
+    }
+}

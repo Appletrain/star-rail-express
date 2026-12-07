@@ -1,0 +1,16 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+package org.agmas.noellesroles.game.roles.neutral.nian_shou;
+import io.wifi.starrailexpress.api.EggRole;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.world.entity.player.Player;
+public class NianShouRole extends EggRole {
+    public NianShouRole(ResourceLocation identifier, int color, boolean isInnocent, boolean canUseKiller,
+            MoodType moodType, int maxSprintTime, boolean canSeeTime) {
+        super(identifier, color, isInnocent, canUseKiller, moodType, maxSprintTime, canSeeTime);
+    }
+    @Override public void onFinishQuest(Player player, String quest) {
+        NianShouPlayerComponent nianShouComponent = NianShouPlayerComponent.KEY.get(player);
+        if (nianShouComponent != null)
+            nianShouComponent.onTaskCompleted();
+    }
+}

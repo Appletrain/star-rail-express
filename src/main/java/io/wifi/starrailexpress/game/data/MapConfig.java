@@ -1,0 +1,163 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+package io.wifi.starrailexpress.game.data;
+import com.google.gson.Gson;
+import com.google.gson.annotations.SerializedName;
+import net.minecraft.core.BlockPos;
+import java.util.ArrayList;
+import java.util.List;
+public class MapConfig {
+    public static final Gson gson = new Gson();
+    public static MapConfig instance;
+    @SerializedName("maps")
+    public List<MapEntry> maps;
+    public static class MapEntry {
+        @SerializedName("id")
+        public String id;
+        @SerializedName("displayName")
+        public String displayName;
+        @SerializedName("mincount")
+        public int minCount = -1;
+        @SerializedName("maxcount")
+        public int maxCount = -1;
+        @SerializedName("canSelect")
+        public boolean canSelect = true;
+        @SerializedName("description")
+        public String description;
+        @SerializedName("color")
+        public String color;
+        @SerializedName("gameModes")
+        public List<String> gameModes = new ArrayList<>();
+        @SerializedName("repair")
+        public RepairConfig repair;
+        public transient int parsedColor;
+        public MapEntry(String id, String displayName, String description, String color, int maxCount) {
+            this.id = id;
+            this.displayName = displayName;
+            this.description = description;
+            this.color = color;
+            this.parsedColor = parseColor(color);
+            this.maxCount = maxCount;
+        }
+        public MapEntry() {
+        }
+        public String getId() { return id; }
+        public String getDisplayName() { return displayName; }
+        public String getDescription() { return description; }
+        public int getColor() {
+            if (parsedColor == 0) { parsedColor = parseColor(color); }
+            return parsedColor;
+        }
+        public int parseColor(String colorStr) {
+            if (colorStr != null && colorStr.startsWith("0x")) {
+                try {
+                    return (int) Long.parseLong(colorStr.substring(2), 16);
+                } catch (NumberFormatException e) { return 0xFFFFFFFF; }
+            }
+            return 0xFFFFFFFF;
+        }
+        public boolean isSupportedGameMode(String gameModePath) {
+            if (gameModePath == null || gameModes == null || gameModes.isEmpty() || gameModes.getFirst().isBlank())
+                return true;
+            return gameModes.contains(gameModePath);
+        }
+        public String getColorStr() { return color; }
+    }
+    public static class RepairConfig {
+        @SerializedName("cloneEntries")
+        public List<CloneEntry> cloneEntries = new ArrayList<>();
+        @SerializedName("repairStations")
+        public List<Pos> repairStations = new ArrayList<>();
+        @SerializedName("lockedDoors")
+        public List<LockedDoorEntry> lockedDoors = new ArrayList<>();
+        @SerializedName("lootPoints")
+        public List<LootPointEntry> lootPoints = new ArrayList<>();
+        @SerializedName("escapeRoutes")
+        public List<EscapeRouteEntry> escapeRoutes = new ArrayList<>();
+        @SerializedName("trialStands")
+        public List<Pos> trialStands = new ArrayList<>();
+        @SerializedName("hunterSpawns")
+        public List<Pos> hunterSpawns = new ArrayList<>();
+        @SerializedName("survivorSpawns")
+        public List<Pos> survivorSpawns = new ArrayList<>();
+    }
+    public static class CloneEntry {
+        @SerializedName("source")
+        public Pos source = new Pos();
+        @SerializedName("target")
+        public Pos target = new Pos();
+        @SerializedName("size")
+        public Pos size = new Pos(1, 1, 1);
+    }
+    public static class LockedDoorEntry {
+        @SerializedName("pos")
+        public Pos pos = new Pos();
+        @SerializedName("lockId")
+        public String lockId = "";
+        @SerializedName("requiredItem")
+        public String requiredItem = "";
+        @SerializedName("consume")
+        public boolean consume = true;
+    }
+    public static class LootPointEntry {
+        @SerializedName("pos")
+        public Pos pos = new Pos();
+        @SerializedName("category")
+        public String category = "tool";
+        @SerializedName("guaranteed")
+        public boolean guaranteed = false;
+        @SerializedName("chance")
+        public double chance = 1.0D;
+        @SerializedName("pool")
+        public List<String> pool = new ArrayList<>();
+    }
+    public static class EscapeRouteEntry {
+        @SerializedName("id")
+        public String id = "";
+        @SerializedName("displayKey")
+        public String displayKey = "";
+        @SerializedName("pos")
+        public Pos pos = new Pos();
+        @SerializedName("capacity")
+        public int capacity = 1;
+        @SerializedName("requiredItems")
+        public List<String> requiredItems = new ArrayList<>();
+    }
+    public static class Pos {
+        @SerializedName("x")
+        public int x;
+        @SerializedName("y")
+        public int y;
+        @SerializedName("z")
+        public int z;
+        public Pos() {
+        }
+        public Pos(int x, int y, int z) {
+            this.x = x;
+            this.y = y;
+            this.z = z;
+        }
+        public BlockPos toBlockPos() { return new BlockPos(x, y, z); }
+        public static Pos from(BlockPos pos) { return new Pos(pos.getX(), pos.getY(), pos.getZ()); }
+    }
+    public List<MapEntry> getMaps() { return maps; }
+    public static synchronized MapConfig getInstance() {
+        if (instance == null) { instance = loadConfig(); }
+        return instance;
+    }
+    public static synchronized void reload() { instance = loadConfig(); }
+    public static MapConfig loadConfig() { return createDefaultConfig(); }
+    public static MapConfig createDefaultConfig() {
+        MapConfig config = new MapConfig();
+        config.maps = java.util.Arrays.asList(new MapEntry("random", "gui.sre.map_selector.random",
+                        "gui.sre.map_selector.random.desc", "0xFF4CC9F0", 100));
+        return config;
+    }
+    public MapEntry getMapById(String id) {
+        if (maps != null) {
+            for (MapEntry entry : maps) {
+                if (entry.getId().equals(id)) { return entry; }
+            }
+        }
+        return null;
+    }
+}

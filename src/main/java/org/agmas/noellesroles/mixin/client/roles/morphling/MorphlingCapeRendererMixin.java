@@ -1,0 +1,115 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+package org.agmas.noellesroles.mixin.client.roles.morphling;
+import com.mojang.blaze3d.vertex.PoseStack;
+import io.wifi.starrailexpress.client.SREClient;
+import io.wifi.starrailexpress.client.util.ClientSkinCache;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.player.AbstractClientPlayer;
+import net.minecraft.client.renderer.MultiBufferSource;
+import net.minecraft.client.renderer.entity.layers.CapeLayer;
+import net.minecraft.client.resources.PlayerSkin;
+import net.minecraft.resources.ResourceLocation;
+import org.agmas.harpymodloader.component.WorldModifierComponent;
+import org.agmas.noellesroles.ConfigWorldComponent;
+import org.agmas.noellesroles.client.NoellesrolesClient;
+import org.agmas.noellesroles.game.roles.killer.morphling.MorphlingPlayerComponent;
+import org.spongepowered.asm.mixin.Mixin;
+import org.spongepowered.asm.mixin.Shadow;
+import org.spongepowered.asm.mixin.Unique;
+import org.spongepowered.asm.mixin.injection.At;
+import org.spongepowered.asm.mixin.injection.Inject;
+import org.spongepowered.asm.mixin.injection.Redirect;
+import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
+import pro.fazeclan.river.stupid_express.constants.SEModifiers;
+import pro.fazeclan.river.stupid_express.modifier.split_personality.cca.SkinSplitPersonalityComponent;
+import java.util.UUID;
+@Mixin(CapeLayer.class)
+public abstract class MorphlingCapeRendererMixin {
+    @Shadow public abstract void render(PoseStack poseStack, MultiBufferSource multiBufferSource, int i, AbstractClientPlayer abstractClientPlayer, float f, float g, float h, float j, float k, float l);
+    private static AbstractClientPlayer abstractClientPlayerEntity;
+    @Inject(
+            method = "render(Lcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/MultiBufferSource;ILnet/minecraft/client/player/AbstractClientPlayer;FFFFFF)V",
+            at = @At("HEAD")
+    )
+    void renderMorphlingSkin(PoseStack poseStack, MultiBufferSource multiBufferSource, int i, AbstractClientPlayer abstractClientPlayer, float f, float g, float h, float j, float k, float l, CallbackInfo ci) {
+        abstractClientPlayerEntity = abstractClientPlayer;
+    }
+    @Inject(method = "render(Lcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/MultiBufferSource;ILnet/minecraft/client/player/AbstractClientPlayer;FFFFFF)V", at = @At("RETURN"))
+    void clearMorphlingSkinRef(PoseStack poseStack, MultiBufferSource multiBufferSource, int i, AbstractClientPlayer abstractClientPlayer, float f, float g, float h, float j, float k, float l, CallbackInfo ci) {
+        abstractClientPlayerEntity = null;
+    }
+    @Unique
+    private static final ThreadLocal<Boolean> isInMorphingCall = ThreadLocal.withInitial(() -> false);
+    @Unique
+    private static UUID getShuffledTarget(AbstractClientPlayer player) {
+        if (player == null) { return null; }
+        final var level = player.level();
+        if (level == null) { return null; }
+        var worldModifiers = WorldModifierComponent.KEY.getNullable(level);
+        if (worldModifiers != null && worldModifiers.isModifier(player, SEModifiers.JEB_)) {
+            return NoellesrolesClient.JEB_SHUFFLED_PLAYER_ENTRIES_CACHE.get(player.getUUID());
+        }
+        if (SREClient.moodComponent == null) { return null; }
+        if (!NoellesrolesClient.SHUFFLED_PLAYER_ENTRIES_CACHE.containsKey(player.getUUID())) { return null; }
+        var configWorld = ConfigWorldComponent.KEY.getNullable(level);
+        if (configWorld != null && configWorld.insaneSeesMorphs && SREClient.moodComponent.isLowerThanDepressed()) {
+            return NoellesrolesClient.SHUFFLED_PLAYER_ENTRIES_CACHE.get(player.getUUID());
+        }
+        return null;
+    }
+    @Redirect(method = "render(Lcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/MultiBufferSource;ILnet/minecraft/client/player/AbstractClientPlayer;FFFFFF)V", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/resources/PlayerSkin;capeTexture()Lnet/minecraft/resources/ResourceLocation;"))
+    ResourceLocation renderMorphlingSkin(PlayerSkin instance) {
+        if (abstractClientPlayerEntity == null || isInMorphingCall.get()) { return instance.capeTexture(); }
+        try {
+            isInMorphingCall.set(true);
+            final var shuffledTarget = getShuffledTarget(abstractClientPlayerEntity);
+            if (shuffledTarget != null) {
+                final var playerInfo = ClientSkinCache.getCachedPlayerInfo(shuffledTarget);
+                if (playerInfo == null)
+                    return instance.capeTexture();
+                final var skin = playerInfo.getSkin();
+                if (skin == null)
+                    return instance.capeTexture();
+                final var texture = skin.capeTexture();
+                return texture;
+            }
+            var skinSplitPersonalityComponent = SkinSplitPersonalityComponent.KEY.getNullable(abstractClientPlayerEntity);
+            if (skinSplitPersonalityComponent != null) {
+                final var skinToAppearAs = skinSplitPersonalityComponent.getSkinToAppearAs();
+                if (skinToAppearAs != null) {
+                    final var playerInfo = ClientSkinCache.getCachedPlayerInfo(skinToAppearAs);
+                    if (playerInfo == null) { return instance.capeTexture(); }
+                    final var skin = playerInfo.getSkin();
+                    if (skin == null) { return instance.capeTexture(); }
+                    final var texture = skin.capeTexture();
+                    return texture;
+                }
+            }
+            final var morphlingPlayerComponent = MorphlingPlayerComponent.KEY.getNullable(abstractClientPlayerEntity);
+            if (morphlingPlayerComponent != null && morphlingPlayerComponent.getMorphTicks() > 0) {
+                UUID disguiseUuid = morphlingPlayerComponent.disguise;
+                if (disguiseUuid != null) {
+                    final var playerInfo = ClientSkinCache.getCachedPlayerInfo(disguiseUuid);
+                    if (playerInfo != null) {
+                        final var skin = playerInfo.getSkin();
+                        if (skin != null) {
+                            final var texture = skin.capeTexture();
+                            if (texture != null) { return texture; }
+                        }
+                    }
+                    var localPlayer = Minecraft.getInstance().player;
+                    if (localPlayer != null && disguiseUuid.equals(localPlayer.getUUID())) {
+                        if (localPlayer != abstractClientPlayerEntity) {
+                            var localSkin = localPlayer.getSkin();
+                            if (localSkin != null) {
+                                return localSkin.capeTexture();
+                            }
+                        }
+                    }
+                }
+                return instance.capeTexture();
+            }
+        } finally { isInMorphingCall.set(false); }
+        return instance.capeTexture();
+    }
+}

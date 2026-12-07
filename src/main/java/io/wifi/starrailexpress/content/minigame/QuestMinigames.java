@@ -1,0 +1,121 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+package io.wifi.starrailexpress.content.minigame;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+public class QuestMinigames {
+    private static final Map<String, QuestMinigame> REGISTRY = new LinkedHashMap<>();
+    public static final QuestMinigame LOCKPICK = register(QuestMinigame.of("lockpick", "minigame.starrailexpress.lockpick"));
+    public static final QuestMinigame KEY_MAKING = register(
+            QuestMinigame.of("key_making", "minigame.starrailexpress.key_making"));
+    public static final QuestMinigame MATH = register(QuestMinigame.of("math", "minigame.starrailexpress.math"));
+    public static final QuestMinigame COOKING = register(QuestMinigame.of("cooking", "minigame.starrailexpress.cooking"));
+    public static final QuestMinigame REACTOR_TEMPERATURE = register(
+            QuestMinigame.of("reactor_temperature", "minigame.starrailexpress.reactor_temperature"));
+    public static final QuestMinigame BOX_SORT = register(QuestMinigame.of("box_sort", "minigame.starrailexpress.box_sort"));
+    public static final QuestMinigame WIRE_CONNECT = register(
+            QuestMinigame.of("wire_connect", "minigame.starrailexpress.wire_connect"));
+    public static final QuestMinigame HOLD_BUTTON = register(
+            QuestMinigame.of("hold_button", "minigame.starrailexpress.hold_button"));
+    public static final QuestMinigame CLEAN_DEBRIS = register(
+            QuestMinigame.of("clean_debris", "minigame.starrailexpress.clean_debris"));
+    public static final QuestMinigame SHOOTING = register(QuestMinigame.of("shooting", "minigame.starrailexpress.shooting"));
+    public static final QuestMinigame WIRE_TUNING = register(
+            QuestMinigame.of("wire_tuning", "minigame.starrailexpress.wire_tuning"));
+    public static final QuestMinigame SIGNAL_CALIBRATION = register(
+            QuestMinigame.of("signal_calibration", "minigame.starrailexpress.signal_calibration"));
+    public static final QuestMinigame SHAPE_MATCH = register(
+            QuestMinigame.of("shape_match", "minigame.starrailexpress.shape_match"));
+    public static final QuestMinigame SEQUENCE_BUTTONS = register(
+            QuestMinigame.of("sequence_buttons", "minigame.starrailexpress.sequence_buttons"));
+    public static final QuestMinigame CLEAN_STAINS = register(
+            QuestMinigame.of("clean_stains", "minigame.starrailexpress.clean_stains"));
+    public static final QuestMinigame PULL_LEVER = register(
+            QuestMinigame.of("pull_lever", "minigame.starrailexpress.pull_lever"));
+    public static final QuestMinigame TRASH_RECYCLE = register(
+            QuestMinigame.of("trash_recycle", "minigame.starrailexpress.trash_recycle"));
+    public static final QuestMinigame ITEM_CHECKLIST = register(
+            QuestMinigame.of("item_checklist", "minigame.starrailexpress.item_checklist"));
+    public static final QuestMinigame SWIPE_CARD = register(
+            QuestMinigame.of("swipe_card", "minigame.starrailexpress.swipe_card"));
+    public static final QuestMinigame PLAY_MUSIC = register(
+            QuestMinigame.of("play_music", "minigame.starrailexpress.play_music"));
+    public static final QuestMinigame RHYTHM = register(QuestMinigame.of("rhythm", "minigame.starrailexpress.rhythm"));
+    public static final QuestMinigame LIGHT_CANDLES = register(
+            QuestMinigame.of("light_candles", "minigame.starrailexpress.light_candles"));
+    public static final QuestMinigame WHACK_MOLE = register(
+            QuestMinigame.of("whack_mole", "minigame.starrailexpress.whack_mole"));
+    public static final QuestMinigame PUZZLE = register(QuestMinigame.of("puzzle", "minigame.starrailexpress.puzzle"));
+    public static final QuestMinigame STORAGE = register(QuestMinigame.of("storage", "minigame.starrailexpress.storage"));
+    public static final QuestMinigame SLICE_FOOD = register(
+            QuestMinigame.of("slice_food", "minigame.starrailexpress.slice_food"));
+    public static final QuestMinigame THREE_CARDS = register(
+            QuestMinigame.of("three_cards", "minigame.starrailexpress.three_cards"));
+    public static final QuestMinigame BREAK_JAR = register(QuestMinigame.of("break_jar", "minigame.starrailexpress.break_jar"));
+    public static final QuestMinigame ZONE_CALIBRATION = register(
+            QuestMinigame.of("zone_calibration", "minigame.starrailexpress.zone_calibration"));
+    public static final QuestMinigame WATER_VALVE = register(
+            QuestMinigame.of("water_valve", "minigame.starrailexpress.water_valve"));
+    public static final QuestMinigame TYPING = register(QuestMinigame.of("typing", "minigame.starrailexpress.typing"));
+    public static final QuestMinigame PIPE_BIRD = register(QuestMinigame.of("pipe_bird", "minigame.starrailexpress.pipe_bird"));
+    public static final QuestMinigame FRUIT_NINJA = register(
+            QuestMinigame.of("fruit_ninja", "minigame.starrailexpress.fruit_ninja"));
+    public static final QuestMinigame MOUSE_WHACK = register(
+            QuestMinigame.of("mouse_whack", "minigame.starrailexpress.mouse_whack"));
+    public static final QuestMinigame BRICK_BREAKER = register(
+            QuestMinigame.of("brick_breaker", "minigame.starrailexpress.brick_breaker"));
+    public static final QuestMinigame MAKE_CHANGE = register(
+            QuestMinigame.of("make_change", "minigame.starrailexpress.make_change"));
+    public static final QuestMinigame SNAKE = register(QuestMinigame.of("snake", "minigame.starrailexpress.snake"));
+    public static final QuestMinigame MINESWEEPER = register(
+            QuestMinigame.of("minesweeper", "minigame.starrailexpress.minesweeper"));
+    public static final QuestMinigame SIMON_SAYS = register(
+            QuestMinigame.of("simon_says", "minigame.starrailexpress.simon_says"));
+    public static final QuestMinigame GAME_2048 = register(QuestMinigame.of("game_2048", "minigame.starrailexpress.game_2048"));
+    public static final QuestMinigame CATCH_EGGS = register(
+            QuestMinigame.of("catch_eggs", "minigame.starrailexpress.catch_eggs"));
+    public static final QuestMinigame COLOR_SORT = register(
+            QuestMinigame.of("color_sort", "minigame.starrailexpress.color_sort"));
+    public static final QuestMinigame GUESS_NUMBER = register(
+            QuestMinigame.of("guess_number", "minigame.starrailexpress.guess_number"));
+    public static final QuestMinigame REACTION_TEST = register(
+            QuestMinigame.of("reaction_test", "minigame.starrailexpress.reaction_test"));
+    public static final QuestMinigame LINK_MATCH = register(
+            QuestMinigame.of("link_match", "minigame.starrailexpress.link_match"));
+    public static final QuestMinigame TETRIS = register(QuestMinigame.of("tetris", "minigame.starrailexpress.tetris"));
+    public static final QuestMinigame MEMORY_MATCH = register(
+            QuestMinigame.of("memory_match", "minigame.starrailexpress.memory_match"));
+    public static final QuestMinigame PIPE_CONNECT = register(
+            QuestMinigame.of("pipe_connect", "minigame.starrailexpress.pipe_connect"));
+    public static final QuestMinigame LIGHTS_OUT = register(
+            QuestMinigame.of("lights_out", "minigame.starrailexpress.lights_out"));
+    public static final QuestMinigame GAME_24 = register(QuestMinigame.of("game_24", "minigame.starrailexpress.game_24"));
+    public static final QuestMinigame MAZE = register(QuestMinigame.of("maze", "minigame.starrailexpress.maze"));
+    public static final QuestMinigame BALANCE_SCALE = register(
+            QuestMinigame.of("balance_scale", "minigame.starrailexpress.balance_scale"));
+    public static final QuestMinigame KLOTSKI = register(QuestMinigame.of("klotski", "minigame.starrailexpress.klotski"));
+    public static final QuestMinigame GOLD_MINER = register(
+            QuestMinigame.of("gold_miner", "minigame.starrailexpress.gold_miner"));
+    public static final QuestMinigame ONE_STROKE = register(
+            QuestMinigame.of("one_stroke", "minigame.starrailexpress.one_stroke"));
+    public static final QuestMinigame CLAW_MACHINE = register(
+            QuestMinigame.of("claw_machine", "minigame.starrailexpress.claw_machine"));
+    public static final QuestMinigame BALLOON_SNIPER = register(
+            QuestMinigame.of("balloon_sniper", "minigame.starrailexpress.balloon_sniper"));
+    public static final QuestMinigame EXTINGUISH_FIRE = register(
+            QuestMinigame.of("extinguish_fire", "minigame.starrailexpress.extinguish_fire"));
+    public static final QuestMinigame PACHINKO = register(QuestMinigame.of("pachinko", "minigame.starrailexpress.pachinko"));
+    public static final QuestMinigame MIX_DRINK = register(QuestMinigame.of("mix_drink", "minigame.starrailexpress.mix_drink"));
+    public static final QuestMinigame BALLOON_PUMP = register(
+            QuestMinigame.of("balloon_pump", "minigame.starrailexpress.balloon_pump"));
+    public static final QuestMinigame THROW_BALL = register(
+            QuestMinigame.of("throw_ball", "minigame.starrailexpress.throw_ball"));
+    private static QuestMinigame register(QuestMinigame minigame) {
+        REGISTRY.put(minigame.id(), minigame);
+        return minigame;
+    }
+    public static QuestMinigame get(String id) { return REGISTRY.get(id); }
+    public static List<QuestMinigame> getAll() { return new ArrayList<>(REGISTRY.values()); }
+    public static String getDefaultId() { return REGISTRY.isEmpty() ? "" : REGISTRY.keySet().iterator().next(); }
+}

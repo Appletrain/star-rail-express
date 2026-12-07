@@ -1,0 +1,14 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+package io.wifi.starrailexpress.event;
+import net.fabricmc.fabric.api.event.Event;
+import net.minecraft.world.item.ItemStack;
+import static net.fabricmc.fabric.api.event.EventFactory.createArrayBacked;
+public interface ShouldDropOnDeath {
+    Event<ShouldDropOnDeath> EVENT = createArrayBacked(ShouldDropOnDeath.class, listeners -> stack -> {
+        for (ShouldDropOnDeath listener : listeners) {
+            if (listener.shouldDrop(stack)) { return true; }
+        }
+        return false;
+    });
+    boolean shouldDrop(ItemStack stack);
+}

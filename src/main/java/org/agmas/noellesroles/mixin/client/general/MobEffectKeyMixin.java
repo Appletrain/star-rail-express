@@ -1,0 +1,70 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+package org.agmas.noellesroles.mixin.client.general;
+import com.llamalad7.mixinextras.injector.ModifyReturnValue;
+import io.wifi.starrailexpress.SRE;
+import net.minecraft.client.KeyMapping;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.player.LocalPlayer;
+import net.minecraft.world.phys.HitResult;
+import org.agmas.noellesroles.client.NoellesrolesClient;
+import org.agmas.noellesroles.init.ModEffects;
+import org.spongepowered.asm.mixin.Mixin;
+import org.spongepowered.asm.mixin.Shadow;
+import org.spongepowered.asm.mixin.Unique;
+import org.spongepowered.asm.mixin.injection.At;
+@Mixin(KeyMapping.class)
+public abstract class MobEffectKeyMixin {
+    @Shadow
+    public abstract boolean same(KeyMapping other);
+    @Unique
+    private boolean mobeffect$shouldSuppressKey() {
+        if (SRE.isLobby)
+            return false;
+        final var instance = Minecraft.getInstance();
+        if (instance == null)
+            return false;
+        final LocalPlayer player = instance.player;
+        if (player == null)
+            return false;
+        if (player.isCreative())
+            return false;
+        final var options = instance.options;
+        if (player.isSpectator()) {
+            if (this.same(options.keySwapOffhand)) { return true; }
+        }
+        if (player.hasEffect(ModEffects.SKILL_BANED) || player.hasEffect(ModEffects.OTHERWORLD_AURA)
+                || player.hasEffect(ModEffects.TAROT_ASSEMBLY) || player.hasEffect(ModEffects.GHOST_CURSE)) {
+            if (this.same(NoellesrolesClient.abilityBind)) { return true; }
+        }
+        if (player.hasEffect(ModEffects.MOVE_BANED) || player.hasEffect(ModEffects.GHOST_CURSE)) {
+            if (this.same(options.keyJump) || this.same(options.keyLeft) || this.same(options.keyRight)
+                    || this.same(options.keyUp) || this.same(options.keyShift) || this.same(options.keyDown))
+                return true;
+        }
+        if (player.hasEffect(ModEffects.TAROT_ASSEMBLY) || player.hasEffect(ModEffects.INVENTORY_BANED)) {
+            if (this.same(options.keyInventory))
+                return true;
+        }
+        if (player.hasEffect(ModEffects.USED_BANED) || player.hasEffect(ModEffects.GHOST_CURSE)
+                || player.hasEffect(ModEffects.TAROT_ASSEMBLY)) {
+            if (this.same(options.keyAttack) || this.same(options.keyDrop))
+                return true;
+            if (this.same(options.keyUse)) {
+                if (player.hasEffect(ModEffects.NOSTALGIST_BACKWORLD) && mobeffect$isLookingAtBlock(instance)) { return false; }
+                return true;
+            }
+        }
+        return false;
+    }
+    @Unique
+    private boolean mobeffect$isLookingAtBlock(Minecraft instance) {
+        final HitResult hit = instance.hitResult;
+        return hit != null && hit.getType() == HitResult.Type.BLOCK;
+    }
+    @ModifyReturnValue(method = "consumeClick", at = @At("RETURN"))
+    private boolean mobeffect$restrainWasPressedKeys(boolean original) { return original && !this.mobeffect$shouldSuppressKey(); }
+    @ModifyReturnValue(method = "isDown", at = @At("RETURN"))
+    private boolean mobeffect$restrainIsPressedKeys(boolean original) { return original && !this.mobeffect$shouldSuppressKey(); }
+    @ModifyReturnValue(method = "matches", at = @At("RETURN"))
+    private boolean mobeffect$restrainMatchesKey(boolean original) { return original && !this.mobeffect$shouldSuppressKey(); }
+}

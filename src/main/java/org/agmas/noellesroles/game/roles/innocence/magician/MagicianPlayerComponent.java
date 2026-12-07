@@ -1,0 +1,123 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+package org.agmas.noellesroles.game.roles.innocence.magician;
+import io.wifi.starrailexpress.SRE;
+import io.wifi.starrailexpress.api.RoleComponent;
+import io.wifi.starrailexpress.api.TMMRoles;
+import io.wifi.starrailexpress.cca.SREGameWorldComponent;
+import io.wifi.starrailexpress.cca.SREPlayerPsychoComponent;
+import io.wifi.starrailexpress.game.GameConstants;
+import io.wifi.starrailexpress.game.GameUtils;
+import io.wifi.starrailexpress.network.TriggerStatusBarPayload;
+import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
+import net.minecraft.ChatFormatting;
+import net.minecraft.core.HolderLookup;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.network.chat.Component;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.entity.player.Player;
+import org.agmas.noellesroles.Noellesroles;
+import org.agmas.noellesroles.init.ModItems;
+import org.agmas.noellesroles.role.ModRoles;
+import org.agmas.noellesroles.utils.RoleUtils;
+import org.jetbrains.annotations.NotNull;
+import io.wifi.starrailexpress.api.SparseRoleSlotKey;
+import org.ladysnake.cca.api.v3.component.tick.ServerTickingComponent;
+import pro.fazeclan.river.stupid_express.constants.SERoles;
+import java.util.ArrayList;
+import java.util.Collections;
+public class MagicianPlayerComponent implements RoleComponent, ServerTickingComponent {
+    public static final io.wifi.starrailexpress.api.SparseRoleSlotKey<MagicianPlayerComponent> KEY = io.wifi.starrailexpress.api.SparseRoleSlotKey.getOrCreate(
+            ResourceLocation.fromNamespaceAndPath(Noellesroles.MOD_ID, "magician"), MagicianPlayerComponent.class, MagicianPlayerComponent::new);
+    private final Player player;
+    public ResourceLocation disguiseRoleId = null;
+    @Override public Player getPlayer() { return player; }
+    public MagicianPlayerComponent(Player player) { this.player = player; }
+    @Override public boolean shouldSyncWith(ServerPlayer sp) { return true; }
+    public boolean startFakePsycho() {
+        if (!(player instanceof ServerPlayer serverPlayer)) { return false; }
+        SREGameWorldComponent gameWorldComponent = SREGameWorldComponent.KEY.get(serverPlayer.level());
+        if (!gameWorldComponent.isRunning() || !gameWorldComponent.isSkillAvailable
+                || !gameWorldComponent.isRole(serverPlayer, ModRoles.MAGICIAN)
+                || !GameUtils.isPlayerAliveAndSurvival(serverPlayer)) {
+            return false;
+        }
+        var psychoComponent = SREPlayerPsychoComponent.KEY.get(serverPlayer);
+        if (psychoComponent == null) { return false; }
+        if (psychoComponent.psychoTicks > 0) { return false; }
+        if (!RoleUtils.insertStackInFreeSlot(serverPlayer, ModItems.FAKE_BAT.getDefaultInstance())) { return false; }
+        psychoComponent.setPsychoTicks(GameConstants.getPsychoTimer());
+        psychoComponent.setArmour(GameConstants.getPsychoModeArmour());
+        gameWorldComponent.setPsychosActive(gameWorldComponent.getPsychosActive() + 1);
+        ServerPlayNetworking.send(serverPlayer, new TriggerStatusBarPayload("Psycho"));
+        sync();
+        return true;
+    }
+    public ResourceLocation getDisguiseRoleId() { return disguiseRoleId; }
+    public void startDisguiseRandomRole() {
+        if (!(player instanceof ServerPlayer serverPlayer)) { return; }
+        SREGameWorldComponent gameWorldComponent = SREGameWorldComponent.KEY.get(serverPlayer.level());
+        if (!gameWorldComponent.isRunning() || !gameWorldComponent.isRole(serverPlayer, ModRoles.MAGICIAN)
+                || !GameUtils.isPlayerAliveAndSurvival(serverPlayer)) {
+            return;
+        }
+        ArrayList<ResourceLocation> killerRoles = new ArrayList<>();
+        killerRoles.add(ModRoles.MORPHLING_ID);
+        killerRoles.add(ModRoles.BLOOD_FEUDIST_ID);
+        killerRoles.add(ModRoles.WATCHER_ID);
+        killerRoles.add(ModRoles.EXECUTIONER_ID);
+        killerRoles.add(ModRoles.SWAPPER_ID);
+        killerRoles.add(ModRoles.IMITATOR_ID);
+        killerRoles.add(ModRoles.PARTY_KILLER_ID);
+        killerRoles.add(ModRoles.STALKER_ID);
+        killerRoles.add(ModRoles.BANDIT_ID);
+        killerRoles.add(ModRoles.CLEANER_ID);
+        killerRoles.add(ModRoles.TRAPPER_ID);
+        killerRoles.add(ModRoles.INSANE_KILLER_ID);
+        killerRoles.add(ModRoles.PHANTOM_ID);
+        killerRoles.add(SERoles.AVARICIOUS.identifier());
+        killerRoles.add(ModRoles.DELAYER_ID);
+        killerRoles.add(ModRoles.SILENCER_ID);
+        killerRoles.add(ModRoles.SKINCRAWLER_ID);
+        killerRoles.add(ModRoles.EXAMPLER_ID);
+        killerRoles.add(ModRoles.YOULU_ID);
+        killerRoles.add(ModRoles.WARLOCK_ID);
+        if (killerRoles.isEmpty()) { killerRoles.add(TMMRoles.KILLER.identifier()); }
+        if (!killerRoles.isEmpty()) {
+            Collections.shuffle(killerRoles);
+            ResourceLocation disguiseRole = killerRoles.getFirst();
+            this.setDisguiseRoleId(disguiseRole);
+            player.displayClientMessage(Component.translatable("message.magician.you_are_playing_as")
+                    .append(Component.translatable("announcement.star.role." + disguiseRole.getPath()))
+                    .withStyle(ChatFormatting.GOLD), true);
+            SRE.LOGGER.info("Player {} is disguising role {}", player.getScoreboardName(), disguiseRole);
+        }
+    }
+    public void setDisguiseRoleId(ResourceLocation roleId) {
+        if (player == null || player.level().isClientSide()) { return; }
+        this.disguiseRoleId = roleId;
+        this.sync();
+    }
+    @Override public void serverTick() {
+    }
+    @Override public void readFromSyncNbt(@NotNull CompoundTag tag, HolderLookup.Provider registryLookup) {
+        if (tag.contains("DisguiseRoleId")) {
+            this.disguiseRoleId = ResourceLocation.tryParse(tag.getString("DisguiseRoleId"));
+        } else { this.disguiseRoleId = null; }
+    }
+    @Override public void writeToSyncNbt(@NotNull CompoundTag tag, HolderLookup.Provider registryLookup) {
+        if (this.disguiseRoleId != null) { tag.putString("DisguiseRoleId", this.disguiseRoleId.toString()); }
+    }
+    @Override public void init() {
+        disguiseRoleId = null;
+        sync();
+    }
+    public void sync() {
+        if (this.player != null && !this.player.level().isClientSide()) { KEY.sync(this.player); }
+    }
+    @Override public void clear() { this.init(); }
+    @Override public void writeToNbt(CompoundTag tag, HolderLookup.Provider registryLookup) {
+    }
+    @Override public void readFromNbt(CompoundTag tag, HolderLookup.Provider registryLookup) {
+    }
+}

@@ -1,0 +1,948 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+package io.wifi.starrailexpress.cca;
+import io.wifi.starrailexpress.SRE;
+import io.wifi.starrailexpress.api.AreasSettings;
+import io.wifi.starrailexpress.api.GameMode;
+import io.wifi.starrailexpress.api.SREGameModes;
+import io.wifi.starrailexpress.api.SRERole;
+import io.wifi.starrailexpress.game.GameConstants;
+import io.wifi.starrailexpress.game.GameUtils;
+import io.wifi.starrailexpress.game.GameUtils.WinStatus;
+import io.wifi.starrailexpress.util.CollisionRuntimeCache;
+import io.wifi.starrailexpress.util.SREPlayerUtils;
+import net.fabricmc.api.EnvType;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.core.HolderLookup;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.ListTag;
+import net.minecraft.nbt.NbtUtils;
+import net.minecraft.nbt.Tag;
+import net.minecraft.network.RegistryFriendlyByteBuf;
+import net.minecraft.network.chat.Component;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.util.Mth;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.LightLayer;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.phys.Vec3;
+import net.minecraft.world.phys.shapes.CollisionContext;
+import net.minecraft.world.phys.shapes.VoxelShape;
+import org.agmas.harpymodloader.component.WorldModifierComponent;
+import org.agmas.noellesroles.content.item.GroselleJourneyManager;
+import org.agmas.noellesroles.game.roles.killer.manipulator.InControlCCA;
+import org.agmas.noellesroles.init.ModEffects;
+import org.agmas.noellesroles.utils.RoleUtils;
+import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
+import org.ladysnake.cca.api.v3.component.ComponentKey;
+import org.ladysnake.cca.api.v3.component.ComponentRegistry;
+import org.ladysnake.cca.api.v3.component.sync.AutoSyncedComponent;
+import org.ladysnake.cca.api.v3.component.tick.ClientTickingComponent;
+import org.ladysnake.cca.api.v3.component.tick.ServerTickingComponent;
+import org.ladysnake.cca.api.v3.util.CheckEnvironment;
+import java.util.*;
+public class SREGameWorldComponent implements AutoSyncedComponent, ServerTickingComponent, ClientTickingComponent {
+    public static final ComponentKey<SREGameWorldComponent> KEY = ComponentRegistry.getOrCreate(SRE.id("game"),
+            SREGameWorldComponent.class);
+    private final Level world;
+    public SRERoleWorldComponent roleWorldComponent = null;
+    private boolean canJump = false;
+    private boolean haveOutsideSounds = false;
+    private String sceneOutsideSoundType = "train";
+    private boolean lockedToSupporters = false;
+    private boolean enableWeights = false;
+    private HashMap<UUID, Integer> perPlayerKills = new HashMap<>();
+    public static HashMap<UUID, Integer> perPlayerDarknessTime = new HashMap<>();
+    private Set<Integer> drawnCategories = new HashSet<>();
+    private Set<UUID> draggedCorpseOwners = new HashSet<>();
+    public static class PlayerBannedBlockTimeInfo {
+        public long standonTick = 0;
+        public String blockId = null;
+        public PlayerBannedBlockTimeInfo(String blockId, long standonTick) {
+            this.standonTick = standonTick;
+            this.blockId = blockId;
+        }
+    }
+    public HashMap<UUID, PlayerBannedBlockTimeInfo> playerBannedBlockTime = new HashMap<>();
+    @Override public void writeSyncPacket(RegistryFriendlyByteBuf buf, ServerPlayer recipient) {
+        CompoundTag tag = new CompoundTag();
+        this.writeToNbt(tag, buf.registryAccess());
+        buf.writeNbt(tag);
+    }
+    @CheckEnvironment(EnvType.CLIENT)
+    @Override public void applySyncPacket(RegistryFriendlyByteBuf buf) {
+        CompoundTag tag = buf.readNbt();
+        if (tag != null) { this.readFromNbt(tag, buf.registryAccess()); }
+    }
+    public int getPlayerKills(UUID playerUuid) { return perPlayerKills.getOrDefault(playerUuid, 0); }
+    public void addPlayerKill(UUID playerUuid) { perPlayerKills.merge(playerUuid, 1, Integer::sum); }
+    public void resetPerPlayerKills() { perPlayerKills.clear(); }
+    public boolean isCategoryDrawn(int category) { return drawnCategories.contains(category); }
+    public void markCategoryDrawn(int category) {
+        drawnCategories.add(category);
+        sync();
+    }
+    public void resetDrawnCategories() {
+        drawnCategories.clear();
+        sync();
+    }
+    public Set<Integer> getDrawnCategories() { return new HashSet<>(drawnCategories); }
+    private static final class BloodSpot {
+        final double x;
+        final double y;
+        final double z;
+        final long spawnTick;
+        BloodSpot(double x, double y, double z, long spawnTick) {
+            this.x = x;
+            this.y = y;
+            this.z = z;
+            this.spawnTick = spawnTick;
+        }
+    }
+    private static final class Bleeder {
+        long until;
+        double lastX;
+        double lastZ;
+    }
+    private final java.util.List<BloodSpot> bloodSpots = new java.util.ArrayList<>();
+    private final java.util.Map<UUID, Bleeder> bleeders = new java.util.HashMap<>();
+    private static final int MAX_BLOOD_SPOTS = 200;
+    private static final double TRAIL_MIN_SPACING = 1.8;
+    private static final net.minecraft.core.particles.DustParticleOptions BLOOD_DUST = new net.minecraft.core.particles.DustParticleOptions(
+            new org.joml.Vector3f(0.45f, 0.02f, 0.02f), 0.9f);
+    public void startKillerBleed(ServerPlayer killer, Vec3 site, long now, int bleedTicks) {
+        if (!(world instanceof ServerLevel) || killer == null) { return; }
+        addBloodSpotInternal(site.x, site.y + 0.05, site.z, now);
+        Bleeder b = new Bleeder();
+        b.until = now + bleedTicks;
+        b.lastX = killer.getX();
+        b.lastZ = killer.getZ();
+        bleeders.put(killer.getUUID(), b);
+    }
+    private void addBloodSpotInternal(double x, double y, double z, long now) {
+        bloodSpots.add(new BloodSpot(x, y, z, now));
+        while (bloodSpots.size() > MAX_BLOOD_SPOTS) { bloodSpots.remove(0); }
+    }
+    private void tickBlood(ServerLevel serverWorld) {
+        long now = serverWorld.getGameTime();
+        if (!bleeders.isEmpty()) {
+            java.util.Iterator<java.util.Map.Entry<UUID, Bleeder>> bit = bleeders.entrySet().iterator();
+            while (bit.hasNext()) {
+                java.util.Map.Entry<UUID, Bleeder> en = bit.next();
+                Bleeder b = en.getValue();
+                if (now >= b.until) {
+                    bit.remove();
+                    continue;
+                }
+                net.minecraft.world.entity.player.Player p = serverWorld.getPlayerByUUID(en.getKey());
+                if (!(p instanceof net.minecraft.server.level.ServerPlayer sp) || !GameUtils.isPlayerAliveAndSurvival(sp)) {
+                    bit.remove();
+                    continue;
+                }
+                double dx = sp.getX() - b.lastX;
+                double dz = sp.getZ() - b.lastZ;
+                if (dx * dx + dz * dz >= TRAIL_MIN_SPACING * TRAIL_MIN_SPACING) {
+                    addBloodSpotInternal(sp.getX(), sp.getY() + 0.05, sp.getZ(), now);
+                    b.lastX = sp.getX();
+                    b.lastZ = sp.getZ();
+                }
+            }
+        }
+        if (bloodSpots.isEmpty() || now % 12 != 0) { return; }
+        int maxAge = io.wifi.starrailexpress.SREConfig.instance().forensicBloodTrailSeconds * 20;
+        if (maxAge <= 0) { return; }
+        java.util.Iterator<BloodSpot> it = bloodSpots.iterator();
+        while (it.hasNext()) {
+            BloodSpot s = it.next();
+            if (now - s.spawnTick >= maxAge) {
+                it.remove();
+                continue;
+            }
+            serverWorld.sendParticles(BLOOD_DUST, s.x, s.y, s.z, 1, 0.03, 0.0, 0.03, 0.0);
+        }
+    }
+    public void clearBloodTrail() {
+        bloodSpots.clear();
+        bleeders.clear();
+    }
+    public void markCorpseDragged(UUID corpseOwner) {
+        if (corpseOwner == null) { return; }
+        if (draggedCorpseOwners.add(corpseOwner)) { sync(); }
+    }
+    public boolean wasCorpseDragged(UUID corpseOwner) {
+        return corpseOwner != null && draggedCorpseOwners.contains(corpseOwner);
+    }
+    public int getPlayerCount() { return playerCount; }
+    public void setPlayerCount(int playerCount) { this.playerCount = playerCount; }
+    private int playerCount = 0;
+    public boolean isOutsideSoundsAvailable() { return haveOutsideSounds; }
+    public void setOutsideSoundsAvailable(boolean bl) { haveOutsideSounds = bl; }
+    public String getSceneOutsideSoundType() { return sceneOutsideSoundType; }
+    public void setSceneOutsideSoundType(String type) {
+        sceneOutsideSoundType = (type != null && !type.isBlank()) ? type : "train";
+    }
+    public boolean isSkillAvailable = false;
+    public void enableSkillsAndSync() {
+        isSkillAvailable = true;
+        sync();
+    }
+    public void disableSkillsAndSync() {
+        isSkillAvailable = false;
+        sync();
+    }
+    public boolean isJumpAvailable() { return canJump; }
+    public void setJumpAvailable(boolean available) {
+        this.canJump = available;
+        this.sync();
+    }
+    public boolean isSyncRole() { return syncRole; }
+    public SREGameWorldComponent setSyncRole(boolean syncRole) {
+        this.syncRole = syncRole;
+        return this;
+    }
+    private boolean syncRole = false;
+    public void setWeightsEnabled(boolean enabled) { this.enableWeights = enabled; }
+    public boolean areWeightsEnabled() { return enableWeights; }
+    public enum GameStatus {
+        INACTIVE, STARTING, INITIATING, ACTIVE, STOPPING
+    }
+    public GameMode gameMode = SREGameModes.MURDER;
+    public boolean bound = true;
+    public GameStatus gameStatus = GameStatus.INACTIVE;
+    public int fade = 0;
+    public int psychosActive = 0;
+    public UUID looseEndWinner;
+    private GameUtils.WinStatus lastWinStatus = GameUtils.WinStatus.NONE;
+    private float backfireChance = 0f;
+    public SREGameWorldComponent(Level world) { this.world = world; }
+    private int startingPlayerCount = 0;
+    public int getStartingPlayerCount() { return startingPlayerCount; }
+    public void setStartingPlayerCount(int count) {
+        this.startingPlayerCount = Math.max(0, count);
+        this.sync();
+    }
+    public void sync() {
+        if (this.world != null && !this.world.isClientSide()) { SREGameWorldComponent.KEY.sync(this.world); }
+    }
+    public boolean isBound() { return bound; }
+    public void setBound(boolean bound) {
+        this.bound = bound;
+        this.sync();
+    }
+    public int getFade() { return fade; }
+    public void setFade(int fade) { this.fade = Mth.clamp(fade, 0, GameConstants.FADE_TIME + GameConstants.FADE_PAUSE); }
+    public void setGameStatus(GameStatus gameStatus) {
+        if (this.gameStatus != gameStatus) {
+            this.gameStatus = gameStatus;
+            CollisionRuntimeCache.bumpEpoch();
+            if (this.world instanceof ServerLevel serverLevel
+                    && (gameStatus == GameStatus.STOPPING || gameStatus == GameStatus.INACTIVE)) {
+                org.agmas.noellesroles.game.roles.innocence.singer.SingerPlayerComponent.stopAllMusic(serverLevel.getServer());
+            }
+        }
+        this.sync();
+    }
+    public GameStatus getGameStatus() { return gameStatus; }
+    public boolean canPickUpRevolver(@NotNull Player player) {
+        SRERole role = getRole(player);
+        return role != null && role.canPickUpRevolver();
+    }
+    public boolean isRunning() {
+        return this.gameStatus == GameStatus.ACTIVE || this.gameStatus == GameStatus.STOPPING
+                || this.gameStatus == GameStatus.INITIATING;
+    }
+    public void addRole(Player player, SRERole role) { this.addRole(player.getUUID(), role); }
+    public void addRole(Player player, SRERole role, boolean sync) { this.addRole(player.getUUID(), role, sync); }
+    public void syncRoles() {
+        if (roleWorldComponent == null) { roleWorldComponent = SRERoleWorldComponent.KEY.get(world); }
+        roleWorldComponent.sync();
+    }
+    public void addRole(UUID player, SRERole role, boolean sync) {
+        if (roleWorldComponent == null) { roleWorldComponent = SRERoleWorldComponent.KEY.get(world); }
+        roleWorldComponent.addRole(player, role, sync);
+    }
+    public void addRole(UUID player, SRERole role) {
+        if (roleWorldComponent == null) { roleWorldComponent = SRERoleWorldComponent.KEY.get(world); }
+        roleWorldComponent.addRole(player, role);
+    }
+    public void removeRole(Player player) {
+        if (roleWorldComponent == null) { roleWorldComponent = SRERoleWorldComponent.KEY.get(world); }
+        roleWorldComponent.removeRole(player);
+    }
+    public void resetRole(SRERole role) {
+        if (roleWorldComponent == null) { roleWorldComponent = SRERoleWorldComponent.KEY.get(world); }
+        roleWorldComponent.resetRole(role);
+    }
+    public void setRoles(List<UUID> players, SRERole role) {
+        if (roleWorldComponent == null) { roleWorldComponent = SRERoleWorldComponent.KEY.get(world); }
+        roleWorldComponent.setRoles(players, role);
+    }
+    public HashMap<UUID, SRERole> getRoles() {
+        if (roleWorldComponent == null) { roleWorldComponent = SRERoleWorldComponent.KEY.get(world); }
+        return roleWorldComponent.getRoles();
+    }
+    public SRERole getRoleUncached(Player player) {
+        if (player == null) { return null; }
+        if (roleWorldComponent == null) { roleWorldComponent = SRERoleWorldComponent.KEY.get(world); }
+        return roleWorldComponent.getRole(player);
+    }
+    public SRERole getRole(Player player) {
+        if (player == null) { return null; }
+        if (player.level() == this.world && this.world != null) {
+            return CollisionRuntimeCache.getPlayerRole(player);
+        }
+        return getRoleUncached(player);
+    }
+    public @Nullable SRERole getRole(UUID uuid) {
+        if (roleWorldComponent == null) { roleWorldComponent = SRERoleWorldComponent.KEY.get(world); }
+        return roleWorldComponent.getRole(uuid);
+    }
+    public List<UUID> getAllKillerPlayers() {
+        if (roleWorldComponent == null) { roleWorldComponent = SRERoleWorldComponent.KEY.get(world); }
+        return roleWorldComponent.getAllKillerPlayers();
+    }
+    public List<UUID> getAllKillerTeamPlayers() {
+        if (roleWorldComponent == null) { roleWorldComponent = SRERoleWorldComponent.KEY.get(world); }
+        return roleWorldComponent.getAllKillerTeamPlayers();
+    }
+    public List<UUID> getAllWithRole(SRERole role) {
+        if (roleWorldComponent == null) { roleWorldComponent = SRERoleWorldComponent.KEY.get(world); }
+        return roleWorldComponent.getAllWithRole(role);
+    }
+    public boolean isRole(@NotNull Player player, SRERole role) {
+        if (player == null) { return role == null; }
+        if (player.level() == this.world && this.world != null) {
+            return CollisionRuntimeCache.getPlayerRole(player) == role;
+        }
+        if (roleWorldComponent == null) { roleWorldComponent = SRERoleWorldComponent.KEY.get(world); }
+        return roleWorldComponent.isRole(player, role);
+    }
+    public boolean isRole(@NotNull UUID uuid, SRERole role) {
+        if (roleWorldComponent == null) { roleWorldComponent = SRERoleWorldComponent.KEY.get(world); }
+        return roleWorldComponent.isRole(uuid, role);
+    }
+    public boolean isNeutralForKiller(@NotNull Player player) {
+        SRERole role = getRole(player);
+        return role != null && role.isNeutralForKiller();
+    }
+    public boolean canUseKillerFeatures(@NotNull Player player) {
+        SRERole role = getRole(player);
+        return role != null && role.canUseKiller();
+    }
+    public boolean isInnocent(@NotNull UUID player) {
+        SRERole role = getRole(player);
+        return role != null && role.isInnocent();
+    }
+    public boolean isInnocent(@NotNull Player player) {
+        SRERole role = getRole(player);
+        return role != null && role.isInnocent();
+    }
+    public void clearRoleMap(boolean sync) {
+        if (roleWorldComponent == null) { roleWorldComponent = SRERoleWorldComponent.KEY.get(world); }
+        roleWorldComponent.clearRoleMap(sync);
+        setPsychosActive(0, sync);
+    }
+    public void clearRoleMap() { this.clearRoleMap(true); }
+    public int getPsychosActive() { return psychosActive; }
+    public boolean isPsychoActive() { return psychosActive > 0; }
+    public int setPsychosActive(int psychosActive) { return this.setPsychosActive(psychosActive, true); }
+    public int setPsychosActive(int psychosActive, boolean sync) {
+        this.psychosActive = Math.max(0, psychosActive);
+        if (sync)
+            this.sync();
+        return this.psychosActive;
+    }
+    public GameMode getGameMode() { return gameMode == null ? SREGameModes.MURDER : gameMode; }
+    public void setGameMode(GameMode gameMode) {
+        this.gameMode = gameMode;
+        this.sync();
+    }
+    public UUID getLooseEndWinner() { return this.looseEndWinner; }
+    public void setLooseEndWinner(UUID looseEndWinner) {
+        this.looseEndWinner = looseEndWinner;
+        this.sync();
+    }
+    public boolean isLockedToSupporters() { return lockedToSupporters; }
+    public void setLockedToSupporters(boolean lockedToSupporters) { this.lockedToSupporters = lockedToSupporters; }
+    @Deprecated
+    public GameUtils.WinStatus getLastWinStatus() { return lastWinStatus; }
+    @Deprecated
+    public void setLastWinStatus(GameUtils.WinStatus lastWinStatus) {
+        this.lastWinStatus = lastWinStatus;
+        this.sync();
+    }
+    public float getBackfireChance() { return backfireChance; }
+    public void setBackfireChance(float backfireChance) {
+        this.backfireChance = backfireChance;
+        this.sync();
+    }
+    @Override public boolean shouldSyncWith(ServerPlayer sp) { return true; }
+    @Override public void readFromNbt(@NotNull CompoundTag nbtCompound, HolderLookup.Provider wrapperLookup) {
+        this.canJump = nbtCompound.contains("canJump") ? nbtCompound.getBoolean("canJump") : false;
+        this.haveOutsideSounds = nbtCompound.contains("haveOutsideSounds") ? nbtCompound.getBoolean("haveOutsideSounds")
+                : false;
+        this.sceneOutsideSoundType = nbtCompound.contains("sceneOutsideSoundType")
+                && !nbtCompound.getString("sceneOutsideSoundType").isBlank()
+                        ? nbtCompound.getString("sceneOutsideSoundType")
+                        : "train";
+        if (nbtCompound.contains("StartingPlayerCount")) {
+            this.startingPlayerCount = nbtCompound.getInt("StartingPlayerCount");
+        } else { this.startingPlayerCount = 0; }
+        if (nbtCompound.contains("GameMode", Tag.TAG_STRING)) {
+            ResourceLocation modeId = ResourceLocation.tryParse(nbtCompound.getString("GameMode"));
+            this.gameMode = modeId != null ? SREGameModes.GAME_MODES.get(modeId) : null;
+            if (this.gameMode != null && nbtCompound.contains("GameModeData", Tag.TAG_COMPOUND)) {
+                this.gameMode.readFromNbt(nbtCompound.getCompound("GameModeData"), wrapperLookup);
+            }
+        } else
+            this.gameMode = null;
+        if (nbtCompound.contains("GameStatus", Tag.TAG_STRING)) {
+            try {
+                this.gameStatus = GameStatus.valueOf(nbtCompound.getString("GameStatus"));
+            } catch (IllegalArgumentException e) {
+                SRE.LOGGER.warn("Invalid GameStatus '{}' in world NBT, defaulting to INACTIVE",
+                        nbtCompound.getString("GameStatus"));
+                this.gameStatus = GameStatus.INACTIVE;
+            }
+        } else
+            this.gameStatus = GameStatus.INACTIVE;
+        if (nbtCompound.contains("PsychosActive"))
+            this.psychosActive = nbtCompound.getInt("PsychosActive");
+        else
+            this.psychosActive = 0;
+        this.isSkillAvailable = nbtCompound.contains("isSkillAvailable") ? nbtCompound.getBoolean("isSkillAvailable")
+                : false;
+        if (nbtCompound.contains("LooseEndWinner")) {
+            this.looseEndWinner = nbtCompound.getUUID("LooseEndWinner");
+        } else { this.looseEndWinner = null; }
+        this.drawnCategories.clear();
+        if (nbtCompound.contains("DrawnCategories", Tag.TAG_LIST)) {
+            ListTag drawnList = nbtCompound.getList("DrawnCategories", Tag.TAG_INT);
+            for (Tag tag : drawnList) { this.drawnCategories.add(((net.minecraft.nbt.IntTag) tag).getAsInt()); }
+        }
+        this.draggedCorpseOwners.clear();
+        if (nbtCompound.contains("DraggedCorpses", Tag.TAG_LIST)) {
+            for (UUID u : uuidListFromNbt(nbtCompound, "DraggedCorpses")) { this.draggedCorpseOwners.add(u); }
+        }
+        CollisionRuntimeCache.bumpEpoch();
+    }
+    public ArrayList<UUID> uuidListFromNbt(CompoundTag nbtCompound, String listName) {
+        ArrayList<UUID> ret = new ArrayList<>();
+        for (Tag e : nbtCompound.getList(listName, Tag.TAG_INT_ARRAY)) { ret.add(NbtUtils.loadUUID(e)); }
+        return ret;
+    }
+    @Override public void writeToNbt(@NotNull CompoundTag nbtCompound, HolderLookup.Provider wrapperLookup) {
+        if (this.gameMode != null) {
+            nbtCompound.putString("GameMode", this.gameMode.identifier.toString());
+            CompoundTag gameModeTag = new CompoundTag();
+            this.gameMode.writeToNbt(gameModeTag, wrapperLookup);
+            nbtCompound.put("GameModeData", gameModeTag);
+            if ((this.gameMode.isLooseEndMode() || this.gameMode.onlyOneWinner()) && this.looseEndWinner != null)
+                nbtCompound.putUUID("LooseEndWinner", this.looseEndWinner);
+        }
+        if (haveOutsideSounds)
+            nbtCompound.putBoolean("haveOutsideSounds", haveOutsideSounds);
+        if (!sceneOutsideSoundType.equals("train"))
+            nbtCompound.putString("sceneOutsideSoundType", sceneOutsideSoundType);
+        if (canJump)
+            nbtCompound.putBoolean("canJump", canJump);
+        if (isSkillAvailable)
+            nbtCompound.putBoolean("isSkillAvailable", isSkillAvailable);
+        if (gameStatus == GameStatus.INACTIVE) { return; }
+        nbtCompound.putString("GameStatus", this.gameStatus.name());
+        nbtCompound.putInt("StartingPlayerCount", startingPlayerCount);
+        nbtCompound.putInt("PsychosActive", psychosActive);
+        if (!drawnCategories.isEmpty()) {
+            ListTag drawnList = new ListTag();
+            for (Integer category : drawnCategories) { drawnList.add(net.minecraft.nbt.IntTag.valueOf(category)); }
+            nbtCompound.put("DrawnCategories", drawnList);
+        }
+        if (!draggedCorpseOwners.isEmpty()) {
+            nbtCompound.put("DraggedCorpses", nbtFromUuidList(new ArrayList<>(draggedCorpseOwners)));
+        }
+    }
+    public ListTag nbtFromUuidList(List<UUID> list) {
+        ListTag ret = new ListTag();
+        for (UUID player : list) { ret.add(NbtUtils.createUUID(player)); }
+        return ret;
+    }
+    @Override public void clientTick() {
+        tickCommon();
+        if (this.isRunning()) {
+            if (gameMode == null)
+                return;
+            gameMode.tickClientGameLoop(this.world);
+        }
+    }
+    @Override public void serverTick() {
+        tickCommon();
+        if (!(this.world instanceof ServerLevel serverWorld)) { return; }
+        AreasWorldComponent areas = AreasWorldComponent.KEY.get(serverWorld);
+        {
+            if (this.gameStatus == GameStatus.ACTIVE || this.gameStatus == GameStatus.INITIATING) {
+                if (gameMode == null) {
+                    GameUtils.stopGame(serverWorld);
+                    return;
+                }
+                List<ServerPlayer> levelPlayers = serverWorld.players();
+                int strictAliveCount = 0;
+                for (int i = 0, n = levelPlayers.size(); i < n; i++) {
+                    ServerPlayer p = levelPlayers.get(i);
+                    if (!io.wifi.starrailexpress.api.PlayerParticipationFilter.isExcluded(p)
+                            && GameUtils.isPlayerAliveAndSurvivalIgnoreShitSplit(p)) { strictAliveCount++; }
+                }
+                if (strictAliveCount <= 0) {
+                    SREGameRoundEndComponent.KEY.get(serverWorld).setRoundEndData(new ArrayList<>(levelPlayers), WinStatus.NO_PLAYER);
+                    GameUtils.stopGame(serverWorld);
+                    return;
+                }
+                var worldModifierComponent = WorldModifierComponent.KEY.get(world);
+                boolean boundNow = isBound();
+                boolean reqRole = gameMode.requiresAssignedRole();
+                boolean envDetect = gameMode.enableEnvironmentDetection();
+                for (int i = 0, n = levelPlayers.size(); i < n; i++) {
+                    ServerPlayer player = levelPlayers.get(i);
+                    if (io.wifi.starrailexpress.api.PlayerParticipationFilter.isExcluded(player)) continue;
+                    boolean alive = GameUtils.isPlayerAliveAndSurvival(player, worldModifierComponent);
+                    if (!alive) {
+                        if (boundNow && !player.isCreative()) { this.gameMode.limitSpectatorPlayer(player, this, areas); }
+                        continue;
+                    }
+                    if (reqRole && this.getRole(player) == null) {
+                        player.setGameMode(net.minecraft.world.level.GameType.SPECTATOR);
+                        continue;
+                    }
+                    if (envDetect) { playerEnvironmentDetection(player, areas, this); }
+                    if (GameUtils.isPlayerAliveAndSurvival(player, worldModifierComponent)) {
+                        io.wifi.starrailexpress.stats.PlayerStatsManager.get(player).addPlayTime(1);
+                    }
+                }
+                gameMode.tickServerGameLoop(serverWorld, this);
+                tickBlood(serverWorld);
+            }
+        }
+    }
+    public static void playerEnvironmentDetection(ServerPlayer player, AreasWorldComponent areas, SREGameWorldComponent gameCCA) {
+        if (player.isSpectator() || player.isCreative()
+                || io.wifi.starrailexpress.api.PlayerParticipationFilter.isExcluded(player))
+            return;
+        if (GroselleJourneyManager.isBanished(player.getUUID())) { return; }
+        if (!(player.getZ() >= 19000)) {
+            if (gameCCA.getGameMode().enablePlayAreaDetections()) {
+                if (checkPlayerIsOutOfAreas(player, areas)) {
+                    if (org.agmas.noellesroles.game.roles.killer.manipulator.InControlCCA.bounceBackIfControlled(player)) {
+                        return;
+                    }
+                    GameUtils.killPlayer(player, false,
+                            player.getLastAttacker() instanceof Player killerPlayer ? killerPlayer : null,
+                            GameConstants.DeathReasons.FELL_OUT_OF_TRAIN);
+                    if (GameUtils.isPlayerAliveAndSurvivalIgnoreShitSplit(player) && checkPlayerIsOutOfAreas(player, areas)) {
+                        GameUtils.forceKillPlayer(player, false,
+                                player.getLastAttacker() instanceof Player killerPlayer ? killerPlayer : null,
+                                GameConstants.DeathReasons.FELL_OUT_OF_TRAIN);
+                    }
+                }
+            }
+            checkPlayerBannedBlocks(player, areas, gameCCA);
+            checkPlayerDarkness(player, areas, gameCCA);
+            if (!areas.areasSettings.canUnderWater) {
+                if (checkPlayerUnderwater(player)) {
+                    if (InControlCCA.bounceBackIfControlled(player)) { return; }
+                    GameUtils.killPlayer(player, false,
+                            player.getLastAttacker() instanceof Player killerPlayer ? killerPlayer : null,
+                            GameConstants.DeathReasons.CANNOT_SWIM);
+                    if (GameUtils.isPlayerAliveAndSurvivalIgnoreShitSplit(player) && player.isUnderWater()) {
+                        GameUtils.forceKillPlayer(player, false,
+                                player.getLastAttacker() instanceof Player killerPlayer ? killerPlayer : null,
+                                GameConstants.DeathReasons.CANNOT_SWIM);
+                    }
+                }
+            }
+            if (!areas.areasSettings.allowInDeepWater) {
+                if (checkPlayerIsInDeepWater(player, areas)) {
+                    if (InControlCCA.bounceBackIfControlled(player)) { return; }
+                    GameUtils.killPlayer(player, false,
+                            player.getLastAttacker() instanceof Player killerPlayer ? killerPlayer : null,
+                            GameConstants.DeathReasons.CANNOT_SWIM);
+                    if (GameUtils.isPlayerAliveAndSurvivalIgnoreShitSplit(player) && checkPlayerIsInDeepWater(player, areas)) {
+                        GameUtils.forceKillPlayer(player, false,
+                                player.getLastAttacker() instanceof Player killerPlayer ? killerPlayer : null,
+                                GameConstants.DeathReasons.CANNOT_SWIM);
+                    }
+                }
+            }
+            if (!areas.areasSettings.canSimpleSwim) {
+                if (checkPlayerIsSwiming(player, areas)) {
+                    if (InControlCCA.bounceBackIfControlled(player)) { return; }
+                    GameUtils.killPlayer(player, false,
+                            player.getLastAttacker() instanceof Player killerPlayer ? killerPlayer : null,
+                            GameConstants.DeathReasons.CANNOT_SWIM);
+                    if (GameUtils.isPlayerAliveAndSurvivalIgnoreShitSplit(player) && checkPlayerIsSwiming(player, areas)) {
+                        GameUtils.forceKillPlayer(player, false,
+                                player.getLastAttacker() instanceof Player killerPlayer ? killerPlayer : null,
+                                GameConstants.DeathReasons.CANNOT_SWIM);
+                    }
+                }
+            }
+            if (!areas.areasSettings.canInLava) {
+                if (checkPlayerIsInLava(player, areas)) {
+                    if (InControlCCA.bounceBackIfControlled(player)) { return; }
+                    GameUtils.killPlayer(player, false,
+                            player.getLastAttacker() instanceof Player killerPlayer ? killerPlayer : null,
+                            GameConstants.DeathReasons.LAVA);
+                    if (GameUtils.isPlayerAliveAndSurvivalIgnoreShitSplit(player) && checkPlayerIsInLava(player, areas)) {
+                        GameUtils.forceKillPlayer(player, false,
+                                player.getLastAttacker() instanceof Player killerPlayer ? killerPlayer : null,
+                                GameConstants.DeathReasons.LAVA);
+                    }
+                }
+            }
+        } else {
+            gameCCA.playerBannedBlockTime.remove(player.getUUID());
+            perPlayerDarknessTime.remove(player.getUUID());
+            if (!io.wifi.starrailexpress.event.AllowOobImmunity.EVENT.invoker().allowOobImmunity(player)) {
+                GameUtils.killPlayer(player, false, player.getLastAttacker() instanceof Player killerPlayer ? killerPlayer : null,
+                        GameConstants.DeathReasons.FELL_OUT_OF_TRAIN);
+                if (!GameUtils.isPlayerEliminated(player) && (player.getZ() >= 19000)) {
+                    GameUtils.forceKillPlayer(player, false,
+                            player.getLastAttacker() instanceof Player killerPlayer ? killerPlayer : null,
+                            GameConstants.DeathReasons.FELL_OUT_OF_TRAIN);
+                }
+            }
+        }
+    }
+    private static void checkPlayerDarkness(ServerPlayer player, AreasWorldComponent areas, SREGameWorldComponent gameCCA) {
+        if (player.isSpectator() || player.isCreative())
+            return;
+        if (player.hasEffect(ModEffects.SAFE_TIME)) { return; }
+        if (areas.areasSettings.deadInDarknessTime > 0) {
+            final var level = player.level();
+            if (SREWorldBlackoutComponent.KEY.get(level).isBlackoutActive()) {
+                int time = perPlayerDarknessTime.getOrDefault(player.getUUID(), 0);
+                if (time > 0 && level.getGameTime() % 20 == 1) {
+                    player.displayClientMessage(Component.translatable("message.starrailexpress.darkness_warn.warning.blackout",
+                                    (areas.areasSettings.deadInDarknessTime - time) / 20), true);
+                }
+                return;
+            }
+            var role = RoleUtils.getPlayerRole(player);
+            if (role == null || role.isKillerTeam()) {
+                if (perPlayerDarknessTime.containsKey(player.getUUID()))
+                    perPlayerDarknessTime.remove(player.getUUID());
+                return;
+            }
+            if (level.getBrightness(LightLayer.BLOCK, BlockPos.containing(player.getEyePosition())) < 3
+                    && (level.getBrightness(LightLayer.SKY, BlockPos.containing(player.getEyePosition())) < 10
+                            || (level.getDayTime() % 24000L) > 13000L)) {
+                int time = perPlayerDarknessTime.getOrDefault(player.getUUID(), 0);
+                if (time > areas.areasSettings.deadInDarknessTime) {
+                    if (role == null || !role.isDarknessImmune()) {
+                        GameUtils.killPlayer(player, true, null, GameConstants.DeathReasons.DEATH_IN_DARKNESS);
+                    }
+                    perPlayerDarknessTime.remove(player.getUUID());
+                } else {
+                    perPlayerDarknessTime.put(player.getUUID(), time + 1);
+                    if (time % 20 == 1) {
+                        player.displayClientMessage(Component.translatable("message.starrailexpress.darkness_warn.warning",
+                                        (areas.areasSettings.deadInDarknessTime - time) / 20), true);
+                    }
+                }
+            } else {
+                if (perPlayerDarknessTime.containsKey(player.getUUID()))
+                    perPlayerDarknessTime.remove(player.getUUID());
+            }
+        }
+    }
+    private record BannedBlockRule(String blockId, int deathTimeKillers, int deathTimeInnocent) {}
+    private transient long cachedBannedCheckTick = Long.MIN_VALUE;
+    private transient ArrayList<AreasSettings.MapBlockedBlockSetting> cachedBannedListRef;
+    private transient int cachedBannedListSize = -1;
+    private transient int cachedBannedRulesHash = Integer.MIN_VALUE;
+    private transient it.unimi.dsi.fastutil.objects.Reference2ObjectOpenHashMap<net.minecraft.world.level.block.Block, BannedBlockRule> cachedBannedBlocks;
+    private it.unimi.dsi.fastutil.objects.Reference2ObjectOpenHashMap<net.minecraft.world.level.block.Block, BannedBlockRule> resolveBannedMap(AreasWorldComponent areas) {
+        var list = areas.areasSettings.bannedBlock;
+        int size = list == null ? -1 : list.size();
+        long now = this.world.getGameTime();
+        if (cachedBannedBlocks != null && list == cachedBannedListRef
+                && (now == cachedBannedCheckTick
+                        || (size == cachedBannedListSize && (now - cachedBannedCheckTick) >= 0L && (now - cachedBannedCheckTick) < 20L))) {
+            return cachedBannedBlocks;
+        }
+        int h = list == null ? 0 : list.hashCode();
+        cachedBannedCheckTick = now;
+        cachedBannedListRef = list;
+        cachedBannedListSize = size;
+        if (cachedBannedBlocks != null && cachedBannedRulesHash == h) return cachedBannedBlocks;
+        var map = new it.unimi.dsi.fastutil.objects.Reference2ObjectOpenHashMap<net.minecraft.world.level.block.Block, BannedBlockRule>(list == null ? 0 : list.size());
+        if (list != null) {
+            for (var info : list) {
+                if (info == null || info.blockId() == null) continue;
+                ResourceLocation rl = ResourceLocation.tryParse(info.blockId().toLowerCase(Locale.ROOT));
+                if (rl == null) continue;
+                var block = BuiltInRegistries.BLOCK.get(rl);
+                if (block != Blocks.AIR || rl.getPath().equals("air")) {
+                    map.put(block, new BannedBlockRule(rl.toString(), info.deathTimeForKillers(), info.deathTimeForInnocent()));
+                }
+            }
+        }
+        cachedBannedRulesHash = h;
+        cachedBannedBlocks = map;
+        return map;
+    }
+    private static void checkPlayerBannedBlocks(ServerPlayer player, AreasWorldComponent areas, SREGameWorldComponent gameCCA) {
+        final var level = player.level();
+        if ((level.getGameTime() & 1L) != 0L) return;
+        if (player.isSpectator()) {
+            gameCCA.playerBannedBlockTime.remove(player.getUUID());
+            return;
+        }
+        var role = RoleUtils.getPlayerRole(player);
+        if (role == null) {
+            gameCCA.playerBannedBlockTime.remove(player.getUUID());
+            return;
+        }
+        var bannedMap = gameCCA.resolveBannedMap(areas);
+        if (bannedMap.isEmpty()) {
+            gameCCA.playerBannedBlockTime.remove(player.getUUID());
+            return;
+        }
+        final var pos1 = findNearestSupportBelow(player, 3);
+        if (pos1 == null) return;
+        BannedBlockRule rule = bannedMap.get(level.getBlockState(pos1).getBlock());
+        if (rule != null) {
+            boolean killerSide = isKillerTeamRoleStatic(role);
+            int limitTicks = killerSide ? rule.deathTimeKillers() : rule.deathTimeInnocent();
+            if (limitTicks >= 0) {
+                if (InControlCCA.bounceBackIfControlled(player)) return;
+                PlayerBannedBlockTimeInfo nowInfo = gameCCA.playerBannedBlockTime.get(player.getUUID());
+                long now = level.getGameTime();
+                if (nowInfo == null || nowInfo.standonTick <= 0 || !rule.blockId().equalsIgnoreCase(nowInfo.blockId)) {
+                    gameCCA.playerBannedBlockTime.put(player.getUUID(), new PlayerBannedBlockTimeInfo(rule.blockId(), now));
+                } else if (now - nowInfo.standonTick > limitTicks) {
+                    if (InControlCCA.bounceBackIfControlled(player)) return;
+                    if (killerSide) {
+                        GameUtils.killPlayer(player, true, null, GameConstants.DeathReasons.TOUCH_INCORRECT);
+                    } else { GameUtils.forceKillPlayer(player, true, null, GameConstants.DeathReasons.TOUCH_INCORRECT); }
+                    gameCCA.playerBannedBlockTime.remove(player.getUUID());
+                }
+                return;
+            }
+        }
+        gameCCA.playerBannedBlockTime.remove(player.getUUID());
+    }
+    public static String getBlockId(BlockState state) {
+        if (state == null || state.getBlock() == null)
+            return "";
+        final var res = BuiltInRegistries.BLOCK.getKey(state.getBlock());
+        if (res == null)
+            return "";
+        return res.toString();
+    }
+    private static boolean checkPlayerIsInLava(ServerPlayer player, AreasWorldComponent areas) {
+        if (player.hasEffect(ModEffects.SAFE_TIME))
+            return false;
+        if (player.isInLava()) { return true; }
+        if (player.getVehicle() != null) {
+            if (player.getVehicle().isInLava())
+                return true;
+        }
+        return false;
+    }
+    private static boolean checkPlayerIsOutOfAreas(ServerPlayer player, AreasWorldComponent areas) {
+        if (player.getY() < areas.playArea.minY || player.getY() > areas.playArea.maxY) { return true; }
+        return false;
+    }
+    private static boolean checkPlayerUnderwater(ServerPlayer player) {
+        if (player.hasEffect(ModEffects.SAFE_TIME)) { return false; }
+        return player.isUnderWater();
+    }
+    private static boolean checkPlayerIsInDeepWater(ServerPlayer player, AreasWorldComponent areas) {
+        if (player.hasEffect(ModEffects.SAFE_TIME))
+            return false;
+        if (player.isUnderWater()) { return true; }
+        if (player.getVehicle() != null) {
+            if (player.getVehicle().isUnderWater())
+                return true;
+        }
+        final var block = player.level()
+                .getBlockState(BlockPos.containing(player.getX(), player.getY(), player.getZ())).getBlock();
+        final var block1 = player.level()
+                .getBlockState(BlockPos.containing(player.getX(), player.getY() - 1.0, player.getZ())).getBlock();
+        if (block == Blocks.WATER && block1 == Blocks.WATER) { return true; }
+        return false;
+    }
+    private static boolean checkPlayerIsSwiming(ServerPlayer player, AreasWorldComponent areas) {
+        if (player.hasEffect(ModEffects.SAFE_TIME))
+            return false;
+        if (!player.isUnderWater()) {
+            if (player.getVehicle() != null) {
+                if (!player.getVehicle().isUnderWater())
+                    return false;
+            } else { return false; }
+        }
+        final var block = player.level()
+                .getBlockState(BlockPos.containing(player.getX(), player.getY(), player.getZ())).getBlock();
+        final var block1 = player.level()
+                .getBlockState(BlockPos.containing(player.getX(), player.getY() + 1.0, player.getZ())).getBlock();
+        final var block2 = player.level()
+                .getBlockState(BlockPos.containing(player.getX(), player.getY() + 2.0, player.getZ())).getBlock();
+        if ((block == Blocks.WATER && block1 == Blocks.WATER && block2 == Blocks.WATER)) { return true; }
+        return false;
+    }
+    private void tickCommon() {
+        if (roleWorldComponent == null) { roleWorldComponent = SRERoleWorldComponent.KEY.get(world); }
+        if (this.getGameStatus() == GameStatus.STARTING || this.getGameStatus() == GameStatus.STOPPING) {
+            this.setFade(fade + 1);
+            if (this.getFade() >= GameConstants.FADE_TIME + GameConstants.FADE_PAUSE) {
+                if (world instanceof ServerLevel serverWorld) {
+                    if (this.getGameStatus() == GameStatus.STARTING)
+                        GameUtils.initializeGame(serverWorld);
+                    if (this.getGameStatus() == GameStatus.STOPPING)
+                        GameUtils.finalizeGame(serverWorld);
+                } else if (!world.isClientSide()) {
+                    if (this.getGameStatus() == GameStatus.STARTING)
+                        this.setGameStatus(GameStatus.ACTIVE);
+                    if (this.getGameStatus() == GameStatus.STOPPING)
+                        this.setGameStatus(GameStatus.INACTIVE);
+                }
+            }
+        } else if (this.fade > 0) { this.fade--; }
+        if (this.isRunning()) {
+            if (gameMode == null) { return; }
+            gameMode.tickCommonGameLoop(this.world);
+        }
+    }
+    public boolean canSeeKillerTeammate(Player player) {
+        SRERole role = getRole(player);
+        return role != null && role.canSeeTeammateKillerRole();
+    }
+    public boolean isKillerTeamRole(SRERole role) {
+        return role != null && role.isKillerTeam();
+    }
+    public boolean isKillerTeam(UUID player) {
+        return player != null && isKillerTeamRole(this.getRole(player));
+    }
+    public boolean isKillerTeam(Player player) {
+        if (player != null) { return isKillerTeam(player.getUUID()); }
+        return false;
+    }
+    public static boolean isKillerTeamStatic(Player player) {
+        if (player != null) { return getInstance(player).isKillerTeam(player.getUUID()); }
+        return false;
+    }
+    public static boolean isInnocentStatic(Player player) {
+        if (player != null) { return getInstance(player).isInnocent(player.getUUID()); }
+        return false;
+    }
+    public static boolean isKillerTeamRoleStatic(SRERole role) {
+        return role != null && role.isKillerTeam();
+    }
+    public boolean canAutoAddMoney(ServerPlayer player) {
+        var role = this.getRole(player);
+        if (role == null)
+            return false;
+        return role.canAutoAddMoney();
+    }
+    public boolean isVigilanteTeam(ServerPlayer player) {
+        var role = this.getRole(player);
+        if (role == null)
+            return false;
+        return role.isVigilanteTeam();
+    }
+    public int getRoleType(Player player) {
+        if (player == null) { return -1; }
+        SRERole role = this.getRole(player);
+        return RoleUtils.getRoleType(role);
+    }
+    public static class AlivePlayerRoleTeamInfo {
+        public final int innocent;
+        public final int all_neturals;
+        public final int neturals_for_killer;
+        public final int custom_winner_neturals;
+        public final int killer;
+        public final int vigilante;
+        public AlivePlayerRoleTeamInfo(int innocent, int vigilante, int all_neturals, int neturals_for_killer,
+                int custom_winner_neturals, int killer) {
+            this.innocent = innocent;
+            this.all_neturals = all_neturals;
+            this.neturals_for_killer = neturals_for_killer;
+            this.custom_winner_neturals = custom_winner_neturals;
+            this.killer = killer;
+            this.vigilante = vigilante;
+        }
+        public boolean hasKiller() { return killer > 0; }
+        public boolean hasKillerTeam() { return killer + neturals_for_killer > 0; }
+        public boolean hasNeuturals() { return all_neturals > 0; }
+        public boolean hasNeuturalsForKiller() { return neturals_for_killer > 0; }
+        public boolean hasVigilante() { return vigilante > 0; }
+        public boolean hasInnocentAndVigilante() { return innocent + vigilante > 0; }
+        public boolean hasCustomWinnerNeturals() { return custom_winner_neturals > 0; }
+    }
+    public AlivePlayerRoleTeamInfo getAlivePlayerRoleTeamInfo() {
+        if (roleWorldComponent == null) { roleWorldComponent = SRERoleWorldComponent.KEY.get(world); }
+        List<UUID> players = SREPlayerUtils.getServerPlayersUUID(world);
+        int innocent = 0;
+        int all_neturals = 0;
+        int neturals_for_killer = 0;
+        int custom_winner_neturals = 0;
+        int killer = 0;
+        int vigilante = 0;
+        for (var p : players) {
+            if (!SREPlayerUtils.isPlayerAlive(this.world, p)) { continue; }
+            SRERole role = roleWorldComponent.getRole(p);
+            if (role == null) { continue; }
+            if (role.isVigilanteTeam()) {
+                vigilante++;
+            } else if (role.isInnocent() && !role.isNeutrals()) {
+                innocent++;
+            } else if (role.isNeutrals()) {
+                all_neturals++;
+                if (role.isNeutralForKiller()) {
+                    neturals_for_killer++;
+                } else { custom_winner_neturals++; }
+            } else { killer++; }
+        }
+        return new AlivePlayerRoleTeamInfo(innocent, vigilante, all_neturals, neturals_for_killer,
+                custom_winner_neturals, killer);
+    }
+    public static SREGameWorldComponent getInstance(Player player) { return KEY.get(player.level()); }
+    public static SREGameWorldComponent getInstance(Level level) { return KEY.get(level); }
+    public boolean isInnocentTeamRole(SRERole role) {
+        if (role == null)
+            return false;
+        return role.isInnocent();
+    }
+    public static BlockPos findNearestSupportBelow(Player player, int maxDistance) {
+        Level level = player.level();
+        BlockPos.MutableBlockPos mutablePos = new BlockPos.MutableBlockPos();
+        double feetY = player.getY();
+        for (int i = 0; i < maxDistance; i++) {
+            mutablePos.set(player.blockPosition().getX(), player.blockPosition().getY() - i, player.blockPosition().getZ());
+            BlockState state = level.getBlockState(mutablePos);
+            if (state.isAir()) { continue; }
+            VoxelShape shape = state.getCollisionShape(level, mutablePos, CollisionContext.of(player));
+            if (shape.isEmpty()) { continue; }
+            double topY = mutablePos.getY() + shape.max(Direction.Axis.Y);
+            if (topY <= feetY && (feetY - topY) < 1.2) { return mutablePos.immutable(); }
+        }
+        return null;
+    }
+    public boolean canIncreaseSurvivingInnocents(Player player) {
+        var role = getRole(player);
+        if (role == null)
+            return false;
+        return role.canIncreaseSurvivingInnocents();
+    }
+    public boolean canIncreaseSurvivingKillers(ServerPlayer player) {
+        var role = getRole(player);
+        if (role == null)
+            return false;
+        return role.canIncreaseSurvivingKillers();
+    }
+}

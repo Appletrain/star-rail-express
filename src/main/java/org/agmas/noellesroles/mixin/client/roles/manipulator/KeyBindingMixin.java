@@ -1,0 +1,46 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+package org.agmas.noellesroles.mixin.client.roles.manipulator;
+import com.llamalad7.mixinextras.injector.ModifyReturnValue;
+import io.wifi.starrailexpress.SRE;
+import io.wifi.starrailexpress.client.SREClient;
+import net.minecraft.client.KeyMapping;
+import net.minecraft.client.Minecraft;
+import org.agmas.noellesroles.game.roles.killer.manipulator.InControlCCA;
+import org.spongepowered.asm.mixin.Mixin;
+import org.spongepowered.asm.mixin.Shadow;
+import org.spongepowered.asm.mixin.Unique;
+import org.spongepowered.asm.mixin.injection.At;
+@Mixin(KeyMapping.class)
+public abstract class KeyBindingMixin {
+    @Shadow
+    public abstract boolean same(KeyMapping other);
+    @Unique
+    private boolean manipulator$shouldSuppressKey() {
+        if (SRE.isLobby)
+            return false;
+        final var instance = Minecraft.getInstance();
+        if (instance == null)
+            return false;
+        final var player = instance.player;
+        if (player == null)
+            return false;
+        final var options = instance.options;
+        if (SREClient.gameComponent != null && SREClient.gameComponent.isRunning() && SREClient.isPlayerAliveAndInSurvival()) {
+            final var isControlling = InControlCCA.KEY.getNullable(player);
+            if (isControlling != null && isControlling.isControlling) {
+                return this.same(options.keySwapOffhand) || this.same(options.keyJump) ||
+                        this.same(options.keyTogglePerspective) || this.same(options.keyDrop) || this.same(options.keyAttack) ||
+                        this.same(options.keyDown) || this.same(options.keyLeft) || this.same(options.keyRight) ||
+                        this.same(options.keyUp) || this.same(options.keySprint) || this.same(options.keyInventory) ||
+                        this.same(options.keyUse) || this.same(options.keyAdvancements);
+            }
+        }
+        return false;
+    }
+    @ModifyReturnValue(method = "consumeClick", at = @At("RETURN"))
+    private boolean manipulator$restrainWasPressedKeys(boolean original) { return original && !this.manipulator$shouldSuppressKey(); }
+    @ModifyReturnValue(method = "isDown", at = @At("RETURN"))
+    private boolean manipulator$restrainIsPressedKeys(boolean original) { return original && !this.manipulator$shouldSuppressKey(); }
+    @ModifyReturnValue(method = "matches", at = @At("RETURN"))
+    private boolean manipulator$restrainMatchesKey(boolean original) { return original && !this.manipulator$shouldSuppressKey(); }
+}

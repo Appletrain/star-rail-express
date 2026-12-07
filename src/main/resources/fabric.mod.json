@@ -1,0 +1,140 @@
+{
+  "schemaVersion": 1,
+  "id": "starrailexpress",
+  "version": "${version}",
+  "name": "StarRailExpress",
+  "description": "Appletrain team modified edition of StarRailExpress (based on upstream Catmoon Train Team / catmoon-train/StarRailExpress).",
+  "authors": [
+    "Catmoon Train Team",
+    "Appletrain Team (Modified Edition)"
+  ],
+  "contact": {
+    "homepage": "https://github.com/Appletrain/star-rail-express",
+    "sources": "https://github.com/Appletrain/star-rail-express",
+    "issues": "https://github.com/Appletrain/star-rail-express/issues"
+  },
+  "license": "GPL-3.0-only",
+  "icon": "assets/starrailexpress/icon.png",
+  "environment": "*",
+  "entrypoints": {
+    "mixinsquared": [
+      "io.wifi.WatheMixinBlocker",
+      "io.wifi.SodiumExtraLightOptionMixinBlocker"
+    ],
+    "preLaunch": [
+      "io.wifi.WatheBlocker"
+    ],
+    "fabric-datagen": [
+      "org.agmas.noellesroles.client.NoellesrolesDataGenerator"
+    ],
+    "client": [
+      "org.agmas.noellesroles.client.NoellesrolesClient",
+      "pro.fazeclan.river.stupid_express.client.StupidExpressClient",
+      "org.agmas.harpymodloader.client.HarpymodloaderClient",
+      "io.wifi.starrailexpress.client.SREClient"
+    ],
+    "main": [
+      "org.agmas.noellesroles.Noellesroles",
+      "pro.fazeclan.river.stupid_express.StupidExpress",
+      "org.agmas.harpymodloader.Harpymodloader",
+      "io.wifi.starrailexpress.SRE"
+    ],
+    "server": [
+      "net.exmo.sre.mod_whitelist.server.ModWhitelistServer"
+    ],
+    "cardinal-components": [
+      "org.agmas.noellesroles.component.ModComponents",
+      "org.agmas.noellesroles.cca.NRComponents",
+      "pro.fazeclan.river.stupid_express.constants.SEComponents",
+      "org.agmas.harpymodloader.component.HarpyModLoaderComponents",
+      "io.wifi.starrailexpress.cca.SREComponents"
+    ],
+    "voicechat": [
+      "org.agmas.noellesroles.voice.NoellesrolesVoiceChatPlugin",
+      "org.agmas.noellesroles.voice.HeliumBuzzVoicechatPlugin",
+      "org.agmas.noellesroles.voice.VoiceEffectsOpenALPlugin",
+      "org.agmas.noellesroles.voice.BeepRobotVoicechatPlugin",
+      "org.agmas.noellesroles.voice.VoiceExtraEffectsPlugin",
+      "pro.fazeclan.river.stupid_express.StupidExpressVoiceChatPlugin",
+      "io.wifi.starrailexpress.compat.TrainVoicePlugin"
+    ],
+    "modmenu": [
+      "io.wifi.ConfigCompact.modmenu.StarRailConfigEntry"
+    ]
+  },
+  "accessWidener": "StarRailExpress.accesswidener",
+  "custom": {
+    "cardinal-components": [
+      "harpymodloader:modifier",
+      "noellesroles:ability",
+      "noellesroles:config",
+      "noellesroles:c4_back",
+      "stupid_express:necromancer",
+      "stupid_express:refugee",
+      "starrailexpress:armor",
+      "starrailexpress:weak_armor",
+      "starrailexpress:role_data",
+      "starrailexpress:train",
+      "starrailexpress:extra_slots",
+      "starrailexpress:game",
+      "starrailexpress:roles",
+      "starrailexpress:areas",
+      "starrailexpress:monitor",
+      "starrailexpress:body_entity",
+      "starrailexpress:mood",
+      "starrailexpress:task",
+      "starrailexpress:minigame_task",
+      "starrailexpress:murder_time_events",
+      "starrailexpress:shop",
+      "starrailexpress:dynamic_shop",
+      "starrailexpress:poison",
+      "starrailexpress:psycho",
+      "starrailexpress:blackout",
+      "starrailexpress:afk",
+      "starrailexpress:round_end",
+      "starrailexpress:note",
+      "starrailexpress:time",
+      "starrailexpress:autostart",
+      "starrailexpress:participation",
+      "starrailexpress:nametag_inventory",
+      "starrailexpress:player_nunchuck",
+      "starrailexpress:player_damage_tracker"
+    ],
+    "loom:injected_interfaces": {
+      "net/minecraft/class_5483/class_5496": [
+        "io/wifi/starrailexpress/util/BlockSettingsAdditions"
+      ]
+    }
+  },
+  "mixins": [
+    "noellesroles.mixins.json",
+    "stupid_express.mixins.json",
+    "harpymodloader.mixins.json",
+    "starrailexpress.mixins.json",
+    "starrailexpress_exmo.mixins.json",
+    "wathe_blocker.mixins.json"
+  ],
+  "depends": {
+    "minecraft": "1.21.1",
+    "wathe": "*",
+    "cloth-config": "*",
+    "modmenu": "*",
+    "voicechat": "*",
+    "architectury": "*",
+    "exposure": "*",
+    "sre_resource": "*"
+  },
+  "recommends": {
+    "exposure_polaroid": "*",
+    "sodium": ">=0.8.2",
+    "sodium-extra": "*"
+  },
+  "conflicts": {
+    "customskinloader": "*"
+  },
+  "breaks": {
+    "sodiumoptionsapi": "*",
+    "sodiumextras": "*",
+    "sodium": "<0.8.2"
+  }
+}

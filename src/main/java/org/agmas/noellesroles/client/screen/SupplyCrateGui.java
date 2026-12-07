@@ -1,0 +1,303 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+package org.agmas.noellesroles.client.screen;
+import net.fabricmc.api.EnvType;
+import net.fabricmc.api.Environment;
+import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.components.Button;
+import net.minecraft.client.gui.components.Checkbox;
+import net.minecraft.client.gui.components.EditBox;
+import net.minecraft.client.gui.components.Tooltip;
+import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.core.BlockPos;
+import net.minecraft.network.chat.Component;
+import net.minecraft.util.Mth;
+import net.minecraft.world.level.block.entity.BlockEntity;
+import org.agmas.noellesroles.content.block_entity.SupplyCrateBlockEntity;
+import org.agmas.noellesroles.packet.SupplyCrateSaveConfigC2SPacket;
+import org.jetbrains.annotations.NotNull;
+import java.util.ArrayList;
+import java.util.List;
+@Environment(EnvType.CLIENT)
+public class SupplyCrateGui extends Screen {
+    private final BlockPos blockPos;
+    private final List<ItemConfigRow> itemRows = new ArrayList<>();
+    private int scrollOffset = 0;
+    private int maxScroll = 0;
+    private int leftPanelX, leftPanelY, leftPanelW, leftPanelH;
+    private int rightPanelX, rightPanelY, rightPanelW;
+    private int listAreaX, listAreaY, listAreaW, listAreaH;
+    private static final int SCROLL_W = 7;
+    private static final int SCROLL_MIN_THUMB = 16;
+    private boolean isDraggingScroll = false;
+    private double dragStartY = 0;
+    private int dragStartOffset = 0;
+    private EditBox intervalInput;
+    private Checkbox refreshAllCheckbox;
+    private Checkbox sharedCheckbox;
+    private Button saveButton;
+    private Button addRowButton;
+    private static final int ITEM_ROW_HEIGHT = 50;
+    private static final int ITEM_ROWS_VISIBLE = 4;
+    public SupplyCrateGui(BlockPos blockPos, SupplyCrateBlockEntity crate) {
+        super(Component.translatable("gui.noellesroles.supply_crate.title"));
+        this.blockPos = blockPos;
+        List<SupplyCrateBlockEntity.SupplyCrateEntry> entries = crate.getConfigItems();
+        for (var entry : entries) { itemRows.add(new ItemConfigRow(entry.itemId(), entry.count(), entry.probability())); }
+        if (itemRows.isEmpty()) { itemRows.add(new ItemConfigRow("minecraft:apple", 1, 1.0)); }
+    }
+    @Override protected void init() {
+        super.init();
+        int panelW = 380;
+        int panelH = 260;
+        leftPanelX = (width - panelW) / 2;
+        leftPanelY = (height - panelH) / 2;
+        leftPanelW = 240;
+        leftPanelH = panelH;
+        rightPanelX = leftPanelX + leftPanelW + 8;
+        rightPanelY = leftPanelY;
+        rightPanelW = panelW - leftPanelW - 8;
+        listAreaX = leftPanelX + 6;
+        listAreaY = leftPanelY + 14;
+        listAreaW = leftPanelW - 12 - SCROLL_W;
+        listAreaH = leftPanelH - 44;
+        recalcMaxScroll();
+        scrollOffset = Mth.clamp(scrollOffset, 0, maxScroll);
+        rebuildItemRowWidgets();
+        addRowButton = Button.builder(Component.literal("+"), btn -> addNewRow()
+        ).bounds(leftPanelX + leftPanelW / 2 - 10, leftPanelY + leftPanelH - 30, 20, 20).build();
+        addRenderableWidget(addRowButton);
+        int rx = rightPanelX + 10;
+        int ry = rightPanelY + 10;
+        intervalInput = new EditBox(font, rx + 10, ry + 20, 80, 20,
+                Component.translatable("gui.noellesroles.supply_crate.interval"));
+        intervalInput.setValue("10");
+        addRenderableWidget(intervalInput);
+        refreshAllCheckbox = Checkbox.builder(Component.translatable("gui.noellesroles.supply_crate.refresh_all"), font
+        ).pos(rx, ry + 55).selected(false).build();
+        addRenderableWidget(refreshAllCheckbox);
+        sharedCheckbox = Checkbox.builder(Component.translatable("gui.noellesroles.supply_crate.shared"), font
+        ).pos(rx, ry + 80).selected(false).build();
+        addRenderableWidget(sharedCheckbox);
+        saveButton = Button.builder(Component.translatable("gui.noellesroles.supply_crate.save"), btn -> saveConfig()
+        ).bounds(rx, ry + 115, 100, 20).build();
+        addRenderableWidget(saveButton);
+        loadExistingConfig();
+    }
+    private void recalcMaxScroll() {
+        int totalRows = itemRows.size();
+        maxScroll = Math.max(0, totalRows - ITEM_ROWS_VISIBLE);
+    }
+    @SuppressWarnings("unchecked")
+    private <T extends net.minecraft.client.gui.components.Renderable & net.minecraft.client.gui.components.events.GuiEventListener & net.minecraft.client.gui.narration.NarratableEntry>
+    void safeRemoveWidget(Object widget) { removeWidget((T) widget); }
+    private void rebuildItemRowWidgets() {
+        var toRemove = new ArrayList<>();
+        for (var w : new ArrayList<>(children())) {
+            if (w instanceof EditBox && w != intervalInput) toRemove.add(w);
+            if (w instanceof Button && w != addRowButton && w != saveButton) toRemove.add(w);
+        }
+        for (var w : toRemove) { safeRemoveWidget(w); }
+        int startIdx = scrollOffset;
+        int endIdx = Math.min(startIdx + ITEM_ROWS_VISIBLE, itemRows.size());
+        for (int i = startIdx; i < endIdx; i++) {
+            ItemConfigRow row = itemRows.get(i);
+            int visualIndex = i - startIdx;
+            int rowY = listAreaY + visualIndex * ITEM_ROW_HEIGHT;
+            int x = leftPanelX + 10;
+            EditBox idBox = new EditBox(font, x, rowY, 100, 16, Component.translatable("gui.noellesroles.supply_crate.item_id"));
+            idBox.setValue(row.itemId);
+            idBox.setResponder(val -> row.itemId = val);
+            idBox.setTooltip(Tooltip.create(Component.literal("minecraft:apple")));
+            addRenderableWidget(idBox);
+            row.idWidget = idBox;
+            EditBox countBox = new EditBox(font, x + 105, rowY, 35, 16,
+                    Component.translatable("gui.noellesroles.supply_crate.count"));
+            countBox.setValue(String.valueOf(row.count));
+            countBox.setResponder(val -> {
+                try { row.count = Integer.parseInt(val); } catch (NumberFormatException ignored) {}
+            });
+            addRenderableWidget(countBox);
+            row.countWidget = countBox;
+            EditBox probBox = new EditBox(font, x + 145, rowY, 40, 16,
+                    Component.translatable("gui.noellesroles.supply_crate.probability"));
+            probBox.setValue(String.valueOf(row.probability));
+            probBox.setResponder(val -> {
+                try { row.probability = Double.parseDouble(val); } catch (NumberFormatException ignored) {}
+            });
+            addRenderableWidget(probBox);
+            row.probWidget = probBox;
+            final int idx = i;
+            Button delBtn = Button.builder(Component.literal("X"), btn -> removeRow(idx)
+            ).bounds(x + 190, rowY, 18, 16).build();
+            addRenderableWidget(delBtn);
+        }
+    }
+    private void addNewRow() {
+        itemRows.add(new ItemConfigRow("minecraft:stone", 1, 1.0));
+        recalcMaxScroll();
+        scrollOffset = maxScroll;
+        rebuildItemRowWidgets();
+    }
+    private void removeRow(int index) {
+        if (itemRows.size() > 1 && index < itemRows.size()) {
+            itemRows.remove(index);
+            recalcMaxScroll();
+            scrollOffset = Mth.clamp(scrollOffset, 0, maxScroll);
+            rebuildItemRowWidgets();
+        }
+    }
+    private void loadExistingConfig() {
+        if (Minecraft.getInstance().level == null) return;
+        BlockEntity be = Minecraft.getInstance().level.getBlockEntity(blockPos);
+        if (be instanceof SupplyCrateBlockEntity crate) {
+            intervalInput.setValue(String.valueOf(crate.getRefreshIntervalTicks() / 20));
+            boolean refreshAll = crate.isRefreshAllSimultaneously();
+            boolean shared = crate.isSharedSupplies();
+            removeWidget(refreshAllCheckbox);
+            refreshAllCheckbox = Checkbox.builder(Component.translatable("gui.noellesroles.supply_crate.refresh_all"), font)
+                    .pos(rightPanelX + 10, rightPanelY + 55).selected(refreshAll).build();
+            addRenderableWidget(refreshAllCheckbox);
+            removeWidget(sharedCheckbox);
+            sharedCheckbox = Checkbox.builder(Component.translatable("gui.noellesroles.supply_crate.shared"), font)
+                    .pos(rightPanelX + 10, rightPanelY + 80).selected(shared).build();
+            addRenderableWidget(sharedCheckbox);
+            itemRows.clear();
+            for (var entry : crate.getConfigItems()) {
+                itemRows.add(new ItemConfigRow(entry.itemId(), entry.count(), entry.probability()));
+            }
+            if (itemRows.isEmpty()) { itemRows.add(new ItemConfigRow("minecraft:apple", 1, 1.0)); }
+            recalcMaxScroll();
+            scrollOffset = 0;
+            rebuildItemRowWidgets();
+        }
+    }
+    private void saveConfig() {
+        List<SupplyCrateBlockEntity.SupplyCrateEntry> entries = new ArrayList<>();
+        for (ItemConfigRow row : itemRows) {
+            if (row.itemId != null && !row.itemId.isBlank()) {
+                entries.add(new SupplyCrateBlockEntity.SupplyCrateEntry(row.itemId, Math.max(1, row.count),
+                        Math.max(0, row.probability)
+                ));
+            }
+        }
+        int intervalSeconds;
+        try {
+            intervalSeconds = Integer.parseInt(intervalInput.getValue());
+        } catch (NumberFormatException e) { intervalSeconds = 10; }
+        int intervalTicks = Math.max(1, intervalSeconds) * 20;
+        ClientPlayNetworking.send(new SupplyCrateSaveConfigC2SPacket(blockPos, entries, intervalTicks,
+                refreshAllCheckbox.selected(), sharedCheckbox.selected()
+        ));
+        Minecraft.getInstance().setScreen(null);
+    }
+    @Override public void renderBackground(@NotNull GuiGraphics g, int mouseX, int mouseY, float delta) {
+        super.renderBackground(g, mouseX, mouseY, delta);
+        g.fill(leftPanelX, leftPanelY, leftPanelX + leftPanelW, leftPanelY + leftPanelH, 0xAA222222);
+        g.fill(rightPanelX, rightPanelY, rightPanelX + rightPanelW, rightPanelY + 100, 0xAA222222);
+        g.fill(rightPanelX, rightPanelY + 108, rightPanelX + rightPanelW, rightPanelY + leftPanelH, 0xAA222222);
+    }
+    @Override public void render(@NotNull GuiGraphics g, int mouseX, int mouseY, float delta) {
+        super.render(g, mouseX, mouseY, delta);
+        g.drawCenteredString(font, title, width / 2, leftPanelY - 15, 0xFFFFFF);
+        g.drawString(font, Component.translatable("gui.noellesroles.supply_crate.interval"),
+                rightPanelX + 10, rightPanelY + 10, 0xAAAAAA);
+        g.drawString(font, Component.translatable("gui.noellesroles.supply_crate.seconds"),
+                rightPanelX + 95, rightPanelY + 26, 0x888888);
+        g.drawString(font, "ID", leftPanelX + 10, leftPanelY + 2, 0xAAAAAA);
+        g.drawString(font, "QTY", leftPanelX + 115, leftPanelY + 2, 0xAAAAAA);
+        g.drawString(font, "Prob", leftPanelX + 155, leftPanelY + 2, 0xAAAAAA);
+        renderScrollbar(g, mouseX, mouseY);
+    }
+    private void renderScrollbar(GuiGraphics g, int mouseX, int mouseY) {
+        int totalRows = itemRows.size();
+        if (totalRows <= ITEM_ROWS_VISIBLE) return;
+        int sx = leftPanelX + leftPanelW - SCROLL_W - 2;
+        int sy = listAreaY;
+        int sh = listAreaH;
+        g.fill(sx, sy, sx + SCROLL_W, sy + sh, 0xFF1A1008);
+        g.fill(sx + 1, sy + 1, sx + SCROLL_W - 1, sy + sh - 1, 0x558B6914);
+        float ratio = Math.min(1f, (float) ITEM_ROWS_VISIBLE / totalRows);
+        int thumbH = Math.max(SCROLL_MIN_THUMB, (int) (sh * ratio));
+        int thumbY = sy + (int) ((sh - thumbH) * ((float) scrollOffset / maxScroll));
+        boolean hovered = isDraggingScroll || isInRect(mouseX, mouseY, sx, thumbY, SCROLL_W, thumbH);
+        g.fill(sx, thumbY, sx + SCROLL_W, thumbY + thumbH, hovered ? 0xFFC9A84C : 0xFF8B6914);
+        g.fill(sx + 1, thumbY + 1, sx + SCROLL_W - 1, thumbY + thumbH - 1, hovered ? 0xFFD4AF37 : 0xFFB8960C);
+        g.fill(sx + 1, thumbY + 1, sx + SCROLL_W - 1, thumbY + 3, 0x44FFFFFF);
+    }
+    @Override public boolean mouseClicked(double mx, double my, int button) {
+        if (button == 0 && maxScroll > 0) {
+            int sx = leftPanelX + leftPanelW - SCROLL_W - 2;
+            int sy = listAreaY;
+            int sh = listAreaH;
+            float ratio = Math.min(1f, (float) ITEM_ROWS_VISIBLE / itemRows.size());
+            int thumbH = Math.max(SCROLL_MIN_THUMB, (int) (sh * ratio));
+            int thumbY = sy + (int) ((sh - thumbH) * ((float) scrollOffset / maxScroll));
+            if (isInRect((int) mx, (int) my, sx, thumbY, SCROLL_W, thumbH)) {
+                isDraggingScroll = true;
+                dragStartY = my;
+                dragStartOffset = scrollOffset;
+                return true;
+            }
+            if (isInRect((int) mx, (int) my, sx, sy, SCROLL_W, sh)) {
+                double trackH = sh - thumbH;
+                if (trackH > 0) {
+                    scrollOffset = Mth.clamp((int) ((my - sy - thumbH / 2.0) / trackH * maxScroll), 0, maxScroll);
+                    rebuildItemRowWidgets();
+                }
+                return true;
+            }
+        }
+        return super.mouseClicked(mx, my, button);
+    }
+    @Override public boolean mouseDragged(double mx, double my, int button, double dx, double dy) {
+        if (isDraggingScroll && maxScroll > 0) {
+            int sh = listAreaH;
+            float ratio = Math.min(1f, (float) ITEM_ROWS_VISIBLE / itemRows.size());
+            int thumbH = Math.max(SCROLL_MIN_THUMB, (int) (sh * ratio));
+            double trackH = sh - thumbH;
+            if (trackH > 0) {
+                scrollOffset = Mth.clamp((int) (dragStartOffset + (my - dragStartY) / trackH * maxScroll), 0, maxScroll);
+                rebuildItemRowWidgets();
+            }
+            return true;
+        }
+        return super.mouseDragged(mx, my, button, dx, dy);
+    }
+    @Override public boolean mouseReleased(double mx, double my, int button) {
+        isDraggingScroll = false;
+        return super.mouseReleased(mx, my, button);
+    }
+    @Override public boolean mouseScrolled(double mx, double my, double scrollX, double scrollY) {
+        if (mx >= leftPanelX && mx < leftPanelX + leftPanelW && my >= leftPanelY && my < leftPanelY + leftPanelH) {
+            scrollOffset = Mth.clamp(scrollOffset - (int) Math.signum(scrollY), 0, maxScroll);
+            rebuildItemRowWidgets();
+            return true;
+        }
+        return super.mouseScrolled(mx, my, scrollX, scrollY);
+    }
+    @Override public boolean keyPressed(int keyCode, int scanCode, int modifiers) {
+        if (Minecraft.getInstance().options.keyInventory.matches(keyCode, scanCode)) {
+            onClose();
+            return true;
+        }
+        return super.keyPressed(keyCode, scanCode, modifiers);
+    }
+    private static boolean isInRect(int mx, int my, int rx, int ry, int rw, int rh) {
+        return mx >= rx && mx < rx + rw && my >= ry && my < ry + rh;
+    }
+    private static class ItemConfigRow {
+        String itemId;
+        int count;
+        double probability;
+        EditBox idWidget;
+        EditBox countWidget;
+        EditBox probWidget;
+        ItemConfigRow(String itemId, int count, double probability) {
+            this.itemId = itemId;
+            this.count = count;
+            this.probability = probability;
+        }
+    }
+}

@@ -1,0 +1,1428 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+package org.agmas.noellesroles.client.hud;
+import io.wifi.starrailexpress.SRE;
+import io.wifi.starrailexpress.SREClientConfig;
+import io.wifi.starrailexpress.api.SRERole;
+import io.wifi.starrailexpress.api.data.RoleData;
+import io.wifi.starrailexpress.cca.SREAbilityPlayerComponent;
+import io.wifi.starrailexpress.cca.SREArmorPlayerComponent;
+import io.wifi.starrailexpress.cca.SREPlayerShopComponent;
+import io.wifi.starrailexpress.client.SREClient;
+import io.wifi.starrailexpress.client.gui.*;
+import io.wifi.starrailexpress.game.GameUtils;
+import io.wifi.utils.client.betterrender.FakeGuiGraphics;
+import io.wifi.utils.client.betterrender.FakeHudRenderCallback;
+import io.wifi.utils.client.betterrender.OptimizedTextRenderer;
+import net.fabricmc.api.EnvType;
+import net.fabricmc.api.Environment;
+import net.minecraft.ChatFormatting;
+import net.minecraft.client.DeltaTracker;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.Font;
+import net.minecraft.client.player.LocalPlayer;
+import net.minecraft.network.chat.Component;
+import net.minecraft.world.effect.MobEffectInstance;
+import net.minecraft.world.effect.MobEffects;
+import net.minecraft.world.item.ItemCooldowns.CooldownInstance;
+import org.agmas.noellesroles.client.NoellesrolesClient;
+import org.agmas.noellesroles.client.ReturnTravelerHudRenderer;
+import org.agmas.noellesroles.client.WayfarerHudRenderer;
+import org.agmas.noellesroles.client.event.CommonHudRenderCallback;
+import org.agmas.noellesroles.client.event.MutableComponentResult;
+import org.agmas.noellesroles.client.event.OnMessageBelowMoneyRenderer;
+import org.agmas.noellesroles.client.event.RoleHudRenderCallback;
+import org.agmas.noellesroles.client.hud.roles.BroadcasterHud;
+import org.agmas.noellesroles.component.InfectedPlayerComponent;
+import org.agmas.noellesroles.component.ModComponents;
+import org.agmas.noellesroles.content.entity.WheelchairEntity;
+import org.agmas.noellesroles.content.item.RiotShieldHandler;
+import org.agmas.noellesroles.game.roles.innocence.accountant.AccountantPlayerComponent;
+import org.agmas.noellesroles.game.roles.innocence.alchemist.AlchemistPlayerComponent;
+import org.agmas.noellesroles.game.roles.innocence.athlete.AthletePlayerComponent;
+import org.agmas.noellesroles.game.roles.innocence.attendant.AttendantHandler;
+import org.agmas.noellesroles.game.roles.innocence.clock_maker.ClockmakerPlayerComponent;
+import org.agmas.noellesroles.game.roles.innocence.fortuneteller.FortunetellerPlayerComponent;
+import org.agmas.noellesroles.game.roles.innocence.ghost.GhostPlayerComponent;
+import org.agmas.noellesroles.game.roles.innocence.locksmith_inspiration.LocksmithInspirationComponent;
+import org.agmas.noellesroles.game.roles.killer.blood_feudist.BloodFeudistPlayerComponent;
+import org.agmas.noellesroles.game.roles.killer.ma_chen_xu.MaChenXuPlayerComponent;
+import org.agmas.noellesroles.game.roles.killer.ninja.NinjaPlayerComponent;
+import org.agmas.noellesroles.game.roles.killer.shadow_falcon.ShadowFalconPlayerComponent;
+import org.agmas.noellesroles.game.roles.killer.stalker.StalkerPlayerComponent;
+import org.agmas.noellesroles.game.roles.killer.watcher.WatcherPlayerComponent;
+import org.agmas.noellesroles.game.roles.neutral.candlebearer.CandleBearerPlayerComponent;
+import org.agmas.noellesroles.game.roles.neutral.commander.CommanderHudRender;
+import org.agmas.noellesroles.game.roles.neutral.mercenary.MercenaryPlayerComponent;
+import org.agmas.noellesroles.game.roles.neutral.recorder.RecorderPlayerComponent;
+import org.agmas.noellesroles.game.roles.neutral.thief.ThiefPlayerComponent;
+import org.agmas.noellesroles.init.ModEffects;
+import org.agmas.noellesroles.init.ModItems;
+import org.agmas.noellesroles.role.BounsRoles;
+import org.agmas.noellesroles.role.ModRoles;
+import org.agmas.noellesroles.role.touhou.MountainRoles;
+import org.agmas.noellesroles.role.touhou.RedHouseRoles;
+import org.agmas.noellesroles.role_data.vigilante.HoanMeirinRoleData;
+import org.agmas.noellesroles.utils.MessageDetail;
+import java.awt.*;
+import java.util.ArrayList;
+import java.util.UUID;
+import java.util.function.BiConsumer;
+import static org.agmas.noellesroles.client.NoellesrolesClient.abilityBind;
+@Environment(EnvType.CLIENT)
+public class CommonClientHudRenderer {
+  static ArrayList<BiConsumer<FakeGuiGraphics, DeltaTracker>> roleRenderConsumers = null;
+  static SRERole lastRenderRole = null;
+  public static int effectStartY = 0;
+  public static final int INFO_LINES_TOP_Y = 20;
+  public static MessageDetail foldHelpDisplayTip = new MessageDetail(Component
+      .translatable("noellesroles.hud.fold_help_display_tip", Component.keybind("key.noellesroles.show_help_display"))
+      .withStyle(ChatFormatting.GRAY), false);
+  public static MessageDetail creditText = new MessageDetail(Component
+      .translatableWithFallback("noellesroles.hud.credit", "Modded Version Author: ").append(Component.literal("残月列车团队"))
+      .withStyle(ChatFormatting.AQUA), true);
+  public static MessageDetail showHelpDisplayTip = new MessageDetail(Component
+      .translatable("noellesroles.hud.show_help_display_tip", Component.keybind("key.noellesroles.show_help_display"))
+      .withStyle(ChatFormatting.GRAY), true);
+  public static int renderMessagesBelowMoney(Minecraft client, FakeGuiGraphics guiGraphics,
+      DeltaTracker deltaTracker, boolean inventory) {
+    MutableComponentResult texts = OnMessageBelowMoneyRenderer.EVENT.invoker().onRenderer(client, guiGraphics, deltaTracker);
+    java.util.List<MessageDetail> infoLines = texts.mutipleContent;
+    boolean expanded = NoellesrolesClient.isShowHelpDisplay;
+    if (SREClient.gameComponent != null && SREClient.gameComponent.isRunning()) {
+      infoLines.add(creditText);
+      infoLines.add(expanded ? foldHelpDisplayTip : showHelpDisplayTip);
+    }
+    int y = INFO_LINES_TOP_Y;
+    int width = guiGraphics.guiWidth();
+    int lineHeight = client.font.lineHeight + 4;
+    if (!inventory && !SREClientConfig.instance().showInfoLinesInHud) {
+      final var text = Component.literal("改版作者：残月列车团队").withStyle(ChatFormatting.AQUA);
+      guiGraphics.drawString(client.font, text, width - 10 - client.font.width(text), y, java.awt.Color.WHITE.getRGB());
+      y += lineHeight;
+      return y;
+    }
+    for (var line : infoLines) {
+      if (!expanded && !line.briefly())
+        continue;
+      guiGraphics.drawString(client.font, line.mutableComponent(), width - 10 - client.font.width(line.mutableComponent()), y,
+          java.awt.Color.WHITE.getRGB());
+      y += lineHeight;
+    }
+    return y;
+  }
+  public static void registerFather() {
+    FakeHudRenderCallback.EVENT.register((guiGraphics, trueDeltaTracker) -> {
+      if (!OptimizedTextRenderer.INSTANCE.isTickDirty())
+        return;
+      DeltaTracker deltaTracker = DeltaTracker.ONE;
+      final Minecraft client = Minecraft.getInstance();
+      final Font font = client.font;
+      if (client.player == null)
+        return;
+      if (SREClient.gameComponent == null) { return; }
+      final LocalPlayer player = client.player;
+      {
+        RoleNameRenderer.renderHud(font, player, guiGraphics, deltaTracker);
+        LobbyPlayersRenderer.renderHud(font, player, guiGraphics);
+      }
+      {
+        RoundTextRenderer.renderHud(font, client, player, guiGraphics, deltaTracker.getRealtimeDeltaTicks());
+      }
+      {
+        TimeRenderer.renderHud(font, player, guiGraphics, deltaTracker.getGameTimeDeltaPartialTick(true));
+      }
+      {
+        if (Minecraft.getInstance().screen == null)
+          HudStoreRenderer.renderHud(font, player, guiGraphics, deltaTracker.getGameTimeDeltaPartialTick(true));
+      }
+      {
+        guiGraphics.pose().pushPose();
+        guiGraphics.pose().translate(SREClientConfig.instance().moodLeftOffset, SREClientConfig.instance().moodTopOffset, 0);
+        HudMoodRenderer.renderHud(player, font, guiGraphics, deltaTracker);
+        MiniGameHudRenderer.render(player, font, guiGraphics, trueDeltaTracker);
+        guiGraphics.pose().popPose();
+      }
+      {
+        if (client.screen == null && RiotShieldHandler.isBlockingWithRiotShield(player)) {
+          Component shieldMessage = RiotShieldHandler.getShieldBlockingMessage();
+          int screenWidth = guiGraphics.guiWidth();
+          guiGraphics.drawCenteredString(font, shieldMessage, screenWidth / 2, guiGraphics.guiHeight() / 2 + 30, 0xFFFFFF);
+        }
+      }
+      {
+        if (client.screen == null) { effectStartY = renderMessagesBelowMoney(client, guiGraphics, deltaTracker, false); }
+      }
+      {
+        if (SREClient.gameComponent.isRunning()) {
+          MobEffectInstance safeEffect = client.player.getEffect(ModEffects.SAFE_TIME);
+          if (safeEffect != null) {
+            Component message = Component.translatable("hud.noellesroles.safe_time", safeEffect.getDuration() / 20)
+                .withStyle(ChatFormatting.GREEN);
+            guiGraphics.drawCenteredString(client.font, message, guiGraphics.guiWidth() / 2, 40, java.awt.Color.WHITE.getRGB());
+          }
+        }
+      }
+      {
+        BroadcasterHud.renderBroadcast(guiGraphics, deltaTracker);
+      }
+      OtherRolesRegister.warningOffset = 0;
+      var consumer1 = CommonHudRenderCallback.EVENT.getConsumer();
+      if (consumer1 != null && !consumer1.isEmpty()) {
+        consumer1.forEach((c) -> {
+          c.accept(guiGraphics, deltaTracker);
+        });
+      }
+      SRERole role = SREClient.getCachedPlayerRole();
+      if (role == null)
+        return;
+      if (role != lastRenderRole) {
+        roleRenderConsumers = RoleHudRenderCallback.EVENT.getConsumer(role.identifier());
+        lastRenderRole = role;
+      }
+      if (roleRenderConsumers != null) {
+        try {
+          roleRenderConsumers.forEach((c) -> c.accept(guiGraphics, deltaTracker));
+        } catch (Exception e) {
+          RoleHudRenderCallback.EVENT.removeConsumer(role.identifier());
+          SRE.LOGGER.error("[ROLE HUD ERROR] Error while render role hud of {}. Removed it.", role.identifier(), e);
+          client.player.displayClientMessage(Component.translatable("[CLIENT ERROR] Error while rendering Role Hud for %s.\n%s",
+                  role.identifier().toString(), e.getMessage()).withStyle(ChatFormatting.RED), false);
+          client.player.displayClientMessage(Component.translatable("[CLIENT ERROR] Error while rendering Role Hud for %s.\n%s",
+                  role.identifier().toString(), e.getMessage()).withStyle(ChatFormatting.RED), true);
+        }
+      }
+    });
+  }
+  public static void registerRenderersEvent() {
+    registerFather();
+    UnifiedSkillHud.register();
+    MurderTimeHud.register();
+    registerSons();
+    OtherRolesRegister.registerSons();
+  }
+  public static void registerSons() {
+    RoleHudRenderCallback.EVENT.register(ModRoles.STALKER_ID, (context, tickCounter) -> {
+      var client = Minecraft.getInstance();
+      if (client.player == null)
+        return;
+      StalkerPlayerComponent stalkerComp = StalkerPlayerComponent.KEY.getNullable(client.player);
+      if (stalkerComp == null || !stalkerComp.isActiveStalker())
+        return;
+      if (!SREClient.isPlayerAliveAndInSurvival())
+        return;
+      int screenHeight = client.getWindow().getGuiScaledHeight();
+      int x = 10;
+      int y = screenHeight - 80;
+      Font textRenderer = client.font;
+      Component phaseText = switch (stalkerComp.phase) {
+        case 1 -> Component.translatable("hud.noellesroles.stalker.phase1").withStyle(ChatFormatting.DARK_PURPLE);
+        case 2 -> Component.translatable("hud.noellesroles.stalker.phase2").withStyle(ChatFormatting.RED);
+        case 3 -> Component.translatable("hud.noellesroles.stalker.phase3").withStyle(ChatFormatting.DARK_RED);
+        default -> Component.empty();
+      };
+      context.drawString(textRenderer, phaseText, x, y, 0xFFFFFF);
+      y += 12;
+      int maxEnergy = stalkerComp.phase == 1 ? stalkerComp.getPhase1EnergyRequired()
+          : stalkerComp.getPhase2EnergyRequired();
+      Component energyText = Component.translatable("hud.noellesroles.stalker.energy", stalkerComp.energy, maxEnergy);
+      context.drawString(textRenderer, energyText, x, y, 0xAAAAAA);
+      y += 12;
+      if (stalkerComp.phase == 1) {
+        Component immunityText = stalkerComp.immunityUsed
+            ? Component.translatable("hud.noellesroles.stalker.immunity_used").withStyle(ChatFormatting.GRAY)
+            : Component.translatable("hud.noellesroles.stalker.immunity_available").withStyle(ChatFormatting.GREEN);
+        context.drawString(textRenderer, immunityText, x, y, 0xFFFFFF);
+        y += 12;
+      }
+      if (stalkerComp.phase >= 2) {
+        Component killsText = Component.translatable("hud.noellesroles.stalker.kills",
+            stalkerComp.phase2Kills, stalkerComp.getPhase2KillsRequired());
+        context.drawString(textRenderer, killsText, x, y, 0xFF6666);
+        y += 12;
+      }
+      if (stalkerComp.phase >= 2 && client.player.getCooldowns().isOnCooldown(client.player.getMainHandItem().getItem())) {
+        var cooldowns = client.player.getCooldowns();
+        CooldownInstance cooldown = cooldowns.cooldowns.get(client.player.getMainHandItem().getItem());
+        if (cooldown != null) {
+          String cooldownTime = String.format("%.1f", (cooldown.endTime - cooldowns.tickCount) / 20.);
+          Component cooldownText = Component.translatable("hud.noellesroles.stalker.attack_cooldown", cooldownTime)
+              .withStyle(ChatFormatting.RED);
+          context.drawString(textRenderer, cooldownText, x, y, 0xFF0000);
+          y += 12;
+        }
+      }
+      if (stalkerComp.phase == 3) {
+        int seconds = stalkerComp.phase3Timer / 20;
+        int minutes = seconds / 60;
+        seconds %= 60;
+        Component timerText = Component.translatable("hud.noellesroles.stalker.timer",
+            String.format("%d:%02d", minutes, seconds));
+        int color = stalkerComp.phase3Timer < 600 ? 0xFF0000 : 0xFFAA00;
+        context.drawString(textRenderer, timerText, x, y, color);
+        y += 12;
+      }
+      if (stalkerComp.isGazing) {
+        Component gazingText = Component.translatable("hud.noellesroles.stalker.gazing", stalkerComp.gazingTargetCount)
+            .withStyle(ChatFormatting.YELLOW);
+        context.drawString(textRenderer, gazingText, x, y, 0xFFFFFF);
+        y += 12;
+      }
+      if (stalkerComp.isDashOnCooldown()) {
+        Component dashText = Component.translatable("hud.noellesroles.stalker.dash_cooldown",
+            String.format("%.1f", stalkerComp.getDashCooldownSeconds())).withStyle(ChatFormatting.YELLOW);
+        context.drawString(textRenderer, dashText, x, y, 0xFFFFFF);
+        y += 12;
+      }
+      if (stalkerComp.isCharging) {
+        float chargeSeconds = stalkerComp.getChargeSeconds();
+        float maxSeconds = StalkerPlayerComponent.MAX_CHARGE_TIME / 20.0f;
+        Component chargeText = Component.translatable("hud.noellesroles.stalker.charging",
+            String.format("%.1f", chargeSeconds), String.format("%.1f", maxSeconds));
+        int chargeColor = chargeSeconds >= 1.0f ? 0x00FF00 : 0xFFFF00;
+        context.drawString(textRenderer, chargeText, x, y, chargeColor);
+      }
+      if (stalkerComp.isDashing) {
+        Component dashText = Component.translatable("hud.noellesroles.stalker.dashing")
+            .withStyle(ChatFormatting.AQUA, ChatFormatting.BOLD);
+        context.drawString(textRenderer, dashText, x, y, 0xFFFFFF);
+      }
+    });
+    RoleHudRenderCallback.EVENT.register(ModRoles.MA_CHEN_XU_ID, (context, tickCounter) -> {
+      var client = Minecraft.getInstance();
+      if (client.player == null)
+        return;
+      MaChenXuPlayerComponent component = MaChenXuPlayerComponent.KEY.getNullable(client.player);
+      if (component == null)
+        return;
+      if (!GameUtils.isPlayerAliveAndSurvival(client.player))
+        return;
+      if (component.stage <= 0)
+        return;
+      Font textRenderer = client.font;
+      int screenHeight = client.getWindow().getGuiScaledHeight();
+      int x = 10;
+      int y = screenHeight - 132;
+      Component phaseText = Component.translatable("hud.noellesroles.ma_chen_xu.phase",
+              Component.translatable("hud.noellesroles.ma_chen_xu.phase" + component.stage))
+          .withStyle(ChatFormatting.DARK_PURPLE, ChatFormatting.BOLD);
+      context.drawString(textRenderer, phaseText, x, y, 0xFFFFFFFF);
+      y += 12;
+      int nextThreshold = switch (component.stage) {
+        case 1 -> component.STAGE_2_THRESHOLD;
+        case 2 -> component.STAGE_3_THRESHOLD;
+        case 3 -> component.STAGE_4_THRESHOLD;
+        default -> -1;
+      };
+      if (nextThreshold > 0) {
+        Component progressText = Component.translatable("hud.noellesroles.ma_chen_xu.evolution_progress",
+            component.totalSanLoss, nextThreshold).withStyle(ChatFormatting.YELLOW);
+        context.drawString(textRenderer, progressText, x, y, 0xFFFFFFFF);
+        y += 11;
+        float pct = Math.max(0f, Math.min(1f, (float) component.totalSanLoss / nextThreshold));
+        int barW = 92, barH = 6;
+        int fillColor = pct >= 0.85f ? 0xFFFF3333 : pct >= 0.5f ? 0xFFC04BD0 : 0xFF8A2BE2;
+        context.fill(x - 1, y - 1, x + barW + 1, y + barH + 1, 0xAA000000);
+        context.fill(x, y, x + (int) (barW * pct), y + barH, fillColor);
+        y += barH + 5;
+      } else {
+        Component sanText = Component.translatable("hud.noellesroles.ma_chen_xu.total_san_loss",
+            component.totalSanLoss).withStyle(ChatFormatting.RED);
+        context.drawString(textRenderer, sanText, x, y, 0xFFFFFFFF);
+        y += 12;
+      }
+      String selectedArt = component.getSelectedArtId();
+      int slotSize = 18, slotGap = 3, iconOff = 1;
+      for (int i = 0; i < MaChenXuPlayerComponent.ART_ORDER.length; i++) {
+        String art = MaChenXuPlayerComponent.ART_ORDER[i];
+        int sx = x + i * (slotSize + slotGap);
+        int sy = y;
+        boolean unlocked = component.ghostSkills.contains(art);
+        boolean selected = art.equals(selectedArt);
+        int cd = component.getArtCooldown(art);
+        context.fill(sx, sy, sx + slotSize, sy + slotSize, 0xC0101018);
+        if (selected) {
+          int hc = 0xFFFFD24B;
+          context.fill(sx - 1, sy - 1, sx + slotSize + 1, sy, hc);
+          context.fill(sx - 1, sy + slotSize, sx + slotSize + 1, sy + slotSize + 1, hc);
+          context.fill(sx - 1, sy, sx, sy + slotSize, hc);
+          context.fill(sx + slotSize, sy, sx + slotSize + 1, sy + slotSize, hc);
+        }
+        net.minecraft.world.item.ItemStack icon = switch (art) {
+          case "veil" -> net.minecraft.world.item.Items.INK_SAC.getDefaultInstance();
+          case "effigy" -> net.minecraft.world.item.Items.ARMOR_STAND.getDefaultInstance();
+          case "wail" -> net.minecraft.world.item.Items.GOAT_HORN.getDefaultInstance();
+          case "seize" -> net.minecraft.world.item.Items.FISHING_ROD.getDefaultInstance();
+          default -> net.minecraft.world.item.Items.SOUL_SAND.getDefaultInstance();
+        };
+        if (!unlocked) {
+          context.setColor(0.3f, 0.3f, 0.3f, 1f);
+          context.renderFakeItem(icon, sx + iconOff, sy + iconOff);
+          context.setColor(1f, 1f, 1f, 1f);
+          context.fill(sx, sy, sx + slotSize, sy + slotSize, 0xB0000000);
+          context.drawString(textRenderer, Component.literal("✖").withStyle(ChatFormatting.DARK_GRAY),
+              sx + 5, sy + 5, 0xFF888888);
+        } else if (cd > 0) {
+          context.setColor(0.35f, 0.35f, 0.35f, 1f);
+          context.renderFakeItem(icon, sx + iconOff, sy + iconOff);
+          context.setColor(1f, 1f, 1f, 1f);
+          context.fill(sx, sy, sx + slotSize, sy + slotSize, 0x80000000);
+          context.drawString(textRenderer, String.valueOf(cd / 20), sx + 4, sy + 5, 0xFFFF5555, true);
+        } else { context.renderFakeItem(icon, sx + iconOff, sy + iconOff); }
+      }
+      y += slotSize + 4;
+      if (!component.minorTricks.isEmpty()) {
+        int miniSize = 12, miniGap = 2;
+        for (int i = 0; i < component.minorTricks.size(); i++) {
+          String mt = component.minorTricks.get(i);
+          int msx = x + i * (miniSize + miniGap);
+          int msy = y;
+          int mcd = component.getArtCooldown(mt);
+          context.fill(msx, msy, msx + miniSize, msy + miniSize, 0xA0101018);
+          net.minecraft.world.item.ItemStack mIcon = switch (mt) {
+            case "parasite" -> net.minecraft.world.item.Items.SCULK_VEIN.getDefaultInstance();
+            case "push" -> net.minecraft.world.item.Items.WIND_CHARGE.getDefaultInstance();
+            case "echo" -> net.minecraft.world.item.Items.ECHO_SHARD.getDefaultInstance();
+            default -> net.minecraft.world.item.Items.SOUL_SAND.getDefaultInstance();
+          };
+          if (mcd > 0) {
+            context.setColor(0.4f, 0.4f, 0.4f, 1f);
+            context.renderFakeItem(mIcon, msx - 1, msy - 1);
+            context.setColor(1f, 1f, 1f, 1f);
+            context.fill(msx, msy, msx + miniSize, msy + miniSize, 0x70000000);
+          } else {
+            context.renderFakeItem(mIcon, msx - 1, msy - 1);
+            context.fill(msx + miniSize - 3, msy + 1, msx + miniSize - 1, msy + 3, 0xFF00FF00);
+          }
+        }
+        y += miniSize + 4;
+      }
+      Component selNameText = Component.translatable("message.noellesroles.ma_chen_xu.now_sel_skill",
+          component.getSelectedArtName().copy().withStyle(ChatFormatting.AQUA)).withStyle(ChatFormatting.GOLD);
+      context.drawString(textRenderer, selNameText, x, y, 0xFFFFFFFF);
+      y += 11;
+      Component cdText = component.getNowCooldownText();
+      if (cdText != null) {
+        context.drawString(textRenderer, cdText, x, y, 0xFFFFFFFF);
+        y += 11;
+      }
+      Component inputTip = Component.translatable("message.noellesroles.ma_chen_xu.input_tip",
+          NoellesrolesClient.nextAbilityBind.getTranslatedKeyMessage(),
+          NoellesrolesClient.abilityBind.getTranslatedKeyMessage()).withStyle(ChatFormatting.GRAY);
+      context.drawString(textRenderer, inputTip, x, y, 0xFFFFFFFF);
+      y += 11;
+      if (client.player.hasEffect(ModEffects.SKILL_BANED)) {
+        context.drawString(textRenderer, Component.translatable("message.tip.cant_use_skill")
+            .withStyle(ChatFormatting.RED), x, y, 0xFFFFFFFF);
+        y += 11;
+      }
+      if (component.otherworldActive) {
+        Component liShiJieText = Component.translatable("hud.noellesroles.ma_chen_xu.li_shi_jie_active",
+            component.otherworldDuration / 20).withStyle(ChatFormatting.DARK_RED, ChatFormatting.BOLD);
+        context.drawString(textRenderer, liShiJieText, x, y, 0xFFFFFFFF);
+        y += 11;
+        int dur = component.stage >= 4 ? MaChenXuPlayerComponent.ULTIMATE_DURATION_STAGE_4
+            : MaChenXuPlayerComponent.ULTIMATE_DURATION_STAGE_3;
+        float opct = Math.max(0f, Math.min(1f, (float) component.otherworldDuration / dur));
+        int barW = 92, barH = 5;
+        context.fill(x - 1, y - 1, x + barW + 1, y + barH + 1, 0xAA000000);
+        context.fill(x, y, x + (int) (barW * opct), y + barH, 0xFF8B0000);
+        y += barH + 3;
+      } else if (component.turbidRainActive) {
+        context.drawString(textRenderer, Component.translatable("message.noellesroles.ma_chen_xu.turbid_rain_activated")
+                .withStyle(ChatFormatting.DARK_AQUA), x, y, 0xFFFFFFFF);
+        y += 11;
+      }
+      if (component.permanentShield) {
+        Component shieldText = Component.translatable("message.noellesroles.ma_chen_xu.shield").withStyle(ChatFormatting.GOLD);
+        context.drawString(textRenderer, shieldText, context.guiWidth() - textRenderer.width(shieldText) - 10,
+            context.guiHeight() - 20, 0xFFFFFFFF);
+      }
+    });
+    RoleHudRenderCallback.EVENT.register(ModRoles.GLITCH_ROBOT_ID, (context, tickCounter) -> {
+      Minecraft client = Minecraft.getInstance();
+      if (client == null || client.player == null)
+        return;
+      Component text = null;
+      int color = 0xFFFFFFFF;
+      if (!client.player.getSlot(103).get().is(ModItems.NIGHT_VISION_GLASSES))
+        return;
+      text = Component.translatable("info.glitch_robot.take_off_glasses.tip", Component.keybind("key.noellesroles.ability"));
+      int screenWidth = client.getWindow().getGuiScaledWidth();
+      int screenHeight = client.getWindow().getGuiScaledHeight();
+      int textWidth = client.font.width(text);
+      int x = screenWidth - textWidth - 10;
+      int y = screenHeight - 20;
+      context.drawString(client.font, text, x, y, color);
+    });
+    RoleHudRenderCallback.EVENT.register(ModRoles.NOISEMAKER_ID, (context, tickCounter) -> {
+      Minecraft client = Minecraft.getInstance();
+      if (client.player == null)
+        return;
+      Component text = null;
+      int color = 0xFFFFFFFF;
+      SREAbilityPlayerComponent abilityComponent = SREAbilityPlayerComponent.KEY.getNullable(client.player);
+      if (abilityComponent == null)
+        return;
+      MobEffectInstance luckEff = client.player.getEffect(MobEffects.LUCK);
+      if (luckEff != null) {
+        int seconds = luckEff.getDuration() / 20;
+        text = Component.translatable("gui.noellesroles.noisemaker.during", seconds);
+        color = 0x00fff7;
+      } else if (abilityComponent.cooldown > 0) {
+        int seconds = (abilityComponent.cooldown + 19) / 20;
+        text = Component.translatable("gui.noellesroles.noisemaker.cooldown", seconds);
+        color = 0xFF5555;
+      } else {
+        text = Component.translatable("gui.noellesroles.noisemaker.ready");
+        color = 0x55FF55;
+      }
+      int screenWidth = context.guiWidth();
+      int screenHeight = context.guiHeight();
+      int textWidth = client.font.width(text);
+      int x = screenWidth - textWidth - 10;
+      int y = screenHeight - 20;
+      context.drawString(client.font, text, x, y, color);
+    });
+    RoleHudRenderCallback.EVENT.register(ModRoles.GHOST_ID, (context, tickCounter) -> {
+      Minecraft client = Minecraft.getInstance();
+      if (client.player == null)
+        return;
+      Component text = null;
+      int color = 0xFFFFFFFF;
+      if (client.player.hasEffect(ModEffects.SKILL_BANED))
+        return;
+      GhostPlayerComponent ghostComponent = GhostPlayerComponent.KEY.getNullable(client.player);
+      if (ghostComponent == null)
+        return;
+      SREAbilityPlayerComponent abilityComponent = SREAbilityPlayerComponent.KEY.getNullable(client.player);
+      int cooldownTicks = ghostComponent.cooldown;
+      if (abilityComponent != null) {
+        cooldownTicks = Math.max(cooldownTicks, abilityComponent.cooldown);
+        cooldownTicks = Math.max(cooldownTicks,
+            abilityComponent.getSkillState(SRE.id("ghost_invisibility")).cooldown);
+      }
+      if (!ghostComponent.abilityUnlocked) {
+        text = Component.translatable("gui.noellesroles.ghost.locked");
+        color = 0xFFFF00;
+      } else if (ghostComponent.invisibilityTicks > 0) {
+        int seconds = (ghostComponent.invisibilityTicks) / 20;
+        text = Component.translatable("gui.noellesroles.ghost.during", seconds);
+        color = 0x00fff7;
+      } else if (cooldownTicks > 0) {
+        int seconds = (cooldownTicks + 19) / 20;
+        text = Component.translatable("gui.noellesroles.ghost.cooldown", seconds);
+        color = 0xFF5555;
+      } else {
+        text = Component.translatable("gui.noellesroles.ghost.unlocked");
+        color = 0x55FF55;
+      }
+      int screenWidth = client.getWindow().getGuiScaledWidth();
+      int screenHeight = client.getWindow().getGuiScaledHeight();
+      int textWidth = client.font.width(text);
+      int x = screenWidth - textWidth - 10;
+      int y = screenHeight - 20;
+      context.drawString(client.font, text, x, y, color);
+    });
+    RoleHudRenderCallback.EVENT.register(ModRoles.SPELLBREAKER_ID, (context, tickCounter) -> {
+      Minecraft client = Minecraft.getInstance();
+      if (client.player == null)
+        return;
+      Component text = null;
+      int color = 0xFFFFFFFF;
+      if (client.player.hasEffect(ModEffects.SKILL_BANED))
+        return;
+      SREAbilityPlayerComponent spellbreakerPlayerComponent = SREAbilityPlayerComponent.KEY.getNullable(client.player);
+      if (spellbreakerPlayerComponent == null)
+        return;
+      if (!spellbreakerPlayerComponent.canUseAbility()) {
+        text = Component.translatable("gui.noellesroles.spellbreaker.locked");
+        color = 0xFFFF00;
+      } else if (spellbreakerPlayerComponent.cooldown > 0) {
+        int seconds = (spellbreakerPlayerComponent.cooldown) / 20;
+        text = Component.translatable("gui.noellesroles.spellbreaker.cooldown", seconds);
+        color = 0xFF5555;
+      } else {
+        text = Component.translatable("gui.noellesroles.spellbreaker.unlocked");
+        color = 0x55FF55;
+      }
+      int screenWidth = client.getWindow().getGuiScaledWidth();
+      int screenHeight = client.getWindow().getGuiScaledHeight();
+      int textWidth = client.font.width(text);
+      int x = screenWidth - textWidth - 10;
+      int y = screenHeight - 20;
+      context.drawString(client.font, text, x, y, color);
+    });
+    RoleHudRenderCallback.EVENT.register(ModRoles.INFECTED_ID, (context, tickCounter) -> {
+      Minecraft client = Minecraft.getInstance();
+      if (client.player == null) { return; }
+      SREAbilityPlayerComponent abilityComponent = SREAbilityPlayerComponent.KEY.getNullable(client.player);
+      InfectedPlayerComponent infectedComponent = ModComponents.INFECTED.getNullable(client.player);
+      if (abilityComponent == null || infectedComponent == null) { return; }
+      int screenWidth = client.getWindow().getGuiScaledWidth();
+      int screenHeight = client.getWindow().getGuiScaledHeight();
+      int x = screenWidth - 10;
+      int y = screenHeight - 20;
+      Font font = client.font;
+      Component infectedTimeText;
+      int infectedTimeColor;
+      boolean isAccelerated = infectedComponent.spreadAccelerated;
+      if (isAccelerated) {
+        infectedTimeText = Component.translatable("gui.noellesroles.infected.time.unlocked")
+            .withStyle(ChatFormatting.GOLD, ChatFormatting.BOLD);
+        infectedTimeColor = 0xFFD700;
+      } else {
+        infectedTimeText = Component.translatable("gui.noellesroles.infected.time.locked").withStyle(ChatFormatting.GRAY);
+        infectedTimeColor = 0x888888;
+      }
+      context.drawString(font, infectedTimeText, x - font.width(infectedTimeText), y - font.lineHeight - 2, infectedTimeColor);
+      if (abilityComponent.maxCharges > 0) {
+        Component chargesText = Component.translatable("gui.noellesroles.infected.charges",
+            abilityComponent.charges, abilityComponent.maxCharges).withStyle(ChatFormatting.AQUA);
+        context.drawString(font, chargesText, x - font.width(chargesText), y - font.lineHeight * 2 - 4, 0x55FFFF);
+      }
+      Component cooldownText;
+      int cooldownColor;
+      if (abilityComponent.cooldown > 0) {
+        int seconds = (abilityComponent.cooldown + 19) / 20;
+        cooldownText = Component.translatable("gui.noellesroles.infected.cooldown", seconds).withStyle(ChatFormatting.RED);
+        cooldownColor = 0xFF5555;
+      } else {
+        cooldownText = Component.translatable("gui.noellesroles.infected.ready").withStyle(ChatFormatting.GREEN);
+        cooldownColor = 0x55FF55;
+      }
+      context.drawString(font, cooldownText, x - font.width(cooldownText), y, cooldownColor);
+    });
+    RoleHudRenderCallback.EVENT.register(ModRoles.CANDLE_BEARER_ID, (context, tickCounter) -> {
+      Minecraft client = Minecraft.getInstance();
+      if (client.player == null) { return; }
+      CandleBearerPlayerComponent component = CandleBearerPlayerComponent.KEY.getNullable(client.player);
+      if (component == null) { return; }
+      int screenWidth = client.getWindow().getGuiScaledWidth();
+      int screenHeight = client.getWindow().getGuiScaledHeight();
+      int x = screenWidth - 10;
+      int y = screenHeight - 20;
+      Font font = client.font;
+      Component progressText = Component.translatable("gui.noellesroles.candlebearer.progress", component.successfulCandles,
+          component.requiredCandles).withStyle(ChatFormatting.GOLD);
+      context.drawString(font, progressText, x - font.width(progressText), y - font.lineHeight * 4 - 10, Color.WHITE.getRGB());
+      Component chargeText = Component.translatable("gui.noellesroles.candlebearer.charges", component.invisibilityCharges,
+          CandleBearerPlayerComponent.MAX_INVISIBILITY_CHARGES).withStyle(ChatFormatting.YELLOW);
+      context.drawString(font, chargeText, x - font.width(chargeText), y - font.lineHeight * 3 - 8, Color.WHITE.getRGB());
+      Component livingCandleText;
+      int livingCandleColor;
+      if (component.livingCandleCooldownTicks > 0) {
+        livingCandleText = Component.translatable("gui.noellesroles.candlebearer.living_cooldown",
+            (component.livingCandleCooldownTicks + 19) / 20);
+        livingCandleColor = 0xFFAA00;
+      } else {
+        livingCandleText = Component.translatable("gui.noellesroles.candlebearer.living_ready");
+        livingCandleColor = 0x55FF55;
+      }
+      context.drawString(font, livingCandleText, x - font.width(livingCandleText), y - font.lineHeight * 2 - 6,
+          livingCandleColor);
+      Component stateText;
+      int stateColor;
+      if (component.invisibilityTicks > 0) {
+        stateText = Component.translatable("gui.noellesroles.candlebearer.invisible", component.invisibilityTicks / 20);
+        stateColor = 0x00fff7;
+      } else {
+        stateText = Component.translatable("gui.noellesroles.candlebearer.ready",
+            NoellesrolesClient.abilityBind.getTranslatedKeyMessage());
+        stateColor = 0x55FF55;
+      }
+      context.drawString(font, stateText, x - font.width(stateText), y - font.lineHeight - 4, stateColor);
+    });
+    CommanderHudRender.register();
+    ReturnTravelerHudRenderer.registerRendererEvent();
+    WayfarerHudRenderer.registerRendererEvent();
+    RoleHudRenderCallback.EVENT.register(ModRoles.RECORDER.identifier(), (guiGraphics, deltaTracker) -> {
+      var client = Minecraft.getInstance();
+      if (client.player == null)
+        return;
+      var abpc = RecorderPlayerComponent.KEY.getNullable(client.player);
+      if (abpc == null)
+        return;
+      int screenWidth = guiGraphics.guiWidth();
+      int screenHeight = guiGraphics.guiHeight();
+      var font = client.font;
+      int yOffset = screenHeight - 10 - font.lineHeight;
+      int xOffset = screenWidth - 10;
+      Component text = Component.translatable("hud.noellesroles.recorder.requirement", abpc.requiredCorrectCount)
+          .withStyle(ChatFormatting.GOLD);
+      Component text2 = Component.translatable("hud.noellesroles.recorder.process",
+              abpc.getCorrectGuesses(), abpc.requiredCorrectCount).withStyle(ChatFormatting.YELLOW);
+      guiGraphics.drawString(font, text2, xOffset - font.width(text2), yOffset - font.lineHeight - 4, Color.WHITE.getRGB());
+      guiGraphics.drawString(font, text, xOffset - font.width(text), yOffset - font.lineHeight * 2 - 8, Color.WHITE.getRGB());
+      return;
+    });
+    RoleHudRenderCallback.EVENT.register(ModRoles.CLOCKMAKER_ID, (guiGraphics, deltaTracker) -> {
+      var client = Minecraft.getInstance();
+      if (client.player == null)
+        return;
+      var abpc = ClockmakerPlayerComponent.KEY.getNullable(client.player);
+      if (abpc == null)
+        return;
+      int screenWidth = guiGraphics.guiWidth();
+      int screenHeight = guiGraphics.guiHeight();
+      var font = client.font;
+      int yOffset = screenHeight - 10 - font.lineHeight;
+      int xOffset = screenWidth - 10;
+      Component text = Component.translatable("hud.noellesroles.clockmaker.use",
+              NoellesrolesClient.abilityBind.getTranslatedKeyMessage()).withStyle(ChatFormatting.GOLD);
+      if (abpc.isUsingSkill) {
+        text = Component.translatable("hud.noellesroles.clockmaker.already_using").withStyle(ChatFormatting.DARK_AQUA);
+      }
+      guiGraphics.drawString(font, text, xOffset - font.width(text), yOffset - font.lineHeight - 4, Color.WHITE.getRGB());
+      return;
+    });
+    RoleHudRenderCallback.EVENT.register(ModRoles.CLEANER_ID, (guiGraphics, deltaTracker) -> {
+      var client = Minecraft.getInstance();
+      if (client.player == null)
+        return;
+      var abpc = SREAbilityPlayerComponent.KEY.getNullable(client.player);
+      if (abpc == null)
+        return;
+      int screenWidth = guiGraphics.guiWidth();
+      int screenHeight = guiGraphics.guiHeight();
+      var font = client.font;
+      int yOffset = screenHeight - 10 - font.lineHeight;
+      int xOffset = screenWidth - 10;
+      if (abpc.cooldown > 0) {
+        var text = Component.translatable("hud.cleaner.cooldown", abpc.cooldown / 20).withStyle(ChatFormatting.AQUA);
+        guiGraphics.drawString(font, text, xOffset - font.width(text), yOffset - font.lineHeight - 4, Color.WHITE.getRGB());
+      } else {
+        var text = Component.translatable("hud.cleaner.ready", NoellesrolesClient.abilityBind.getTranslatedKeyMessage())
+            .withStyle(ChatFormatting.AQUA);
+        guiGraphics.drawString(font, text, xOffset - font.width(text), yOffset - font.lineHeight - 4, Color.WHITE.getRGB());
+      }
+      return;
+    });
+    RoleHudRenderCallback.EVENT.register(ModRoles.NINJA_ID, (guiGraphics, deltaTracker) -> {
+      var client = Minecraft.getInstance();
+      if (client.player == null)
+        return;
+      NinjaPlayerComponent ninjaComp = NinjaPlayerComponent.KEY.getNullable(client.player);
+      if (ninjaComp == null)
+        return;
+      int screenWidth = guiGraphics.guiWidth();
+      int screenHeight = guiGraphics.guiHeight();
+      var font = client.font;
+      int x = screenWidth - 10;
+      int y = screenHeight - 20;
+      Component text = null;
+      int color = 0xFFFFFFFF;
+      if (ninjaComp.isAbilityActive()) {
+        int seconds = (int) Math.ceil(ninjaComp.getDurationSeconds());
+        text = Component.translatable("hud.noellesroles.ninja.active", seconds);
+        color = 0xFF5555;
+      } else if (ninjaComp.isOnCooldown()) {
+        int seconds = (int) Math.ceil(ninjaComp.getCooldownSeconds());
+        text = Component.translatable("hud.noellesroles.ninja.cooldown", seconds);
+        color = 0xFF5555;
+      } else {
+        text = Component.translatable("hud.noellesroles.ninja.ready");
+        color = 0xFF5555;
+      }
+      int textWidth = font.width(text);
+      guiGraphics.drawString(font, text, x - textWidth, y, color);
+    });
+    RoleHudRenderCallback.EVENT.register(ModRoles.JOJO_ID, (guiGraphics, deltaTracker) -> {
+      var client = Minecraft.getInstance();
+      if (client.player == null)
+        return;
+      var abpc = SREAbilityPlayerComponent.KEY.getNullable(client.player);
+      if (abpc == null)
+        return;
+      int screenWidth = guiGraphics.guiWidth();
+      int screenHeight = guiGraphics.guiHeight();
+      var font = client.font;
+      int yOffset = screenHeight - 10 - font.lineHeight;
+      int xOffset = screenWidth - 10;
+      if (abpc.cooldown > 0) {
+        var text = Component.translatable("hud.jojo.cooldown", abpc.cooldown / 20).withStyle(ChatFormatting.AQUA);
+        guiGraphics.drawString(font, text, xOffset - font.width(text), yOffset - font.lineHeight - 4, Color.WHITE.getRGB());
+      } else {
+        var THE_WORLD = Component.translatable("hud.noellesroles.jojo.the_world").withStyle(ChatFormatting.GOLD,
+            ChatFormatting.BOLD);
+        var text = Component.translatable("hud.jojo.ready", NoellesrolesClient.abilityBind.getTranslatedKeyMessage(), THE_WORLD)
+            .withStyle(ChatFormatting.GREEN);
+        guiGraphics.drawString(font, text, xOffset - font.width(text), yOffset - font.lineHeight - 4, Color.WHITE.getRGB());
+      }
+      return;
+    });
+    RoleHudRenderCallback.EVENT.register(RedHouseRoles.MAID_SAKUYA_ID, (guiGraphics, deltaTracker) -> {
+      var client = Minecraft.getInstance();
+      if (client.player == null)
+        return;
+      var abpc = SREAbilityPlayerComponent.KEY.getNullable(client.player);
+      if (abpc == null)
+        return;
+      int screenWidth = guiGraphics.guiWidth();
+      int screenHeight = guiGraphics.guiHeight();
+      var font = client.font;
+      int yOffset = screenHeight - 10 - font.lineHeight;
+      int xOffset = screenWidth - 10;
+      if (abpc.cooldown > 0) {
+        var text = Component.translatable("hud.maid_sakuya.cooldown", abpc.cooldown / 20).withStyle(ChatFormatting.AQUA);
+        guiGraphics.drawString(font, text, xOffset - font.width(text), yOffset - font.lineHeight - 4, Color.WHITE.getRGB());
+      } else {
+        var text = Component.translatable("hud.maid_sakuya.ready", NoellesrolesClient.abilityBind.getTranslatedKeyMessage())
+            .withStyle(ChatFormatting.AQUA);
+        guiGraphics.drawString(font, text, xOffset - font.width(text), yOffset - font.lineHeight - 4, Color.WHITE.getRGB());
+      }
+      return;
+    });
+    RoleHudRenderCallback.EVENT.register(ModRoles.ATHLETE_ID, (guiGraphics, deltaTracker) -> {
+      var client = Minecraft.getInstance();
+      if (client.player == null)
+        return;
+      var abpc = AthletePlayerComponent.KEY.getNullable(client.player);
+      if (abpc == null)
+        return;
+      int screenWidth = guiGraphics.guiWidth();
+      int screenHeight = guiGraphics.guiHeight();
+      var font = client.font;
+      int yOffset = screenHeight - 10 - font.lineHeight;
+      int xOffset = screenWidth - 10;
+      if (abpc.speedTicks > 0) {
+        var text = Component.translatable("hud.noellesroles.athlete.active", abpc.speedTicks / 20)
+            .withStyle(ChatFormatting.AQUA);
+        guiGraphics.drawString(font, text, xOffset - font.width(text), yOffset - font.lineHeight - 4, Color.WHITE.getRGB());
+      } else if (abpc.cooldown > 0) {
+        var text = Component.translatable("hud.noellesroles.athlete.cooldown", abpc.cooldown / 20).withStyle(ChatFormatting.RED);
+        guiGraphics.drawString(font, text, xOffset - font.width(text), yOffset - font.lineHeight - 4, Color.WHITE.getRGB());
+      } else {
+        var text = Component
+            .translatable("hud.noellesroles.athlete.ready", NoellesrolesClient.abilityBind.getTranslatedKeyMessage())
+            .withStyle(ChatFormatting.GREEN);
+        guiGraphics.drawString(font, text, xOffset - font.width(text), yOffset - font.lineHeight - 4, Color.WHITE.getRGB());
+      }
+      return;
+    });
+    RoleHudRenderCallback.EVENT.register(ModRoles.LOCKSMITH_ID, (guiGraphics, deltaTracker) -> {
+      Minecraft client = Minecraft.getInstance();
+      if (client == null || client.player == null)
+        return;
+      if (!GameUtils.isPlayerAliveAndSurvival(client.player))
+        return;
+      LocksmithInspirationComponent component = ModComponents.LOCKSMITH_INSPIRATION.getNullable(client.player);
+      if (component == null)
+        return;
+      Component text = Component.translatable("hud.noellesroles.locksmith.inspiration",
+          component.getInspirationPoints(), LocksmithInspirationComponent.MAX_POINTS).withStyle(ChatFormatting.GOLD);
+      int screenWidth = guiGraphics.guiWidth();
+      int screenHeight = guiGraphics.guiHeight();
+      int x = screenWidth - client.font.width(text) - 10;
+      int y = screenHeight - client.font.lineHeight - 10;
+      guiGraphics.drawString(client.font, text, x, y, Color.WHITE.getRGB());
+    });
+    RoleHudRenderCallback.EVENT.register(ModRoles.WATCHER_ID, (guiGraphics, deltaTracker) -> {
+      var client = Minecraft.getInstance();
+      if (client.player == null)
+        return;
+      int screenWidth = guiGraphics.guiWidth();
+      int screenHeight = guiGraphics.guiHeight();
+      var font = client.font;
+      int xOffset = screenWidth - 10;
+      int yOffset = screenHeight - 10 - font.lineHeight;
+      var abpc = SREArmorPlayerComponent.KEY.getNullable(client.player);
+      var wtpc = WatcherPlayerComponent.KEY.getNullable(client.player);
+      if (wtpc == null)
+        return;
+      {
+        int armor = abpc != null ? abpc.armor : 0;
+        var text = Component.translatable("hud.bartender.has_armor", armor).withStyle(ChatFormatting.GOLD);
+        guiGraphics.drawString(font, text, 10, yOffset - font.lineHeight - 4, Color.WHITE.getRGB());
+      }
+      {
+        if (wtpc.getCooldown() > 0) {
+          var text = Component.translatable("message.noellesroles.watcher.on_cooldown", wtpc.getCooldown() / 20)
+              .withStyle(ChatFormatting.AQUA);
+          guiGraphics.drawString(font, text, xOffset - font.width(text), yOffset - font.lineHeight * 2 - 8, Color.WHITE.getRGB());
+        }
+        {
+          var text = Component.translatable("hud.noellesroles.watcher.stance_angry", wtpc.getCooldown() / 20)
+              .withStyle(ChatFormatting.YELLOW);
+          if (wtpc.isInCalmStance()) {
+            text = Component.translatable("hud.noellesroles.watcher.stance_calm", wtpc.getCooldown() / 20)
+                .withStyle(ChatFormatting.GREEN);
+          }
+          guiGraphics.drawString(font, text, xOffset - font.width(text), yOffset - font.lineHeight - 4, Color.WHITE.getRGB());
+        }
+      }
+      return;
+    });
+    RoleHudRenderCallback.EVENT.register(RedHouseRoles.HOAN_MEIRIN_ID, (guiGraphics, deltaTracker) -> {
+      var client = Minecraft.getInstance();
+      if (client == null || client.player == null || !GameUtils.isPlayerAliveAndSurvival(client.player))
+        return;
+      int screenWidth = guiGraphics.guiWidth();
+      int screenHeight = guiGraphics.guiHeight();
+      var font = client.font;
+      int yOffset = screenHeight - 10 - font.lineHeight;
+      int xOffset = screenWidth - 10;
+      var abpc = RoleData.getOrCreate(HoanMeirinRoleData.class, client.player);
+      if (abpc == null)
+        return;
+      var shpc = SREArmorPlayerComponent.KEY.getNullable(client.player);
+      {
+        int armor = shpc != null ? shpc.armor : 0;
+        var text = Component.translatable("hud.hoan_meirin.armor", armor).withStyle(ChatFormatting.GOLD);
+        guiGraphics.drawString(font, text, 10, yOffset - font.lineHeight - 4, Color.WHITE.getRGB());
+      }
+      if (abpc.loneyTime > 5 * 20) {
+        var text1 = Component.translatable("hud.hoan_meirin.lonely_value",
+                Component.literal(String.format("%ds", (60 - abpc.loneyTime / 20))).withStyle(ChatFormatting.RED))
+            .withStyle(ChatFormatting.YELLOW);
+        guiGraphics.drawString(font, text1, xOffset - font.width(text1), yOffset - font.lineHeight * 3 - 12,
+            Color.WHITE.getRGB());
+        var text2 = Component.translatable("hud.hoan_meirin.lonely_tip").withStyle(ChatFormatting.GOLD);
+        guiGraphics.drawString(font, text2, xOffset - font.width(text2), yOffset - font.lineHeight * 2 - 8, Color.WHITE.getRGB());
+      }
+      if (client.player.hasEffect(MobEffects.LEVITATION)) {
+        var text = Component.translatable("hud.hoan_meirin.ready_stop", NoellesrolesClient.abilityBind.getTranslatedKeyMessage())
+            .withStyle(ChatFormatting.AQUA);
+        guiGraphics.drawString(font, text, xOffset - font.width(text), yOffset - font.lineHeight - 4, Color.WHITE.getRGB());
+      } else if (abpc.cooldown > 0) {
+        var text = Component.translatable("hud.hoan_meirin.cooldown", abpc.cooldown / 20).withStyle(ChatFormatting.RED);
+        guiGraphics.drawString(font, text, xOffset - font.width(text), yOffset - font.lineHeight - 4, Color.WHITE.getRGB());
+      } else {
+        var text = Component.translatable("hud.hoan_meirin.ready", NoellesrolesClient.abilityBind.getTranslatedKeyMessage())
+            .withStyle(ChatFormatting.GREEN);
+        guiGraphics.drawString(font, text, xOffset - font.width(text), yOffset - font.lineHeight - 4, Color.WHITE.getRGB());
+      }
+      return;
+    });
+    RoleHudRenderCallback.EVENT.register(ModRoles.WIND_YAOSE_ID, (guiGraphics, deltaTracker) -> {
+      var client = Minecraft.getInstance();
+      if (client.player == null)
+        return;
+      var abpc = SREAbilityPlayerComponent.KEY.getNullable(client.player);
+      if (abpc == null)
+        return;
+      int screenWidth = guiGraphics.guiWidth();
+      int screenHeight = guiGraphics.guiHeight();
+      var font = client.font;
+      int yOffset = screenHeight - 10 - font.lineHeight;
+      int xOffset = screenWidth - 10;
+      if (abpc.cooldown > 0) {
+        var text = Component.translatable("hud.wind_yaose.cooldown", abpc.cooldown / 20).withStyle(ChatFormatting.AQUA);
+        guiGraphics.drawString(font, text, xOffset - font.width(text), yOffset - font.lineHeight - 4, Color.WHITE.getRGB());
+      } else {
+        var text = Component.translatable("hud.wind_yaose.ready", NoellesrolesClient.abilityBind.getTranslatedKeyMessage())
+            .withStyle(ChatFormatting.AQUA);
+        guiGraphics.drawString(font, text, xOffset - font.width(text), yOffset - font.lineHeight - 4, Color.WHITE.getRGB());
+      }
+      return;
+    });
+    RoleHudRenderCallback.EVENT.register(ModRoles.JADE_GENERAL_ID, (guiGraphics, deltaTracker) -> {
+      var client = Minecraft.getInstance();
+      if (client.player == null)
+        return;
+      var ability = SREAbilityPlayerComponent.KEY.getNullable(client.player);
+      if (ability == null)
+        return;
+      int screenWidth = guiGraphics.guiWidth();
+      int screenHeight = guiGraphics.guiHeight();
+      var font = client.font;
+      int x = screenWidth - 10;
+      int y = screenHeight - 10 - font.lineHeight;
+      if (ability.cooldown > 0) {
+        double seconds = ability.cooldown / 20.0;
+        var text = Component.translatable("hud.jade_general.cooldown", String.format("%.1f", seconds))
+            .withStyle(ChatFormatting.RED);
+        guiGraphics.drawString(font, text, x - font.width(text), y, Color.WHITE.getRGB());
+      } else {
+        var text = Component.translatable("hud.jade_general.ready").withStyle(ChatFormatting.GREEN);
+        guiGraphics.drawString(font, text, x - font.width(text), y, Color.WHITE.getRGB());
+      }
+    });
+    RoleHudRenderCallback.EVENT.register(ModRoles.EXAMPLER_ID, (guiGraphics, deltaTracker) -> {
+      var client = Minecraft.getInstance();
+      if (client.player == null)
+        return;
+      var abpc = SREAbilityPlayerComponent.KEY.getNullable(client.player);
+      var psc = SREPlayerShopComponent.KEY.getNullable(client.player);
+      if (abpc == null || psc == null)
+        return;
+      int screenWidth = guiGraphics.guiWidth();
+      int screenHeight = guiGraphics.guiHeight();
+      var font = client.font;
+      int yOffset = screenHeight - 10 - font.lineHeight;
+      int xOffset = screenWidth - 10;
+      if (abpc.cooldown > 0) {
+        var text = Component.translatable("hud.exampler.cooldown", abpc.cooldown / 20).withStyle(ChatFormatting.RED);
+        guiGraphics.drawString(font, text, xOffset - font.width(text), yOffset - font.lineHeight - 4, Color.WHITE.getRGB());
+      } else {
+        if (psc.balance < 100) {
+          var text = Component.translatable("hud.exampler.money").withStyle(ChatFormatting.YELLOW);
+          guiGraphics.drawString(font, text, xOffset - font.width(text), yOffset - font.lineHeight - 4, Color.WHITE.getRGB());
+        } else {
+          var allneiJuanSkill = Component.translatable("hud.exampler.all_neijuan",
+                  NoellesrolesClient.abilityBind.getTranslatedKeyMessage()).withStyle(ChatFormatting.GOLD);
+          guiGraphics.drawString(font, allneiJuanSkill, xOffset - font.width(allneiJuanSkill), yOffset - font.lineHeight * 3 - 12,
+              Color.WHITE.getRGB());
+          var text = Component.translatable("hud.exampler.ready").withStyle(ChatFormatting.AQUA);
+          guiGraphics.drawString(font, text, xOffset - font.width(text), yOffset - font.lineHeight - 4, Color.WHITE.getRGB());
+        }
+      }
+      var chargeText = Component.translatable("hud.exampler.charges", abpc.status).withStyle(ChatFormatting.GOLD);
+      guiGraphics.drawString(font, chargeText, xOffset - font.width(chargeText), yOffset - font.lineHeight * 2 - 8,
+          Color.WHITE.getRGB());
+      return;
+    });
+    RoleHudRenderCallback.EVENT.register(ModRoles.FORTUNETELLER_ID, (guiGraphics, deltaTracker) -> {
+      var client = Minecraft.getInstance();
+      if (client.player == null || client.level == null)
+        return;
+      var abpc = SREAbilityPlayerComponent.KEY.getNullable(client.player);
+      var fpc = FortunetellerPlayerComponent.KEY.getNullable(client.player);
+      if (abpc == null || fpc == null)
+        return;
+      int screenWidth = guiGraphics.guiWidth();
+      int screenHeight = guiGraphics.guiHeight();
+      var font = client.font;
+      int yOffset = screenHeight - 10 - font.lineHeight;
+      int xOffset = screenWidth - 10;
+      if (!fpc.protectedPlayers.isEmpty()) {
+        int dy = yOffset - font.lineHeight * 2 - 12;
+        for (var po : fpc.protectedPlayers) {
+          var pl = client.level.getPlayerByUUID(po.player);
+          if (pl == null)
+            continue;
+          var text = Component.translatable("hud.fortuneteller.protecting_line",
+                  Component.literal(pl.getName().getString()).withStyle(ChatFormatting.GREEN),
+                  Component.literal((po.time / 20) + "s").withStyle(ChatFormatting.YELLOW)).withStyle(ChatFormatting.GOLD);
+          guiGraphics.drawString(font, text, xOffset - font.width(text), dy, Color.WHITE.getRGB());
+          dy = dy - 2 - font.lineHeight;
+        }
+        var text = Component.translatable("hud.fortuneteller.protecting_above").withStyle(ChatFormatting.AQUA);
+        guiGraphics.drawString(font, text, xOffset - font.width(text), yOffset - font.lineHeight - 4, Color.WHITE.getRGB());
+      }
+      if (abpc.cooldown > 0) {
+        var text = Component.translatable("hud.fortuneteller.cooldown", abpc.cooldown / 20).withStyle(ChatFormatting.YELLOW);
+        guiGraphics.drawString(font, text, xOffset - font.width(text), yOffset, Color.WHITE.getRGB());
+      } else {
+        var text = Component.translatable("hud.fortuneteller.ready", NoellesrolesClient.abilityBind.getTranslatedKeyMessage())
+            .withStyle(ChatFormatting.YELLOW);
+        guiGraphics.drawString(font, text, xOffset - font.width(text), yOffset, Color.WHITE.getRGB());
+      }
+      return;
+    });
+    RoleHudRenderCallback.EVENT.register(ModRoles.OLDMAN_ID, (guiGraphics, deltaTracker) -> {
+      var client = Minecraft.getInstance();
+      if (client == null || client.player == null)
+        return;
+      int screenWidth = guiGraphics.guiWidth();
+      int screenHeight = guiGraphics.guiHeight();
+      var font = client.font;
+      int yOffset = screenHeight - 10 - font.lineHeight;
+      int xOffset = screenWidth - 10;
+      if (client.player.getVehicle() != null && client.player.getVehicle() instanceof WheelchairEntity) {
+        var text = Component.translatable("hud.oldman.get_back", NoellesrolesClient.abilityBind.getTranslatedKeyMessage())
+            .withStyle(ChatFormatting.AQUA);
+        guiGraphics.drawString(font, text, xOffset - font.width(text), yOffset, Color.WHITE.getRGB());
+      }
+      return;
+    });
+    RoleHudRenderCallback.EVENT.register(ModRoles.BARTENDER_ID, (guiGraphics, deltaTracker) -> {
+      var client = Minecraft.getInstance();
+      if (client == null || client.player == null)
+        return;
+      var comc = SREArmorPlayerComponent.KEY.getNullable(client.player);
+      if (comc == null)
+        return;
+      if (comc.getArmor() <= 0)
+        return;
+      int screenWidth = guiGraphics.guiWidth();
+      int screenHeight = guiGraphics.guiHeight();
+      var font = client.font;
+      int yOffset = screenHeight - 10 - font.lineHeight;
+      int xOffset = screenWidth - 10;
+      var text = Component.translatable("hud.bartender.has_armor", comc.getArmor()).withStyle(ChatFormatting.GOLD);
+      guiGraphics.drawString(font, text, xOffset - font.width(text), yOffset, Color.WHITE.getRGB());
+      return;
+    });
+    RoleHudRenderCallback.EVENT.register(ModRoles.ATTENDANT_ID, (guiGraphics, deltaTracker) -> {
+      Minecraft client = Minecraft.getInstance();
+      if (client == null || client.player == null)
+        return;
+      var comc = SREAbilityPlayerComponent.KEY.getNullable(client.player);
+      if (comc == null)
+        return;
+      int screenWidth = guiGraphics.guiWidth();
+      int screenHeight = guiGraphics.guiHeight();
+      var font = client.font;
+      int yOffset = screenHeight - 10 - font.lineHeight;
+      int xOffset = screenWidth - 10;
+      var text = Component.literal("");
+      if (comc.cooldown <= 0) {
+        text.append(Component.translatable("hud.noellesroles.attendant.available",
+            Component.keybind("key.noellesroles.ability"), AttendantHandler.ATTENDANT_LIGHT_DISTANCE)
+            .withStyle(ChatFormatting.GOLD));
+      } else {
+        text.append(Component.translatable("hud.noellesroles.attendant.cooldown", (comc.cooldown / 20))
+            .withStyle(ChatFormatting.RED));
+      }
+      guiGraphics.drawString(font, text, xOffset - font.width(text), yOffset, Color.WHITE.getRGB());
+      return;
+    });
+    RoleHudRenderCallback.EVENT.register(ModRoles.THIEF_ID, (guiGraphics, deltaTracker) -> {
+      var client = Minecraft.getInstance();
+      if (client.player == null)
+        return;
+      int screenWidth = guiGraphics.guiWidth();
+      int screenHeight = guiGraphics.guiHeight();
+      var font = client.font;
+      int yOffset = screenHeight - 10 - font.lineHeight;
+      int xOffset = screenWidth - 10;
+      var thiefComponent = ThiefPlayerComponent.KEY.getNullable(client.player);
+      if (thiefComponent == null)
+        return;
+      Component progress = Component.literal("");
+      var shopC = SREPlayerShopComponent.KEY.getNullable(client.player);
+      if (shopC == null)
+        return;
+      progress = Component.translatable("message.thief.honor_cost", shopC.balance, thiefComponent.honorCost)
+          .withStyle(ChatFormatting.GOLD);
+      Component modeText;
+      if (thiefComponent.currentMode == ThiefPlayerComponent.MODE_STEAL_MONEY) {
+        modeText = Component.translatable("hud.thief.mode.money").withStyle(ChatFormatting.GOLD);
+      } else if (thiefComponent.currentMode == ThiefPlayerComponent.MODE_STEAL_ITEM) {
+        modeText = Component.translatable("hud.thief.mode.item").withStyle(ChatFormatting.AQUA);
+      } else { modeText = Component.translatable("hud.thief.mode.sell").withStyle(ChatFormatting.LIGHT_PURPLE); }
+      int dy = yOffset - font.lineHeight - 4;
+      if (client.player.hasEffect(ModEffects.SAFE_TIME)) {
+        var cdText = Component.translatable("hud.noellesroles.safe_time", thiefComponent.cooldown / 20)
+            .withStyle(ChatFormatting.RED);
+        guiGraphics.drawString(font, cdText, xOffset - font.width(cdText), dy, Color.WHITE.getRGB());
+        dy -= font.lineHeight;
+      } else if (thiefComponent.cooldown > 0) {
+        var cdText = Component.translatable("hud.thief.cooldown", thiefComponent.cooldown / 20).withStyle(ChatFormatting.RED);
+        guiGraphics.drawString(font, cdText, xOffset - font.width(cdText), dy, Color.WHITE.getRGB());
+        dy -= font.lineHeight;
+      } else {
+        var readyText = Component.translatable("hud.thief.ready", NoellesrolesClient.abilityBind.getTranslatedKeyMessage())
+            .withStyle(ChatFormatting.GREEN);
+        guiGraphics.drawString(font, readyText, xOffset - font.width(readyText), dy, Color.WHITE.getRGB());
+        dy -= font.lineHeight;
+      }
+      var modeInfo = Component.translatable("hud.thief.current_mode").withStyle(ChatFormatting.WHITE);
+      guiGraphics.drawString(font, modeInfo, xOffset - font.width(modeInfo) - font.width(modeText), dy, Color.WHITE.getRGB());
+      guiGraphics.drawString(font, modeText, xOffset - font.width(modeText), dy, Color.WHITE.getRGB());
+      dy -= font.lineHeight + 4;
+      var toggleText = Component.translatable("hud.thief.toggle_mode",
+              NoellesrolesClient.nextAbilityBind.getTranslatedKeyMessage()).withStyle(ChatFormatting.GRAY);
+      guiGraphics.drawString(font, toggleText, xOffset - font.width(toggleText), dy, Color.WHITE.getRGB());
+      dy -= font.lineHeight + 8;
+      guiGraphics.drawString(font, progress, xOffset - font.width(progress), dy, Color.WHITE.getRGB());
+    });
+    RoleHudRenderCallback.EVENT.register(ModRoles.MERCENARY_ID, (guiGraphics, deltaTracker) -> {
+      var client = Minecraft.getInstance();
+      if (client == null || client.player == null || SREClient.gameComponent == null) { return; }
+      if (!SREClient.gameComponent.isRole(client.player, ModRoles.MERCENARY)) { return; }
+      var mercenary = MercenaryPlayerComponent.KEY.getNullable(client.player);
+      if (mercenary == null) { return; }
+      int screenWidth = guiGraphics.guiWidth();
+      int screenHeight = guiGraphics.guiHeight();
+      Font font = client.font;
+      int xOffset = screenWidth - 10;
+      int yOffset = screenHeight - 10 - font.lineHeight;
+      int dy = yOffset;
+      var armorComp = SREArmorPlayerComponent.KEY.getNullable(client.player);
+      int armor = armorComp != null ? armorComp.getArmor() : 0;
+      var armorText = Component.translatable("hud.mercenary.shields", armor).withStyle(ChatFormatting.AQUA);
+      guiGraphics.drawString(font, armorText, xOffset - font.width(armorText), dy, Color.WHITE.getRGB());
+      dy -= font.lineHeight + 4;
+      Component progress = Component.translatable("hud.mercenary.progress", mercenary.contractKillCount,
+          mercenary.requiredContractKills).withStyle(ChatFormatting.GOLD);
+      guiGraphics.drawString(font, progress, xOffset - font.width(progress), dy, Color.WHITE.getRGB());
+      dy -= font.lineHeight + 6;
+      if (mercenary.contractActive && mercenary.contractTargetUuid != null) {
+        UUID targetUuid = mercenary.contractTargetUuid;
+        var target = client.level == null ? null : client.level.getPlayerByUUID(targetUuid);
+        var targetLabel = Component.translatable("hud.mercenary.target", mercenary.contractTargetName)
+            .withStyle(ChatFormatting.RED);
+        guiGraphics.drawString(font, targetLabel, xOffset - font.width(targetLabel), dy, Color.WHITE.getRGB());
+        int iconSize = 18;
+        int iconX = xOffset - font.width(targetLabel) - iconSize - 6;
+        int iconY = dy - 1;
+        if (target instanceof net.minecraft.client.player.AbstractClientPlayer clientTarget) {
+          guiGraphics.drawPlayerFace(clientTarget.getSkin().texture(), iconX, iconY, iconSize);
+        }
+        dy -= font.lineHeight + 4;
+      } else {
+        Component idle = Component.translatable("hud.mercenary.idle").withStyle(ChatFormatting.GREEN);
+        guiGraphics.drawString(font, idle, xOffset - font.width(idle), dy, Color.WHITE.getRGB());
+      }
+    });
+    RoleHudRenderCallback.EVENT.register(ModRoles.BLOOD_FEUDIST_ID, (guiGraphics, deltaTracker) -> {
+      var client = Minecraft.getInstance();
+      if (client == null || client.player == null)
+        return;
+      int screenWidth = guiGraphics.guiWidth();
+      int screenHeight = guiGraphics.guiHeight();
+      var font = client.font;
+      int yOffset = screenHeight - 10 - font.lineHeight;
+      int xOffset = screenWidth - 10;
+      BloodFeudistPlayerComponent bfComponent = ModComponents.BLOOD_FEUDIST.getNullable(client.player);
+      if (bfComponent == null)
+        return;
+      int dy = yOffset;
+      var killText = Component.translatable("hud.blood_feudist.accidental_kills", bfComponent.getAccidentalKillCount())
+          .withStyle(ChatFormatting.RED);
+      guiGraphics.drawString(font, killText, xOffset - font.width(killText), dy, Color.WHITE.getRGB());
+      dy -= font.lineHeight + 2;
+      if (bfComponent.hasSpeed1() || bfComponent.hasSpeed2()) {
+        Component speedLabel = bfComponent.hasSpeed2() ? Component.translatable("hud.blood_feudist.speed2")
+            : Component.translatable("hud.blood_feudist.speed1");
+        Component speedStatus = bfComponent.isSpeedEnabled()
+            ? Component.translatable("hud.blood_feudist.enabled").withStyle(ChatFormatting.GREEN)
+            : Component.translatable("hud.blood_feudist.disabled").withStyle(ChatFormatting.GRAY);
+        Component speedText = Component.literal("").append(speedLabel).append(speedStatus);
+        guiGraphics.drawString(font, speedText, xOffset - font.width(speedText), dy, Color.WHITE.getRGB());
+        dy -= font.lineHeight + 2;
+      }
+      if (bfComponent.hasHaste2()) {
+        Component hasteLabel = Component.translatable("hud.blood_feudist.haste2");
+        Component hasteStatus = bfComponent.isHasteEnabled()
+            ? Component.translatable("hud.blood_feudist.enabled").withStyle(ChatFormatting.GREEN)
+            : Component.translatable("hud.blood_feudist.disabled").withStyle(ChatFormatting.GRAY);
+        Component hasteText = Component.literal("").append(hasteLabel).append(hasteStatus);
+        guiGraphics.drawString(font, hasteText, xOffset - font.width(hasteText), dy, Color.WHITE.getRGB());
+        dy -= font.lineHeight + 2;
+      }
+      var readyText = Component.translatable("hud.blood_feudist.toggle_effects",
+              NoellesrolesClient.abilityBind.getTranslatedKeyMessage()).withStyle(ChatFormatting.YELLOW);
+      guiGraphics.drawString(font, readyText, xOffset - font.width(readyText), dy, Color.WHITE.getRGB());
+    });
+    RoleHudRenderCallback.EVENT.register(MountainRoles.NITORI_ID, (guiGraphics, deltaTracker) -> {
+      var client = Minecraft.getInstance();
+      if (client == null || client.player == null)
+        return;
+      int screenWidth = guiGraphics.guiWidth();
+      int screenHeight = guiGraphics.guiHeight();
+      var font = client.font;
+      int yOffset = screenHeight - 10 - font.lineHeight;
+      int xOffset = screenWidth - 10;
+      var cca = SREAbilityPlayerComponent.KEY.getNullable(client.player);
+      if (cca == null)
+        return;
+      int dy = yOffset;
+      Component modeText;
+      if (cca.getCooldown() > 0) {
+        modeText = Component.translatable("message.sre.skill.cooldown", cca.getCooldownStr()).withStyle(ChatFormatting.YELLOW);
+      } else {
+        modeText = Component.translatable("message.sre.skill.use_tip", abilityBind.getTranslatedKeyMessage(),
+                Component.translatable("skill.noellesroles.nitori_exchange").withStyle(ChatFormatting.GREEN))
+            .withStyle(ChatFormatting.AQUA);
+      }
+      guiGraphics.drawString(font, modeText, xOffset - font.width(modeText), dy, Color.WHITE.getRGB());
+    });
+    RoleHudRenderCallback.EVENT.register(ModRoles.ACCOUNTANT_ID, (guiGraphics, deltaTracker) -> {
+      var client = Minecraft.getInstance();
+      if (client == null || client.player == null)
+        return;
+      int screenWidth = guiGraphics.guiWidth();
+      int screenHeight = guiGraphics.guiHeight();
+      var font = client.font;
+      int yOffset = screenHeight - 10 - font.lineHeight;
+      int xOffset = screenWidth - 10;
+      var accountantComponent = AccountantPlayerComponent.KEY.getNullable(client.player);
+      if (accountantComponent == null)
+        return;
+      int dy = yOffset;
+      Component modeText;
+      if (accountantComponent.getCurrentMode() == AccountantPlayerComponent.MODE_INCOME) {
+        modeText = Component.translatable("hud.accountant.mode.income").withStyle(ChatFormatting.GOLD);
+      } else { modeText = Component.translatable("hud.accountant.mode.expense").withStyle(ChatFormatting.AQUA); }
+      var modeInfo = Component.translatable("hud.accountant.current_mode").withStyle(ChatFormatting.WHITE);
+      guiGraphics.drawString(font, modeInfo, xOffset - font.width(modeInfo) - font.width(modeText), dy, Color.WHITE.getRGB());
+      guiGraphics.drawString(font, modeText, xOffset - font.width(modeText), dy, Color.WHITE.getRGB());
+      dy -= font.lineHeight + 4;
+      Component skillText = Component.translatable("hud.accountant.skill_cost", 175).withStyle(ChatFormatting.GOLD);
+      guiGraphics.drawString(font, skillText, xOffset - font.width(skillText), dy, Color.WHITE.getRGB());
+      dy -= font.lineHeight + 4;
+      int remainingSeconds = accountantComponent.getPassiveIncomeRemainingSeconds();
+      Component incomeText = Component.translatable("hud.accountant.passive_income", remainingSeconds)
+          .withStyle(ChatFormatting.YELLOW);
+      guiGraphics.drawString(font, incomeText, xOffset - font.width(incomeText), dy, Color.WHITE.getRGB());
+      dy -= font.lineHeight + 4;
+      var toggleText = Component.translatable("hud.accountant.toggle_mode",
+              NoellesrolesClient.nextAbilityBind.getTranslatedKeyMessage()).withStyle(ChatFormatting.GRAY);
+      guiGraphics.drawString(font, toggleText, xOffset - font.width(toggleText), dy, Color.WHITE.getRGB());
+    });
+    RoleHudRenderCallback.EVENT.register(ModRoles.ALCHEMIST_ID, (guiGraphics, deltaTracker) -> {
+      var client = Minecraft.getInstance();
+      if (client == null)
+        return;
+      if (client.player == null)
+        return;
+      if (SREClient.gameComponent == null || !SREClient.gameComponent.isRole(client.player, ModRoles.ALCHEMIST)) { return; }
+      int screenWidth = guiGraphics.guiWidth();
+      int screenHeight = guiGraphics.guiHeight();
+      var font = client.font;
+      int yOffset = screenHeight - 10 - font.lineHeight;
+      int xOffset = screenWidth - 10;
+      var alchemistComponent = AlchemistPlayerComponent.KEY.getNullable(client.player);
+      if (alchemistComponent == null)
+        return;
+      int dy = yOffset;
+      int currentPotionIndex = alchemistComponent.getCurrentPotionIndex();
+      Component potionName = Component.translatable("potion.noellesroles."
+          + AlchemistPlayerComponent.getPotionKey(currentPotionIndex));
+      Component potionLabel = Component.translatable("hud.alchemist.current_potion").withStyle(ChatFormatting.WHITE);
+      guiGraphics.drawString(font, potionLabel, xOffset - font.width(potionLabel) - font.width(potionName), dy,
+          Color.WHITE.getRGB());
+      guiGraphics.drawString(font, potionName, xOffset - font.width(potionName), dy, Color.WHITE.getRGB());
+      dy -= font.lineHeight + 4;
+      int goldCost = AlchemistPlayerComponent.getPotionCost(currentPotionIndex);
+      Component costText = Component.translatable("hud.alchemist.craft_cost", goldCost,
+          AlchemistPlayerComponent.MATERIALS_TO_CRAFT).withStyle(ChatFormatting.GOLD);
+      guiGraphics.drawString(font, costText, xOffset - font.width(costText), dy, Color.WHITE.getRGB());
+      dy -= font.lineHeight + 4;
+      int craftCount = alchemistComponent.getCurrentPotionCraftCount();
+      int maxCraftCount = AlchemistPlayerComponent.MAX_CRAFT_COUNT;
+      Component countText = Component.translatable("hud.alchemist.craft_count", craftCount, maxCraftCount)
+          .withStyle(ChatFormatting.LIGHT_PURPLE);
+      guiGraphics.drawString(font, countText, xOffset - font.width(countText), dy, Color.WHITE.getRGB());
+      dy -= font.lineHeight + 4;
+      if (client.player.isShiftKeyDown()) {
+        int remainingSeconds = alchemistComponent.getMaterialGatherRemainingSeconds();
+        Component gatherText = Component.translatable("hud.alchemist.gather_countdown", remainingSeconds)
+            .withStyle(ChatFormatting.YELLOW);
+        guiGraphics.drawString(font, gatherText, xOffset - font.width(gatherText), dy, Color.WHITE.getRGB());
+        dy -= font.lineHeight + 4;
+      }
+      var toggleText = Component.translatable("hud.alchemist.switch_potion",
+              NoellesrolesClient.nextAbilityBind.getTranslatedKeyMessage()).withStyle(ChatFormatting.GRAY);
+      guiGraphics.drawString(font, toggleText, xOffset - font.width(toggleText), dy, Color.WHITE.getRGB());
+    });
+    RoleHudRenderCallback.EVENT.register(ModRoles.DIVER_ID, (context, tickCounter) -> {
+      var client = Minecraft.getInstance();
+      if (client == null || client.player == null || !GameUtils.isPlayerAliveAndSurvival(client.player))
+        return;
+      int screenWidth = client.getWindow().getGuiScaledWidth();
+      int screenHeight = client.getWindow().getGuiScaledHeight();
+      int x = screenWidth - 10;
+      int y = screenHeight - 30;
+      Font font = client.font;
+      var abilityKey = NoellesrolesClient.abilityBind.getTranslatedKeyMessage();
+      var tipText = Component.translatable("hud.diver.remove_equipment_tip", abilityKey).withStyle(ChatFormatting.AQUA);
+      context.drawString(font, tipText, x - font.width(tipText), y, 0xFFFFFFFF);
+    });
+    RoleHudRenderCallback.EVENT.register(BounsRoles.CREEPER_ID, (guiGraphics, deltaTracker) -> {
+      var client = Minecraft.getInstance();
+      if (client == null || client.player == null || SREClient.gameComponent == null) { return; }
+      if (!SREClient.gameComponent.isRole(client.player, BounsRoles.CREEPER)) { return; }
+      var creeperComponent = ModComponents.CREEPER.getNullable(client.player);
+      if (creeperComponent == null) { return; }
+      int screenWidth = guiGraphics.guiWidth();
+      int screenHeight = guiGraphics.guiHeight();
+      var font = client.font;
+      int yOffset = screenHeight - 10 - font.lineHeight;
+      int xOffset = screenWidth - 10;
+      if (creeperComponent.ignited) {
+        int secondsLeft = creeperComponent.igniteTimeLeft / 20;
+        var countdownText = Component.translatable("hud.creeper.countdown", secondsLeft).withStyle(ChatFormatting.RED);
+        int line1Y = yOffset - font.lineHeight - 4;
+        guiGraphics.drawString(font, countdownText, xOffset - font.width(countdownText), line1Y, Color.WHITE.getRGB());
+        var abilityKey = NoellesrolesClient.abilityBind.getTranslatedKeyMessage();
+        var instantText = Component.translatable("hud.creeper.instant_detonate", abilityKey).withStyle(ChatFormatting.GOLD);
+        guiGraphics.drawString(font, instantText, xOffset - font.width(instantText), yOffset, Color.WHITE.getRGB());
+      } else {
+        var abilityKey = NoellesrolesClient.abilityBind.getTranslatedKeyMessage();
+        var igniteText = Component.translatable("hud.creeper.ignite", abilityKey).withStyle(ChatFormatting.GREEN);
+        guiGraphics.drawString(font, igniteText, xOffset - font.width(igniteText), yOffset, Color.WHITE.getRGB());
+      }
+    });
+    RoleHudRenderCallback.EVENT.register(ModRoles.SHADOW_FALCON_ID, (guiGraphics, deltaTracker) -> {
+      var client = Minecraft.getInstance();
+      if (client == null || client.player == null || SREClient.gameComponent == null) { return; }
+      if (!SREClient.gameComponent.isRole(client.player, ModRoles.SHADOW_FALCON)) { return; }
+      var shadowFalconComponent = ShadowFalconPlayerComponent.KEY.getNullable(client.player);
+      if (shadowFalconComponent == null) { return; }
+      int screenWidth = guiGraphics.guiWidth();
+      int screenHeight = guiGraphics.guiHeight();
+      var font = client.font;
+      int yOffset = screenHeight - 10 - font.lineHeight;
+      int xOffset = screenWidth - 10;
+      int dy = yOffset;
+      int shieldLayers = shadowFalconComponent.temporaryShield;
+      var shieldText = Component.translatable("hud.noellesroles.shadow_falcon.shield", shieldLayers)
+          .withStyle(ChatFormatting.AQUA);
+      guiGraphics.drawString(font, shieldText, xOffset - font.width(shieldText), dy, Color.WHITE.getRGB());
+      dy -= font.lineHeight + 4;
+      if (shadowFalconComponent.isPredationActive) {
+        int secondsLeft = shadowFalconComponent.skillTicks / 20;
+        var activeText = Component.translatable("hud.noellesroles.shadow_falcon.active", secondsLeft)
+            .withStyle(ChatFormatting.GOLD);
+        guiGraphics.drawString(font, activeText, xOffset - font.width(activeText), dy, Color.WHITE.getRGB());
+        dy -= font.lineHeight + 4;
+        if (shadowFalconComponent.temporaryShield > 0) {
+          var shieldStatusText = Component.translatable("hud.noellesroles.shadow_falcon.shield_active")
+              .withStyle(ChatFormatting.GREEN);
+          guiGraphics.drawString(font, shieldStatusText, xOffset - font.width(shieldStatusText), dy, Color.WHITE.getRGB());
+        }
+      } else if (shadowFalconComponent.cooldown > 0) {
+        int secondsLeft = shadowFalconComponent.cooldown / 20;
+        var cooldownText = Component.translatable("hud.noellesroles.shadow_falcon.cooldown", secondsLeft)
+            .withStyle(ChatFormatting.RED);
+        guiGraphics.drawString(font, cooldownText, xOffset - font.width(cooldownText), dy, Color.WHITE.getRGB());
+      } else {
+        var abilityKey = NoellesrolesClient.abilityBind.getTranslatedKeyMessage();
+        var readyText = Component.translatable("hud.noellesroles.shadow_falcon.ready", abilityKey)
+            .withStyle(ChatFormatting.GREEN);
+        guiGraphics.drawString(font, readyText, xOffset - font.width(readyText), dy, Color.WHITE.getRGB());
+      }
+    });
+    RoleHudRenderCallback.EVENT.register(ModRoles.MORTICIAN_BODYMAKER_ID, (guiGraphics, tickCounter) -> {
+      var client = Minecraft.getInstance();
+      if (client.player == null)
+        return;
+      if (!SREClient.isPlayerAliveAndInSurvival())
+        return;
+      var morticianComponent = ModComponents.MORTICIAN_BODYMAKER.getNullable(client.player);
+      if (morticianComponent == null)
+        return;
+      var font = client.font;
+      int yOffset = guiGraphics.guiHeight() - 10 - font.lineHeight;
+      int xOffset = guiGraphics.guiWidth() - 10;
+      Component modeLabel = Component.translatable("message.noellesroles.mortician_bodymaker.current_mode");
+      Component modeText = switch (morticianComponent.currentMode) {
+        case 0 ->
+          Component.translatable("hud.noellesroles.mortician_bodymaker.mode.drag").withStyle(ChatFormatting.GOLD);
+        case 1 ->
+          Component.translatable("hud.noellesroles.mortician_bodymaker.mode.funeral").withStyle(ChatFormatting.RED);
+        case 2 ->
+          Component.translatable("hud.noellesroles.mortician_bodymaker.mode.clean").withStyle(ChatFormatting.AQUA);
+        default -> Component.empty();
+      };
+      Component fullModeText = modeLabel.copy().append(modeText);
+      guiGraphics.drawString(font, fullModeText, xOffset - font.width(fullModeText), yOffset, 0xFFFFFF);
+      if (morticianComponent.cooldown > 0) {
+        yOffset -= font.lineHeight + 4;
+        int secondsLeft = (morticianComponent.cooldown + 19) / 20;
+        var ct = Component.translatable("hud.noellesroles.mortician_bodymaker.skill_cooldown", secondsLeft)
+            .withStyle(ChatFormatting.RED);
+        guiGraphics.drawString(font, ct, xOffset - font.width(ct), yOffset, 0xFFFFFF);
+      }
+      if (morticianComponent.bodyCreationCooldown > 0) {
+        yOffset -= font.lineHeight + 4;
+        int secondsLeft = (morticianComponent.bodyCreationCooldown + 19) / 20;
+        var ct = Component.translatable("hud.noellesroles.mortician_bodymaker.create_cooldown", secondsLeft)
+            .withStyle(ChatFormatting.DARK_PURPLE);
+        guiGraphics.drawString(font, ct, xOffset - font.width(ct), yOffset, 0xFFFFFF);
+      }
+      if (morticianComponent.draggedBodyUuid != null) {
+        yOffset -= font.lineHeight + 4;
+        var ct = Component.translatable("hud.noellesroles.mortician_bodymaker.dragging").withStyle(ChatFormatting.GRAY);
+        guiGraphics.drawString(font, ct, xOffset - font.width(ct), yOffset, 0xFFFFFF);
+      }
+      yOffset -= font.lineHeight + 4;
+      var toggleText = Component.translatable("hud.mortician_bodymaker.toggle_mode",
+              NoellesrolesClient.nextAbilityBind.getTranslatedKeyMessage()).withStyle(ChatFormatting.GRAY);
+      guiGraphics.drawString(font, toggleText, xOffset - font.width(toggleText), yOffset, 0xFFFFFF);
+    });
+  }
+}

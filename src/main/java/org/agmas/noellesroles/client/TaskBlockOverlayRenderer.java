@@ -1,0 +1,360 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+package org.agmas.noellesroles.client;
+import com.mojang.blaze3d.vertex.DefaultVertexFormat;
+import com.mojang.blaze3d.vertex.PoseStack;
+import com.mojang.blaze3d.vertex.VertexConsumer;
+import com.mojang.blaze3d.vertex.VertexFormat;
+import io.wifi.starrailexpress.cca.AreasWorldComponent;
+import io.wifi.starrailexpress.cca.SREPlayerMoodComponent;
+import io.wifi.starrailexpress.client.SREClient;
+import io.wifi.starrailexpress.client.util.TaskInstinctManager;
+import io.wifi.starrailexpress.content.block.SecurityMonitorBlock;
+import io.wifi.starrailexpress.content.block.api.TaskInstinctShowableInterface;
+import io.wifi.starrailexpress.content.block_entity.SmallDoorBlockEntity;
+import io.wifi.starrailexpress.index.TMMItems;
+import net.fabricmc.fabric.api.client.rendering.v1.WorldRenderContext;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.Font;
+import net.minecraft.client.renderer.LevelRenderer;
+import net.minecraft.client.renderer.MultiBufferSource;
+import net.minecraft.client.renderer.RenderStateShard;
+import net.minecraft.client.renderer.RenderType;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.core.component.DataComponents;
+import net.minecraft.network.chat.Component;
+import net.minecraft.world.item.component.ItemLore;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.block.state.properties.BedPart;
+import net.minecraft.world.level.block.state.properties.BlockStateProperties;
+import net.minecraft.world.level.block.state.properties.DoubleBlockHalf;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.Vec3;
+import net.minecraft.world.phys.shapes.VoxelShape;
+import org.agmas.noellesroles.component.DeathPenaltyComponent;
+import org.agmas.noellesroles.content.block.scene.DebrisPileBlock;
+import org.agmas.noellesroles.content.block.scene.ReactorBlock;
+import org.agmas.noellesroles.content.block.scene.WaterValveBlock;
+import java.awt.*;
+import java.util.ArrayList;
+import java.util.OptionalDouble;
+public class TaskBlockOverlayRenderer {
+    public static ArrayList<BlockPos> RoomDoorPositions = new ArrayList<>();
+    public static final RenderType ALWAYS_VISIBLE_THICK_LINES = RenderType.create("always_visible_thick_lines",
+            DefaultVertexFormat.POSITION_COLOR_NORMAL, VertexFormat.Mode.LINES, 256, false, false,
+            RenderType.CompositeState.builder().setShaderState(RenderStateShard.RENDERTYPE_LINES_SHADER)
+                    .setLineState(new RenderStateShard.LineStateShard(OptionalDouble.of(4.0)))
+                    .setLayeringState(RenderStateShard.VIEW_OFFSET_Z_LAYERING)
+                    .setTransparencyState(RenderStateShard.TRANSLUCENT_TRANSPARENCY)
+                    .setOutputState(RenderStateShard.ITEM_ENTITY_TARGET).setWriteMaskState(RenderStateShard.COLOR_WRITE)
+                    .setCullState(RenderStateShard.NO_CULL).setDepthTestState(RenderStateShard.NO_DEPTH_TEST)
+                    .createCompositeState(false));
+    public static void renderBlockOverlay(WorldRenderContext context,
+            BlockPos blockPos, Color color, float alpha, boolean colorize, float textScale) {
+        Minecraft client = Minecraft.getInstance();
+        Level world = client.level;
+        if (world == null)
+            return;
+        BlockState state = world.getBlockState(blockPos);
+        AABB localAABB = getCombinedAABB(world, blockPos, state);
+        MultiBufferSource vertexConsumers = context.consumers();
+        VertexConsumer vertexConsumer = vertexConsumers.getBuffer(ALWAYS_VISIBLE_THICK_LINES);
+        PoseStack matrices = context.matrixStack();
+        matrices.pushPose();
+        Vec3 cameraPos = context.camera().getPosition();
+        matrices.translate(blockPos.getX() - cameraPos.x, blockPos.getY() - cameraPos.y, blockPos.getZ() - cameraPos.z);
+        float red = color.getRed() / 255f;
+        float green = color.getGreen() / 255f;
+        float blue = color.getBlue() / 255f;
+        LevelRenderer.renderLineBox(matrices, vertexConsumer, localAABB, red, green, blue, alpha);
+        matrices.popPose();
+    }
+    private static AABB getCombinedAABB(Level world, BlockPos blockPos, BlockState state) {
+        VoxelShape shape = state.getCollisionShape(world, blockPos);
+        if (shape.isEmpty())
+            shape = state.getShape(world, blockPos);
+        if (shape.isEmpty())
+            return new AABB(0, 0, 0, 0, 0, 0);
+        if (state.hasProperty(BlockStateProperties.DOUBLE_BLOCK_HALF)) {
+            DoubleBlockHalf half = state.getValue(BlockStateProperties.DOUBLE_BLOCK_HALF);
+            if (half == DoubleBlockHalf.LOWER) {
+                var b = state.getCollisionShape(world, blockPos.above());
+                if (b.isEmpty())
+                    return shape.bounds().expandTowards(0, 1, 0);
+                var a = b.bounds();
+                a = a.move(0, 1, 0);
+                var c = shape.bounds();
+                return new AABB(Math.min(a.minX, c.minX), Math.min(a.minY, c.minY), Math.min(a.minZ, c.minZ),
+                        Math.max(a.maxX, c.maxX), Math.max(a.maxY, c.maxY), Math.max(a.maxZ, c.maxZ));
+            } else {
+                var b = state.getCollisionShape(world, blockPos.above());
+                if (b.isEmpty())
+                    return shape.bounds().expandTowards(0, 1, 0);
+                var a = b.bounds().move(0, -1, 0);
+                var c = shape.bounds();
+                return new AABB(Math.min(a.minX, c.minX), Math.min(a.minY, c.minY), Math.min(a.minZ, c.minZ),
+                        Math.max(a.maxX, c.maxX), Math.max(a.maxY, c.maxY), Math.max(a.maxZ, c.maxZ));
+            }
+        }
+        if (state.hasProperty(BlockStateProperties.BED_PART) && state.hasProperty(BlockStateProperties.HORIZONTAL_FACING)) {
+            BedPart part = state.getValue(BlockStateProperties.BED_PART);
+            Direction facing = state.getValue(BlockStateProperties.HORIZONTAL_FACING);
+            if (part == BedPart.FOOT) {
+                return shape.bounds().expandTowards(facing.getStepX(), 0, facing.getStepZ());
+            } else {
+                Direction opp = facing.getOpposite();
+                return shape.bounds().expandTowards(opp.getStepX(), 0, opp.getStepZ());
+            }
+        }
+        return shape.bounds();
+    }
+    public static void renderTextAtAABBCenter(WorldRenderContext context, BlockPos blockPos,
+            double localCX, double localCY, double localCZ, Component text, float scale, int color, boolean shadow) {
+        Minecraft client = Minecraft.getInstance();
+        PoseStack matrices = context.matrixStack();
+        matrices.pushPose();
+        matrices.translate(localCX, localCY, localCZ);
+        Vec3 cameraPos = context.camera().getPosition();
+        double dx = cameraPos.x - (blockPos.getX() + localCX);
+        double dz = cameraPos.z - (blockPos.getZ() + localCZ);
+        float yaw = (float) Math.toDegrees(Math.atan2(dx, dz));
+        matrices.mulPose(com.mojang.math.Axis.YP.rotationDegrees(yaw));
+        matrices.scale(scale, -scale, scale);
+        Font font = client.font;
+        matrices.translate(0, -((float) font.lineHeight) / 2f, 0);
+        MultiBufferSource.BufferSource bufferSource = client.renderBuffers().bufferSource();
+        font.drawInBatch(text, -font.width(text) / 2.0f, 0, color, shadow, matrices.last().pose(), bufferSource,
+                Font.DisplayMode.SEE_THROUGH, 0, 15728880);
+        bufferSource.endBatch();
+        matrices.popPose();
+    }
+    public static void render(WorldRenderContext renderContext) {
+        if (!NoellesrolesClient.isTaskInstinctEnabled)
+            return;
+        var instance = Minecraft.getInstance();
+        if (instance == null)
+            return;
+        if (instance.player == null)
+            return;
+        if (instance.level == null)
+            return;
+        if (SREClient.gameComponent == null)
+            return;
+        if (!SREClient.gameComponent.isRunning())
+            return;
+        if (DeathPenaltyComponent.hasStrictPenalty(instance.player)) { return; }
+        if (SecurityMonitorBlock.isInSecurityMode() && !SREClient.isKiller())
+            return;
+        boolean shouldDisplay[] = new boolean[64];
+        for (int i = 0; i < shouldDisplay.length; i++) { shouldDisplay[i] = false; }
+        if (SREClient.isPlayerSpectatingOrCreative()) {
+            for (int i = 0; i < shouldDisplay.length; i++) { shouldDisplay[i] = true; }
+        }
+        Minecraft client = Minecraft.getInstance();
+        var player = client.player;
+        var world = client.level;
+        if (SREClient.isPlayerAliveAndInSurvival()) {
+            var item = player.getMainHandItem();
+            if (TaskInstinctManager.isTaskInstinctTypeShowable(-1) && item.is(TMMItems.KEY)) {
+                ItemLore lore = item.get(DataComponents.LORE);
+                if (lore != null && !lore.lines().isEmpty()) {
+                    NoellesrolesClient.myRoomNumber = lore.lines().getFirst().getString();
+                    for (var ele : TaskBlockOverlayRenderer.RoomDoorPositions) {
+                        if (world.getBlockEntity(ele) instanceof SmallDoorBlockEntity entity) {
+                            if (entity.getKeyName().equals(NoellesrolesClient.myRoomNumber)) {
+                                TaskBlockOverlayRenderer.renderBlockOverlay(renderContext, ele, new Color(255, 247, 155), 1f,
+                                        true, 0f);
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        {
+            shouldDisplay[11] = true;
+        }
+        var playerMood = SREPlayerMoodComponent.KEY.get(client.player);
+        if (playerMood != null) {
+            for (var task : playerMood.getTasks().values()) {
+                switch (task.getType()) {
+                    case BATHE:
+                        shouldDisplay[3] = true;
+                        break;
+                    case DRINK:
+                        shouldDisplay[2] = true;
+                        break;
+                    case EAT:
+                        shouldDisplay[1] = true;
+                        break;
+                    case EXERCISE:
+                        shouldDisplay[5] = true;
+                        break;
+                    case MEDITATE:
+                        break;
+                    case OUTSIDE:
+                        break;
+                    case RAED_BOOK:
+                        shouldDisplay[6] = true;
+                        break;
+                    case SLEEP:
+                        shouldDisplay[4] = true;
+                        break;
+                    case TOILET:
+                        shouldDisplay[8] = true;
+                        break;
+                    case CHAIR:
+                        shouldDisplay[9] = true;
+                        break;
+                    case NOTE_BLOCK:
+                        shouldDisplay[10] = true;
+                        break;
+                    case BREATHE:
+                        break;
+                    case LIGHT_STOVE:
+                        shouldDisplay[16] = true;
+                        break;
+                    case CLEAN_DUST:
+                        shouldDisplay[17] = true;
+                        break;
+                    case TRANSPORT:
+                        shouldDisplay[18] = true;
+                        shouldDisplay[19] = true;
+                        break;
+                    case PRAY:
+                        shouldDisplay[20] = true;
+                        break;
+                    case PRUNE_BUSH:
+                        shouldDisplay[21] = true;
+                        break;
+                    case HARVEST_CROP:
+                        shouldDisplay[22] = true;
+                        break;
+                    default:
+                        break;
+                }
+            }
+        }
+        for (int i = 0; i < shouldDisplay.length; i++) {
+            shouldDisplay[i] = shouldDisplay[i] && TaskInstinctManager.isTaskInstinctTypeShowable(i);
+        }
+        for (var set : NoellesrolesClient.taskBlocks.entrySet()) {
+            var pos = set.getKey();
+            int type = set.getValue();
+            BlockState block = renderContext.world().getBlockState(pos);
+            if (isActiveSabotageRepairBlock(block)) {
+                TaskInstinctShowableInterface it = (TaskInstinctShowableInterface) block.getBlock();
+                java.awt.Color c = it.taskInstinctRenderColor(block, pos, player);
+                float alpha = c.getAlpha() / 255f;
+                TaskBlockOverlayRenderer.renderBlockOverlay(renderContext, pos, c, alpha, true, 0f);
+                continue;
+            }
+            switch (type) {
+                case 1:
+                    if (shouldDisplay[type])
+                        TaskBlockOverlayRenderer.renderBlockOverlay(renderContext, pos, Color.GREEN, 1f, true, 0f);
+                    break;
+                case 2:
+                    if (shouldDisplay[type])
+                        TaskBlockOverlayRenderer.renderBlockOverlay(renderContext, pos, new Color(234, 88, 88), 1f, true, 0f);
+                    break;
+                case 3:
+                    if (shouldDisplay[type])
+                        TaskBlockOverlayRenderer.renderBlockOverlay(renderContext, pos, new Color(141, 234, 189), 1f, true, 0f);
+                    break;
+                case 4:
+                    if (shouldDisplay[type])
+                        TaskBlockOverlayRenderer.renderBlockOverlay(renderContext, pos, new Color(0, 255, 220), 1f, true, 0f);
+                    break;
+                case 5:
+                    if (shouldDisplay[type])
+                        TaskBlockOverlayRenderer.renderBlockOverlay(renderContext, pos, new Color(255, 242, 0), 1f, true, 0f);
+                    break;
+                case 6:
+                    if (shouldDisplay[type])
+                        TaskBlockOverlayRenderer.renderBlockOverlay(renderContext, pos, new Color(255, 127, 39), 1f, true, 0f);
+                    break;
+                case 7:
+                    break;
+                case 8:
+                    if (shouldDisplay[type])
+                        TaskBlockOverlayRenderer.renderBlockOverlay(renderContext, pos, new Color(255, 174, 201), 1f, true, 0f);
+                    break;
+                case 9:
+                    if (shouldDisplay[type])
+                        TaskBlockOverlayRenderer.renderBlockOverlay(renderContext, pos, new Color(126, 255, 228), 1f, true, 0f);
+                    break;
+                case 10:
+                    if (shouldDisplay[type])
+                        TaskBlockOverlayRenderer.renderBlockOverlay(renderContext, pos, new Color(121, 148, 255), 1f, true, 0f);
+                    break;
+                case 11:
+                    if (shouldDisplay[type])
+                        TaskBlockOverlayRenderer.renderBlockOverlay(renderContext, pos, new Color(255, 174, 201), 1f, true, 0f);
+                    break;
+                case 16:
+                    if (shouldDisplay[type])
+                        TaskBlockOverlayRenderer.renderBlockOverlay(renderContext, pos, new Color(255, 165, 0), 1f, true, 0f);
+                    break;
+                case 17:
+                    if (shouldDisplay[type])
+                        TaskBlockOverlayRenderer.renderBlockOverlay(renderContext, pos, new Color(192, 192, 192), 1f, true, 0f);
+                    break;
+                case 18:
+                    if (shouldDisplay[type])
+                        TaskBlockOverlayRenderer.renderBlockOverlay(renderContext, pos, new Color(0, 150, 50), 1f, true, 0f);
+                    break;
+                case 19:
+                    if (shouldDisplay[type])
+                        TaskBlockOverlayRenderer.renderBlockOverlay(renderContext, pos, new Color(180, 40, 40), 1f, true, 0f);
+                    break;
+                case 20:
+                    if (shouldDisplay[type])
+                        TaskBlockOverlayRenderer.renderBlockOverlay(renderContext, pos, new Color(255, 255, 180), 1f, true, 0f);
+                    break;
+                case 21:
+                    if (shouldDisplay[type])
+                        TaskBlockOverlayRenderer.renderBlockOverlay(renderContext, pos, new Color(173, 255, 47), 1f, true, 0f);
+                    break;
+                case 22:
+                    if (shouldDisplay[type])
+                        TaskBlockOverlayRenderer.renderBlockOverlay(renderContext, pos, new Color(218, 165, 32), 1f, true, 0f);
+                    break;
+                case 24:
+                    if (isBellMeetingEnabled(renderContext)) {
+                        TaskBlockOverlayRenderer.renderBlockOverlay(renderContext, pos, new Color(255, 215, 0), 1f, true, 0f);
+                    }
+                    break;
+                default:
+                    if (TaskInstinctManager.isTaskInstinctTypeShowable(type)) {
+                        if (block.getBlock() instanceof TaskInstinctShowableInterface it) {
+                            if (it.shouldRenderTaskInstinct(renderContext.world(), block, pos, player)) {
+                                java.awt.Color c = it.taskInstinctRenderColor(block, pos, player);
+                                float alpha = c.getAlpha() / 255f;
+                                TaskBlockOverlayRenderer.renderBlockOverlay(renderContext, pos, c, alpha, true, 0f);
+                            }
+                        }
+                    }
+                    break;
+            }
+        }
+    }
+    private static boolean isActiveSabotageRepairBlock(BlockState state) {
+        if (state.getBlock() instanceof ReactorBlock) {
+            return state.getValue(ReactorBlock.ACTIVE) && !state.getValue(ReactorBlock.CLOSED);
+        }
+        if (state.getBlock() instanceof WaterValveBlock) {
+            return state.getValue(WaterValveBlock.ACTIVE) && !state.getValue(WaterValveBlock.CLOSED);
+        }
+        if (state.getBlock() instanceof DebrisPileBlock) {
+            return state.getValue(DebrisPileBlock.ACTIVE) && !state.getValue(DebrisPileBlock.CLOSED);
+        }
+        return false;
+    }
+    private static boolean isBellMeetingEnabled(WorldRenderContext context) {
+        var areas = AreasWorldComponent.KEY.get(context.world());
+        if (areas == null)
+            return false;
+        return areas.areasSettings.bellMeetingEnabled && areas.areasSettings.meetingEnabled;
+    }
+}

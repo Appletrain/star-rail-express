@@ -1,0 +1,131 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+package io.wifi.starrailexpress.cca;
+import io.wifi.starrailexpress.SRE;
+import io.wifi.starrailexpress.SREConfig;
+import io.wifi.starrailexpress.api.RoleComponent;
+import io.wifi.starrailexpress.game.GameUtils;
+import net.minecraft.core.HolderLookup;
+import net.minecraft.core.HolderLookup.Provider;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.network.chat.Component;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.entity.player.Player;
+import org.jetbrains.annotations.NotNull;
+import org.ladysnake.cca.api.v3.component.ComponentKey;
+import org.ladysnake.cca.api.v3.component.ComponentRegistry;
+import org.ladysnake.cca.api.v3.component.tick.ClientTickingComponent;
+import org.ladysnake.cca.api.v3.component.tick.ServerTickingComponent;
+public class SREPlayerAFKComponent implements RoleComponent, ServerTickingComponent, ClientTickingComponent {
+    public static final ComponentKey<SREPlayerAFKComponent> KEY = ComponentRegistry.getOrCreate(SRE.id("afk"),
+            SREPlayerAFKComponent.class);
+    private final Player player;
+    private int afkTime = 0;
+    private int lastActionTime = 0;
+    private boolean isAFK = false;
+    public SREPlayerAFKComponent(Player player) {
+        this.player = player;
+        this.lastActionTime = 0;
+        this.afkTime = 0;
+        this.isAFK = false;
+    }
+    @Override public Player getPlayer() { return this.player; }
+    public void sync() { KEY.sync(this.player); }
+    @Override public void clear() { init(); }
+    @Override public void init() { this.resetAFKTimer(); }
+    public void resetAFKTimer() {
+        this.lastActionTime = 0;
+        this.afkTime = 0;
+        this.isAFK = false;
+        this.sync();
+    }
+    public void updateActivity() {
+        this.lastActionTime = 0;
+        if (this.isAFK) {
+            this.isAFK = false;
+            this.afkTime = 0;
+            this.sync();
+        }
+        if (getAFKProgress() >= 0.3) { this.isAFK = true; }
+    }
+    public void setAFKTime(int ticks) {
+        this.afkTime = ticks;
+        this.lastActionTime = ticks;
+        int afkThreshold = SREConfig.instance().afkThresholdSeconds * 20;
+        this.isAFK = this.afkTime >= afkThreshold;
+        this.sync();
+    }
+    public int getAFKTime() { return this.afkTime; }
+    public boolean isAFK() { return this.isAFK; }
+    public boolean isSleepy() {
+        int sleepyThreshold = SREConfig.instance().afkSleepySeconds * 20;
+        return this.afkTime >= sleepyThreshold && !this.isAFK;
+    }
+    public boolean isWarning() {
+        int warningThreshold = SREConfig.instance().afkWarningSeconds * 20;
+        int afkThreshold = SREConfig.instance().afkThresholdSeconds * 20;
+        return this.afkTime >= warningThreshold && this.afkTime < afkThreshold && !this.isAFK;
+    }
+    public float getAFKProgress() {
+        int afkThreshold = SREConfig.instance().afkThresholdSeconds * 20;
+        return (float) this.afkTime / afkThreshold;
+    }
+    public int tickR = 0;
+    @Override public void serverTick() {
+        ++tickR;
+        if (player.isSpectator()) {
+            this.lastActionTime = 0;
+            this.afkTime = 0;
+        }
+        if (!SRE.isPlayerInGame(this.player))
+            return;
+        if (!SREGameWorldComponent.KEY.get(this.player.level()).isRunning())
+            return;
+        this.lastActionTime++;
+        this.afkTime = lastActionTime;
+        int afkThreshold = SREConfig.instance().afkThresholdSeconds * 20;
+        int warningThreshold = SREConfig.instance().afkWarningSeconds * 20;
+        int sleepyThreshold = SREConfig.instance().afkSleepySeconds * 20;
+        int deathThreshold = SREConfig.instance().afkDeathSeconds * 20;
+        if (tickR % 400 == 0) { this.sync(); }
+        if (!SREConfig.instance().afkDeathEnabled) { return; }
+        if (this.lastActionTime >= deathThreshold) {
+            GameUtils.forceKillPlayer(this.player, true, null, SRE.id("death_afk"));
+            this.clear();
+            if (SREConfig.instance().afkKickEnabled && this.player instanceof ServerPlayer sp) {
+                sp.connection.disconnect(Component.translatable("message.disconnect.afk"));
+            }
+        } else if (this.lastActionTime >= afkThreshold && !this.isAFK) {
+            this.isAFK = true;
+            if (tickR % 400 == 0) { this.sync(); }
+        } else if (this.lastActionTime >= warningThreshold && this.lastActionTime < afkThreshold && !this.isAFK) {
+            if (tickR % 400 == 0) { this.sync(); }
+        } else if (this.lastActionTime >= sleepyThreshold && this.lastActionTime < warningThreshold && !this.isAFK) {
+            if (tickR % 400 == 0) { this.sync(); }
+        }
+    }
+    @Override public void readFromSyncNbt(@NotNull CompoundTag tag, HolderLookup.@NotNull Provider registryLookup) {
+        this.afkTime = tag.getInt("afkTime");
+        this.lastActionTime = tag.getInt("afkTime");
+        this.isAFK = tag.getBoolean("isAFK");
+    }
+    @Override public void writeToSyncNbt(@NotNull CompoundTag tag, HolderLookup.@NotNull Provider registryLookup) {
+        tag.putInt("afkTime", this.afkTime);
+        tag.putBoolean("isAFK", this.isAFK);
+    }
+    @Override public void clientTick() {
+        if (player.isSpectator()) {
+            this.lastActionTime = 0;
+            this.afkTime = 0;
+        }
+        if (!SRE.isPlayerInGame(this.player))
+            return;
+        if (!SREGameWorldComponent.KEY.get(this.player.level()).isRunning())
+            return;
+        this.lastActionTime++;
+        this.afkTime = this.lastActionTime;
+    }
+    @Override public void writeToNbt(CompoundTag tag, Provider registryLookup) {
+    }
+    @Override public void readFromNbt(CompoundTag tag, Provider registryLookup) {
+    }
+}

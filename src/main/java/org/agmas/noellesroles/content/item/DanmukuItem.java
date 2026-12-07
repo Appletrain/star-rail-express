@@ -1,0 +1,43 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+package org.agmas.noellesroles.content.item;
+import org.agmas.noellesroles.init.ModEffects;
+import org.agmas.noellesroles.init.ModItems;
+import org.jetbrains.annotations.NotNull;
+import io.wifi.starrailexpress.api.ChargeableItem;
+import io.wifi.starrailexpress.content.item.api.SREItemProperties.TrainWeapon;
+import io.wifi.starrailexpress.game.GameConstants;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.InteractionResultHolder;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.UseAnim;
+import net.minecraft.world.level.Level;
+public class DanmukuItem extends Item implements ChargeableItem, TrainWeapon {
+    public static final int MAX_CHARGE = 20 * 20;
+    public static final int CHARGE_TICKS = 16;
+    @Override public int getMaxChargeTime(ItemStack stack, Player player) { return CHARGE_TICKS; }
+    public DanmukuItem(Properties properties) { super(properties); }
+    @Override public int getUseDuration(@NotNull ItemStack stack, @NotNull LivingEntity entity) { return MAX_CHARGE; }
+    @Override public InteractionResultHolder<ItemStack> use(Level world, Player user, InteractionHand hand) {
+        ItemStack stack = user.getItemInHand(hand);
+        if (user.getCooldowns().isOnCooldown(this)) { return InteractionResultHolder.pass(stack); }
+        if (user.isSpectator() || user.hasEffect(ModEffects.SAFE_TIME)) { return InteractionResultHolder.pass(stack); }
+        user.startUsingItem(hand);
+        return InteractionResultHolder.consume(stack);
+    }
+    @Override public void releaseUsing(ItemStack itemStack, Level level, LivingEntity livingEntity, int timeLeft) {
+        int charged = this.getUseDuration(itemStack, livingEntity) - timeLeft;
+        if (charged < CHARGE_TICKS) { return; }
+        if (livingEntity instanceof ServerPlayer user) {
+            GoheiItem.shootDamuku(user, 2f, 0.5f);
+            if (!user.isCreative()) {
+                user.getCooldowns().addCooldown(ModItems.DANMUKU, GameConstants.getRevolverDefaultTicks());
+                itemStack.shrink(1);
+            }
+        }
+    }
+    public UseAnim getUseAnimation(ItemStack itemStack) { return UseAnim.SPEAR; }
+}

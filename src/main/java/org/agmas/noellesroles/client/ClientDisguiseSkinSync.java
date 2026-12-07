@@ -1,0 +1,213 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+package org.agmas.noellesroles.client;
+
+import io.wifi.starrailexpress.SRE;
+import io.wifi.starrailexpress.api.SRERole;
+import io.wifi.starrailexpress.client.SREClient;
+import io.wifi.starrailexpress.client.util.ClientSkinCache;
+import io.wifi.starrailexpress.event.OnGettingPlayerSkin;
+import io.wifi.starrailexpress.event.OnGettingPlayerSkin.PlayerSkinResult;
+import net.fabricmc.api.EnvType;
+import net.fabricmc.api.Environment;
+import net.fabricmc.fabric.api.event.Event;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.multiplayer.PlayerInfo;
+import net.minecraft.client.player.AbstractClientPlayer;
+import net.minecraft.client.resources.PlayerSkin;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.world.level.Level;
+import org.agmas.harpymodloader.component.WorldModifierComponent;
+import org.agmas.noellesroles.ConfigWorldComponent;
+import org.agmas.noellesroles.game.roles.killer.morphling.MorphlingPlayerComponent;
+import pro.fazeclan.river.stupid_express.constants.SEModifiers;
+import pro.fazeclan.river.stupid_express.modifier.split_personality.cca.SkinSplitPersonalityComponent;
+
+import java.util.Map;
+import java.util.UUID;
+import java.util.function.Function;
+
+/**
+ * Synchronizes renderer-only skin overrides ({@code jeb_}, low-mood shuffle,
+ * split personality, morphling, fixed role skins, and psycho skins) into
+ * {@link OnGettingPlayerSkin#EVENT} so {@link AbstractClientPlayer#getSkin()}
+ * matches {@code PlayerRenderer#getTextureLocation}.
+ *
+ * <p>Without this, mods that read {@code player.getSkin()} directly—such as
+ * 3D Skin Layers ({@code skinlayers3d}), slim/wide renderer selection, and
+ * ETF—render the original skin's outer layer over the disguised inner layer.</p>
+ */
+@Environment(EnvType.CLIENT)
+public final class ClientDisguiseSkinSync {
+
+    static final ResourceLocation EARLY_PHASE =
+            ResourceLocation.fromNamespaceAndPath("noellesroles", "legacy_renderer_skin_sync");
+
+    private static final ThreadLocal<Boolean> IN_CALLBACK = ThreadLocal.withInitial(() -> Boolean.FALSE);
+    private static boolean registered;
+
+    private ClientDisguiseSkinSync() {
+    }
+
+    public static void register() {
+        if (registered) {
+            return;
+        }
+        registered = true;
+        OnGettingPlayerSkin.EVENT.addPhaseOrdering(EARLY_PHASE, Event.DEFAULT_PHASE);
+        OnGettingPlayerSkin.EVENT.register(EARLY_PHASE, ClientDisguiseSkinSync::onGetPlayerSkin);
+    }
+
+    private static PlayerSkinResult onGetPlayerSkin(AbstractClientPlayer player, PlayerSkin originalSkin) {
+        if (player == null || originalSkin == null || IN_CALLBACK.get()) {
+            return PlayerSkinResult.SKIP;
+        }
+        IN_CALLBACK.set(Boolean.TRUE);
+        try {
+            Minecraft client = Minecraft.getInstance();
+            if (client == null || client.level == null) {
+                return PlayerSkinResult.SKIP;
+            }
+            Level level = player.level();
+            if (level == null || level != client.level) {
+                return PlayerSkinResult.SKIP;
+            }
+
+            OverrideInputs inputs = collectInputs(player, level, originalSkin);
+            PlayerSkin resolved = resolvePlayerSkin(inputs, originalSkin,
+                    targetUuid -> lookupCachedPlayerSkin(client, targetUuid));
+            if (resolved != null && resolved.texture() != null) {
+                return PlayerSkinResult.playerSkin(resolved);
+            }
+            return PlayerSkinResult.SKIP;
+        } catch (RuntimeException | LinkageError ignored) {
+            return PlayerSkinResult.SKIP;
+        } finally {
+            IN_CALLBACK.set(Boolean.FALSE);
+        }
+    }
+
+    private static OverrideInputs collectInputs(AbstractClientPlayer player, Level level, PlayerSkin originalSkin) {
+        UUID playerUuid = player.getUUID();
+        boolean isSlim = originalSkin.model() == PlayerSkin.Model.SLIM;
+
+        ResourceLocation roleNormalSkin = null;
+        ResourceLocation psychoSkin = null;
+        if (SREClient.gameComponent != null) {
+            SRERole role = SREClient.gameComponent.getRole(playerUuid);
+            if (role != null) {
+                roleNormalSkin = role.getNormalSkin(player, isSlim);
+            }
+            if (roleNormalSkin == null && SREClient.PLAYER_PSYCHO_CACHE.getOrDefault(playerUuid, false)) {
+                ResourceLocation customPsycho = role == null ? null : role.getPsychoSkin(player, isSlim);
+                psychoSkin = customPsycho != null
+                        ? customPsycho
+                        : SRE.watheId("textures/entity/psycho" + (isSlim ? "_thin" : "") + ".png");
+            }
+        }
+
+        boolean hasJebModifier = false;
+        UUID jebTarget = null;
+        WorldModifierComponent worldModifiers = WorldModifierComponent.KEY.getNullable(level);
+        if (worldModifiers != null && worldModifiers.isModifier(player, SEModifiers.JEB_)) {
+            hasJebModifier = true;
+            Map<UUID, UUID> jebCache = NoellesrolesClient.JEB_SHUFFLED_PLAYER_ENTRIES_CACHE;
+            if (jebCache != null) {
+                jebTarget = jebCache.get(playerUuid);
+            }
+        }
+
+        UUID insaneShuffleTarget = null;
+        if (!hasJebModifier && SREClient.moodComponent != null) {
+            Map<UUID, UUID> insaneCache = NoellesrolesClient.SHUFFLED_PLAYER_ENTRIES_CACHE;
+            if (insaneCache != null && insaneCache.containsKey(playerUuid)) {
+                ConfigWorldComponent config = ConfigWorldComponent.KEY.getNullable(level);
+                if (config != null && config.insaneSeesMorphs && SREClient.moodComponent.isLowerThanDepressed()) {
+                    insaneShuffleTarget = insaneCache.get(playerUuid);
+                }
+            }
+        }
+
+        UUID splitPersonalityTarget = null;
+        SkinSplitPersonalityComponent splitPersonality = SkinSplitPersonalityComponent.KEY.getNullable(player);
+        if (splitPersonality != null) {
+            splitPersonalityTarget = splitPersonality.getSkinToAppearAs();
+        }
+
+        UUID morphlingTarget = null;
+        MorphlingPlayerComponent morphling = MorphlingPlayerComponent.KEY.getNullable(player);
+        if (morphling != null && morphling.getMorphTicks() > 0) {
+            morphlingTarget = morphling.disguise;
+        }
+
+        return new OverrideInputs(
+                roleNormalSkin,
+                psychoSkin,
+                hasJebModifier,
+                jebTarget,
+                insaneShuffleTarget,
+                splitPersonalityTarget,
+                morphlingTarget
+        );
+    }
+
+    private static PlayerSkin lookupCachedPlayerSkin(Minecraft client, UUID targetUuid) {
+        if (targetUuid == null) {
+            return null;
+        }
+        PlayerInfo info = ClientSkinCache.getCachedPlayerInfo(targetUuid);
+        if (info == null && client.getConnection() != null) {
+            info = client.getConnection().getPlayerInfo(targetUuid);
+        }
+        if (info == null) {
+            return null;
+        }
+        PlayerSkin skin = info.getSkin();
+        return skin != null && skin.texture() != null ? skin : null;
+    }
+
+    static PlayerSkin resolvePlayerSkin(
+            OverrideInputs inputs,
+            PlayerSkin originalSkin,
+            Function<UUID, PlayerSkin> targetSkinLookup
+    ) {
+        if (inputs == null || originalSkin == null) {
+            return null;
+        }
+        if (inputs.roleNormalSkin() != null) {
+            return new PlayerSkin(inputs.roleNormalSkin(), null, null, null, originalSkin.model(), true);
+        }
+        if (inputs.psychoSkin() != null) {
+            return new PlayerSkin(inputs.psychoSkin(), null, null, null, originalSkin.model(), true);
+        }
+
+        UUID shuffledTarget = inputs.hasJebModifier() ? inputs.jebTarget() : inputs.insaneShuffleTarget();
+        if (shuffledTarget != null) {
+            return validSkin(targetSkinLookup == null ? null : targetSkinLookup.apply(shuffledTarget));
+        }
+
+        if (inputs.splitPersonalityTarget() != null) {
+            return validSkin(targetSkinLookup == null ? null : targetSkinLookup.apply(inputs.splitPersonalityTarget()));
+        }
+
+        if (inputs.morphlingTarget() != null) {
+            return validSkin(targetSkinLookup == null ? null : targetSkinLookup.apply(inputs.morphlingTarget()));
+        }
+
+        return null;
+    }
+
+    private static PlayerSkin validSkin(PlayerSkin skin) {
+        return skin != null && skin.texture() != null ? skin : null;
+    }
+
+    record OverrideInputs(
+            ResourceLocation roleNormalSkin,
+            ResourceLocation psychoSkin,
+            boolean hasJebModifier,
+            UUID jebTarget,
+            UUID insaneShuffleTarget,
+            UUID splitPersonalityTarget,
+            UUID morphlingTarget
+    ) {
+    }
+}

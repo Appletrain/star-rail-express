@@ -1,0 +1,336 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+package org.agmas.noellesroles.game.roles.neutral.mafia;
+import io.wifi.starrailexpress.SRE;
+import io.wifi.starrailexpress.api.CustomWinnerRole;
+import io.wifi.starrailexpress.api.EggRole;
+import io.wifi.starrailexpress.api.SRERole;
+import io.wifi.starrailexpress.api.TouhouRole;
+import io.wifi.starrailexpress.cca.SREGameWorldComponent;
+import io.wifi.starrailexpress.event.AllowPlayerDeathWithKiller;
+import io.wifi.starrailexpress.event.OnGameEnd;
+import io.wifi.starrailexpress.event.OnRevolverUsed;
+import io.wifi.starrailexpress.game.GameConstants;
+import io.wifi.starrailexpress.game.GameUtils;
+import io.wifi.starrailexpress.game.GameUtils.WinStatus;
+import io.wifi.starrailexpress.index.SREDataComponentTypes;
+import io.wifi.starrailexpress.index.TMMItems;
+import io.wifi.starrailexpress.network.ServerPacketPreconditions;
+import net.fabricmc.fabric.api.networking.v1.PayloadTypeRegistry;
+import net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents;
+import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
+import net.minecraft.core.component.DataComponents;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.network.chat.Component;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.sounds.SoundSource;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.component.CustomData;
+import org.agmas.harpymodloader.component.WorldModifierComponent;
+import org.agmas.harpymodloader.events.GameInitializeEvent;
+import org.agmas.harpymodloader.events.ModdedRoleRemoved;
+import org.agmas.noellesroles.config.NoellesRolesConfig;
+import org.agmas.noellesroles.events.OnShopPurchase;
+import org.agmas.noellesroles.init.NRSounds;
+import org.agmas.noellesroles.packet.MafiaActionC2SPacket;
+import org.agmas.noellesroles.role.ModRoles;
+import org.agmas.noellesroles.utils.RoleUtils;
+import pro.fazeclan.river.stupid_express.constants.SEModifiers;
+import pro.fazeclan.river.stupid_express.modifier.refugee.cca.RefugeeComponent;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.Map;
+import java.util.Set;
+import java.util.UUID;
+public final class MafiaManager {
+    private static final Map<UUID, UUID> godfatherByMember = new HashMap<>();
+    private static final Map<UUID, SRERole> previousRoleByMember = new HashMap<>();
+    private static final Set<UUID> pendingOfflineCleanup = new HashSet<>();
+    private static final String MAFIA_SHOP_TAG = "sre_mafia_shop_item";
+    public static void register() {
+        PayloadTypeRegistry.playC2S().register(MafiaActionC2SPacket.ID, MafiaActionC2SPacket.CODEC);
+        ServerPlayNetworking.registerGlobalReceiver(MafiaActionC2SPacket.ID, (payload, context) -> context.server().execute(
+                        () -> handleAction(context.player(), payload.action(), payload.target(), payload.rolePath())));
+        OnRevolverUsed.EVENT.register((player, target) -> {
+            if (SREGameWorldComponent.KEY.get(player.level()).isRunning()
+                    && GameUtils.isPlayerAliveAndSurvival(player)
+                    && isGodfather(player)
+                    && player.getMainHandItem().is(TMMItems.DERRINGER)) {
+                consumeBullet(player);
+            }
+        });
+        GameUtils.CustomWinnersPredicates.add(entry -> {
+            if (entry != null && "godfather".equals(entry.getValue())
+                    && entry.getKey() instanceof ServerPlayer sp) {
+                return isMafiaMember(sp);
+            }
+            return false;
+        });
+        AllowPlayerDeathWithKiller.EVENT.register((victim, killer, deathReason) -> {
+            if (deathReason != null && deathReason.equals(GameConstants.DeathReasons.FELL_OUT_OF_TRAIN))
+                return true;
+            if (killer instanceof ServerPlayer sk && victim instanceof ServerPlayer sv) {
+                if (SREGameWorldComponent.KEY.get(sv.level()).isRunning()
+                        && isMafiaMember(sk) && isMafiaMember(sv))
+                    return false;
+            }
+            return true;
+        });
+        OnShopPurchase.EVENT.register((player, entry, price) -> {
+            if (!(player instanceof ServerPlayer sp))
+                return;
+            if (!SREGameWorldComponent.KEY.get(sp.level()).isRunning() || sp.isSpectator())
+                return;
+            if (!isMafiaMember(sp) || isGodfather(sp))
+                return;
+            var targetItem = entry.stack().getItem();
+            for (var list : sp.getInventory().compartments) {
+                for (var stack : list) {
+                    if (!stack.isEmpty() && stack.getItem() == targetItem && !isMafiaShopItem(stack)) {
+                        markAsMafiaShopItem(stack);
+                        return;
+                    }
+                }
+            }
+        });
+        ModdedRoleRemoved.EVENT.register((player, oldRole) -> {
+            if (!(player instanceof ServerPlayer sp)) return;
+            if (ModRoles.GODFATHER.equals(oldRole)) {
+                onGodfatherDeath(sp);
+            } else if (oldRole != null && oldRole.isMafiaTeam()) {
+                UUID memberId = sp.getUUID();
+                UUID gfId = godfatherByMember.remove(memberId);
+                previousRoleByMember.remove(memberId);
+                if (gfId != null && sp.server != null) {
+                    ServerPlayer gf = sp.server.getPlayerList().getPlayer(gfId);
+                    if (gf != null) {
+                        GodfatherComponent gfComp = GodfatherComponent.KEY.getNullable(gf);
+                        if (gfComp != null) {
+                            gfComp.familyMembers.remove(memberId);
+                            gfComp.sync();
+                        }
+                    }
+                }
+            }
+        });
+        ServerPlayConnectionEvents.DISCONNECT.register((handler, server) -> {
+            ServerPlayer sp = handler.getPlayer();
+            if (sp == null) return;
+            if (SREGameWorldComponent.KEY.get(sp.level()).isRunning() && isGodfather(sp)) {
+                onGodfatherDeath(sp);
+            }
+        });
+        ServerPlayConnectionEvents.JOIN.register((handler, sender, server) -> {
+            ServerPlayer sp = handler.getPlayer();
+            if (sp != null && pendingOfflineCleanup.remove(sp.getUUID())) {
+                clearMafiaShopItems(sp);
+            }
+        });
+        GameInitializeEvent.EVENT.register((serverLevel, gameWorldComponent, players) -> clearAll());
+        OnGameEnd.EVENT.register((serverLevel, gameWorldComponent) -> clearAll());
+    }
+    private static void handleAction(ServerPlayer player, int action, UUID target, String rolePath) {
+        if (player == null || player.server == null)
+            return;
+        if (!ServerPacketPreconditions.canUseRoleSkill(player, ModRoles.GODFATHER, true, true))
+            return;
+        if (target == null || target.equals(player.getUUID()))
+            return;
+        ServerPlayer tgt = player.server.getPlayerList().getPlayer(target);
+        if (tgt == null || tgt.level() != player.level() || !GameUtils.isPlayerAliveAndSurvival(tgt))
+            return;
+        var comp = GodfatherComponent.KEY.get(player);
+        long now = player.level().getGameTime();
+        if (action == MafiaActionC2SPacket.RECRUIT_ROLE) {
+            if (rolePath == null || rolePath.isBlank()) {
+                player.displayClientMessage(Component.translatable("message.noellesroles.godfather.cannot_recruit"), true);
+                return;
+            }
+            SRERole newRole = RoleUtils.getRole(rolePath);
+            if (newRole == null || !newRole.isMafiaTeam() || newRole.identifier().equals(ModRoles.GODFATHER.identifier())) {
+                player.displayClientMessage(Component.translatable("message.noellesroles.godfather.cannot_recruit"), true);
+                return;
+            }
+            if (now < comp.recruitCooldownUntil)
+                return;
+            if (comp.familyMembers.size() >= comp.recruitLimit)
+                return;
+            int maxRange = NoellesRolesConfig.HANDLER.instance().mafiaRecruitRange;
+            if (maxRange > 0 && player.distanceToSqr(tgt) > (double) maxRange * maxRange) {
+                player.displayClientMessage(Component.translatable("message.noellesroles.godfather.cannot_recruit"), true);
+                return;
+            }
+            if (!player.hasLineOfSight(tgt)) {
+                player.displayClientMessage(Component.translatable("message.noellesroles.godfather.cannot_recruit"), true);
+                return;
+            }
+            if (!isRecruitable(tgt)) {
+                player.displayClientMessage(Component.translatable("message.noellesroles.godfather.cannot_recruit"), true);
+                return;
+            }
+            SRERole prevRole = SREGameWorldComponent.KEY.get(tgt.level()).getRole(tgt);
+            previousRoleByMember.put(target, prevRole);
+            godfatherByMember.put(target, player.getUUID());
+            comp.familyMembers.add(target);
+            RoleUtils.changeRole(tgt, newRole);
+            comp.recruitCooldownUntil = now + comp.recruitCooldownSeconds * 20L;
+            comp.sync();
+            RoleUtils.sendWelcomeAnnouncement(tgt, newRole);
+            player.displayClientMessage(
+                    Component.translatable("message.noellesroles.godfather.recruit_success",
+                            tgt.getDisplayName(), Component.translatable("announcement.star.role." + newRole.getIdentifier().getPath()))
+                            .withStyle(net.minecraft.ChatFormatting.GREEN), true);
+        }
+    }
+    public static boolean isRecruitable(ServerPlayer p) {
+        var role = SREGameWorldComponent.KEY.get(p.level()).getRole(p);
+        if (role == null || !role.canBeRandomed())
+            return false;
+        if (role.isMafiaTeam() || role.isOtherModeRole())
+            return false;
+        if (role instanceof EggRole || role instanceof TouhouRole || role instanceof CustomWinnerRole)
+            return false;
+        if (role == ModRoles.PUPPETEER || role == ModRoles.AMON || role == ModRoles.DOOMED_SINNER)
+            return false;
+        var worldMods = WorldModifierComponent.KEY.getNullable(p.level());
+        if (worldMods != null && (worldMods.isModifier(p, SEModifiers.SPLIT_PERSONALITY)
+                || worldMods.isModifier(p, SEModifiers.BLACK_WHITE)))
+            return false;
+        var puppeteer = org.agmas.noellesroles.component.ModComponents.PUPPETEER.getNullable(p);
+        if (puppeteer != null && puppeteer.isControllingPuppet)
+            return false;
+        return true;
+    }
+    public static boolean isGodfather(ServerPlayer p) {
+        return SREGameWorldComponent.KEY.get(p.level()).isRole(p, ModRoles.GODFATHER);
+    }
+    public static boolean isParasol(ServerPlayer p) {
+        return SREGameWorldComponent.KEY.get(p.level()).isRole(p, ModRoles.PARASOL);
+    }
+    public static boolean isMafiaMember(ServerPlayer p) {
+        var role = SREGameWorldComponent.KEY.get(p.level()).getRole(p);
+        return role != null && role.isMafiaTeam();
+    }
+    public static void onGodfatherDeath(ServerPlayer godfather) {
+        if (godfather == null || godfather.server == null) { return; }
+        UUID gfId = godfather.getUUID();
+        SREGameWorldComponent gameWorld = SREGameWorldComponent.KEY.get(godfather.level());
+        boolean inLooseEndMoment = RefugeeComponent.KEY.get(godfather.level()).isAnyRevivals;
+        GodfatherComponent gfComp = GodfatherComponent.KEY.getNullable(godfather);
+        if (gfComp != null && !gfComp.familyMembers.isEmpty()) {
+            gfComp.familyMembers.clear();
+            gfComp.sync();
+        }
+        for (UUID memberId : new ArrayList<>(godfatherByMember.keySet())) {
+            if (!gfId.equals(godfatherByMember.get(memberId))) { continue; }
+            godfatherByMember.remove(memberId);
+            SRERole prevRole = previousRoleByMember.remove(memberId);
+            if (inLooseEndMoment || prevRole == null) { continue; }
+            ServerPlayer member = godfather.server.getPlayerList().getPlayer(memberId);
+            if (member != null) {
+                SRERole currentRole = gameWorld.getRole(member);
+                if (currentRole != null && currentRole.isMafiaTeam()) {
+                    if (GameUtils.isPlayerAliveAndSurvival(member)) {
+                        RoleUtils.changeRole(member, prevRole, true, false, false, false);
+                    } else {
+                        ModdedRoleRemoved.EVENT.invoker().removeModdedRole(member, currentRole);
+                        SRE.REPLAY_MANAGER.recordPlayerRoleChange(memberId, currentRole, prevRole);
+                        gameWorld.addRole(memberId, prevRole, true);
+                    }
+                    clearMafiaShopItems(member);
+                }
+            } else {
+                SRERole currentRole = gameWorld.getRole(memberId);
+                if (currentRole != null && currentRole.isMafiaTeam()) {
+                    SRE.REPLAY_MANAGER.recordPlayerRoleChange(memberId, currentRole, prevRole);
+                    gameWorld.addRole(memberId, prevRole, true);
+                    pendingOfflineCleanup.add(memberId);
+                }
+            }
+        }
+    }
+    public static int getLoadedBullets(ServerPlayer godfather) { return GodfatherComponent.KEY.get(godfather).loadedBullets; }
+    public static int getMaxLoadedBullets(ServerPlayer godfather) {
+        return GodfatherComponent.KEY.get(godfather).maxLoadedBullets;
+    }
+    public static void consumeBullet(ServerPlayer godfather) {
+        var comp = GodfatherComponent.KEY.get(godfather);
+        if (comp.loadedBullets > 0) {
+            comp.loadedBullets--;
+            comp.sync();
+        }
+        syncDerringerUsed(godfather, comp.loadedBullets > 0);
+    }
+    public static boolean tryLoadBullet(ServerPlayer godfather) {
+        var comp = GodfatherComponent.KEY.get(godfather);
+        if (comp.loadedBullets >= comp.maxLoadedBullets)
+            return false;
+        comp.loadedBullets++;
+        comp.sync();
+        syncDerringerUsed(godfather, true);
+        return true;
+    }
+    private static void syncDerringerUsed(ServerPlayer godfather, boolean hasBullets) {
+        for (var list : godfather.getInventory().compartments) {
+            for (var stack : list) {
+                if (stack.is(TMMItems.DERRINGER)) {
+                    stack.set(SREDataComponentTypes.USED, !hasBullets);
+                    return;
+                }
+            }
+        }
+    }
+    public static void playSpawnSound(ServerPlayer godfather) {
+        for (var p : godfather.serverLevel().players()) {
+            if (p != null) { p.playNotifySound(NRSounds.MAFIA, SoundSource.MASTER, 1.0F, 1.0F); }
+        }
+    }
+    public static boolean checkMafiaVictory(ServerLevel level) {
+        if (!SREGameWorldComponent.KEY.get(level).isRunning()) { return false; }
+        int alive = 0, mafiaAlive = 0;
+        for (ServerPlayer p : level.players()) {
+            if (!GameUtils.isPlayerAliveAndSurvival(p))
+                continue;
+            alive++;
+            if (isMafiaMember(p))
+                mafiaAlive++;
+        }
+        if (mafiaAlive > 0 && alive == mafiaAlive) {
+            RoleUtils.customWinnerWin(level, WinStatus.CUSTOM, "godfather", java.util.OptionalInt.of(ModRoles.GODFATHER.color()));
+            return true;
+        }
+        return false;
+    }
+    public static boolean shouldPreventGameEnd(ServerLevel level) {
+        for (ServerPlayer p : level.players())
+            if (GameUtils.isPlayerAliveAndSurvival(p) && isGodfather(p))
+                return true;
+        return false;
+    }
+    public static void clearAll() {
+        godfatherByMember.clear();
+        previousRoleByMember.clear();
+        pendingOfflineCleanup.clear();
+    }
+    public static void markAsMafiaShopItem(ItemStack stack) {
+        CustomData customData = stack.getOrDefault(DataComponents.CUSTOM_DATA, CustomData.EMPTY);
+        CompoundTag tag = customData.copyTag();
+        tag.putBoolean(MAFIA_SHOP_TAG, true);
+        stack.set(DataComponents.CUSTOM_DATA, CustomData.of(tag));
+    }
+    public static boolean isMafiaShopItem(ItemStack stack) {
+        if (stack.isEmpty())
+            return false;
+        CustomData customData = stack.get(DataComponents.CUSTOM_DATA);
+        if (customData != null) { return customData.copyTag().getBoolean(MAFIA_SHOP_TAG); }
+        return false;
+    }
+    public static void clearMafiaShopItems(ServerPlayer player) {
+        for (var list : player.getInventory().compartments) {
+            for (int i = 0; i < list.size(); i++) {
+                if (isMafiaShopItem(list.get(i))) { list.set(i, ItemStack.EMPTY); }
+            }
+        }
+    }
+}

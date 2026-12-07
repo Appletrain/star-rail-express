@@ -1,0 +1,108 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+package org.agmas.noellesroles.content.block;
+import com.mojang.serialization.MapCodec;
+import io.wifi.starrailexpress.content.block.api.TaskInstinctShowableInterface;
+import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.sounds.SoundEvents;
+import net.minecraft.sounds.SoundSource;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.InteractionResult;
+import net.minecraft.world.ItemInteractionResult;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.context.BlockPlaceContext;
+import net.minecraft.world.level.BlockGetter;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.BaseEntityBlock;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.RenderShape;
+import net.minecraft.world.level.block.entity.BlockEntity;
+import net.minecraft.world.level.block.entity.BlockEntityTicker;
+import net.minecraft.world.level.block.entity.BlockEntityType;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.block.state.StateDefinition;
+import net.minecraft.world.level.block.state.properties.BlockStateProperties;
+import net.minecraft.world.level.block.state.properties.BooleanProperty;
+import net.minecraft.world.level.block.state.properties.DirectionProperty;
+import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.phys.shapes.CollisionContext;
+import net.minecraft.world.phys.shapes.VoxelShape;
+import java.awt.Color;
+import org.agmas.noellesroles.content.block_entity.SupplyCrateBlockEntity;
+import org.agmas.noellesroles.packet.OpenSupplyCrateScreenS2CPacket;
+import org.jetbrains.annotations.Nullable;
+public class SupplyCrateBlock extends BaseEntityBlock implements TaskInstinctShowableInterface {
+    public static final DirectionProperty FACING = BlockStateProperties.HORIZONTAL_FACING;
+    public static final BooleanProperty OPENED = BooleanProperty.create("opened");
+    private static final MapCodec<SupplyCrateBlock> CODEC = simpleCodec(SupplyCrateBlock::new);
+    protected static final VoxelShape SHAPE = Block.box(1.0, 0.0, 1.0, 15.0, 14.0, 15.0);
+    public SupplyCrateBlock(Properties properties) {
+        super(properties);
+        this.registerDefaultState(this.stateDefinition.any().setValue(FACING, Direction.NORTH).setValue(OPENED, false));
+    }
+    @Override protected MapCodec<? extends BaseEntityBlock> codec() { return CODEC; }
+    @Override public VoxelShape getShape(BlockState state, BlockGetter world, BlockPos pos, CollisionContext context) {
+        return SHAPE;
+    }
+    @Override protected VoxelShape getInteractionShape(BlockState state, BlockGetter world, BlockPos pos) { return SHAPE; }
+    @Override public RenderShape getRenderShape(BlockState state) { return RenderShape.MODEL; }
+    @Nullable
+    @Override public BlockState getStateForPlacement(BlockPlaceContext ctx) {
+        return this.defaultBlockState().setValue(FACING, ctx.getHorizontalDirection().getOpposite());
+    }
+    @Override protected void createBlockStateDefinition(StateDefinition.Builder<Block, BlockState> builder) {
+        builder.add(FACING, OPENED);
+    }
+    @Nullable
+    @Override public BlockEntity newBlockEntity(BlockPos pos, BlockState state) {
+        return new SupplyCrateBlockEntity(pos, state);
+    }
+    @Nullable
+    @Override
+    public <T extends BlockEntity> BlockEntityTicker<T> getTicker(Level level, BlockState state, BlockEntityType<T> type) {
+        if (level.isClientSide()) return null;
+        return createTickerHelper(type, org.agmas.noellesroles.init.ModBlocks.SUPPLY_CRATE_BLOCK_ENTITY,
+                SupplyCrateBlockEntity::tick);
+    }
+    @Override protected ItemInteractionResult useItemOn(ItemStack stack, BlockState state, Level level, BlockPos pos,
+            Player player, InteractionHand hand, BlockHitResult hitResult) {
+        if (handleInteraction(level, pos, player, state)) { return ItemInteractionResult.SUCCESS; }
+        return ItemInteractionResult.PASS_TO_DEFAULT_BLOCK_INTERACTION;
+    }
+    @Override protected InteractionResult useWithoutItem(BlockState state, Level level, BlockPos pos, Player player,
+            BlockHitResult hitResult) {
+        if (handleInteraction(level, pos, player, state)) { return InteractionResult.SUCCESS; }
+        return InteractionResult.PASS;
+    }
+    private boolean handleInteraction(Level level, BlockPos pos, Player player, BlockState state) {
+        if (level.isClientSide()) return true;
+        BlockEntity be = level.getBlockEntity(pos);
+        if (!(be instanceof SupplyCrateBlockEntity crate)) return false;
+        if (player.isCreative()) {
+            if (player instanceof ServerPlayer serverPlayer) {
+                ServerPlayNetworking.send(serverPlayer, new OpenSupplyCrateScreenS2CPacket(pos));
+            }
+            return true;
+        }
+        if (!crate.hasItems(player)) { return true; }
+        java.util.List<ItemStack> items = crate.claimItems(player);
+        if (items.isEmpty()) return true;
+        for (ItemStack item : items) {
+            if (!player.addItem(item.copy())) { player.drop(item.copy(), false); }
+        }
+        level.playSound(null, pos, SoundEvents.BARREL_OPEN, SoundSource.BLOCKS, 0.8F, 1.0F);
+        if (!crate.isSharedSupplies() && state.hasProperty(OPENED)) {
+            level.setBlockAndUpdate(pos, state.setValue(OPENED, true));
+        }
+        return true;
+    }
+    @Override public boolean shouldRenderTaskInstinct(Level level, BlockState state, BlockPos pos, Player player) {
+        return true;
+    }
+    @Override public Color taskInstinctRenderColor(BlockState state, BlockPos pos, Player player) {
+        return new java.awt.Color(186, 85, 211);
+    }
+}
