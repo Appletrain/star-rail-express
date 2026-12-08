@@ -11,7 +11,7 @@ import org.agmas.harpymodloader.modded_murder.PlayerRoleWeightManager;
 import org.agmas.harpymodloader.modifiers.HMLModifiers;
 import org.agmas.harpymodloader.modifiers.SREModifier;
 import org.agmas.noellesroles.Noellesroles;
-import org.agmas.noellesroles.client.screen.RoleIntroduceScreen;
+import org.agmas.noellesroles.client.screen.RoleIntroScreenRegistry;
 import org.agmas.noellesroles.utils.RoleUtils;
 import java.util.ArrayList;
 import java.util.List;
@@ -172,8 +172,8 @@ public class RoleRosterViewScreen extends net.minecraft.client.gui.screens.Scree
                 int sy = listTop + c.y - off;
                 if (mouseX >= c.x && mouseX <= c.x + c.w && mouseY >= sy && mouseY <= sy + c.h) {
                     if (c.item.role() != null) {
-                        this.minecraft.setScreen(new RoleIntroduceScreen(this, c.item.role()));
-                    } else if (c.item.mod() != null) { this.minecraft.setScreen(new RoleIntroduceScreen(this, c.item.mod())); }
+                        RoleIntroScreenRegistry.openRole(this.minecraft, this, c.item.role());
+                    } else if (c.item.mod() != null) { RoleIntroScreenRegistry.openModifier(this.minecraft, this, c.item.mod()); }
                     return true;
                 }
             }

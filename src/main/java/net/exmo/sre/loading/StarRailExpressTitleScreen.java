@@ -37,7 +37,7 @@ import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.packs.resources.Resource;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.util.Mth;
-import org.agmas.noellesroles.client.screen.RoleIntroduceScreen;
+import org.agmas.noellesroles.client.screen.RoleIntroScreenRegistry;
 import org.jetbrains.annotations.Nullable;
 import org.lwjgl.glfw.GLFW;
 import org.slf4j.Logger;
@@ -193,7 +193,7 @@ public class StarRailExpressTitleScreen extends Screen {
         this.menuEntries.add(new MenuEntry(Component.translatable("menu.sre.feedback"),
                 () -> Util.getPlatform().openUri(FEEDBACK_URL)));
         this.menuEntries.add(new MenuEntry(Component.translatable("menu.sre.role_introduction"),
-                () -> this.minecraft.setScreen(new RoleIntroduceScreen(this))));
+                () -> RoleIntroScreenRegistry.open(this.minecraft, this)));
         this.menuEntries.add(new MenuEntry(Component.translatable("menu.sre.options"),
                 () -> this.minecraft.setScreen(new OptionsScreen(this, this.minecraft.options))));
         this.menuEntries.add(new MenuEntry(Component.translatable("menu.sre.train_options"),

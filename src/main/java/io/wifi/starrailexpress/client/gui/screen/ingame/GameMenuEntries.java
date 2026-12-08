@@ -16,7 +16,7 @@ import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
 import org.agmas.noellesroles.client.screen.GameManagementScreen;
 import org.agmas.noellesroles.client.screen.GuessRoleScreen;
-import org.agmas.noellesroles.client.screen.RoleIntroduceScreen;
+import org.agmas.noellesroles.client.screen.RoleIntroScreenRegistry;
 import java.util.ArrayList;
 import java.util.function.Consumer;
 public class GameMenuEntries {
@@ -28,7 +28,7 @@ public class GameMenuEntries {
         ArrayList<MenuEntry> entries = new ArrayList<>();
         entries.add(new MenuEntry(Component.translatable("screen.limited_inventory.menu.introduction"), (btn) -> {
             var role = SREGameWorldComponent.KEY.get(minecraft.level).getRole(minecraft.player);
-            minecraft.setScreen(new RoleIntroduceScreen(parent, role));
+            RoleIntroScreenRegistry.openRoleInCurrentMode(minecraft, parent, role);
             toggleViewMenu.accept(false);
         }));
         entries.add(new MenuEntry(Component.translatable("screen.limited_inventory.menu.map_introduction"), (btn) -> {
@@ -68,7 +68,7 @@ public class GameMenuEntries {
         ArrayList<MenuEntry> entries = new ArrayList<>();
         entries.add(new MenuEntry(Component.translatable("screen.limited_inventory.menu.introduction"), (btn) -> {
             var role = SREGameWorldComponent.KEY.get(minecraft.level).getRole(minecraft.player);
-            minecraft.setScreen(new RoleIntroduceScreen(parent, role));
+            RoleIntroScreenRegistry.openRoleInCurrentMode(minecraft, parent, role);
             toggleViewMenu.accept(false);
         }));
         entries.add(new MenuEntry(Component.translatable("screen.limited_inventory.menu.map_introduction"), (btn) -> {

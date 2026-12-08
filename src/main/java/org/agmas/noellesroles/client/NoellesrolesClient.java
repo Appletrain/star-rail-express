@@ -543,9 +543,9 @@ public class NoellesrolesClient implements ClientModInitializer {
                     if (isIntroItem && SREClient.gameComponent != null) {
                         SRERole role = SREClient.gameComponent.getRole(client.player);
                         if (role != null) {
-                            client.setScreen(new RoleIntroduceScreen(client.player, role));
-                        } else { client.setScreen(new RoleIntroduceScreen(client.player)); }
-                    } else { client.setScreen(new RoleIntroduceScreen(client.player)); }
+                            RoleIntroScreenRegistry.openForPlayer(client, client.player, role);
+                        } else { RoleIntroScreenRegistry.openForPlayer(client, client.player); }
+                    } else { RoleIntroScreenRegistry.openForPlayer(client, client.player); }
                 }
             });
         });
@@ -965,7 +965,7 @@ public class NoellesrolesClient implements ClientModInitializer {
             if (roleIntroClientBind.consumeClick()) {
                 client.execute(() -> {
                     if (client.player != null) {
-                        client.setScreen(new RoleIntroduceScreen(client.player));
+                        RoleIntroScreenRegistry.openForPlayer(client, client.player);
                     }
                 });
             }
