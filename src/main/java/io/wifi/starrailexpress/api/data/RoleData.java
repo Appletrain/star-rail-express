@@ -50,6 +50,12 @@ public interface RoleData {
     default boolean shouldSyncWith(ServerPlayer player) { return this.getPlayer() == player; }
     void writeToSyncNbt(CompoundTag tag, HolderLookup.Provider registryLookup);
     void readFromSyncNbt(CompoundTag tag, HolderLookup.Provider registryLookup);
+    default void writeServerSnapshot(CompoundTag tag, HolderLookup.Provider registryLookup) {
+        writeToSyncNbt(tag, registryLookup);
+    }
+    default void readServerSnapshot(CompoundTag tag, HolderLookup.Provider registryLookup) {
+        readFromSyncNbt(tag, registryLookup);
+    }
     default void clientTick() {
     }
     default void serverTick() {

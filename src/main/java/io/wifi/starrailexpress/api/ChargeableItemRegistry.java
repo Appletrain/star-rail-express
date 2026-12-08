@@ -5,13 +5,35 @@ import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import java.util.HashMap;
 import java.util.Map;
+import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
 public class ChargeableItemRegistry {
     private static final Map<Item, ChargeableItem> CHARGEABLE_ITEMS = new HashMap<>();
+    private static final Set<Item> EXCLUDED_ITEMS = ConcurrentHashMap.newKeySet();
     public static void register(Item item, ChargeableItem chargeableItem) { CHARGEABLE_ITEMS.put(item, chargeableItem); }
+    public static void exclude(Item item) {
+        if (item != null) {
+            EXCLUDED_ITEMS.add(item);
+        }
+    }
+    public static void unexclude(Item item) {
+        if (item != null) {
+            EXCLUDED_ITEMS.remove(item);
+        }
+    }
+    public static boolean isExcluded(Item item) {
+        return item != null && EXCLUDED_ITEMS.contains(item);
+    }
     public static boolean isChargeable(Item item) {
+        if (item == null || EXCLUDED_ITEMS.contains(item)) {
+            return false;
+        }
         return CHARGEABLE_ITEMS.containsKey(item) || item instanceof ChargeableItem;
     }
     public static ChargeableItem getChargeable(Item item) {
+        if (item == null || EXCLUDED_ITEMS.contains(item)) {
+            return null;
+        }
         if (item instanceof ChargeableItem t)
             return t;
         return CHARGEABLE_ITEMS.get(item);

@@ -46,8 +46,35 @@ public class RoleScreenHelper<T> {
         if (!isRoleActive()) { return; }
         paginationHelper.clearManagedWidgets(screen);
         List<T> entries = entriesSupplier != null ? entriesSupplier.get() : List.of();
+        if (entries != null && !entries.isEmpty()) {
+            List<T> filtered = new java.util.ArrayList<>(entries.size());
+            for (T entry : entries) {
+                if (!isBlockedEntry(entry)) {
+                    filtered.add(entry);
+                }
+            }
+            entries = filtered;
+        }
         paginationHelper.setPlayerEntries(entries != null ? entries : List.of());
         paginationHelper.addPageWidgets((Screen) screen);
+    }
+    private static boolean isBlockedEntry(Object entry) {
+        if (entry == null) {
+            return false;
+        }
+        if (entry instanceof net.minecraft.world.entity.player.Player p) {
+            return io.wifi.starrailexpress.api.TargetSelectionFilter.isClientUuidBlocked(p.getUUID());
+        }
+        if (entry instanceof java.util.UUID uuid) {
+            return io.wifi.starrailexpress.api.TargetSelectionFilter.isClientUuidBlocked(uuid);
+        }
+        if (entry instanceof net.minecraft.client.multiplayer.PlayerInfo info) {
+            return io.wifi.starrailexpress.api.TargetSelectionFilter.isClientUuidBlocked(info.getProfile().getId());
+        }
+        if (entry instanceof SRERole role) {
+            return io.wifi.starrailexpress.api.TargetSelectionFilter.isRoleProtected(role.identifier());
+        }
+        return false;
     }
     public PlayerPaginationHelper<T> getPaginationHelper() { return paginationHelper; }
 }

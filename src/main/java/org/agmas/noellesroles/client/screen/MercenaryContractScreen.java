@@ -40,7 +40,8 @@ public class MercenaryContractScreen extends Screen {
         List<PlayerInfo> candidates = new ArrayList<>();
         if (minecraft.getConnection() != null) { candidates.addAll(minecraft.getConnection().getOnlinePlayers()); }
         candidates.sort(Comparator.comparing(info -> info.getProfile().getName(), String.CASE_INSENSITIVE_ORDER));
-        candidates.removeIf(info -> info.getProfile().getId().equals(minecraft.player.getUUID()));
+        candidates.removeIf(info -> info.getProfile().getId().equals(minecraft.player.getUUID())
+                || io.wifi.starrailexpress.api.TargetSelectionFilter.isClientUuidBlocked(info.getProfile().getId()));
         if (SREClient.gameComponent != null && minecraft.level != null) {
             candidates.removeIf(info -> {
                 var levelPlayer = minecraft.level.getPlayerByUUID(info.getProfile().getId());
@@ -83,7 +84,8 @@ public class MercenaryContractScreen extends Screen {
         }
     }
     public void onPlayerSelected(UUID targetUuid, String targetName) {
-        if (Minecraft.getInstance().player == null) { return; }
+        if (Minecraft.getInstance().player == null
+                || io.wifi.starrailexpress.api.TargetSelectionFilter.isClientUuidBlocked(targetUuid)) { return; }
         ClientPlayNetworking.send(new MercenaryContractSignC2SPacket(targetUuid));
         onClose();
     }

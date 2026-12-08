@@ -89,7 +89,8 @@ public class GuessRoleScreen extends Screen {
         players = new ArrayList<>(allPlayers);
         List<PlayerInfo> filteredPlayers = new ArrayList<>();
         players.removeIf(p -> {
-            if (p.getProfile().getId().equals(minecraft.player.getUUID()))
+            if (p.getProfile().getId().equals(minecraft.player.getUUID())
+                    || io.wifi.starrailexpress.api.TargetSelectionFilter.isClientUuidBlocked(p.getProfile().getId()))
                 return true;
             return false;
         });
@@ -181,7 +182,8 @@ public class GuessRoleScreen extends Screen {
     private void initRoleSelection() {
         roles = Noellesroles.getAllRolesSorted(true);
         roles.add(0, null);
-        roles.removeIf(r -> r != null && IGNORED_ROLE_IDS.contains(r.identifier()));
+        roles.removeIf(r -> r != null && (IGNORED_ROLE_IDS.contains(r.identifier())
+                || io.wifi.starrailexpress.api.TargetSelectionFilter.isRoleProtected(r.identifier())));
         if (roles.isEmpty()) {
             phase = 0;
             init();
@@ -289,6 +291,9 @@ public class GuessRoleScreen extends Screen {
         initRoleSelection();
     }
     public void onPlayerSelected(UUID playerUuid, String playerName) {
+        if (io.wifi.starrailexpress.api.TargetSelectionFilter.isClientUuidBlocked(playerUuid)) {
+            return;
+        }
         this.selectedPlayer = playerUuid;
         this.selectedPlayerName = playerName;
         this.phase = 1;

@@ -69,7 +69,8 @@ public class ConspiratorScreen extends Screen {
         if (minecraft == null || minecraft.level == null || minecraft.player == null)
             return;
         players = new ArrayList<>(minecraft.level.players());
-        players.removeIf(p -> p.getUUID().equals(minecraft.player.getUUID()));
+        players.removeIf(p -> p.getUUID().equals(minecraft.player.getUUID())
+                || io.wifi.starrailexpress.api.TargetSelectionFilter.isClientUuidBlocked(p.getUUID()));
         if (players.isEmpty()) {
             onClose();
             return;
@@ -130,7 +131,8 @@ public class ConspiratorScreen extends Screen {
     private void initRoleSelection() {
         roles = Noellesroles.getAllRolesSorted(false);
         roles.removeIf(r -> r != null && r.identifier().equals(org.agmas.noellesroles.role.ModRoles.MERCENARY_ID));
-        roles.removeIf(r -> r != null && IGNORED_ROLE_IDS.contains(r.identifier()));
+        roles.removeIf(r -> r != null && (IGNORED_ROLE_IDS.contains(r.identifier())
+                || io.wifi.starrailexpress.api.TargetSelectionFilter.isRoleProtected(r.identifier())));
         if (roles.isEmpty()) {
             onClose();
             return;
@@ -218,6 +220,9 @@ public class ConspiratorScreen extends Screen {
         initRoleSelection();
     }
     public void onPlayerSelected(UUID playerUuid, String playerName) {
+        if (io.wifi.starrailexpress.api.TargetSelectionFilter.isClientUuidBlocked(playerUuid)) {
+            return;
+        }
         this.selectedPlayer = playerUuid;
         this.selectedPlayerName = playerName;
         this.phase = 1;
@@ -228,7 +233,7 @@ public class ConspiratorScreen extends Screen {
     }
     @SuppressWarnings("unused")
     public void onRoleSelected(SRERole role) {
-        if (selectedPlayer == null)
+        if (selectedPlayer == null || (role != null && io.wifi.starrailexpress.api.TargetSelectionFilter.isRoleProtected(role.identifier())))
             return;
         if (minecraft == null || minecraft.player == null)
             return;

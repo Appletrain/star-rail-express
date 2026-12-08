@@ -37,6 +37,9 @@ public class CourierPlayerSelectScreen extends Screen {
         if (minecraft == null || minecraft.level == null || minecraft.player == null) { onClose(); return; }
         if (minecraft.getConnection() != null) {
             for (PlayerInfo info : minecraft.getConnection().getOnlinePlayers()) {
+                if (io.wifi.starrailexpress.api.TargetSelectionFilter.isClientUuidBlocked(info.getProfile().getId())) {
+                    continue;
+                }
                 ResourceLocation skin = info.getSkin() != null ? info.getSkin().texture() : DefaultPlayerSkin.get(info.getProfile().getId()).texture();
                 candidates.add(new PlayerEntry(info.getProfile().getId(), info.getProfile().getName(), skin));
             }
@@ -44,6 +47,9 @@ public class CourierPlayerSelectScreen extends Screen {
         candidates.sort(Comparator.comparing(e -> e.name != null ? e.name : "", String.CASE_INSENSITIVE_ORDER));
     }
     private void sendTo(UUID target) {
+        if (io.wifi.starrailexpress.api.TargetSelectionFilter.isClientUuidBlocked(target)) {
+            return;
+        }
         byte[] msgBytes = message.getBytes(java.nio.charset.StandardCharsets.UTF_8);
         ClientPlayNetworking.send(new CourierMailSendC2SPacket(hand == InteractionHand.MAIN_HAND, target, msgBytes, effect, itemSlot));
         onClose();

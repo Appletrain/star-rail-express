@@ -20,8 +20,28 @@ import org.agmas.noellesroles.role.ModRoles;
 import io.wifi.starrailexpress.api.SparseRoleSlotKey;
 import org.ladysnake.cca.api.v3.component.tick.ClientTickingComponent;
 import org.ladysnake.cca.api.v3.component.tick.ServerTickingComponent;
+import java.util.List;
 import java.util.UUID;
+import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.function.Predicate;
 public class DeathPenaltyComponent implements RoleComponent, ServerTickingComponent, ClientTickingComponent {
+    private static final List<Predicate<Level>> SUSTAIN_RULES = new CopyOnWriteArrayList<>();
+    public static void registerSustainRule(Predicate<Level> rule) {
+        if (rule != null) {
+            SUSTAIN_RULES.add(rule);
+        }
+    }
+    public static boolean hasExternalSustain(Level level) {
+        if (level == null || SUSTAIN_RULES.isEmpty()) {
+            return false;
+        }
+        for (int i = 0, n = SUSTAIN_RULES.size(); i < n; i++) {
+            if (SUSTAIN_RULES.get(i).test(level)) {
+                return true;
+            }
+        }
+        return false;
+    }
     private final Player player;
     public long penaltyExpiry = 0;
     public UUID limitCameraUUID = null;
@@ -53,6 +73,9 @@ public class DeathPenaltyComponent implements RoleComponent, ServerTickingCompon
                                     && GameUtils.isPlayerAliveAndSurvivalIgnoreShitSplit(cameraPlayer)) { return; }
                         }
                     }
+                }
+                if (hasExternalSustain(player.level())) {
+                    return;
                 }
                 boolean CONSPIRATOR_alive = false;
                 for (Player p : player.level().players()) {

@@ -261,6 +261,9 @@ public final class AmonPlayerComponent implements RoleComponent, ServerTickingCo
     public boolean setPossessTarget(UUID targetUuid) {
         if (!(player instanceof ServerPlayer amon) || !(amon.level() instanceof ServerLevel level))
             return false;
+        if (io.wifi.starrailexpress.api.TargetSelectionFilter.isServerTargetBlocked(amon, targetUuid)) {
+            return false;
+        }
         if (!ServerPacketPreconditions.canUseRoleSkill(amon, ModRoles.AMON, true, true)) {
             return false;
         }

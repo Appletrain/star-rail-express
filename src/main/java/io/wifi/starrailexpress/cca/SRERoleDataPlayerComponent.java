@@ -398,4 +398,90 @@ public class SRERoleDataPlayerComponent implements RoleComponent, ServerTickingC
     public void onRemoveRole() {
         clearRoleDataOnly();
     }
+
+    /**
+     * Captures an authoritative server-side checkpoint of both {@link #roleData} and all active
+     * {@link SparseRoleSlotKey} slots so rewind mechanics can restore role progress losslessly.
+     */
+    public CompoundTag captureServerSnapshot(Provider registryLookup) {
+        CompoundTag out = new CompoundTag();
+        if (playerRole != null) {
+            out.putString("role", playerRole.identifier().toString());
+        }
+        if (roleData != null) {
+            CompoundTag rd = new CompoundTag();
+            roleData.writeServerSnapshot(rd, registryLookup);
+            out.put("roleData", rd);
+        }
+        if (activeSlots != null && !activeSlots.isEmpty()) {
+            CompoundTag slots = new CompoundTag();
+            for (var entry : activeSlots.object2ObjectEntrySet()) {
+                ResourceLocation slotId = entry.getKey();
+                AutoSyncedComponent comp = entry.getValue();
+                if (comp == null) continue;
+                CompoundTag slotTag = new CompoundTag();
+                CompoundTag persistTag = new CompoundTag();
+                comp.writeToNbt(persistTag, registryLookup);
+                if (!persistTag.isEmpty()) {
+                    slotTag.put("nbt", persistTag);
+                }
+                if (comp instanceof RoleComponent rc) {
+                    CompoundTag syncTag = new CompoundTag();
+                    rc.writeToSyncNbt(syncTag, registryLookup);
+                    if (!syncTag.isEmpty()) {
+                        slotTag.put("sync", syncTag);
+                    }
+                }
+                slots.put(slotId.toString(), slotTag);
+            }
+            out.put("slots", slots);
+        }
+        return out;
+    }
+
+    /**
+     * Restores an authoritative server-side checkpoint created by {@link #captureServerSnapshot(Provider)}
+     * and synchronizes both {@link #roleData} and restored sparse slots to tracking clients.
+     */
+    public void restoreServerSnapshot(CompoundTag snapshot, Provider registryLookup) {
+        if (snapshot == null) return;
+        SRERole expectedRole = null;
+        if (snapshot.contains("role", CompoundTag.TAG_STRING)) {
+            ResourceLocation roleId = ResourceLocation.tryParse(snapshot.getString("role"));
+            expectedRole = roleId == null ? null : TMMRoles.getRole(roleId);
+        }
+        if (expectedRole != null && (this.playerRole != expectedRole || this.roleData == null)) {
+            this.playerRole = expectedRole;
+            final var roleDataFunc = expectedRole.getRoleDataFunc();
+            this.roleData = roleDataFunc != null
+                    ? roleDataFunc.apply(new RoleDataContext(player, expectedRole, this::sync))
+                    : null;
+        }
+        if (this.roleData != null && snapshot.contains("roleData", CompoundTag.TAG_COMPOUND)) {
+            this.roleData.readServerSnapshot(snapshot.getCompound("roleData"), registryLookup);
+        }
+        clearAllSlots(!player.level().isClientSide());
+        if (snapshot.contains("slots", CompoundTag.TAG_COMPOUND)) {
+            CompoundTag slots = snapshot.getCompound("slots");
+            for (String keyStr : slots.getAllKeys()) {
+                ResourceLocation slotId = ResourceLocation.tryParse(keyStr);
+                SparseRoleSlotKey<?> slotKey = SparseRoleSlotKey.byId(slotId);
+                if (slotKey == null) continue;
+                AutoSyncedComponent comp = getOrCreateSlot(slotKey);
+                CompoundTag slotTag = slots.getCompound(keyStr);
+                if (slotTag.contains("nbt", CompoundTag.TAG_COMPOUND)) {
+                    comp.readFromNbt(slotTag.getCompound("nbt"), registryLookup);
+                }
+                if (comp instanceof RoleComponent rc && slotTag.contains("sync", CompoundTag.TAG_COMPOUND)) {
+                    rc.readFromSyncNbt(slotTag.getCompound("sync"), registryLookup);
+                }
+                markSlotDirty(slotKey);
+            }
+        }
+        if (!player.level().isClientSide()) {
+            this.initSync = false;
+            sync();
+            flushDirtySlots();
+        }
+    }
 }

@@ -91,6 +91,7 @@ public class RecorderScreen extends Screen {
                 }
             }
         }
+        playerUuids.removeIf(io.wifi.starrailexpress.api.TargetSelectionFilter::isClientUuidBlocked);
         if (playerUuids.isEmpty()) {
             onClose();
             return;
@@ -178,7 +179,8 @@ public class RecorderScreen extends Screen {
         roles.clear();
         roles.addAll(availableRoleIds);
         roles.removeIf(r -> r != null && r.identifier().equals(org.agmas.noellesroles.role.ModRoles.MERCENARY_ID));
-        roles.removeIf(r -> r != null && IGNORED_ROLE_IDS.contains(r.identifier()));
+        roles.removeIf(r -> r != null && (IGNORED_ROLE_IDS.contains(r.identifier())
+                || io.wifi.starrailexpress.api.TargetSelectionFilter.isRoleProtected(r.identifier())));
         if (roles.isEmpty()) { roles = Noellesroles.getAllRolesSorted(false); }
         if (roles.isEmpty()) {
             onClose();
@@ -262,6 +264,9 @@ public class RecorderScreen extends Screen {
         } else { searchWidget.setTextColor(Color.WHITE.getRGB()); }
     }
     public void onPlayerSelected(UUID playerUuid, String playerName) {
+        if (io.wifi.starrailexpress.api.TargetSelectionFilter.isClientUuidBlocked(playerUuid)) {
+            return;
+        }
         this.selectedPlayer = playerUuid;
         this.selectedPlayerName = playerName;
         this.phase = 1;

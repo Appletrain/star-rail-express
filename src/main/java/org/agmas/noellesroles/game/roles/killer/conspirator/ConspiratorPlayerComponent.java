@@ -85,6 +85,10 @@ public class ConspiratorPlayerComponent implements RoleComponent, ServerTickingC
     public boolean makeGuess(UUID targetUuid, ResourceLocation roleId) {
         if (targetUuid == null || roleId == null || !(player instanceof ServerPlayer serverPlayer))
             return false;
+        if (io.wifi.starrailexpress.api.TargetSelectionFilter.isRoleProtected(roleId)
+                || io.wifi.starrailexpress.api.TargetSelectionFilter.isServerTargetBlocked(player, targetUuid)) {
+            return false;
+        }
         SREGameWorldComponent gameWorld = SREGameWorldComponent.KEY.get(player.level());
         if (!gameWorld.isRunning() || !gameWorld.isRole(player, ModRoles.CONSPIRATOR)
                 || !GameUtils.isPlayerAliveAndSurvival(player)) {

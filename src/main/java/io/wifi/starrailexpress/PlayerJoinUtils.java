@@ -1,9 +1,12 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package io.wifi.starrailexpress;
 import java.util.Iterator;
+import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.function.Predicate;
 import org.ladysnake.cca.api.v3.component.ComponentProvider;
 import io.wifi.starrailexpress.api.replay.GameReplayManager;
 import io.wifi.starrailexpress.cca.AreasWorldComponent;
@@ -22,6 +25,23 @@ public class PlayerJoinUtils {
     public static record NewPlayerInfo(UUID player, long joinTime) {
     }
     private static final ConcurrentHashMap<UUID, Long> pendingJoins = new ConcurrentHashMap<>();
+    private static final List<Predicate<ServerPlayer>> SKIP_PREDICATES = new CopyOnWriteArrayList<>();
+    public static void registerSkipPredicate(Predicate<ServerPlayer> predicate) {
+        if (predicate != null) {
+            SKIP_PREDICATES.add(predicate);
+        }
+    }
+    public static boolean shouldSkip(ServerPlayer player) {
+        if (player == null) {
+            return true;
+        }
+        for (int i = 0, n = SKIP_PREDICATES.size(); i < n; i++) {
+            if (SKIP_PREDICATES.get(i).test(player)) {
+                return true;
+            }
+        }
+        return false;
+    }
     public static void register() {
         ServerTickEvents.END_SERVER_TICK.register(PlayerJoinUtils::tick);
         OnGameInitialized.EVENT.register((t) -> {
@@ -29,6 +49,9 @@ public class PlayerJoinUtils {
         });
     }
     public static void onPlayerJoin(ServerPlayer serverPlayer) {
+        if (shouldSkip(serverPlayer)) {
+            return;
+        }
         GameReplayManager.playerNames.put(serverPlayer.getUUID(), serverPlayer.getScoreboardName());
         PlayerJoinUtils.adjustPlayerPosition(serverPlayer);
         SyncMapConfigPayload.sendToPlayer(serverPlayer);
@@ -50,6 +73,9 @@ public class PlayerJoinUtils {
         }
     }
     public static void adjustPlayerPosition(ServerPlayer serverPlayer) {
+        if (shouldSkip(serverPlayer)) {
+            return;
+        }
         final var gameWorldComponent = SREGameWorldComponent.KEY.get(serverPlayer.level());
         if (gameWorldComponent.getGameStatus() == GameStatus.ACTIVE) {
             if (serverPlayer.level() instanceof ServerLevel serverWorld) {
