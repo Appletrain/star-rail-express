@@ -29,74 +29,12 @@ public class ModItems {
     public static final ItemRegistrar registrar = new ItemRegistrar(Noellesroles.MOD_ID);
     public static final Item ANTIDOTE = register(new AntidoteItem((new Item.Properties()).stacksTo(1)), "antidote",
             CONSUMABLES_GROUP);
-    public static final Item REPAIR_TOOLBOX = register(new Item(new Item.Properties().stacksTo(4)),
-            "repair_toolbox", REPAIR_MODE_GROUP);
-    public static final Item SPARE_PARTS = register(new Item(new Item.Properties().stacksTo(16)),
-            "spare_parts", REPAIR_MODE_GROUP);
-    public static final Item RESCUE_FLARE = register(new Item(new Item.Properties().stacksTo(4)),
-            "rescue_flare", ROLE_ITEMS_GROUP);
-    public static final Item VENGEANCE_DERRINGER = register(new Item(new Item.Properties().stacksTo(1)),
-            "vengeance_derringer", REPAIR_MODE_GROUP);
-    public static final Item SANITY_MEDS = register(new Item(new Item.Properties().stacksTo(4)),
-            "sanity_meds", REPAIR_MODE_GROUP);
-    public static final Item EMF_READER = register(new Item(new Item.Properties().stacksTo(1)), "emf_reader", REPAIR_MODE_GROUP);
-    public static final Item CRUCIFIX = register(new Item(new Item.Properties().stacksTo(2)), "crucifix", REPAIR_MODE_GROUP);
     public static final Item DEDUCTION_BOOK = register(new DeductionBookItem(new Item.Properties().stacksTo(1)),
             "deduction_book", ROLE_ITEMS_GROUP);
     public static final Item REASONER_COMPASS = register(new ReasonerCompassItem(new Item.Properties().stacksTo(1)),
             "reasoner_compass", ROLE_ITEMS_GROUP);
     public static final Item AREA_MAP = register(new AreaMapItem(new Item.Properties().stacksTo(1)), "area_map", TOOLS_GROUP);
     public static final Item FLARE = register(new FlareItem(new Item.Properties().stacksTo(8)), "flare", ROLE_ITEMS_GROUP);
-    public static final Item REPAIR_MEDKIT = register(new Item(new Item.Properties().stacksTo(4)),
-            "repair_medkit", REPAIR_MODE_GROUP);
-    public static final Item HUNTER_CHAIN = register(new Item(new Item.Properties().stacksTo(1).durability(6)),
-            "hunter_chain", REPAIR_MODE_GROUP);
-    public static final Item HUNTER_WEAPON = register(new Item(new Item.Properties().stacksTo(1).durability(96)),
-            "hunter_weapon", REPAIR_MODE_GROUP);
-    public static final Item HUNTER_HAMMER = register(new Item(new Item.Properties().stacksTo(1).durability(84)),
-            "hunter_hammer", REPAIR_MODE_GROUP);
-    public static final Item HUNTER_HOOK = register(new Item(new Item.Properties().stacksTo(1).durability(88)),
-            "hunter_hook", REPAIR_MODE_GROUP);
-    public static final Item HUNTER_PLUGIN_LACERATION = register(new Item(new Item.Properties().stacksTo(4)),
-            "hunter_plugin_laceration", REPAIR_MODE_GROUP);
-    public static final Item HUNTER_PLUGIN_CONCUSSION = register(new Item(new Item.Properties().stacksTo(4)),
-            "hunter_plugin_concussion", REPAIR_MODE_GROUP);
-    public static final Item HUNTER_PLUGIN_TRACKING = register(new Item(new Item.Properties().stacksTo(4)),
-            "hunter_plugin_tracking", REPAIR_MODE_GROUP);
-    public static final Item HUNTER_PLUGIN_SUPPRESSION = register(new Item(new Item.Properties().stacksTo(4)),
-            "hunter_plugin_suppression", REPAIR_MODE_GROUP);
-    public static final Item HUNTER_PULSE = register(new Item(new Item.Properties().stacksTo(1)),
-            "hunter_pulse", REPAIR_MODE_GROUP);
-    public static final Item HUNTER_BLINK = register(new Item(new Item.Properties().stacksTo(1).durability(4)),
-            "hunter_blink", REPAIR_MODE_GROUP);
-    public static final Item HUNTER_JAMMER = register(new Item(new Item.Properties().stacksTo(1).durability(3)),
-            "hunter_jammer", REPAIR_MODE_GROUP);
-    public static final Item SMOKE_PELLET = register(new Item(new Item.Properties().stacksTo(8)),
-            "smoke_pellet", REPAIR_MODE_GROUP);
-    public static final Item DECOY_BEACON = register(new Item(new Item.Properties().stacksTo(4)),
-            "decoy_beacon", REPAIR_MODE_GROUP);
-    public static final Item ESCAPE_GRAPPLE = register(new Item(new Item.Properties().stacksTo(1).durability(3)),
-            "escape_grapple", REPAIR_MODE_GROUP);
-    public static final Item REPAIR_AREA_KEY = register(new Item(new Item.Properties().stacksTo(8)),
-            "repair_area_key", REPAIR_MODE_GROUP);
-    public static final Item REPAIR_OLD_KEY = register(new Item(new Item.Properties().stacksTo(4)),
-            "repair_old_key", REPAIR_MODE_GROUP);
-    public static final Item REPAIR_FUSE = register(new Item(new Item.Properties().stacksTo(4)),
-            "repair_fuse", REPAIR_MODE_GROUP);
-    public static final Item REPAIR_GEAR_HANDLE = register(new Item(new Item.Properties().stacksTo(4)),
-            "repair_gear_handle", REPAIR_MODE_GROUP);
-    public static final Item REPAIR_CROWBAR = register(new Item(new Item.Properties().stacksTo(1).durability(24)),
-            "repair_crowbar", REPAIR_MODE_GROUP);
-    public static final Item REPAIR_LOCKPICK = register(new Item(new Item.Properties().stacksTo(8)),
-            "repair_lockpick", REPAIR_MODE_GROUP);
-    public static final Item REPAIR_BATTERY = register(new Item(new Item.Properties().stacksTo(4)),
-            "repair_battery", REPAIR_MODE_GROUP);
-    public static final Item REPAIR_VALVE_HANDLE = register(new Item(new Item.Properties().stacksTo(4)),
-            "repair_valve_handle", REPAIR_MODE_GROUP);
-    public static final Item REPAIR_BOLT_CUTTER = register(new Item(new Item.Properties().stacksTo(1).durability(18)),
-            "repair_bolt_cutter", REPAIR_MODE_GROUP);
-    public static final Item REPAIR_PRESET_WAND = register(new Item(new Item.Properties().stacksTo(1)),
-            "repair_preset_wand", REPAIR_MODE_GROUP);
     public static final Item PILL = register(new PillItem((new Item.Properties()).stacksTo(16)
                     .food((new FoodProperties.Builder()).nutrition(1).saturationModifier(0.1F).alwaysEdible().build())),
             "pill", CONSUMABLES_GROUP);
@@ -191,9 +129,8 @@ public class ModItems {
     public static final Item TOILET_POISON = register(
             new io.wifi.starrailexpress.content.item.ToiletPoisonItem(new Item.Properties().stacksTo(1)),
             "toilet_poison", ROLE_ITEMS_GROUP);
-    public static final Item ROLE_MINE = register(new Item(new Item.Properties().stacksTo(1)), "role_mine", ROLE_ITEMS_GROUP);
     public static final Item DEFIBRILLATOR = register(new DefibrillatorItem(new Item.Properties().stacksTo(1)),
-            "defibrillator", REPAIR_MODE_GROUP);
+            "defibrillator", ROLE_ITEMS_GROUP);
     public static final Item BOXING_GLOVE = register(new BoxingGloveItem(new Item.Properties().stacksTo(1)),
             "boxing_glove", WEAPONS_GROUP);
     public static final Item ANTIDOTE_REAGENT = register(
@@ -384,78 +321,6 @@ public class ModItems {
                     new Item.Properties().stacksTo(16)), "honored_note", ROLE_ITEMS_GROUP);
     public static final Item SPIRIT_CLOAK = register(new org.agmas.noellesroles.game.roles.innocence.fool.SpiritCloakItem(
                     new Item.Properties().stacksTo(1)), "spirit_cloak", ROLE_ITEMS_GROUP);
-    public static final Item SEALED_COIN_OF_ECHOES = register(
-            new SealedArtifactItem(new Item.Properties().stacksTo(1).rarity(Rarity.RARE),
-                    SealedArtifactItem.Tier.FRAGMENT, "sealed_coin_of_echoes"), "sealed_coin_of_echoes", SEALED_ARTIFACTS_GROUP);
-    public static final Item SEALED_BLIND_LANTERN = register(
-            new SealedArtifactItem(new Item.Properties().stacksTo(1).rarity(Rarity.RARE),
-                    SealedArtifactItem.Tier.FRAGMENT, "sealed_blind_lantern"), "sealed_blind_lantern", SEALED_ARTIFACTS_GROUP);
-    public static final Item SEALED_RUSTED_ANKLET = register(
-            new SealedArtifactItem(new Item.Properties().stacksTo(1).rarity(Rarity.RARE),
-                    SealedArtifactItem.Tier.RELIC, "sealed_rusted_anklet"), "sealed_rusted_anklet", SEALED_ARTIFACTS_GROUP);
-    public static final Item SEALED_MIRROR_SHARD = register(
-            new SealedArtifactItem(new Item.Properties().stacksTo(1).rarity(Rarity.EPIC),
-                    SealedArtifactItem.Tier.RELIC, "sealed_mirror_shard"), "sealed_mirror_shard", SEALED_ARTIFACTS_GROUP);
-    public static final Item SEALED_BREATHLESS_BREAD = register(
-            new SealedArtifactItem(new Item.Properties().stacksTo(1).rarity(Rarity.EPIC),
-                    SealedArtifactItem.Tier.ANOMALY, "sealed_breathless_bread"),
-            "sealed_breathless_bread", SEALED_ARTIFACTS_GROUP);
-    public static final Item SEALED_THUNDERBOLT_NAIL = register(
-            new SealedArtifactItem(new Item.Properties().stacksTo(1).rarity(Rarity.EPIC),
-                    SealedArtifactItem.Tier.ANOMALY, "sealed_thunderbolt_nail"),
-            "sealed_thunderbolt_nail", SEALED_ARTIFACTS_GROUP);
-    public static final Item SEALED_VANISHING_CLOAK = register(
-            new SealedArtifactItem(new Item.Properties().stacksTo(1).rarity(Rarity.EPIC),
-                    SealedArtifactItem.Tier.CALAMITY, "sealed_vanishing_cloak"),
-            "sealed_vanishing_cloak", SEALED_ARTIFACTS_GROUP);
-    public static final Item SEALED_DOORLESS_KEY = register(
-            new SealedArtifactItem(new Item.Properties().stacksTo(1).rarity(Rarity.EPIC),
-                    SealedArtifactItem.Tier.CALAMITY, "sealed_doorless_key"), "sealed_doorless_key", SEALED_ARTIFACTS_GROUP);
-    public static final List<Item> SEALED_ARTIFACTS = List.of(SEALED_COIN_OF_ECHOES, SEALED_BLIND_LANTERN, SEALED_RUSTED_ANKLET,
-            SEALED_MIRROR_SHARD, SEALED_BREATHLESS_BREAD, SEALED_THUNDERBOLT_NAIL, SEALED_VANISHING_CLOAK, SEALED_DOORLESS_KEY);
-    public static final Item ZHANWEIFU1 = registrar.create("zhanweifu1", new Item(new Item.Properties().stacksTo(64)));
-    public static final Item ZHANWEIFU2 = registrar.create("zhanweifu2", new Item(new Item.Properties().stacksTo(64)));
-    public static final Item MAGNIFYING_GLASS = register(new Item(new Item.Properties().stacksTo(64)) {
-        @Override
-        public void appendHoverText(ItemStack stack, TooltipContext context, List<Component> tooltip, TooltipFlag flag) {
-            tooltip.add(Component.translatable("noellesroles.game.devil_roulette.tooltip.magnifying_glass")
-                    .withStyle(ChatFormatting.GRAY));
-        }
-    }, "magnifying_glass", MISC_ITEMS_GROUP);
-    public static final Item CHEWING = register(new Item(new Item.Properties().stacksTo(64)) {
-        @Override
-        public void appendHoverText(ItemStack stack, TooltipContext context, List<Component> tooltip, TooltipFlag flag) {
-            tooltip.add(Component.translatable("noellesroles.game.devil_roulette.tooltip.chewing")
-                    .withStyle(ChatFormatting.GRAY));
-        }
-    }, "chewing", MISC_ITEMS_GROUP);
-    public static final Item CLIP = register(new Item(new Item.Properties().stacksTo(64)) {
-        @Override
-        public void appendHoverText(ItemStack stack, TooltipContext context, List<Component> tooltip, TooltipFlag flag) {
-            tooltip.add(Component.translatable("noellesroles.game.devil_roulette.tooltip.clip").withStyle(ChatFormatting.GRAY));
-        }
-    }, "clip", MISC_ITEMS_GROUP);
-    public static final Item STEEL_BALL = register(new Item(new Item.Properties().stacksTo(64)) {
-        @Override
-        public void appendHoverText(ItemStack stack, TooltipContext context, List<Component> tooltip, TooltipFlag flag) {
-            tooltip.add(Component.translatable("noellesroles.game.devil_roulette.tooltip.steel_ball")
-                    .withStyle(ChatFormatting.GRAY));
-        }
-    }, "steel_ball", MISC_ITEMS_GROUP);
-    public static final Item REVERSING_CARD = register(new Item(new Item.Properties().stacksTo(64)) {
-        @Override
-        public void appendHoverText(ItemStack stack, TooltipContext context, List<Component> tooltip, TooltipFlag flag) {
-            tooltip.add(Component.translatable("noellesroles.game.devil_roulette.tooltip.reversing_card")
-                    .withStyle(ChatFormatting.GRAY));
-        }
-    }, "reversing_card", MISC_ITEMS_GROUP);
-    public static final Item TELEPHONE = register(new Item(new Item.Properties().stacksTo(64)) {
-        @Override
-        public void appendHoverText(ItemStack stack, TooltipContext context, List<Component> tooltip, TooltipFlag flag) {
-            tooltip.add(Component.translatable("noellesroles.game.devil_roulette.tooltip.telephone")
-                    .withStyle(ChatFormatting.GRAY));
-        }
-    }, "telephone", MISC_ITEMS_GROUP);
     public static final Item C4 = register(new org.agmas.noellesroles.content.item.C4Item(new Item.Properties().stacksTo(16)),
             "c4", ROLE_ITEMS_GROUP);
     public static final Item C4_DETONATOR = register(

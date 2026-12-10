@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package org.agmas.noellesroles.client.hud;
+
 import io.wifi.starrailexpress.api.SREGameModes;
 import io.wifi.starrailexpress.api.SRERole;
 import io.wifi.starrailexpress.cca.MurderTimeEventComponent;
@@ -8,16 +9,18 @@ import io.wifi.starrailexpress.cca.SREGameTimeComponent;
 import io.wifi.starrailexpress.client.SREClient;
 import io.wifi.starrailexpress.client.StatusBarHUD;
 import io.wifi.starrailexpress.game.GameUtils;
-import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
 import net.minecraft.network.chat.Component;
 import org.agmas.noellesroles.client.event.CommonHudRenderCallback;
+
 import java.util.Comparator;
 import java.util.HashSet;
 import java.util.Locale;
 import java.util.Set;
+
 public class MurderTimeHud {
     private static final Set<String> ACTIVE_STATUS_IDS = new HashSet<>();
+
     public static void register() {
         CommonHudRenderCallback.EVENT.register((graphics, deltaTracker) -> {
             Minecraft client = Minecraft.getInstance();
@@ -25,7 +28,8 @@ public class MurderTimeHud {
                 clearStatusBars();
                 return;
             }
-            if (!SREClient.gameComponent.isRunning() || SREClient.gameComponent.getGameMode() != SREGameModes.MURDER) {
+            if (!SREClient.gameComponent.isRunning()
+                    || !(SREClient.gameComponent.getGameMode() instanceof io.wifi.starrailexpress.game.modes.SREMurderGameMode)) {
                 clearStatusBars();
                 return;
             }
@@ -47,30 +51,37 @@ public class MurderTimeHud {
                                 formatTicks(Math.max(0, event.elapsedTicks() - elapsedTicks)), event.displayName())
                         : Component.translatable("hud.noellesroles.murder_time.active", event.displayName());
                 float progress = event.hudProgress(elapsedTicks);
-                StatusBarHUD.getInstance().addStatusBar(statusId,
-                        name.copy().withStyle(event.isWarning(elapsedTicks) ? ChatFormatting.YELLOW : ChatFormatting.GOLD)
-                                .getString(), () -> progress, 1000L);
+                StatusBarHUD.getInstance().addStatusBar(statusId, name.getString(), () -> progress, 1000L);
                 shown++;
-                if (shown >= 3) { break; }
+                if (shown >= 3) {
+                    break;
+                }
             }
             ACTIVE_STATUS_IDS.removeIf(id -> {
-                if (visibleNow.contains(id)) { return false; }
+                if (visibleNow.contains(id)) {
+                    return false;
+                }
                 StatusBarHUD.getInstance().removeStatusBar(id);
                 return true;
             });
             ACTIVE_STATUS_IDS.addAll(visibleNow);
         });
     }
+
     private static boolean canSeeMurderTime(Minecraft client) {
-        if (client.player == null || SREClient.gameComponent == null) { return false; }
+        if (client.player == null || SREClient.gameComponent == null) {
+            return false;
+        }
         SRERole role = SREClient.gameComponent.getRole(client.player);
         return (role != null && role.canSeeTime()) || GameUtils.isPlayerSpectatingOrCreative(client.player)
                 || SREClient.cachedCanSeeTime;
     }
+
     private static void clearStatusBars() {
         ACTIVE_STATUS_IDS.forEach(id -> StatusBarHUD.getInstance().removeStatusBar(id));
         ACTIVE_STATUS_IDS.clear();
     }
+
     private static String formatTicks(int ticks) {
         int totalSeconds = Math.max(0, ticks / 20);
         int minutes = totalSeconds / 60;

@@ -152,8 +152,6 @@ public class NRInteractionEvents {
                 if (role != null) {
                     if (role.isInnocent() && role.canPickUpRevolver() && !role.isNeutrals()) {
                         return true;
-                    } else if (role == SpecialGameModeRoles.DIRT) {
-                        return true;
                     } else { return false; }
                 }
             }

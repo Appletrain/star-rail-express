@@ -672,9 +672,15 @@ public class SREClient implements ClientModInitializer {
                         : new io.wifi.starrailexpress.client.gui.screen.roster.RoleRosterViewScreen())));
         ClientPlayNetworking.registerGlobalReceiver(CloseUiPayload.ID, (payload, context) -> {
             context.client().execute(() -> {
+                io.wifi.starrailexpress.client.gui.screen.gamemode.ClientRoleDraftState.clear();
                 context.client().setScreen(null);
             });
         });
+        ClientPlayNetworking.registerGlobalReceiver(
+                io.wifi.starrailexpress.network.gamemode.RoleDraftSyncS2CPayload.ID,
+                (payload, context) -> context.client().execute(() ->
+                        io.wifi.starrailexpress.client.gui.screen.gamemode.ClientRoleDraftState.handleSync(
+                                context.client(), payload)));
         ClientPlayNetworking.registerGlobalReceiver(PlayerDeathPayload.ID, (payload, context) -> {
             NoellesrolesClient.isTaskInstinctEnabled = false;
         });
@@ -750,6 +756,12 @@ public class SREClient implements ClientModInitializer {
             net.exmo.sre.camera.client.AdvancedCameraDirector.tick(client);
             if (SREClient.gameComponent == null)
                 return;
+            if (!SREClient.gameComponent.isRunning()) {
+                io.wifi.starrailexpress.client.gui.screen.gamemode.ClientRoleDraftState.clear();
+            }
+            while (skinsKeybind.consumeClick()) {
+                io.wifi.starrailexpress.client.gui.screen.gamemode.ClientRoleDraftState.tryReopenScreen(client);
+            }
             if (statsKeybind.consumeClick()) {
                 if (SREClient.gameComponent.fade <= 0) {
                     if (client.screen instanceof PlayerStatsScreen) {

@@ -27,7 +27,6 @@ import org.agmas.noellesroles.game.roles.neutral.slippery_ghost.SlipperyGhostPla
 import org.agmas.noellesroles.init.FunnyItems;
 import org.agmas.noellesroles.init.ModEffects;
 import org.agmas.noellesroles.init.ModEntities;
-import org.agmas.noellesroles.init.ModMenus;
 import org.agmas.noellesroles.packet.*;
 import org.agmas.noellesroles.register.RiceEventRegister;
 import org.agmas.noellesroles.register.RicePacketTypeRegister;
@@ -69,7 +68,6 @@ public class RicesRoleRhapsody implements ModInitializer {
         ModEffects.init();
         FunnyItems.init();
         ModEntities.init();
-        ModMenus.initialize();
         ModScreenHandlers.init();
         registerPackets();
         registerEvents();

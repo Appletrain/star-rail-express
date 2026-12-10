@@ -30,30 +30,12 @@ public interface ModBlocks {
             BLOCK_CREATIVE_GROUP, ModSceneBlocks.SCENE_CREATIVE_GROUP);
     BlockEntityType<VendingMachinesBlockEntity> VENDING_MACHINES_BLOCK_ENTITY = blockEntityRegistrar.create(
             "vending_machines", BlockEntityType.Builder.of(VendingMachinesBlockEntity::new, VENDING_MACHINES_BLOCK));
-    Block LOTTERY_MACHINE_BLOCK = registerBlockMultiTab("lottery_machine",
-            new LotteryMachineBlock(BlockBehaviour.Properties.ofFullCopy(DARK_STEEL).noOcclusion()),
-            BLOCK_CREATIVE_GROUP, ModSceneBlocks.SCENE_CREATIVE_GROUP);
-    BlockEntityType<LotteryMachineBlockEntity> LOTTERY_MACHINE_BLOCK_ENTITY = blockEntityRegistrar.create(
-            "lottery_machine", BlockEntityType.Builder.of(LotteryMachineBlockEntity::new, LOTTERY_MACHINE_BLOCK));
-    Block DEVIL_ROULETTE_TABLE = registerBlockMultiTab("devil_roulette_table",
-            new DevilRouletteTable(), BLOCK_CREATIVE_GROUP, ModSceneBlocks.SCENE_CREATIVE_GROUP);
-    Block REPAIR_STATION = registerBlock("repair_station", new Block(BlockBehaviour.Properties.ofFullCopy(DARK_STEEL).lightLevel(s -> 3)));
-    Block HUNTER_CAGE = registerBlock("hunter_cage", new Block(BlockBehaviour.Properties.ofFullCopy(DARK_STEEL).noOcclusion().strength(4.0F)));
-    Block REPAIR_EXIT_GATE = registerBlock("repair_exit_gate", new Block(BlockBehaviour.Properties.ofFullCopy(DARK_STEEL).noOcclusion().strength(5.0F)));
-    Block REPAIR_SUPPLY_CRATE = registerBlock("repair_supply_crate", new Block(BlockBehaviour.Properties.ofFullCopy(DARK_STEEL).strength(2.5F)));
-    Block REPAIR_PALLET = registerBlock("repair_pallet", new Block(BlockBehaviour.Properties.ofFullCopy(DARK_STEEL).strength(1.2F).noOcclusion()));
-    Block HUNTER_SNARE = registerBlock("hunter_snare", new Block(BlockBehaviour.Properties.ofFullCopy(DARK_STEEL).strength(0.6F).noOcclusion()));
     Block FLARE_BLOCK = registerBlock("flare_block", new FlareBlock());
-    Block HOTBAR_STORAGE = registerBlockMultiTab("repair_hotbar_storage",
-            new Block(Block.Properties.ofFullCopy(Blocks.CHEST).strength(2.5F).sound(SoundType.WOOD)),
-            BLOCK_CREATIVE_GROUP, ModSceneBlocks.SCENE_CREATIVE_GROUP);
     Block SUPPLY_CRATE_BLOCK = registerBlockMultiTab("supply_crate",
             new SupplyCrateBlock(BlockBehaviour.Properties.ofFullCopy(DARK_STEEL).noOcclusion()),
             BLOCK_CREATIVE_GROUP, ModSceneBlocks.SCENE_CREATIVE_GROUP);
     BlockEntityType<SupplyCrateBlockEntity> SUPPLY_CRATE_BLOCK_ENTITY = blockEntityRegistrar.create(
             "supply_crate", BlockEntityType.Builder.of(SupplyCrateBlockEntity::new, SUPPLY_CRATE_BLOCK));
-    BlockEntityType<DevilRouletteTableEntity> DEVIL_ROULETTE_TABLE_ENTITY = blockEntityRegistrar.create(
-            "devil_roulette_table", BlockEntityType.Builder.of(DevilRouletteTableEntity::new, DEVIL_ROULETTE_TABLE));
     @SuppressWarnings("unchecked")
     Block KILL_BLOCK = blockRegistrar.createWithItem("kill_block",
             new KillBlock(BlockBehaviour.Properties.of().strength(-1.0f, 3600000.0f).noOcclusion()),

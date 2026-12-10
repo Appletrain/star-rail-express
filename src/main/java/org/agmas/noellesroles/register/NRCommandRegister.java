@@ -16,7 +16,6 @@ public class NRCommandRegister {
         DisplayItemCommand.register();
         GoodsManagerCommand.register();
         DynamicShopCommand.register();
-        WheelchairFieldItemCommand.register();
         GamblerMiracleCommand.register();
         EggClearCommand.register();
         MurderTimeCommand.register();

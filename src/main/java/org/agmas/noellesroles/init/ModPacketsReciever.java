@@ -47,7 +47,6 @@ import org.agmas.noellesroles.Noellesroles;
 import org.agmas.noellesroles.component.ModComponents;
 import org.agmas.noellesroles.config.NoellesRolesConfig;
 import org.agmas.noellesroles.content.effects.TimeStopEffect;
-import org.agmas.noellesroles.content.block_entity.LotteryMachineBlockEntity;
 import org.agmas.noellesroles.content.block_entity.VendingMachinesBlockEntity;
 import org.agmas.noellesroles.content.entity.ThrowingKnifeEntity;
 import org.agmas.noellesroles.content.item.ChefFoodItem;
@@ -167,36 +166,6 @@ public class ModPacketsReciever {
           }
         } catch (Exception e) { Noellesroles.LOGGER.error("Failed to handle VendingMachinesBuyC2SPacket", e); }
       });
-    });
-    ServerPlayNetworking.registerGlobalReceiver(LotteryMachineDrawC2SPacket.TYPE, (payload, context) -> {
-        ServerPlayer player = context.player();
-        BlockPos pos = payload.blockPos();
-        LotteryMachineBlockEntity lottery = io.wifi.starrailexpress.network.ServerPacketPreconditions
-                .requireLoadedReachableBlockEntity(player, pos, 64.0, true, LotteryMachineBlockEntity.class);
-        if (lottery == null) { return; }
-        if (!lottery.hasPrizes()) {
-            ServerPlayNetworking.send(player, new LotteryMachineResultS2CPacket(
-                    pos, false, "noellesroles.lottery.empty", ItemStack.EMPTY));
-            return;
-        }
-        if (!lottery.canAfford(player)) {
-            ServerPlayNetworking.send(player, new LotteryMachineResultS2CPacket(
-                    pos, false, "noellesroles.not_enough_money", ItemStack.EMPTY));
-            return;
-        }
-        Optional<ShopEntry> result = lottery.draw(player.getRandom());
-        if (result.isEmpty()) {
-            ServerPlayNetworking.send(player, new LotteryMachineResultS2CPacket(
-                    pos, false, "noellesroles.lottery.empty", ItemStack.EMPTY));
-            return;
-        }
-        lottery.spendDrawCost(player);
-        ShopEntry entry = result.get();
-        ItemStack prize = entry.stack().copy();
-        if (!player.getInventory().add(prize)) { player.drop(prize, false); }
-        ServerPlayNetworking.send(player, new LotteryMachineResultS2CPacket(pos, true, "noellesroles.lottery.won", prize));
-        player.connection.send(new ClientboundSoundPacket(BuiltInRegistries.SOUND_EVENT.wrapAsHolder(SoundEvents.PLAYER_LEVELUP),
-                SoundSource.PLAYERS, player.getX(), player.getY(), player.getZ(), 1.0F, 1.2F, player.getRandom().nextLong()));
     });
     ServerPlayNetworking.registerGlobalReceiver(ProblemSetEventC2SPacket.ID, (payload, context) -> {
       ServerPlayer player = context.player();

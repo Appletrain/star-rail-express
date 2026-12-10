@@ -39,9 +39,6 @@ public interface TMMItems {
     ResourceKey<CreativeModeTab> ROLE_ITEMS_GROUP = ResourceKey.create(Registries.CREATIVE_MODE_TAB, SRE.id("role_items"));
     ResourceKey<CreativeModeTab> FUNNY_ITEMS_GROUP = ResourceKey.create(Registries.CREATIVE_MODE_TAB, SRE.id("funny_item"));
     ResourceKey<CreativeModeTab> MISC_ITEMS_GROUP = ResourceKey.create(Registries.CREATIVE_MODE_TAB, SRE.id("misc_items"));
-    ResourceKey<CreativeModeTab> REPAIR_MODE_GROUP = ResourceKey.create(Registries.CREATIVE_MODE_TAB, SRE.id("repair_mode"));
-    ResourceKey<CreativeModeTab> SEALED_ARTIFACTS_GROUP = ResourceKey.create(Registries.CREATIVE_MODE_TAB,
-            SRE.id("sealed_artifacts"));
     ResourceKey<CreativeModeTab> SRE_ALL_GROUP = ResourceKey.create(Registries.CREATIVE_MODE_TAB, SRE.id("all"));
     ResourceKey<CreativeModeTab> NOELLESROLES_ALL_GROUP = ResourceKey.create(Registries.CREATIVE_MODE_TAB,
             Noellesroles.id("all"));
@@ -118,10 +115,8 @@ public interface TMMItems {
         INVISIBLE_ITEMS.add(TMMItems.WEAK_DEFENSE_VIAL);
         DefenseItem.canUseByRightClickRolePaths.add(TMMRoles.LOOSE_END.identifier().getPath());
         DefenseItem.canUseByRightClickRolePaths.add(SpecialGameModeRoles.SUPER_LOOSE_END.identifier().getPath());
-        DefenseItem.canUseByRightClickRolePaths.add(SpecialGameModeRoles.DIRT.identifier().getPath());
         WeakDefenseItem.canUseByRightClickRolePaths.add(TMMRoles.LOOSE_END.identifier().getPath());
         WeakDefenseItem.canUseByRightClickRolePaths.add(SpecialGameModeRoles.SUPER_LOOSE_END.identifier().getPath());
-        WeakDefenseItem.canUseByRightClickRolePaths.add(SpecialGameModeRoles.DIRT.identifier().getPath());
         registrar.registerEntries();
         Registry.register(BuiltInRegistries.CREATIVE_MODE_TAB, BUILDING_GROUP, FabricItemGroup.builder()
                 .title(Component.translatable("itemGroup.starrailexpress.building"))
@@ -151,12 +146,6 @@ public interface TMMItems {
         Registry.register(BuiltInRegistries.CREATIVE_MODE_TAB, FUNNY_ITEMS_GROUP, FabricItemGroup.builder()
                 .title(Component.translatable("itemGroup.starrailexpress.funny_items"))
                 .icon(() -> new ItemStack(FunnyItems.PROBLEM_SET)).build());
-        Registry.register(BuiltInRegistries.CREATIVE_MODE_TAB, REPAIR_MODE_GROUP, FabricItemGroup.builder()
-                .title(Component.translatable("itemGroup.starrailexpress.repair_mode"))
-                .icon(() -> new ItemStack(ModItems.REPAIR_TOOLBOX)).build());
-        Registry.register(BuiltInRegistries.CREATIVE_MODE_TAB, SEALED_ARTIFACTS_GROUP, FabricItemGroup.builder()
-                .title(Component.translatable("itemGroup.starrailexpress.sealed_artifacts"))
-                .icon(() -> new ItemStack(ModItems.SEALED_BLIND_LANTERN)).build());
         Registry.register(BuiltInRegistries.CREATIVE_MODE_TAB, SRE_ALL_GROUP, FabricItemGroup.builder()
                 .title(Component.translatable("itemGroup.starrailexpress.all")).icon(() -> new ItemStack(KEY)).build());
         Registry.register(BuiltInRegistries.CREATIVE_MODE_TAB, NOELLESROLES_ALL_GROUP, FabricItemGroup.builder()

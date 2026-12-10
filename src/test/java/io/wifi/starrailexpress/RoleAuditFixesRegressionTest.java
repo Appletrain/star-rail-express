@@ -261,20 +261,7 @@ class RoleAuditFixesRegressionTest {
     }
 
     @Test
-    void missionaryIsDisabledOtherModeRole() throws IOException {
-        try {
-            assertTrue(org.agmas.noellesroles.role.ModMeetingRoles.MISSIONARY.isOtherModeRole(),
-                    "ModMeetingRoles.MISSIONARY must be marked otherModeRole=true");
-            assertEquals(0, org.agmas.noellesroles.role.ModMeetingRoles.MISSIONARY.defaultMaxCount,
-                    "ModMeetingRoles.MISSIONARY must have defaultMaxCount=0");
-            assertFalse(org.agmas.noellesroles.role.ModMeetingRoles.MISSIONARY.canBeRandomed(),
-                    "ModMeetingRoles.MISSIONARY must not be randomable");
-            return;
-        } catch (Throwable ignored) {
-            // Bare unit test classpath without Fabric runtime falls back to bytecode verification below.
-        }
-
-        List<String> missionaryCalls = new ArrayList<>();
+    void missionaryRetiredRoleIsRemoved() throws IOException {
         Set<String> putStaticTargets = new HashSet<>();
         try (InputStream in = getClass().getClassLoader()
                 .getResourceAsStream("org/agmas/noellesroles/role/ModMeetingRoles.class")) {
@@ -285,37 +272,18 @@ class RoleAuditFixesRegressionTest {
                     if (!"<clinit>".equals(name)) {
                         return null;
                     }
-                    final List<String> activeChain = new ArrayList<>();
                     return new MethodVisitor(Opcodes.ASM9) {
-                        @Override
-                        public void visitMethodInsn(int opcode, String owner, String mName, String mDesc, boolean itf) {
-                            if ("io/wifi/starrailexpress/api/SRERole".equals(owner)
-                                    || "io/wifi/starrailexpress/api/TMMRoles".equals(owner)) {
-                                activeChain.add(mName + mDesc);
-                            }
-                        }
-
                         @Override
                         public void visitFieldInsn(int opcode, String owner, String fName, String fDesc) {
                             if (opcode == Opcodes.PUTSTATIC && "org/agmas/noellesroles/role/ModMeetingRoles".equals(owner)) {
                                 putStaticTargets.add(fName);
-                                if ("MISSIONARY".equals(fName)) {
-                                    missionaryCalls.addAll(activeChain);
-                                }
-                                activeChain.clear();
                             }
                         }
                     };
                 }
             }, ClassReader.SKIP_DEBUG | ClassReader.SKIP_FRAMES);
         }
-        assertTrue(putStaticTargets.contains("MISSIONARY"), "ModMeetingRoles.<clinit> must assign MISSIONARY");
-        assertTrue(missionaryCalls.contains("setOtherModeRole(Z)Lio/wifi/starrailexpress/api/SRERole;"),
-                "MISSIONARY chain must call setOtherModeRole(true): " + missionaryCalls);
-        assertTrue(missionaryCalls.contains("setDefaultMax(I)Lio/wifi/starrailexpress/api/SRERole;"),
-                "MISSIONARY chain must call setDefaultMax(0): " + missionaryCalls);
-        assertTrue(missionaryCalls.contains("setCanBeRandomedByOtherRoles(Z)Lio/wifi/starrailexpress/api/SRERole;"),
-                "MISSIONARY chain must call setCanBeRandomedByOtherRoles(false): " + missionaryCalls);
+        assertFalse(putStaticTargets.contains("MISSIONARY"), "Retired ModMeetingRoles.MISSIONARY must be removed");
     }
 
     @Test

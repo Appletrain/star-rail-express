@@ -67,6 +67,12 @@ public class SREPayloadRegister {
         PayloadTypeRegistry.playS2C().register(PlayerDeathPayload.ID, PlayerDeathPayload.CODEC);
         PayloadTypeRegistry.playS2C().register(OpenBackpackScreenPayload.ID, OpenBackpackScreenPayload.CODEC);
         PayloadTypeRegistry.playS2C().register(OpenClueArchivePayload.ID, OpenClueArchivePayload.CODEC);
+        PayloadTypeRegistry.playS2C().register(
+                io.wifi.starrailexpress.network.gamemode.RoleDraftSyncS2CPayload.ID,
+                io.wifi.starrailexpress.network.gamemode.RoleDraftSyncS2CPayload.CODEC);
+        PayloadTypeRegistry.playC2S().register(
+                io.wifi.starrailexpress.network.gamemode.RoleDraftSelectC2SPayload.ID,
+                io.wifi.starrailexpress.network.gamemode.RoleDraftSelectC2SPayload.CODEC);
         PayloadTypeRegistry.playS2C().register(io.wifi.starrailexpress.network.packet.SyncWaypointsPacket.ID, io.wifi.starrailexpress.network.packet.SyncWaypointsPacket.CODEC);
         PayloadTypeRegistry.playS2C().register(io.wifi.starrailexpress.network.packet.SyncWaypointVisibilityPacket.ID, io.wifi.starrailexpress.network.packet.SyncWaypointVisibilityPacket.CODEC);
         PayloadTypeRegistry.playS2C().register(io.wifi.starrailexpress.network.packet.SyncSpecificWaypointVisibilityPacket.ID, io.wifi.starrailexpress.network.packet.SyncSpecificWaypointVisibilityPacket.CODEC);

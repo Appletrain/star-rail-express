@@ -78,6 +78,32 @@ public class SREReceiverRegister {
         });
         ServerPlayNetworking.registerGlobalReceiver(MapIntroRequestPayload.ID,
                 (payload, context) -> context.server().execute(() -> sendMapIntro(context.player())));
+        ServerPlayNetworking.registerGlobalReceiver(
+                io.wifi.starrailexpress.network.gamemode.RoleDraftSelectC2SPayload.ID,
+                (payload, context) -> {
+                    ServerPlayer player = context.player();
+                    context.server().execute(() -> {
+                        if (player == null || !(player.level() instanceof net.minecraft.server.level.ServerLevel serverLevel)) {
+                            return;
+                        }
+                        var gameWorld = io.wifi.starrailexpress.cca.SREGameWorldComponent.KEY.get(serverLevel);
+                        if (!gameWorld.isRunning()) {
+                            return;
+                        }
+                        String roleId = payload.roleId();
+                        if (roleId == null || roleId.isBlank() || roleId.length() > 128) {
+                            return;
+                        }
+                        var activeMode = gameWorld.getGameMode();
+                        if (activeMode instanceof io.wifi.starrailexpress.game.modes.SRERoleRotationGameMode rotationMode
+                                && "role_rotation".equals(payload.modePath())) {
+                            rotationMode.handleSelectPacket(player, roleId);
+                        } else if (activeMode instanceof io.wifi.starrailexpress.game.modes.SRERolePickGameMode pickMode
+                                && "role_pick".equals(payload.modePath())) {
+                            pickMode.handleSelectPacket(player, roleId);
+                        }
+                    });
+                });
         ServerPlayNetworking.registerGlobalReceiver(MapRotationTogglePayload.ID, (payload, context) -> {
             ServerPlayer player = context.player();
             context.server().execute(() -> {

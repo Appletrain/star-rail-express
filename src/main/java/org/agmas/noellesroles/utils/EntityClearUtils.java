@@ -12,7 +12,6 @@ import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.projectile.ThrownTrident;
 import net.minecraft.world.entity.vehicle.Boat;
 import org.agmas.harpymodloader.events.GameInitializeEvent;
-import org.agmas.noellesroles.content.block_entity.DevilRouletteTableEntity;
 import org.agmas.noellesroles.content.entity.*;
 import org.agmas.noellesroles.game.roles.innocence.cake_maker.CakeMakerComponent;
 import org.agmas.noellesroles.game.roles.neutral.cuckoo.CuckooEggData;
@@ -51,8 +50,6 @@ public class EntityClearUtils {
                 entity instanceof AreaEffectCloud || entity instanceof ItemEntity || entity instanceof PlayerBodyEntity ||
                 entity instanceof WheelchairEntity || entity instanceof RainbowHorseEntity ||
                 entity instanceof KuiXiPuppetEntity || entity instanceof NoteEntity ||
-                entity instanceof DevilRouletteTableEntity.TableTextDisplay ||
-                entity instanceof DevilRouletteTableEntity.TableItemDisplay ||
                 (entity instanceof net.minecraft.world.entity.Display.BlockDisplay bd
                         && (bd.getTags().contains(CakeMakerComponent.SMOKER_ENTITY_TAG)
                                 || bd.getTags().contains(CakeMakerComponent.CAKE_ENTITY_TAG)))

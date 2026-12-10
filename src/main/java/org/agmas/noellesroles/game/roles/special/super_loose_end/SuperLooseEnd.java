@@ -60,12 +60,15 @@ public class SuperLooseEnd extends CustomWinnerRole {
                 SniperRifleItem.setAmmoCount(stack, SniperRifleItem.MAX_AMMO);
             }
         }
-        MobEffectInstance speed = serverPlayer.getEffect(MobEffects.MOVEMENT_SPEED);
-        if (speed == null) {
-            serverPlayer.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SPEED, 2400, 1, false, false));
-        } else if (speed.getDuration() <= 40) {
-            int renewedAmplifier = Math.max(1, speed.getAmplifier());
-            serverPlayer.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SPEED, 2400, renewedAmplifier, false, false));
+        SREGameWorldComponent gameWorld = SREGameWorldComponent.KEY.get(serverPlayer.level());
+        if (gameWorld.getGameMode() != io.wifi.starrailexpress.api.SREGameModes.EVIL_WAR) {
+            MobEffectInstance speed = serverPlayer.getEffect(MobEffects.MOVEMENT_SPEED);
+            if (speed == null) {
+                serverPlayer.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SPEED, 2400, 1, false, false));
+            } else if (speed.getDuration() <= 40) {
+                int renewedAmplifier = Math.max(1, speed.getAmplifier());
+                serverPlayer.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SPEED, 2400, renewedAmplifier, false, false));
+            }
         }
     }
     @Override public WinStatus checkWin(ServerPlayer player, WinStatus winStatus) {
@@ -130,8 +133,8 @@ public class SuperLooseEnd extends CustomWinnerRole {
                 }
                 if (!hasRecovery) {
                     ItemStack timeStopClock = new ItemStack(ModItems.TIME_STOP_CLOCK);
-                    ItemComponentUtils.setCustomDataTagIntValue(timeStopClock, TimeStopClock.TAG_STOP_TIME, SREConfig.instance().antWarClockStopTick);
-                    ItemComponentUtils.setCustomDataTagIntValue(timeStopClock, TimeStopClock.TAG_COOLDOWN, SREConfig.instance().antWarClockCooldownTick);
+                    ItemComponentUtils.setCustomDataTagIntValue(timeStopClock, TimeStopClock.TAG_STOP_TIME, SREConfig.instance().superLooseEndClockStopTick);
+                    ItemComponentUtils.setCustomDataTagIntValue(timeStopClock, TimeStopClock.TAG_COOLDOWN, SREConfig.instance().superLooseEndClockCooldownTick);
                     timeStopClock.setDamageValue(TimeStopClock.MAX_DURABILITY - 1);
                     RoleUtils.giveOrDropItem(killer, timeStopClock);
                 }

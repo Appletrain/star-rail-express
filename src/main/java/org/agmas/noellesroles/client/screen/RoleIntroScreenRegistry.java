@@ -38,8 +38,21 @@ public final class RoleIntroScreenRegistry {
     }
 
     private static volatile @Nullable Provider provider;
+    private static volatile boolean suppressDefaultInventoryIntroOverlay;
 
     private RoleIntroScreenRegistry() {
+    }
+
+    /**
+     * Suppresses or restores the legacy {@code LimitedInventoryScreen} black-box role/modifier intro overlay
+     * when a downstream UI mod renders an integrated crew docket instead.
+     */
+    public static void setSuppressDefaultInventoryIntroOverlay(boolean suppress) {
+        suppressDefaultInventoryIntroOverlay = suppress;
+    }
+
+    public static boolean isDefaultInventoryIntroOverlaySuppressed() {
+        return suppressDefaultInventoryIntroOverlay;
     }
 
     /** Registers or clears the active Role Introduction screen provider. */

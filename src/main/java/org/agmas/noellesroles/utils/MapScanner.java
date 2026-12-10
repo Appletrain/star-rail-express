@@ -107,8 +107,6 @@ public class MapScanner {
         int code = -1;
         if (blockState.is(ModBlocks.VENDING_MACHINES_BLOCK) && blockState.getValue(VendingMachinesBlock.HALF) == DoubleBlockHalf.LOWER) {
             code = 11;
-        } else if (blockState.is(ModBlocks.LOTTERY_MACHINE_BLOCK)) {
-            code = 23;
         } else if (blockState.is(ModBlocks.SUPPLY_CRATE_BLOCK)) {
             code = 12;
         } else if (blockState.is(Blocks.NOTE_BLOCK)) {

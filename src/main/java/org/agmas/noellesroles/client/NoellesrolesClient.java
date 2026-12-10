@@ -84,14 +84,12 @@ import org.agmas.noellesroles.client.renderer.SREPlushBlockEntityRenderer;
 import org.agmas.noellesroles.client.renderer.VendingMachinesBlockEntityRenderer;
 import org.agmas.noellesroles.client.screen.*;
 import org.agmas.noellesroles.component.DeathPenaltyComponent;
-import org.agmas.noellesroles.content.block_entity.LotteryMachineBlockEntity;
 import org.agmas.noellesroles.content.block_entity.SupplyCrateBlockEntity;
 import org.agmas.noellesroles.content.block_entity.VendingMachinesBlockEntity;
 import org.agmas.noellesroles.content.effects.TimeStopEffect;
 import org.agmas.noellesroles.content.entity.LockEntity;
 import org.agmas.noellesroles.content.entity.WheelchairEntityModel;
 import org.agmas.noellesroles.content.entity.WheelchairEntityRenderer;
-import org.agmas.noellesroles.content.entity.WheelchairFieldItemRenderer;
 import org.agmas.noellesroles.content.item.*;
 import org.agmas.noellesroles.game.roles.killer.insane_killer.InsaneKillerPlayerComponent;
 import org.agmas.noellesroles.init.*;
@@ -147,7 +145,9 @@ public class NoellesrolesClient implements ClientModInitializer {
                     InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_K, "category.starrailexpress.keybinds"));
     public static boolean isTaskInstinctEnabled = false;
     public static Set<BlockPos> enabledTaskMarkerPositions = new HashSet<>();
-    public static boolean isShowHelpDisplay = true;
+    public static boolean isShowHelpDisplay = false;
+    /** Set by downstream UI mods (e.g. habitrain_core) to replace the legacy inventory role/modifier black boxes. */
+    public static volatile boolean suppressDefaultInventoryIntroOverlay = false;
     private static boolean foolMeetingPauseHandled = false;
     public static boolean manipulatorCameraBound = false;
     public static Map<UUID, UUID> SHUFFLED_PLAYER_ENTRIES_CACHE = Maps.newHashMap();
@@ -239,7 +239,6 @@ public class NoellesrolesClient implements ClientModInitializer {
         BlockEntityRenderers.register(ModBlocks.VENDING_MACHINES_BLOCK_ENTITY, VendingMachinesBlockEntityRenderer::new);
         BlockEntityRenderers.register(SREFumoBlocks.PLUSH_BLOCK_ENTITY, SREPlushBlockEntityRenderer::new);
         BlockRenderLayerMap.INSTANCE.putBlock(ModBlocks.VENDING_MACHINES_BLOCK, RenderType.translucent());
-        BlockRenderLayerMap.INSTANCE.putBlock(ModBlocks.LOTTERY_MACHINE_BLOCK, RenderType.translucent());
         BlockRenderLayerMap.INSTANCE.putBlock(org.agmas.noellesroles.init.ModSceneBlocks.POISON_ZONE, RenderType.translucent());
         BlockRenderLayerMap.INSTANCE.putBlock(org.agmas.noellesroles.init.ModSceneBlocks.FOG_ZONE, RenderType.translucent());
         BlockRenderLayerMap.INSTANCE.putBlock(org.agmas.noellesroles.init.ModSceneBlocks.BUSH, RenderType.cutoutMipped());
@@ -330,7 +329,6 @@ public class NoellesrolesClient implements ClientModInitializer {
             }
         };
         EntityRendererRegistry.register(ModEntities.WHEELCHAIR, WheelchairEntityRenderer::new);
-        EntityRendererRegistry.register(ModEntities.WHEELCHAIR_FIELD_ITEM, WheelchairFieldItemRenderer::new);
         EntityRendererRegistry.register(ModEntities.ROLLING_STONE,
                 org.agmas.noellesroles.client.render.RollingStoneRenderer::new);
         EntityRendererRegistry.register(ModEntities.ROLLING_LOG, org.agmas.noellesroles.client.render.RollingLogRenderer::new);
@@ -659,22 +657,6 @@ public class NoellesrolesClient implements ClientModInitializer {
                 if (blockEntity instanceof SupplyCrateBlockEntity crate) {
                     context.client().setScreen(new SupplyCrateGui(payload.blockPos(), crate));
                 }
-            });
-        });
-        ClientPlayNetworking.registerGlobalReceiver(OpenLotteryMachineScreenS2CPacket.ID, (payload, context) -> {
-            context.client().execute(() -> {
-                ClientLevel level = context.client().level;
-                if (level == null) return;
-                BlockEntity blockEntity = level.getBlockEntity(payload.blockPos());
-                if (blockEntity instanceof LotteryMachineBlockEntity lottery) {
-                    context.client().setScreen(new LotteryMachineGui(
-                            payload.blockPos(), lottery.getShops(), lottery.getDrawCost(), lottery.getDrawCurrency()));
-                }
-            });
-        });
-        ClientPlayNetworking.registerGlobalReceiver(LotteryMachineResultS2CPacket.ID, (payload, context) -> {
-            context.client().execute(() -> {
-                if (context.client().screen instanceof LotteryMachineGui gui) { gui.handleResult(payload); }
             });
         });
         ClientPlayNetworking.registerGlobalReceiver(ToggleInsaneSkillC2SPacket.ID, (payload, context) -> {
@@ -1271,6 +1253,7 @@ public class NoellesrolesClient implements ClientModInitializer {
         if (client == null || client.player == null)
             return;
         isShowHelpDisplay = !isShowHelpDisplay;
+        io.wifi.utils.client.betterrender.OptimizedTextRenderer.INSTANCE.markTickDirty();
         if (isShowHelpDisplay) {
             client.player.displayClientMessage(Component.translatable("message.tip.show_help_display_enable")
                     .withStyle(ChatFormatting.GREEN), true);

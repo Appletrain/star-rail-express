@@ -119,18 +119,14 @@ public class SEModifiers {
             Collections.shuffle(arrs);
             WorldModifierComponent modifierCca = WorldModifierComponent.KEY.get(level);
             var loverComponentOne = LoversComponent.KEY.get(lover);
-            if (!SREConfig.instance().enableNoLimitLoversInLoverMode) {
-                if (loverComponentOne.isLover()) { return; }
-            }
+            if (loverComponentOne.isLover()) { return; }
             for (var can_i_love : arrs) {
                 if (GameUtils.isPlayerAliveAndSurvivalIgnoreShitSplit(can_i_love)) {
                     var can_i_love_role = RoleUtils.getPlayerRole(can_i_love);
                     if (can_i_love_role == null || LOVERS.cannotBeAppliedTo.contains(can_i_love_role)) { continue; }
-                    if (!SREConfig.instance().enableNoLimitLoversInLoverMode) {
-                        var candidateLoverComp = LoversComponent.KEY.get(can_i_love);
-                        if (candidateLoverComp != null && candidateLoverComp.isLover()) { continue; }
-                        if (modifierCca.isModifier(can_i_love, SEModifiers.LOVERS)) { continue; }
-                    }
+                    var candidateLoverComp = LoversComponent.KEY.get(can_i_love);
+                    if (candidateLoverComp != null && candidateLoverComp.isLover()) { continue; }
+                    if (modifierCca.isModifier(can_i_love, SEModifiers.LOVERS)) { continue; }
                     if (!lover.equals(can_i_love)) {
                         loverTwo = can_i_love;
                         break;

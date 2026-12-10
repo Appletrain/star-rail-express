@@ -21,6 +21,7 @@ public class HotPotatoItem extends Item implements LeftClickHurtable {
     }
     @Override public boolean hurtEnemy(ItemStack itemStack, LivingEntity target, LivingEntity attacker) {
         if (attacker instanceof ServerPlayer from_player && target instanceof ServerPlayer to_player) {
+            io.wifi.starrailexpress.game.modes.SRETntTagGameMode.tryTransferPotato(from_player, to_player);
         }
         return true;
     }

@@ -68,12 +68,6 @@ public class ClientUtilScreen extends Screen {
             rowHelper.addChild(btn);
         }
         {
-            Button btn = simpleButton(Component.translatable("screen.starrailexpress.client_utils.test_screen"), (b) -> {
-                        this.minecraft.setScreen(new TestScreen(this));
-                    });
-            rowHelper.addChild(btn);
-        }
-        {
             Button btn = simpleButton(Component.translatable("screen.starrailexpress.client_utils.clear_skins"), (b) -> {
                         var client = minecraft;
                         if (client.player == null)

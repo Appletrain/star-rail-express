@@ -44,7 +44,9 @@ public class RoundTextRenderer {
     public static int welcomeTime = 0;
     public static int killers = 0;
     public static int targets = 0;
-    private static Component copyright = Component.literal("Copyright: catmoon-train");
+    @SuppressWarnings("unused")
+    private static Component copyright = null;
+    @SuppressWarnings("unused")
     private static int copyrightWidth = 0;
     public static int endTime = 0;
     public static Map<UUID, SRERole> lastRole = new HashMap<>();
@@ -65,7 +67,7 @@ public class RoundTextRenderer {
             float partialTicks) {
         if(roleTexts == null) return;
         if (!OptimizedTextRenderer.INSTANCE.isTickDirty()) { return; }
-        if (copyrightWidth <= 0) { copyrightWidth = renderer.width(copyright); }
+        if (client != null && client.screen != null) { return; }
         GameMode gamemode = SREGameWorldComponent.KEY.get(player.level()).getGameMode();
         boolean isLooseEnds = gamemode.isLooseEndMode();
         if (welcomeTime > 0) {
@@ -113,7 +115,6 @@ public class RoundTextRenderer {
             if (welcomeTime <= 60) { context.drawString(renderer, cachedGoalText, -cachedGoalWidth / 2, 14, color); }
             if (welcomeTime <= 120) {
                 context.drawString(renderer, cachedCanJumpTip, -cachedCanJumpWidth / 2, 28, color);
-                context.drawString(renderer, copyright, -copyrightWidth / 2, 40, color);
             }
             context.pose().popPose();
         }

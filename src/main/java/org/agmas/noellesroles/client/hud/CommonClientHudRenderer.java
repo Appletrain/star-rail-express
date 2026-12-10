@@ -86,30 +86,86 @@ public class CommonClientHudRenderer {
       .withStyle(ChatFormatting.GRAY), true);
   public static int renderMessagesBelowMoney(Minecraft client, FakeGuiGraphics guiGraphics,
       DeltaTracker deltaTracker, boolean inventory) {
+    boolean gameRunning = SREClient.gameComponent != null && SREClient.gameComponent.isRunning();
+    if (inventory && gameRunning) {
+      return INFO_LINES_TOP_Y;
+    }
+    if (!inventory && !SREClientConfig.instance().showInfoLinesInHud) {
+      return TrainHudChrome.renderUnifiedTopRightStatusStrip(
+          guiGraphics, client.font, 6,
+          null, java.util.List.of(), java.util.List.of(), java.util.List.of(),
+          false, null);
+    }
+
     MutableComponentResult texts = OnMessageBelowMoneyRenderer.EVENT.invoker().onRenderer(client, guiGraphics, deltaTracker);
     java.util.List<MessageDetail> infoLines = texts.mutipleContent;
-    boolean expanded = NoellesrolesClient.isShowHelpDisplay;
-    if (SREClient.gameComponent != null && SREClient.gameComponent.isRunning()) {
-      infoLines.add(creditText);
-      infoLines.add(expanded ? foldHelpDisplayTip : showHelpDisplayTip);
-    }
-    int y = INFO_LINES_TOP_Y;
-    int width = guiGraphics.guiWidth();
-    int lineHeight = client.font.lineHeight + 4;
-    if (!inventory && !SREClientConfig.instance().showInfoLinesInHud) {
-      final var text = Component.literal("改版作者：残月列车团队").withStyle(ChatFormatting.AQUA);
-      guiGraphics.drawString(client.font, text, width - 10 - client.font.width(text), y, java.awt.Color.WHITE.getRGB());
-      y += lineHeight;
-      return y;
-    }
-    for (var line : infoLines) {
-      if (!expanded && !line.briefly())
+    boolean expanded = NoellesrolesClient.isShowHelpDisplay && !(inventory && gameRunning);
+
+    String modeText = null;
+    String mapText = null;
+    java.util.ArrayList<TrainHudChrome.TelegraphEntry> alertRows = new java.util.ArrayList<>(2);
+    java.util.ArrayList<TrainHudChrome.TelegraphEntry> gameplayRows = new java.util.ArrayList<>(4);
+    java.util.ArrayList<String> metaRows = new java.util.ArrayList<>(2);
+
+    for (MessageDetail detail : infoLines) {
+      if (detail == null || detail.mutableComponent() == null) {
         continue;
-      guiGraphics.drawString(client.font, line.mutableComponent(), width - 10 - client.font.width(line.mutableComponent()), y,
-          java.awt.Color.WHITE.getRGB());
-      y += lineHeight;
+      }
+      Component comp = detail.mutableComponent();
+      String key = TrainHudChrome.translationKeyOf(comp);
+      String clean = TrainHudChrome.cleanPlainText(comp);
+      if (clean.isEmpty()) {
+        continue;
+      }
+      if ("message.tip.game_mode".equals(key)) {
+        modeText = TrainHudChrome.extractShortLabel(comp);
+      } else if ("message.tip.map_name".equals(key)) {
+        mapText = TrainHudChrome.extractMapShortName(comp);
+      } else if ("message.tip.voice_setting".equals(key)) {
+        if (expanded) {
+          metaRows.add(clean);
+        }
+      } else if ("message.tip.is_taskpoint_able".equals(key)) {
+        alertRows.add(new TrainHudChrome.TelegraphEntry(clean, 0, true));
+      } else {
+        int alertLevel = TrainHudChrome.detectAlertLevel(comp);
+        if (alertLevel > 0) {
+          alertRows.add(new TrainHudChrome.TelegraphEntry(clean, alertLevel, false));
+        } else if (!expanded && detail.briefly()) {
+          alertRows.add(new TrainHudChrome.TelegraphEntry(clean, 1, false));
+        } else if (expanded) {
+          gameplayRows.add(new TrainHudChrome.TelegraphEntry(clean, 0, false));
+        }
+      }
     }
-    return y;
+
+    if (gameRunning && expanded) {
+      metaRows.add(TrainHudChrome.cleanPlainText(foldHelpDisplayTip.mutableComponent()));
+    }
+
+    String headerText = null;
+    if (modeText != null && !modeText.isEmpty() && mapText != null && !mapText.isEmpty()) {
+      headerText = modeText + " · " + mapText;
+    } else if (modeText != null && !modeText.isEmpty()) {
+      headerText = modeText;
+    } else if (mapText != null && !mapText.isEmpty()) {
+      headerText = mapText;
+    }
+
+    String foldKeyHint = gameRunning
+        ? TrainHudChrome.cleanPlainText(Component.keybind("key.noellesroles.show_help_display"))
+        : null;
+
+    if (inventory) {
+      return TrainHudChrome.renderConductorTelegraphCard(
+          guiGraphics, client.font, 24,
+          headerText, alertRows, gameplayRows, metaRows,
+          expanded, foldKeyHint);
+    }
+    return TrainHudChrome.renderUnifiedTopRightStatusStrip(
+        guiGraphics, client.font, 6,
+        headerText, alertRows, gameplayRows, metaRows,
+        expanded, foldKeyHint);
   }
   public static void registerFather() {
     FakeHudRenderCallback.EVENT.register((guiGraphics, trueDeltaTracker) -> {
@@ -122,6 +178,7 @@ public class CommonClientHudRenderer {
         return;
       if (SREClient.gameComponent == null) { return; }
       final LocalPlayer player = client.player;
+      TrainHudChrome.beginTopCenterTick();
       {
         RoleNameRenderer.renderHud(font, player, guiGraphics, deltaTracker);
         LobbyPlayersRenderer.renderHud(font, player, guiGraphics);
@@ -154,14 +211,16 @@ public class CommonClientHudRenderer {
         if (client.screen == null) { effectStartY = renderMessagesBelowMoney(client, guiGraphics, deltaTracker, false); }
       }
       {
-        if (SREClient.gameComponent.isRunning()) {
+        if (client.screen == null && SREClient.gameComponent.isRunning()) {
           MobEffectInstance safeEffect = client.player.getEffect(ModEffects.SAFE_TIME);
           if (safeEffect != null) {
-            Component message = Component.translatable("hud.noellesroles.safe_time", safeEffect.getDuration() / 20)
-                .withStyle(ChatFormatting.GREEN);
-            guiGraphics.drawCenteredString(client.font, message, guiGraphics.guiWidth() / 2, 40, java.awt.Color.WHITE.getRGB());
+            int safeBottom = TrainHudChrome.drawSafeTimeCapsule(
+                guiGraphics, client.font, guiGraphics.guiWidth() / 2,
+                TrainHudChrome.getTickTopCursorY(), safeEffect.getDuration() / 20);
+            TrainHudChrome.advanceTickTopCursorY(safeBottom + 1);
           }
         }
+        TrainHudChrome.commitTopCenterTick();
       }
       {
         BroadcasterHud.renderBroadcast(guiGraphics, deltaTracker);

@@ -182,6 +182,7 @@
   "gui.sre.map_selector.preset_mode": "Preset Game Mode: %s",
   "hud.sre.tip.gamemode.murder": "Murder Mode",
   "hud.sre.tip.gamemode.loose_ends": "Outlaw Mode",
+  "hud.sre.tip.gamemode.super_loose_end": "Super Outlaw Mode",
   "hud.sre.tip.gamemode.gambler": "Gambler Mode",
   "hud.sre.tip.gamemode.role_pick": "Sunshine Free Pick Mode",
   "hud.sre.tip.gamemode.chair_wheel_race": "Wheelchair Mode",

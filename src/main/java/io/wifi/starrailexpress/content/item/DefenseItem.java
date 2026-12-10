@@ -40,7 +40,7 @@ public class DefenseItem extends Item {
                 if (canUseByRightClickRolePaths.contains(role.identifier().getPath())) {
                     if (livingEntity instanceof Player player) {
                         var bartenderComponent = SREArmorPlayerComponent.KEY.get(player);
-                        if (role == SpecialGameModeRoles.SUPER_LOOSE_END || role == SpecialGameModeRoles.DIRT) {
+                        if (role == SpecialGameModeRoles.SUPER_LOOSE_END) {
                             bartenderComponent.addArmor();
                             itemStack.consume(1, livingEntity);
                             return itemStack;

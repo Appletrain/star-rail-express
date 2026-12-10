@@ -49,7 +49,10 @@ public class StartCommand {
     AreasWorldComponent areas = AreasWorldComponent.KEY.get(source.getLevel());
     if (areas.gameModes != null && !areas.gameModes.isEmpty()) {
       String modeId = gameMode.identifier.getPath();
-      boolean isSupported = areas.gameModes.contains(modeId);
+      boolean isSupported = areas.gameModes.contains(modeId)
+          || areas.gameModes.contains(gameMode.identifier.toString())
+          || areas.gameModes.contains("murder")
+          || areas.gameModes.contains("sre:murder");
       if (!isSupported) {
         source.sendFailure(Component.translatable("commands.sre.start.error.map_not_supported",
             gameMode.getName(), areas.mapName != null ? areas.mapName : "unknown"));

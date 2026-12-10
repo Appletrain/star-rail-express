@@ -416,7 +416,7 @@ public class LimitedInventoryScreen extends LimitedHandledScreen<InventoryMenu>
         }
         this.drawMouseoverTooltip(context, mouseX, mouseY);
         StoreRenderer.renderHud(this.font, this.player, context, delta);
-        if (SREClientConfig.instance().showInfoLinesInInventory && this.minecraft != null) {
+        if (SREClientConfig.instance().showInfoLinesInInventory && !isGameActive() && this.minecraft != null) {
             if (fakeGraphics == null || fakeGraphics.getDefaultGuiGraphics() != context) {
                 fakeGraphics = new FakeGuiGraphics(context, true);
             }

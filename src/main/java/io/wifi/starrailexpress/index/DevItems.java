@@ -17,7 +17,6 @@ public class DevItems {
             new BreakingBridgeToolItem(new Item.Properties().stacksTo(1),ModSceneBlocks.BREAKING_BRIDGE), "breaking_bridge_tool");
     public static Item FAKE_BLOCK_TOOL = register(new BreakingBridgeToolItem(new Item.Properties().stacksTo(1),ModSceneBlocks.FAKE_BLOCK),
             "fake_block_tool");
-    public static Item CUSTOM_ROLE_TOOL = register(new Item(new Item.Properties().stacksTo(1)), "custom_role_tool");
     @SuppressWarnings("unchecked")
     public static Item register(Item item, String id) {
         var registeredItem = registrar.create(id, item, new ResourceKey[] { CreativeModeTabs.OP_BLOCKS });

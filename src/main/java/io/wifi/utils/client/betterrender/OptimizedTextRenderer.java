@@ -27,6 +27,7 @@ public class OptimizedTextRenderer {
     private OptimizedTextRenderer() {
     }
     private boolean tickDirty = true;
+    private boolean lastHadScreen = false;
     private final List<RenderAction> tickCache = new ArrayList<>(128);
     private final List<RenderAction> pending = new ArrayList<>(128);
     private GuiGraphics frameGraphics = null;
@@ -35,6 +36,11 @@ public class OptimizedTextRenderer {
     public void markTickDirty() { tickDirty = true; }
     public boolean isTickDirty() { return tickDirty; }
     public void beginFrame(GuiGraphics graphics) {
+        boolean hasScreen = Minecraft.getInstance().screen != null;
+        if (hasScreen != lastHadScreen) {
+            lastHadScreen = hasScreen;
+            tickDirty = true;
+        }
         frameGraphics = graphics;
         inFrame = true;
         pending.clear();
@@ -57,9 +63,12 @@ public class OptimizedTextRenderer {
     private void flushCache() {
         if (frameGraphics == null || tickCache.isEmpty())
             return;
+        // Flush any un-flushed vanilla / vignette quads BEFORE replaying 2D FakeHudRenderCallback cache
+        frameGraphics.flush();
         final Font font = Minecraft.getInstance().font;
         final MultiBufferSource.BufferSource bufferSource = frameGraphics.bufferSource();
         final int size = tickCache.size();
+        RenderSystem.disableDepthTest();
         int i = 0;
         while (i < size) {
             RenderAction action = tickCache.get(i);
@@ -80,6 +89,7 @@ public class OptimizedTextRenderer {
                 continue;
             }
             action.execute(frameGraphics, font, bufferSource);
+            RenderSystem.disableDepthTest();
             i++;
         }
         RenderSystem.disableDepthTest();
@@ -87,7 +97,9 @@ public class OptimizedTextRenderer {
         RenderSystem.enableDepthTest();
     }
     private int flushBatchedFills(int start, int size) {
+        RenderSystem.disableDepthTest();
         RenderSystem.enableBlend();
+        RenderSystem.defaultBlendFunc();
         RenderSystem.setShader(GameRenderer::getPositionColorShader);
         BufferBuilder bb = Tesselator.getInstance().begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_COLOR);
         int i = start;
@@ -103,7 +115,9 @@ public class OptimizedTextRenderer {
         return i;
     }
     private int flushBatchedGradients(int start, int size) {
+        RenderSystem.disableDepthTest();
         RenderSystem.enableBlend();
+        RenderSystem.defaultBlendFunc();
         RenderSystem.setShader(GameRenderer::getPositionColorShader);
         BufferBuilder bb = Tesselator.getInstance().begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_COLOR);
         int i = start;
@@ -121,9 +135,11 @@ public class OptimizedTextRenderer {
     private int flushBatchedBlits(int start, int size) {
         BlitAction first = (BlitAction) tickCache.get(start);
         ResourceLocation tex = first.texture;
+        RenderSystem.disableDepthTest();
         RenderSystem.setShaderTexture(0, tex);
         RenderSystem.setShader(GameRenderer::getPositionTexColorShader);
         RenderSystem.enableBlend();
+        RenderSystem.defaultBlendFunc();
         BufferBuilder bb = Tesselator.getInstance().begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_TEX_COLOR);
         int i = start;
         while (i < size && tickCache.get(i) instanceof BlitAction b && b.texture.equals(tex)) {
@@ -624,11 +640,17 @@ public class OptimizedTextRenderer {
     }
     private record EnableScissorAction(int x1, int y1, int x2, int y2) implements RenderAction {
         @Override public void execute(GuiGraphics graphics, Font font, MultiBufferSource.BufferSource bufferSource) {
+            RenderSystem.disableDepthTest();
+            bufferSource.endBatch();
+            RenderSystem.enableDepthTest();
             graphics.enableScissor(x1, y1, x2, y2);
         }
     }
     private record DisableScissorAction() implements RenderAction {
         @Override public void execute(GuiGraphics graphics, Font font, MultiBufferSource.BufferSource bufferSource) {
+            RenderSystem.disableDepthTest();
+            bufferSource.endBatch();
+            RenderSystem.enableDepthTest();
             graphics.disableScissor();
         }
     }

@@ -28,13 +28,15 @@ public final class StatusEffectRenderer {
     private static final int ROW_GAP = 3;
     private static final int NAME_MAX_W = 110;
     private static final int MARGIN = 8;
-    private static final int BG = 0x66000000;
-    private static final int NAME_COLOR = 0xFFFFFFFF;
-    private static final int TIME_COLOR = 0xFFBFC4CC;
-    private static final int TIME_URGENT = 0xFFFF6B6B;
-    private static final int ACCENT_GOOD = 0xFF44BB66;
-    private static final int ACCENT_BAD = 0xFFFF6B6B;
-    private static final int ACCENT_NEUTRAL = 0xFF22BBCC;
+    private static final int TOP_FALLBACK_Y = 6;
+    private static final int BG_TOP = 0x820D1526;
+    private static final int BG_BOTTOM = 0x90080E1B;
+    private static final int NAME_COLOR = 0xFFF4EAD2;
+    private static final int TIME_COLOR = 0xFFC4B699;
+    private static final int TIME_URGENT = 0xFFFF7A72;
+    private static final int ACCENT_GOOD = 0xFF63C795;
+    private static final int ACCENT_BAD = 0xFFE86A64;
+    private static final int ACCENT_NEUTRAL = 0xFF7CC6E8;
     public static boolean render(Minecraft mc, GuiGraphics realGraphics, LocalPlayer player) {
         if (mc.options.hideGui || mc.screen != null) { return true; }
         Collection<MobEffectInstance> active = player.getActiveEffects();
@@ -51,8 +53,8 @@ public final class StatusEffectRenderer {
         final boolean expanded = Screen.hasShiftDown();
         final int screenW = realGraphics.guiWidth();
         final int top = CommonClientHudRenderer.effectStartY > 0
-                ? CommonClientHudRenderer.effectStartY + 6
-                : MARGIN;
+                ? CommonClientHudRenderer.effectStartY
+                : TOP_FALLBACK_Y;
         int y = top;
         for (MobEffectInstance effect : effects) {
             y = expanded
@@ -103,8 +105,14 @@ public final class StatusEffectRenderer {
         return y + cardH + ROW_GAP;
     }
     private static void drawFrame(GuiGraphics g, int x, int y, int w, int h, int accent) {
-        g.fill(x, y, x + w, y + h, BG);
-        g.fill(x, y, x + ACCENT_W, y + h, accent);
+        int border = io.wifi.starrailexpress.client.gui.TrainHudChrome.withFixedAlpha(
+                io.wifi.starrailexpress.client.gui.TrainHudChrome.lerpColor(
+                        io.wifi.starrailexpress.client.gui.TrainHudChrome.BRASS_DIM, accent, 0.36f),
+                0x72);
+        io.wifi.starrailexpress.client.gui.TrainHudChrome.drawChamferPlaque(
+                g, x, y, w, h, BG_TOP, BG_BOTTOM, border, 0);
+        g.fill(x + 1, y + 2, x + 1 + ACCENT_W, y + h - 2,
+                io.wifi.starrailexpress.client.gui.TrainHudChrome.withFixedAlpha(accent, 0xCC));
     }
     private static void drawIcon(GuiGraphics g, Minecraft mc, MobEffectInstance effect, int x, int y) {
         TextureAtlasSprite sprite = mc.getMobEffectTextures().get(effect.getEffect());

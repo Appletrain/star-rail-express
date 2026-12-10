@@ -35,6 +35,10 @@ public class InventoryIntroductionRenderer {
    }
    @Inject(method = { "render(Lnet/minecraft/client/gui/GuiGraphics;IIF)V" }, at = { @At("TAIL") })
    private void intro$onRenderTail(GuiGraphics context, int mouseX, int mouseY, float delta, CallbackInfo ci) {
+      if (org.agmas.noellesroles.client.screen.RoleIntroScreenRegistry.isDefaultInventoryIntroOverlaySuppressed()
+            || org.agmas.noellesroles.client.NoellesrolesClient.suppressDefaultInventoryIntroOverlay) {
+         return;
+      }
       LocalPlayer player = Minecraft.getInstance().player;
       if (player != null) {
          SREGameWorldComponent gameWorldComponent = SREClient.gameComponent;

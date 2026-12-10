@@ -10,18 +10,10 @@ import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.MobCategory;
 import org.agmas.noellesroles.Noellesroles;
-import org.agmas.noellesroles.content.block_entity.DevilRouletteTableEntity;
 import org.agmas.noellesroles.content.entity.*;
 public class ModEntities {
-    public static final EntityType<RoleMineEntity> ROLE_MINE_ENTITY_ENTITY_TYPE = Registry.register(
-            BuiltInRegistries.ENTITY_TYPE, ResourceLocation.fromNamespaceAndPath(Noellesroles.MOD_ID, "cube"),
-            EntityType.Builder.of(RoleMineEntity::new, MobCategory.MISC).sized(0.75f, 0.75f).build(null));
     public static final EntityType<WheelchairEntity> WHEELCHAIR = Registry.register(BuiltInRegistries.ENTITY_TYPE,
             Noellesroles.id("wheelchair"), EntityType.Builder.of(WheelchairEntity::new, MobCategory.MISC).sized(0.8f, 1.6f)
-                    .build(null));
-    public static final EntityType<WheelchairFieldItemEntity> WHEELCHAIR_FIELD_ITEM = Registry.register(
-            BuiltInRegistries.ENTITY_TYPE, Noellesroles.id("wheelchair_field_item"), EntityType.Builder
-                    .<WheelchairFieldItemEntity>of(WheelchairFieldItemEntity::new, MobCategory.MISC).sized(0.25f, 0.25f)
                     .build(null));
     @SuppressWarnings("deprecation")
     public static final EntityType<SmokeGrenadeEntity> SMOKE_GRENADE = Registry.register(BuiltInRegistries.ENTITY_TYPE,
@@ -180,16 +172,6 @@ public class ModEntities {
                     FabricEntityTypeBuilder.<io.wifi.starrailexpress.content.entity.NoteEntity>create(MobCategory.MISC,
                             io.wifi.starrailexpress.content.entity.NoteEntity::new)
                             .dimensions(EntityDimensions.fixed(2.5F, 2.5F)).trackRangeBlocks(128).trackedUpdateRate(10).build());
-    @SuppressWarnings("deprecation")
-    public static final EntityType<DevilRouletteTableEntity.TableTextDisplay> TABLE_TEXT_DISpLAY = Registry.register(
-                    BuiltInRegistries.ENTITY_TYPE, ResourceLocation.fromNamespaceAndPath(Noellesroles.MOD_ID,
-                            "table_text_display"), FabricEntityTypeBuilder.<DevilRouletteTableEntity.TableTextDisplay>create(
-                            MobCategory.MISC, DevilRouletteTableEntity.TableTextDisplay::new).trackRangeBlocks(32).build());
-    @SuppressWarnings("deprecation")
-    public static final EntityType<DevilRouletteTableEntity.TableItemDisplay> TABLE_ITEM_DISPLAY = Registry.register(
-                    BuiltInRegistries.ENTITY_TYPE, ResourceLocation.fromNamespaceAndPath(Noellesroles.MOD_ID,
-                            "table_item_display"), FabricEntityTypeBuilder.<DevilRouletteTableEntity.TableItemDisplay>create(
-                            MobCategory.MISC, DevilRouletteTableEntity.TableItemDisplay::new).trackRangeBlocks(32).build());
     @SuppressWarnings("deprecation")
     public static final EntityType<RollingStoneEntity> ROLLING_STONE = Registry.register(BuiltInRegistries.ENTITY_TYPE,
             Noellesroles.id("rolling_stone"),
