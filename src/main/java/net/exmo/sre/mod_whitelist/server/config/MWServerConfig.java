@@ -86,6 +86,28 @@ public class MWServerConfig {
 		@Override public String name() { return this.name; }
 		@Override public Boolean value() { return this.value; }
 	}
+	public static class LongConfigValue implements IConfigValue<Long> {
+		private final String name;
+		private final long minValue;
+		private final long maxValue;
+		private long value;
+		public LongConfigValue(String name, long defaultValue, long minValue, long maxValue) {
+			this.name = name;
+			this.value = defaultValue;
+			this.minValue = minValue;
+			this.maxValue = maxValue;
+			configValues.add(this);
+		}
+		@Override public void checkValueRange() throws ConfigValueException {
+			if (this.value < this.minValue || this.value > this.maxValue) {
+				throw new ConfigValueException("\"%s\"=%d is out of range [%d, %d]!".formatted(
+						this.name, this.value, this.minValue, this.maxValue));
+			}
+		}
+		@Override public void parseAsValue(JsonElement element) { this.value = element.getAsLong(); }
+		@Override public String name() { return this.name; }
+		@Override public Long value() { return this.value; }
+	}
 	public static final File filePath = new File("./config/");
 	private static final File configFile = new File(filePath + "/" + MOD_ID + "-config.json");
 	private static final File readmeFile = new File(filePath + "/" + MOD_ID + "-config-readme.md");
@@ -99,6 +121,8 @@ public class MWServerConfig {
 	public static final BoolConfigValue VERIFY_STARRAILEXPRESS_HASHES = new BoolConfigValue("VERIFY_STARRAILEXPRESS_HASHES", false);
 	public static final BoolConfigValue ENABLE_JAR_KEY_AUTH = new BoolConfigValue("ENABLE_JAR_KEY_AUTH", false);
 	public static final BoolConfigValue SKIP_VERIFICATION_FOR_OPS = new BoolConfigValue("SKIP_VERIFICATION_FOR_OPS", true);
+	public static final LongConfigValue VERIFICATION_TIMEOUT_MS = new LongConfigValue("VERIFICATION_TIMEOUT_MS", 45_000L, 5_000L, 300_000L);
+	public static final LongConfigValue JAR_AUTH_TIMEOUT_MS = new LongConfigValue("JAR_AUTH_TIMEOUT_MS", 30_000L, 5_000L, 300_000L);
 	public static final MOD_IDListConfigValue CLIENT_MOD_NECESSARY = new MOD_IDListConfigValue("CLIENT_MOD_NECESSARY", MOD_ID);
 	public static final MOD_IDListConfigValue STARRAILEXPRESS_HASH_MOD_IDS = new MOD_IDListConfigValue("STARRAILEXPRESS_HASH_MOD_IDS", MOD_ID);
 	public static final MOD_IDListConfigValue CLIENT_MOD_WHITELIST = new MOD_IDListConfigValue("CLIENT_MOD_WHITELIST",
@@ -181,7 +205,15 @@ public class MWServerConfig {
 			writer.write("## SYNC_HASH_VALUES\n");
 			writer.write("- Type: Boolean (true/false)\n");
 			writer.write("- Default: false\n");
-			writer.write("- Description: Enable/Disable synchronization of SHA256 hash values for mod verification. When enabled, clients will send full hash values for all mods. When disabled (default), only StarRailExpress-related mods will have hash values sent, while other mods will use dummy values to reduce network traffic.\n\n");
+			writer.write("- Description: Enable/Disable synchronization of SHA256 hash values for mod verification. When enabled (or when any hash verification option is enabled), clients compute and send SHA256 hashes asynchronously with in-memory caching. When disabled, no SHA256 hashes are computed or sent.\n\n");
+			writer.write("## VERIFICATION_TIMEOUT_MS\n");
+			writer.write("- Type: Long (5000..300000)\n");
+			writer.write("- Default: 45000\n");
+			writer.write("- Description: Timeout in milliseconds waiting for a client mod whitelist response after join.\n\n");
+			writer.write("## JAR_AUTH_TIMEOUT_MS\n");
+			writer.write("- Type: Long (5000..300000)\n");
+			writer.write("- Default: 30000\n");
+			writer.write("- Description: Timeout in milliseconds waiting for a client JarAuth challenge response when ENABLE_JAR_KEY_AUTH is true.\n\n");
 			writer.write("## ENABLE_RESOURCE_PACK_VERIFICATION\n");
 			writer.write("- Type: Boolean (true/false)\n");
 			writer.write("- Default: false\n");

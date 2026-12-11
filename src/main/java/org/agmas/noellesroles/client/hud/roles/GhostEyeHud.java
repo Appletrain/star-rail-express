@@ -16,7 +16,8 @@ public class GhostEyeHud {
             if (SREClient.isPlayerSpectator())
                 return;
             Font font = client.font;
-            GhostEyePlayerComponent ghostComp = GhostEyePlayerComponent.KEY.get(client.player);
+            GhostEyePlayerComponent ghostComp = GhostEyePlayerComponent.KEY.getNullable(client.player);
+            if (ghostComp == null) return;
             int x = context.guiWidth() - 12;
             int color = ModRoles.GHOST_EYE.color();
             MutableComponent scanLine;

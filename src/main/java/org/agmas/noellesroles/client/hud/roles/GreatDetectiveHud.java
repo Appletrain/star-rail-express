@@ -11,7 +11,8 @@ public class GreatDetectiveHud {
     public static void register() {
         RoleHudRenderCallback.EVENT.register(ModRoles.GREAT_DETECTIVE_ID, (context, deltaTracker) -> {
             Minecraft client = Minecraft.getInstance();
-            GreatDetectivePlayerComponent detectiveComponent = GreatDetectivePlayerComponent.KEY.get(client.player);
+            GreatDetectivePlayerComponent detectiveComponent = GreatDetectivePlayerComponent.KEY.getNullable(client.player);
+            if (detectiveComponent == null) return;
             int screenWidth = client.getWindow().getGuiScaledWidth();
             int screenHeight = client.getWindow().getGuiScaledHeight();
             int x = screenWidth - 10;

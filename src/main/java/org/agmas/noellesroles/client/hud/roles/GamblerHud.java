@@ -15,7 +15,8 @@ public class GamblerHud {
             Minecraft client = Minecraft.getInstance();
             if (SREClient.isPlayerSpectator())
                 return;
-            GamblerPlayerComponent gamblerComponent = GamblerPlayerComponent.KEY.get(client.player);
+            GamblerPlayerComponent gamblerComponent = GamblerPlayerComponent.KEY.getNullable(client.player);
+            if (gamblerComponent == null) return;
             int screenWidth = client.getWindow().getGuiScaledWidth();
             int screenHeight = client.getWindow().getGuiScaledHeight();
             int x = screenWidth - 120;

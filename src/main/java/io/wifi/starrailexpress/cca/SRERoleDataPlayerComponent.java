@@ -336,15 +336,32 @@ public class SRERoleDataPlayerComponent implements RoleComponent, ServerTickingC
     @Override public void init() { serverInit(); }
     public void serverInit() {
         final var cca = SREGameWorldComponent.getInstance(player);
-        playerRole = cca.getRole(player);
-        if (playerRole == null) { clear(); return; }
+        SRERole nextRole = cca.getRole(player);
+        if (nextRole == null) { clear(); return; }
+        boolean hadPreviousRoleOrData = playerRole != null || roleData != null || initSync;
+        if (roleData != null) {
+            try {
+                roleData.clear();
+            } catch (Exception e) {
+                SRE.LOGGER.warn("Failed clearing previous role data for {}", player.getScoreboardName(), e);
+            }
+            roleData = null;
+        }
+        playerRole = nextRole;
         final var roleDataFunc = playerRole.getRoleDataFunc();
-        final RoleDataContext ctx = new RoleDataContext(player, playerRole, this::sync);
-        if (roleDataFunc != null) roleData = roleDataFunc.apply(ctx);
+        if (roleDataFunc != null) {
+            final RoleDataContext ctx = new RoleDataContext(player, playerRole, this::sync);
+            roleData = roleDataFunc.apply(ctx);
+        }
         if (roleData != null) {
             initSync = true;
             sync();
             roleData.init();
+        } else {
+            initSync = false;
+            if (hadPreviousRoleOrData) {
+                sync();
+            }
         }
     }
     public void clientInit() {
@@ -352,8 +369,12 @@ public class SRERoleDataPlayerComponent implements RoleComponent, ServerTickingC
         playerRole = cca.getRole(player);
         if (playerRole == null) { clearLocalOnly(); return; }
         final var roleDataFunc = playerRole.getRoleDataFunc();
-        final RoleDataContext ctx = new RoleDataContext(player, playerRole, null);
-        if (roleDataFunc != null) roleData = roleDataFunc.apply(ctx);
+        if (roleDataFunc != null) {
+            final RoleDataContext ctx = new RoleDataContext(player, playerRole, null);
+            roleData = roleDataFunc.apply(ctx);
+        } else {
+            roleData = null;
+        }
     }
     private void clearLocalOnly() {
         playerRole = null;
@@ -372,8 +393,26 @@ public class SRERoleDataPlayerComponent implements RoleComponent, ServerTickingC
         clearLocalOnly();
         if (hadRoleOrData && !player.level().isClientSide()) sync();
     }
+    public void clearForDiscard() {
+        if (roleData != null) {
+            try {
+                roleData.clear();
+            } catch (Exception e) {
+                SRE.LOGGER.warn("Failed clearing role data on discard for {}", player.getScoreboardName(), e);
+            }
+        }
+        clearAllSlots(false);
+        clearLocalOnly();
+    }
     @Override public void clear() {
         boolean hadRoleOrData = playerRole != null || roleData != null || initSync;
+        if (roleData != null) {
+            try {
+                roleData.clear();
+            } catch (Exception e) {
+                SRE.LOGGER.warn("Failed clearing role data/slot for {}", player.getScoreboardName(), e);
+            }
+        }
         clearAllSlots(!player.level().isClientSide());
         clearLocalOnly();
         if (hadRoleOrData && !player.level().isClientSide()) sync();

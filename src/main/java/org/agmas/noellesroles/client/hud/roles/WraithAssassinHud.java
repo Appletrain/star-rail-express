@@ -14,7 +14,8 @@ public class WraithAssassinHud {
         RoleHudRenderCallback.EVENT.register(ModRoles.WRAITH_ASSASSIN_ID, (context, tickCounter) -> {
             Minecraft client = Minecraft.getInstance();
             if (client.player == null || SREClient.isPlayerSpectator() || !SREClient.isPlayerAliveAndInSurvival()) { return; }
-            WraithAssassinPlayerComponent comp = WraithAssassinPlayerComponent.KEY.get(client.player);
+            WraithAssassinPlayerComponent comp = WraithAssassinPlayerComponent.KEY.getNullable(client.player);
+            if (comp == null) return;
             Font font = client.font;
             int x = 10;
             int y = client.getWindow().getGuiScaledHeight() - 88;

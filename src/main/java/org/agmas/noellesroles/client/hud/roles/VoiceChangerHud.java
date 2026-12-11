@@ -11,7 +11,8 @@ public class VoiceChangerHud {
         RoleHudRenderCallback.EVENT.register(ModRoles.VOICE_CHANGER_ID, (context, tickCounter) -> {
             Minecraft client = Minecraft.getInstance();
             if (client.player == null) { return; }
-            VoiceChangerPlayerComponent vc = VoiceChangerPlayerComponent.KEY.get(client.player);
+            VoiceChangerPlayerComponent vc = VoiceChangerPlayerComponent.KEY.getNullable(client.player);
+            if (vc == null) return;
             MobEffect effect = VoiceChangerPlayerComponent.VOICE_EFFECTS.get(vc.currentVoiceType).value();
             int level = vc.currentVoiceLevel + 1;
             Component line = Component.translatable("tip.voice_changer",

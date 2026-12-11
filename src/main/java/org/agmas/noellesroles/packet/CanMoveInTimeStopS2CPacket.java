@@ -9,6 +9,9 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
 public record CanMoveInTimeStopS2CPacket(List<UUID> uuids,int times) implements CustomPacketPayload {
+    public CanMoveInTimeStopS2CPacket {
+        uuids = uuids == null ? List.of() : List.copyOf(uuids);
+    }
     public static final ResourceLocation PACKET_ID =
             ResourceLocation.fromNamespaceAndPath(Noellesroles.MOD_ID, "can_move_in_time_stop");
     public static final Type<CanMoveInTimeStopS2CPacket> ID = new Type<>(PACKET_ID);

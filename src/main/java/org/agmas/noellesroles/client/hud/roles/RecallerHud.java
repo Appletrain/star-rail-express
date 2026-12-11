@@ -17,7 +17,8 @@ public class RecallerHud {
                 return;
             SREAbilityPlayerComponent abilityPlayerComponent = (SREAbilityPlayerComponent) SREAbilityPlayerComponent.KEY
                     .get(client.player);
-            RecallerPlayerComponent recallerPlayerComponent = RecallerPlayerComponent.KEY.get(client.player);
+            RecallerPlayerComponent recallerPlayerComponent = RecallerPlayerComponent.KEY.getNullable(client.player);
+            if (recallerPlayerComponent == null) return;
             SREPlayerShopComponent playerShopComponent = SREPlayerShopComponent.KEY.get(client.player);
             int drawY = context.guiHeight();
             Component line = Component.translatable("tip.recaller.teleport",

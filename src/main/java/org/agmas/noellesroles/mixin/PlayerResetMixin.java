@@ -64,9 +64,9 @@ public abstract class PlayerResetMixin {
             }
         }
 
-        // Clear and drop ALL active sparse role/modifier slots in O(active) without allocating new ones
+        // Clear role data and drop ALL active sparse role/modifier slots in O(active) without allocating new ones
         SRERoleDataPlayerComponent host = SRERoleDataPlayerComponent.KEY.getNullable(player);
-        if (host != null) host.clearAllSlots(true);
+        if (host != null) host.clear();
 
         // Reset persistent base player CCAs
         var tempEffect = TemporaryEffectPlayerComponent.KEY.getNullable(player);

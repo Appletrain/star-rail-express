@@ -44,6 +44,17 @@ public class StupidEventRegister {
         });
         register();
         LoversWinCheckEvent.register();
+        io.wifi.starrailexpress.event.OnDeathWithBody.EVENT.register((victim, killer, deathReason, body) -> {
+            if (body == null || !(victim instanceof net.minecraft.server.level.ServerPlayer sp)) { return; }
+            var worldModifier = WorldModifierComponent.KEY.getNullable(sp.level());
+            if (worldModifier == null || !worldModifier.isModifier(sp, SEModifiers.SECRETIVE)) { return; }
+            var secretiveComponent = pro.fazeclan.river.stupid_express.modifier.secretive.cca.SecretiveComponent.KEY
+                    .getNullable(sp);
+            if (secretiveComponent != null && secretiveComponent.isSecretive()) {
+                body.setCustomName(net.minecraft.network.chat.Component.literal("???"));
+                body.setCustomNameVisible(true);
+            }
+        });
         OnPlayerDeath.EVENT.register((victim, deathReason) -> {
             var gameWorldComponent = SREGameWorldComponent.KEY.get(victim.level());
             var modifierComponent = WorldModifierComponent.KEY.get(victim.level());

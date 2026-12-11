@@ -43,7 +43,7 @@ public class OtherworldShader {
         Minecraft mc = Minecraft.getInstance();
         if (mc.player == null || SREClient.gameComponent == null) return null;
         if (SREClient.gameComponent.isRole(mc.player, ModRoles.MA_CHEN_XU)) {
-            return MaChenXuPlayerComponent.KEY.get(mc.player);
+            return MaChenXuPlayerComponent.KEY.getNullable(mc.player);
         }
         return null;
     }

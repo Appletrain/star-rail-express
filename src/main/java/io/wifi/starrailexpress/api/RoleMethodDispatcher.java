@@ -68,7 +68,7 @@ public class RoleMethodDispatcher {
         List<ServerPlayer> players = serverLevel.players();
         for (int i = 0, n = players.size(); i < n; i++) {
             ServerPlayer player = players.get(i);
-            SRERoleDataPlayerComponent.KEY.get(player).clearAllSlots(true);
+            SRERoleDataPlayerComponent.KEY.get(player).clear();
             for (int k = 0, kn = TMMRoles.COMPONENT_KEYS.size(); k < kn; k++) {
                 ComponentKey<? extends RoleComponent> ck = TMMRoles.COMPONENT_KEYS.get(k);
                 RoleComponent rc = ck.getNullable(player);

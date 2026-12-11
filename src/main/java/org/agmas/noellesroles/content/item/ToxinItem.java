@@ -50,10 +50,11 @@ public class ToxinItem extends Item {
                         EntityHitResult entityHitResult = (EntityHitResult) collision;
                         Entity target1 = entityHitResult.getEntity();
                         if (user instanceof ServerPlayer player) {
-                            if (target1 instanceof Player target) {
+                            if (target1 instanceof Player target && (double) target.distanceTo(player) <= (double) 3.0F) {
                                 ((SREPlayerPoisonComponent) SREPlayerPoisonComponent.KEY.get(target))
                                         .setPoisonTicks(HSRConstants.toxinPoisonTime, player.getUUID());
-                                player.playSound(NRSounds.SYRINGE_STAB, 0.15F, 1.0F);
+                                world.playSound(null, target.getX(), target.getY(), target.getZ(),
+                                        NRSounds.SYRINGE_STAB, net.minecraft.sounds.SoundSource.PLAYERS, 0.15F, 1.0F);
                                 player.swing(InteractionHand.MAIN_HAND);
                                 if (ToxinDurability.consumeOne(stack)) {
                                     player.displayClientMessage(Component.translatable("message.noellesroles.toxin.depleted")
@@ -94,7 +95,7 @@ public class ToxinItem extends Item {
             }
             var10000 = false;
             return var10000;
-        }, (double) 15.0F);
+        }, (double) 3.0F);
     }
     public UseAnim getUseAnimation(ItemStack stack) { return UseAnim.SPEAR; }
     public int getUseDuration(ItemStack stack, LivingEntity user) { return 72000; }

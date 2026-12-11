@@ -11,7 +11,7 @@ public class GodfatherHud {
         RoleHudRenderCallback.EVENT.register(ModRoles.GODFATHER_ID, (context, tickCounter) -> {
             Minecraft client = Minecraft.getInstance();
             if (client.player == null || SREClient.isPlayerSpectator()) return;
-            GodfatherComponent comp = GodfatherComponent.KEY.maybeGet(client.player).orElse(null);
+            GodfatherComponent comp = GodfatherComponent.KEY.maybePeek(client.player).orElse(null);
             if (comp == null) return;
             int y = context.guiHeight() - 30 - org.agmas.noellesroles.client.hud.CommonClientHudRenderer.BOTTOM_RIGHT_HUD_LIFT;
             if (comp.recruitCooldownUntil > 0 && client.player.level() != null) {

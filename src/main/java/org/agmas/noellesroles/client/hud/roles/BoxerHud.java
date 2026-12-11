@@ -11,7 +11,8 @@ public class BoxerHud {
     public static void register() {
         RoleHudRenderCallback.EVENT.register(ModRoles.FIGHTER_ID, (context, deltaTracker) -> {
             Minecraft client = Minecraft.getInstance();
-            BoxerPlayerComponent boxerComponent = BoxerPlayerComponent.KEY.get(client.player);
+            BoxerPlayerComponent boxerComponent = BoxerPlayerComponent.KEY.getNullable(client.player);
+            if (boxerComponent == null) return;
             int screenWidth = client.getWindow().getGuiScaledWidth();
             int screenHeight = client.getWindow().getGuiScaledHeight();
             int x = screenWidth - 150;

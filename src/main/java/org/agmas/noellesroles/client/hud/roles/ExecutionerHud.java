@@ -15,7 +15,8 @@ public abstract class ExecutionerHud {
             Minecraft client = Minecraft.getInstance();
             final Font renderer = client.font;
             final LocalPlayer player = client.player;
-            ExecutionerPlayerComponent component = ExecutionerPlayerComponent.KEY.get(player);
+            ExecutionerPlayerComponent component = ExecutionerPlayerComponent.KEY.getNullable(player);
+            if (component == null) return;
             context.pose().pushPose();
             int screenWidth = context.guiWidth();
             int screenHeight = context.guiHeight();

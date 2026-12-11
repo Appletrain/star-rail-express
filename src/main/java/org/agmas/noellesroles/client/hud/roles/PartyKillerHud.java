@@ -14,7 +14,8 @@ public class PartyKillerHud {
             if (SREClient.isPlayerSpectator())
                 return;
             if (!SREClient.isPlayerAliveAndInSurvival()) return;
-            PartyPlayerComponent partyComponent = PartyPlayerComponent.KEY.get(client.player);
+            PartyPlayerComponent partyComponent = PartyPlayerComponent.KEY.getNullable(client.player);
+            if (partyComponent == null) return;
             int screenWidth = client.getWindow().getGuiScaledWidth();
             int screenHeight = client.getWindow().getGuiScaledHeight();
             int x = screenWidth - 150;

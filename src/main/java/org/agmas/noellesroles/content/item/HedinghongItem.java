@@ -43,10 +43,11 @@ public class HedinghongItem extends Item {
                             InteractionHand usedHand = user.getUsedItemHand();
                             ItemStack usedStack = player.getItemInHand(usedHand);
                             if (!usedStack.is(this)) { return; }
-                            if (target1 instanceof Player target) {
+                            if (target1 instanceof Player target && (double) target.distanceTo(player) <= (double) 3.0F) {
                                 ((SREPlayerPoisonComponent) SREPlayerPoisonComponent.KEY.get(target))
                                         .setPoisonTicks(HSRConstants.toxinPoisonTime, player.getUUID());
-                                player.playSound(NRSounds.SYRINGE_STAB, 0.15F, 1.0F);
+                                world.playSound(null, target.getX(), target.getY(), target.getZ(),
+                                        NRSounds.SYRINGE_STAB, net.minecraft.sounds.SoundSource.PLAYERS, 0.15F, 1.0F);
                                 player.swing(usedHand);
                                 if (!player.isCreative()) {
                                     usedStack.shrink(1);
@@ -76,7 +77,7 @@ public class HedinghongItem extends Item {
                 if (GameUtils.isPlayerAliveAndSurvival(player)) { return true; }
             }
             return false;
-        }, 15.0F);
+        }, 3.0F);
     }
     @Override public UseAnim getUseAnimation(ItemStack stack) { return UseAnim.SPEAR; }
     @Override public int getUseDuration(ItemStack stack, LivingEntity user) { return 72000; }

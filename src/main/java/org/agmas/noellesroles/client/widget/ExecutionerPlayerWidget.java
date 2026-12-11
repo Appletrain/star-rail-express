@@ -18,16 +18,16 @@ public class ExecutionerPlayerWidget extends Button {
     public ExecutionerPlayerWidget(int x, int y, @NotNull AbstractClientPlayer targetCandidate, int index) {
         super(x, y, 16, 16, targetCandidate.getName(), (a) -> {
             if (!NoellesRolesConfig.HANDLER.instance().executionerCanSelectTarget) { return; }
-            ExecutionerPlayerComponent component = ExecutionerPlayerComponent.KEY.get(Minecraft.getInstance().player);
-            if (!component.targetSelected) {
+            ExecutionerPlayerComponent component = ExecutionerPlayerComponent.KEY.getNullable(Minecraft.getInstance().player);
+            if (component != null && !component.targetSelected) {
                 ClientPlayNetworking.send(new ExecutionerSelectTargetC2SPacket(targetCandidate.getUUID()));
             }
         }, DEFAULT_NARRATION);
         this.targetCandidate = targetCandidate;
     }
     protected void renderWidget(GuiGraphics context, int mouseX, int mouseY, float delta) {
-        ExecutionerPlayerComponent component = ExecutionerPlayerComponent.KEY.get(Minecraft.getInstance().player);
-        if (!component.targetSelected) {
+        ExecutionerPlayerComponent component = ExecutionerPlayerComponent.KEY.getNullable(Minecraft.getInstance().player);
+        if (component != null && !component.targetSelected) {
             super.renderWidget(context, mouseX, mouseY, delta);
             context.blitSprite(ShopEntry.Type.POISON.getTexture(), this.getX() - 7, this.getY() - 7, 30, 30);
             PlayerFaceRenderer.draw(context, targetCandidate.getSkin().texture(), this.getX(), this.getY(), 16);

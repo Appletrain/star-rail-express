@@ -70,7 +70,7 @@ public class RecorderScreen extends Screen {
     public RecorderScreen(Player player) {
         super(Component.translatable("screen.noellesroles.recorder.title"));
         if (player != null) {
-            recorderPlayerComponent = RecorderPlayerComponent.KEY.get(player);
+            recorderPlayerComponent = RecorderPlayerComponent.KEY.getNullable(player);
         }
     }
 
@@ -113,7 +113,11 @@ public class RecorderScreen extends Screen {
         if (minecraft == null || minecraft.level == null || minecraft.player == null || recorderPlayerComponent == null) {
             return;
         }
-        RecorderPlayerComponent recorder = ModComponents.RECORDER.get(minecraft.player);
+        RecorderPlayerComponent recorder = ModComponents.RECORDER.getNullable(minecraft.player);
+        if (recorder == null) {
+            onClose();
+            return;
+        }
         Map<UUID, String> startPlayers = recorder.getStartPlayers();
         List<UUID> playerUuids = new ArrayList<>();
         Map<UUID, String> playerNames = new HashMap<>();

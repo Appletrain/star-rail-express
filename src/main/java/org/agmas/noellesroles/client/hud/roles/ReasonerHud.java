@@ -12,7 +12,8 @@ public final class ReasonerHud {
         RoleHudRenderCallback.EVENT.register(ModRoles.REASONER_ID, (context, tickCounter) -> {
             if (SREClient.isPlayerSpectator()) return;
             var player = Minecraft.getInstance().player;
-            ReasonerPlayerComponent comp = ModComponents.REASONER.get(player);
+            ReasonerPlayerComponent comp = ModComponents.REASONER.getNullable(player);
+            if (comp == null) return;
             int solved = comp.getSolvedCount();
             int x = context.guiWidth() - 100;
             int y = context.guiHeight() - 23 - org.agmas.noellesroles.client.hud.CommonClientHudRenderer.BOTTOM_RIGHT_HUD_LIFT;

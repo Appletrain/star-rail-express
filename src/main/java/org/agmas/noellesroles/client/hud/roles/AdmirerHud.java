@@ -14,7 +14,8 @@ public class AdmirerHud {
             Minecraft client = Minecraft.getInstance();
             if (SREClient.isPlayerSpectator())
                 return;
-            AdmirerPlayerComponent admirerComp = AdmirerPlayerComponent.KEY.get(client.player);
+            AdmirerPlayerComponent admirerComp = AdmirerPlayerComponent.KEY.getNullable(client.player);
+            if (admirerComp == null) return;
             if (!admirerComp.isActiveAdmirer())
                 return;
             if (!SREClient.isPlayerAliveAndInSurvival())

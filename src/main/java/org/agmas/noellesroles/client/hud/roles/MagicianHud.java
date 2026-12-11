@@ -21,7 +21,7 @@ public class MagicianHud {
             if (SREClient.isPlayerSpectator()) { return; }
             SRERole magicianRole = TMMRoles.ROLES.get(ModRoles.MAGICIAN_ID);
             if (magicianRole == null) { return; }
-            var magicianComponent = ModComponents.MAGICIAN.get(client.player);
+            var magicianComponent = ModComponents.MAGICIAN.getNullable(client.player);
             if (magicianComponent == null) { return; }
             ResourceLocation disguiseId = magicianComponent.getDisguiseRoleId();
             if (disguiseId == null) { return; }

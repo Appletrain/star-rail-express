@@ -20,7 +20,7 @@ public class AmonHideTargetMixin {
         Minecraft mc = Minecraft.getInstance();
         if (mc.player == null || viewer != mc.player) { return; }
         if (SREClient.gameComponent == null || !SREClient.gameComponent.isRole(mc.player, ModRoles.AMON)) { return; }
-        AmonPlayerComponent amon = AmonPlayerComponent.KEY.get(mc.player);
-        if (amon.clientPossessTarget != null && amon.clientPossessTarget.equals(target.getUUID())) { cir.setReturnValue(true); }
+        AmonPlayerComponent amon = AmonPlayerComponent.KEY.getNullable(mc.player);
+        if (amon != null && amon.clientPossessTarget != null && amon.clientPossessTarget.equals(target.getUUID())) { cir.setReturnValue(true); }
     }
 }

@@ -14,7 +14,8 @@ public class BuilderHud {
             Minecraft client = Minecraft.getInstance();
             if (client.player == null)
                 return;
-            BuilderPlayerComponent builderComponent = BuilderPlayerComponent.KEY.get(client.player);
+            BuilderPlayerComponent builderComponent = BuilderPlayerComponent.KEY.getNullable(client.player);
+            if (builderComponent == null) return;
             Font textRenderer = client.font;
             int screenWidth = client.getWindow().getGuiScaledWidth();
             int screenHeight = client.getWindow().getGuiScaledHeight();

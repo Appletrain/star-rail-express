@@ -9,7 +9,7 @@ public class NianShouHud {
     public static void register() {
         RoleHudRenderCallback.EVENT.register(ModRoles.NIAN_SHOU_ID, (guiGraphics, deltaTracker) -> {
             Minecraft client = Minecraft.getInstance();
-            var nianShouComponent = NianShouPlayerComponent.KEY.get(client.player);
+            var nianShouComponent = NianShouPlayerComponent.KEY.getNullable(client.player);
             if (nianShouComponent == null)
                 return;
             int redPacketCount = nianShouComponent.getRedPacketCount();

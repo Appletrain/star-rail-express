@@ -67,9 +67,10 @@ public class TimeStopEffect extends MobEffect {
                         if (gameWorldComponent.isRole(player, ModRoles.CLOCKMAKER)) { canMovePlayers.add(player.getUUID()); }
                     }
                 });
+        List<UUID> canMoveSnapshot = List.copyOf(canMovePlayers);
         serverPlayer.serverLevel().players().forEach(player -> {
                     player.addEffect(new MobEffectInstance((ModEffects.TIME_STOP), time, 0, false, false, false));
-                    ServerPlayNetworking.send(player, new CanMoveInTimeStopS2CPacket(canMovePlayers, time));
+                    ServerPlayNetworking.send(player, new CanMoveInTimeStopS2CPacket(canMoveSnapshot, time));
                 });
         MinecraftServer server = serverPlayer.getServer();
         ServerTickRateManager serverTickRateManager = server.tickRateManager();

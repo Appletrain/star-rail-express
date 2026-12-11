@@ -30,7 +30,8 @@ public class WizardHud {
             SREGameWorldComponent gameWorld = SREGameWorldComponent.KEY.get(client.player.level());
             if (gameWorld == null || !gameWorld.isRunning()) { return; }
             if (!gameWorld.isRole(client.player, ModRoles.WIZARD)) { return; }
-            WizardPlayerComponent comp = WizardPlayerComponent.KEY.get(client.player);
+            WizardPlayerComponent comp = WizardPlayerComponent.KEY.getNullable(client.player);
+            if (comp == null) return;
             Font font = client.font;
             int screenWidth = context.guiWidth();
             int barX = screenWidth / 2 - BAR_WIDTH / 2;

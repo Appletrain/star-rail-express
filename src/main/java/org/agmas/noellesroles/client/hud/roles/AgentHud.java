@@ -11,7 +11,8 @@ public class AgentHud {
     public static void register() {
         RoleHudRenderCallback.EVENT.register(ModRoles.AGENT_ID, (context, deltaTracker) -> {
             Minecraft client = Minecraft.getInstance();
-            AgentPlayerComponent detectiveComponent = AgentPlayerComponent.KEY.get(client.player);
+            AgentPlayerComponent detectiveComponent = AgentPlayerComponent.KEY.getNullable(client.player);
+            if (detectiveComponent == null) return;
             int screenWidth = client.getWindow().getGuiScaledWidth();
             int screenHeight = client.getWindow().getGuiScaledHeight();
             int x = screenWidth - 120;

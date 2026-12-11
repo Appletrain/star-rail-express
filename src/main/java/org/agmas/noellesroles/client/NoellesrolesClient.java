@@ -1088,7 +1088,7 @@ public class NoellesrolesClient implements ClientModInitializer {
                 (stack, world, entity, seed) -> {
                     if (!(entity instanceof Player player)) { return 0.0F; }
                     var component = org.agmas.noellesroles.game.roles.neutral.monokuma.MonokumaPlayerComponent.KEY
-                            .maybeGet(player).orElse(null);
+                            .maybePeek(player).orElse(null);
                     if (component == null) { return 0.0F; }
                     return component.aoeChargeTimer > 0 ? 1.0F : 0.0F;
                 });
@@ -1096,7 +1096,7 @@ public class NoellesrolesClient implements ClientModInitializer {
                 (stack, world, entity, seed) -> {
                     if (!(entity instanceof Player player)) { return 0.0F; }
                     var component = org.agmas.noellesroles.game.roles.neutral.monokuma.MonokumaPlayerComponent.KEY
-                            .maybeGet(player).orElse(null);
+                            .maybePeek(player).orElse(null);
                     if (component == null || component.aoeChargeTimer <= 0) { return 0.0F; }
                     return 1.0F - ((float) component.aoeChargeTimer
                             / org.agmas.noellesroles.game.roles.neutral.monokuma.YinYangSwordItem.CHARGE_TIME);
@@ -1105,7 +1105,7 @@ public class NoellesrolesClient implements ClientModInitializer {
                 (stack, world, entity, seed) -> {
                     if (!(entity instanceof Player player)) { return 0.0F; }
                     var component = org.agmas.noellesroles.game.roles.neutral.monokuma.MonokumaPlayerComponent.KEY
-                            .maybeGet(player).orElse(null);
+                            .maybePeek(player).orElse(null);
                     if (component == null || component.dashAnimTimer <= 0) { return 0.0F; }
                     return 1.0F;
                 });

@@ -24,7 +24,7 @@ public class BroadcasterScreen extends Screen {
         super.init();
         String stored_str = null;
         if (minecraft != null && minecraft.player != null) {
-            BroadcasterPlayerComponent comp = BroadcasterPlayerComponent.KEY.get(minecraft.player);
+            BroadcasterPlayerComponent comp = BroadcasterPlayerComponent.KEY.getNullable(minecraft.player);
             if (comp != null)
                 stored_str = comp.getStoredStr();
         }

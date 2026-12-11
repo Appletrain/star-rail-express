@@ -14,7 +14,7 @@ public class MorticianHud {
             Minecraft client = Minecraft.getInstance();
             if (SREClient.gameComponent == null) { return; }
             if (!SREClient.isPlayerAliveAndInSurvival()) { return; }
-            MorticianPlayerComponent component = ModComponents.MORTICIAN.get(client.player);
+            MorticianPlayerComponent component = ModComponents.MORTICIAN.getNullable(client.player);
             if (component == null) { return; }
             int screenWidth = client.getWindow().getGuiScaledWidth();
             int screenHeight = client.getWindow().getGuiScaledHeight();

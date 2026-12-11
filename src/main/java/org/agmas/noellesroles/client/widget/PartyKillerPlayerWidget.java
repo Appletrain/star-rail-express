@@ -32,9 +32,9 @@ public class PartyKillerPlayerWidget extends Button {
         super(x, y, 16, 16, Component.nullToEmpty(targetInfo.getProfile().getName()), (btn) -> {
             AbstractClientPlayer player = Minecraft.getInstance().player;
             if (player != null) {
-                PartyPlayerComponent comp = PartyPlayerComponent.KEY.get(player);
+                PartyPlayerComponent comp = PartyPlayerComponent.KEY.getNullable(player);
                 SREAbilityPlayerComponent ability = SREAbilityPlayerComponent.KEY.get(player);
-                if (ability.canUseAbility()) {
+                if (comp != null && ability.canUseAbility()) {
                     ClientPlayNetworking.send(new PartyKillerC2SPacket(targetInfo.getProfile().getId()));
                 }
             }

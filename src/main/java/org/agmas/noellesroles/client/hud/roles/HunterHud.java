@@ -15,7 +15,8 @@ public class HunterHud {
             Minecraft client = Minecraft.getInstance();
             if (SREClient.gameComponent == null) return;
             if (!SREClient.isPlayerAliveAndInSurvival()) return;
-            HunterPlayerComponent component = ModComponents.HUNTER.get(client.player);
+            HunterPlayerComponent component = ModComponents.HUNTER.getNullable(client.player);
+            if (component == null) return;
             int screenWidth = client.getWindow().getGuiScaledWidth();
             int screenHeight = client.getWindow().getGuiScaledHeight();
             int x = screenWidth - 130;

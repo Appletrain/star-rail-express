@@ -15,7 +15,7 @@ public class NostalgistHud {
                 return;
             if (client.player == null)
                 return;
-            final var comp = NostalgistPlayerComponent.KEY.get(client.player);
+            final var comp = NostalgistPlayerComponent.KEY.getNullable(client.player);
             if (comp == null)
                 return;
             MutableComponent content;

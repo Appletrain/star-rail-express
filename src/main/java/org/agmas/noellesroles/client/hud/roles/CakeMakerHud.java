@@ -11,7 +11,8 @@ public final class CakeMakerHud {
         RoleHudRenderCallback.EVENT.register(ModRoles.CAKE_MAKER_ID, (context, tickCounter) -> {
             var client = Minecraft.getInstance();
             if (client.player == null) return;
-            var comp = ModComponents.CAKE_MAKER.get(client.player);
+            var comp = ModComponents.CAKE_MAKER.getNullable(client.player);
+            if (comp == null) return;
             int x = context.guiWidth() - 10;
             int y = context.guiHeight() - 10 - org.agmas.noellesroles.client.hud.CommonClientHudRenderer.BOTTOM_RIGHT_HUD_LIFT - client.font.lineHeight;
             var font = client.font;

@@ -14,7 +14,8 @@ public class MonitorHud {
             Minecraft client = Minecraft.getInstance();
             if (SREClient.isPlayerSpectator())
                 return;
-            MonitorPlayerComponent monitorComponent = MonitorPlayerComponent.KEY.get(client.player);
+            MonitorPlayerComponent monitorComponent = MonitorPlayerComponent.KEY.getNullable(client.player);
+            if (monitorComponent == null) return;
             UUID target = monitorComponent.markedTarget;
             Component text;
             int color;

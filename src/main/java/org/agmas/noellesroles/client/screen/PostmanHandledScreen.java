@@ -23,7 +23,7 @@ public class PostmanHandledScreen extends AbstractContainerScreen<PostmanScreenH
     }
     @Override protected void init() {
         super.init();
-        this.postmanComponent = AyayayaPlayerComponent.KEY.get(minecraft.player);
+        this.postmanComponent = AyayayaPlayerComponent.KEY.getNullable(minecraft.player);
         int buttonWidth = 70;
         int buttonX = this.leftPos + 106;
         int buttonY = this.topPos + 32;
@@ -48,7 +48,7 @@ public class PostmanHandledScreen extends AbstractContainerScreen<PostmanScreenH
     }
     @Override public void render(GuiGraphics context, int mouseX, int mouseY, float delta) {
         super.render(context, mouseX, mouseY, delta);
-        this.postmanComponent = AyayayaPlayerComponent.KEY.get(minecraft.player);
+        this.postmanComponent = AyayayaPlayerComponent.KEY.getNullable(minecraft.player);
         if (postmanComponent == null || !postmanComponent.isDeliveryActive()) {
             this.onClose();
             return;
@@ -105,7 +105,7 @@ public class PostmanHandledScreen extends AbstractContainerScreen<PostmanScreenH
     }
     @Override public void containerTick() {
         super.containerTick();
-        this.postmanComponent = AyayayaPlayerComponent.KEY.get(minecraft.player);
+        this.postmanComponent = AyayayaPlayerComponent.KEY.getNullable(minecraft.player);
         updateButtonState();
         if (postmanComponent != null && !postmanComponent.isDeliveryActive()) { this.onClose(); }
     }

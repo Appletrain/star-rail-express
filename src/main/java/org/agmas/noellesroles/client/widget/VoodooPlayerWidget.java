@@ -38,9 +38,9 @@ public class VoodooPlayerWidget extends Button {
             return;
         if (targetPlayerEntry == null)
             return;
-        VoodooPlayerComponent voodooPlayerComponent = (VoodooPlayerComponent) VoodooPlayerComponent.KEY.get(player);
+        VoodooPlayerComponent voodooPlayerComponent = (VoodooPlayerComponent) VoodooPlayerComponent.KEY.getNullable(player);
         final var abilityPlayerComponent = SREAbilityPlayerComponent.KEY.get(player);
-        if (abilityPlayerComponent == null)
+        if (voodooPlayerComponent == null || abilityPlayerComponent == null)
             return;
         final var target = voodooPlayerComponent.target;
         if (target == null)

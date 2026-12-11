@@ -129,7 +129,7 @@ public final class GKeyRoleSkill {
             return true;
         });
         register(ModRoles.GODFATHER, true, (client, gameWorld) -> {
-            var comp = org.agmas.noellesroles.game.roles.neutral.mafia.GodfatherComponent.KEY.maybeGet(client.player)
+            var comp = org.agmas.noellesroles.game.roles.neutral.mafia.GodfatherComponent.KEY.maybePeek(client.player)
                     .orElse(null);
             if (comp != null && client.player != null && client.player.level() != null) {
                 if (!GameUtils.isPlayerAliveAndSurvival(client.player)) { return true; }

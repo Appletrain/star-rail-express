@@ -35,9 +35,22 @@ public class ModWhitelistServerNetworkHandler {
 			if (ModWhitelistTimeoutTracker.isExemptFakePlayer(handler.player)) {
 				return;
 			}
-			ModWhitelistTimeoutTracker.registerPlayer(handler.player.getUUID());
-			initiallyVerifiedPlayers.remove(handler.player.getUUID());
-			verificationInProgress.remove(handler.player.getUUID());
+			UUID playerUUID = handler.player.getUUID();
+			boolean filterEnabled = MWServerConfig.ENABLE_MOD_FILTER.value();
+			boolean skipForOps = MWServerConfig.SKIP_VERIFICATION_FOR_OPS.value();
+			boolean isOp = handler.player.hasPermissions(2);
+			if (shouldSkipVerification(filterEnabled, skipForOps, isOp)) {
+				ModWhitelistTimeoutTracker.removePlayer(playerUUID);
+				verificationInProgress.remove(playerUUID);
+				initiallyVerifiedPlayers.add(playerUUID);
+				MWLogger.LOGGER.info("Skipped mod whitelist verification on join for player {} ({})",
+						handler.player.getName().getString(), !filterEnabled ? "filter disabled" : "op");
+				JarAuthServerHandler.onPlayerJoin(handler.player);
+				return;
+			}
+			ModWhitelistTimeoutTracker.registerPlayer(playerUUID);
+			initiallyVerifiedPlayers.remove(playerUUID);
+			verificationInProgress.remove(playerUUID);
 			MWLogger.LOGGER.debug("Started mod whitelist verification timeout for player {}", handler.player.getName().getString());
 			boolean syncHashValues = shouldRequestHashValues();
 			ModWhitelistConfigPayload configPayload = new ModWhitelistConfigPayload(syncHashValues);
@@ -53,20 +66,29 @@ public class ModWhitelistServerNetworkHandler {
 		});
 		ServerTickEvents.END_SERVER_TICK.register(ModWhitelistServerNetworkHandler::checkModWhitelistTimeouts);
 	}
+	static boolean shouldSkipVerification(boolean enableModFilter, boolean skipForOps, boolean isOp) {
+		return !enableModFilter || (skipForOps && isOp);
+	}
 	private static void checkModWhitelistTimeouts(MinecraftServer server) {
-		ModWhitelistTimeoutTracker.checkTimeouts(server.getPlayerList().getPlayers());
+		if (!MWServerConfig.ENABLE_MOD_FILTER.value()) {
+			if (ModWhitelistTimeoutTracker.getPendingCount() > 0) {
+				ModWhitelistTimeoutTracker.clearAll();
+			}
+		} else {
+			ModWhitelistTimeoutTracker.checkTimeouts(server.getPlayerList().getPlayers());
+		}
 		JarAuthServerHandler.checkTimeouts(server);
 	}
 	private static void handleModWhitelistPayload(ModWhitelistPayload payload, ServerPlayNetworking.Context context) {
 		ServerPlayer player = context.player();
 		java.util.UUID playerUUID = player.getUUID();
+		ModWhitelistTimeoutTracker.clearTimeout(playerUUID);
 		if (verificationInProgress.contains(playerUUID)) {
 			MWLogger.LOGGER.warn("Player {} attempted verification while another is in progress", player.getName().getString());
 			return;
 		}
 		try {
 			verificationInProgress.add(playerUUID);
-			ModWhitelistTimeoutTracker.clearTimeout(playerUUID);
 			String playerIP = PlayerNetworkInfoUtil.getPlayerIP(player);
 			String playerMAC = PlayerNetworkInfoUtil.getPlayerMACAddress(player);
 			PlayerModInfoStorage.storePlayerMods(playerUUID, player.getName().getString(), payload.mods(), playerIP, playerMAC);

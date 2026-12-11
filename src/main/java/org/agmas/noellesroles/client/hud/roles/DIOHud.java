@@ -18,7 +18,8 @@ public class DIOHud {
                 return;
             if (!SREClient.isPlayerAliveAndInSurvival())
                 return;
-            DIOPlayerComponent dioComponent = DIOPlayerComponent.KEY.get(client.player);
+            DIOPlayerComponent dioComponent = DIOPlayerComponent.KEY.getNullable(client.player);
+            if (dioComponent == null) return;
             int screenWidth = client.getWindow().getGuiScaledWidth();
             int screenHeight = client.getWindow().getGuiScaledHeight();
             int x = screenWidth - 120;

@@ -59,7 +59,8 @@ public class GamblerScreen extends Screen {
     }
     public GamblerScreen(Player player) {
         super(Component.translatable("gui.noellesroles.gambler.title"));
-        this.component = GamblerPlayerComponent.KEY.get(player);
+        this.component = GamblerPlayerComponent.KEY.getNullable(player);
+        if (component == null) { return; }
         for (ResourceLocation roleId : component.availableRoles) {
             for (SRERole role : Noellesroles.getAllRoles()) {
                 if (role.identifier().equals(roleId)) {

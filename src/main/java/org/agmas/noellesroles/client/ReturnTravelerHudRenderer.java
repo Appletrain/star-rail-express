@@ -20,7 +20,8 @@ public class ReturnTravelerHudRenderer {
                 return;
             if (!GameUtils.isPlayerAliveAndSurvival(client.player))
                 return;
-            var component = ReturnTravelerPlayerComponent.KEY.get(client.player);
+            var component = ReturnTravelerPlayerComponent.KEY.getNullable(client.player);
+            if (component == null) return;
             var font = client.font;
             int srvCd = component.oldFerryCooldown;
             long nowMs = System.currentTimeMillis();

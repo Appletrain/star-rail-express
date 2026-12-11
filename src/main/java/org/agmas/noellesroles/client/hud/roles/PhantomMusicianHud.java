@@ -14,7 +14,8 @@ public class PhantomMusicianHud {
             Minecraft client = Minecraft.getInstance();
             if (SREClient.isPlayerSpectator())
                 return;
-            PhantomMusicianPlayerComponent comp = PhantomMusicianPlayerComponent.KEY.get(client.player);
+            PhantomMusicianPlayerComponent comp = PhantomMusicianPlayerComponent.KEY.getNullable(client.player);
+            if (comp == null) return;
             SREPlayerShopComponent shop = SREPlayerShopComponent.KEY.get(client.player);
             int screenRight = context.guiWidth();
             int drawY = context.guiHeight();

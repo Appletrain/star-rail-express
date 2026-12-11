@@ -207,13 +207,6 @@ public class ModPacketsReciever {
           }
         }
       } else {
-        if (gameWorldComponent.isRole(player, RedHouseRoles.BAKA)) {
-          player.displayClientMessage(
-              Component.translatable("message.baka.problem_set.failed").withStyle(ChatFormatting.YELLOW), true);
-          var pmc = SREPlayerMoodComponent.KEY.get(player);
-          pmc.setMood(pmc.getMood() * 0.3f);
-          return;
-        }
         if (!gameWorldComponent.isRunning())
           return;
         if (isForced) {
@@ -243,6 +236,11 @@ public class ModPacketsReciever {
                       ChatFormatting.BOLD), true);
             } else { GameUtils.killPlayer(player, true, firstKiller, Noellesroles.id("fail_exam")); }
           }
+        } else if (gameWorldComponent.isRole(player, RedHouseRoles.BAKA)) {
+          player.displayClientMessage(
+              Component.translatable("message.baka.problem_set.failed").withStyle(ChatFormatting.YELLOW), true);
+          var pmc = SREPlayerMoodComponent.KEY.get(player);
+          pmc.setMood(pmc.getMood() * 0.3f);
         } else {
           player.displayClientMessage(
               Component.translatable("message.baka.not_baka.problem_set.failed").withStyle(ChatFormatting.YELLOW), true);
@@ -279,7 +277,8 @@ public class ModPacketsReciever {
       if (payload.player() == null || payload.player().equals(player.getUUID()))
         return;
       Player target = player.serverLevel().getPlayerByUUID(payload.player());
-      if (target == null || target.level() != player.level() || target.getUUID().equals(player.getUUID()))
+      if (target == null || target.level() != player.level() || target.getUUID().equals(player.getUUID())
+          || io.wifi.starrailexpress.api.TargetSelectionFilter.isServerTargetBlocked(player, target.getUUID()))
         return;
       if (gameWorldComponent.isRole(player, ModRoles.VOODOO)
           || gameWorldComponent.isRole(player, BounsRoles.LENGXIAO)) {
@@ -411,7 +410,9 @@ public class ModPacketsReciever {
         return;
       var target = player.serverLevel().getPlayerByUUID(payload.player());
       if (target instanceof ServerPlayer stp && stp.level() == player.level()
-          && GameUtils.isPlayerAliveAndSurvival(stp)) {
+          && GameUtils.isPlayerAliveAndSurvival(stp)
+          && (stp.getUUID().equals(player.getUUID())
+              || !io.wifi.starrailexpress.api.TargetSelectionFilter.isServerTargetBlocked(player, stp.getUUID()))) {
         wizard.grantShieldTo(player, stp);
       }
     });
@@ -734,18 +735,14 @@ public class ModPacketsReciever {
       }
     });
     ServerPlayNetworking.registerGlobalReceiver(ModPackets.ABILITY_PACKET, (payload, context) -> {
-      if (context.player().hasEffect(ModEffects.SAFE_TIME))
-        return;
       RoleSkill.beginUseShifted(context.player());
     });
     ServerPlayNetworking.registerGlobalReceiver(UnifiedSkillInputC2SPacket.ID, (payload, context) -> {
-      if (context.player().hasEffect(ModEffects.SAFE_TIME)) { return; }
       RoleSkill.beginUse(context.player(), payload.target(), payload.slot(), payload.phase(), payload.forceShifted());
     });
     ServerPlayNetworking.registerGlobalReceiver(UnifiedSkillSelectC2SPacket.ID,
         (payload, context) -> RoleSkill.selectSkill(context.player(), payload.slot()));
     ServerPlayNetworking.registerGlobalReceiver(AbilityWithTargetC2SPacket.ID, (payload, context) -> {
-      if (context.player().hasEffect(ModEffects.SAFE_TIME)) { return; }
       RoleSkill.beginUseShiftedWithTarget(context.player(), payload.target());
     });
     ServerPlayNetworking.registerGlobalReceiver(ModPackets.INSANE_KILLER_ABILITY_PACKET, (payload, context) -> {
@@ -815,7 +812,8 @@ public class ModPacketsReciever {
         if (payload.target() != null && !payload.target().equals(player.getUUID())) {
           Player targetPlayer = player.serverLevel().getPlayerByUUID(payload.target());
           if (targetPlayer != null && targetPlayer.level() == player.level()
-              && GameUtils.isPlayerAliveAndSurvival(targetPlayer)) {
+              && GameUtils.isPlayerAliveAndSurvival(targetPlayer)
+              && !io.wifi.starrailexpress.api.TargetSelectionFilter.isServerTargetBlocked(player, targetPlayer.getUUID())) {
             if (monitorComponent.markTarget(payload.target())) {
               player.displayClientMessage(Component.translatable("message.noellesroles.monitor.marked",
                   targetPlayer.getName().getString()).withStyle(ChatFormatting.AQUA), true);
@@ -910,7 +908,8 @@ public class ModPacketsReciever {
       }
       Player target = player.serverLevel().getPlayerByUUID(payload.targetPlayer());
       if (target == null || target == player || target.level() != player.level()
-          || !GameUtils.isPlayerAliveAndSurvival(target)) {
+          || !GameUtils.isPlayerAliveAndSurvival(target)
+          || io.wifi.starrailexpress.api.TargetSelectionFilter.isServerTargetBlocked(player, target.getUUID())) {
         player.displayClientMessage(Component.translatable("message.noellesroles.party.target_not_found"), true);
         return;
       }
@@ -1051,8 +1050,6 @@ public class ModPacketsReciever {
         if (morticianComponent == null)
           return;
         if (player.hasEffect(ModEffects.SAFE_TIME)) {
-          morticianComponent.bodyCreationCooldown = MorticianBodyMakerPlayerComponent.BODY_CREATION_COOLDOWN;
-          morticianComponent.sync();
           return;
         }
         if (!gameWorldComponent.isSkillAvailable) { return; }
@@ -1070,7 +1067,9 @@ public class ModPacketsReciever {
           return;
         }
         Player targetPlayer = player.serverLevel().getPlayerByUUID(payload.targetUuid());
-        if (!(targetPlayer instanceof ServerPlayer targetSp) || targetSp.level() != player.level()) {
+        if (!(targetPlayer instanceof ServerPlayer targetSp) || targetSp.level() != player.level()
+            || (!targetSp.getUUID().equals(player.getUUID())
+                && io.wifi.starrailexpress.api.TargetSelectionFilter.isServerTargetBlocked(player, targetSp.getUUID()))) {
           player.displayClientMessage(
               Component.translatable("message.noellesroles.mortician_bodymaker.create_body.target_not_found")
                   .withStyle(ChatFormatting.RED), true);

@@ -19,8 +19,9 @@ public abstract class FoolHud {
             if (player == null || client.level == null) return;
             if (SREClient.isPlayerSpectator()) return;
             if (SREClient.gameComponent != null && SREClient.gameComponent.isRole(player, ModRoles.THE_FOOL)) return;
-            FoolPlayerComponent comp = FoolPlayerComponent.KEY.get(player);
-            if (!player.hasEffect(ModEffects.TAROT_ASSEMBLY) || !comp.voteInProgress || comp.voteEndTick <= 0) return;
+            if (!player.hasEffect(ModEffects.TAROT_ASSEMBLY)) return;
+            FoolPlayerComponent comp = FoolPlayerComponent.KEY.getNullable(player);
+            if (comp == null || !comp.voteInProgress || comp.voteEndTick <= 0) return;
             long remainingTicks = Math.max(0, comp.voteEndTick - client.level.getGameTime());
             Component meetingText = Component.translatable("hud.noellesroles.fool.member_meeting_active", remainingTicks / 20);
             Component hintText = Component.translatable("hud.noellesroles.fool.member_vote_hint");
@@ -35,7 +36,8 @@ public abstract class FoolHud {
             final Font renderer = client.font;
             final LocalPlayer player = client.player;
             if (player == null) return;
-            FoolPlayerComponent comp = FoolPlayerComponent.KEY.get(player);
+            FoolPlayerComponent comp = FoolPlayerComponent.KEY.getNullable(player);
+            if (comp == null) return;
             context.pose().pushPose();
             int screenWidth = context.guiWidth();
             int screenHeight = context.guiHeight();

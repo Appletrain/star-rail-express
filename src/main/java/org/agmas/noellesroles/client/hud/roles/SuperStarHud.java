@@ -15,7 +15,8 @@ public class SuperStarHud {
             Minecraft client = Minecraft.getInstance();
             if (SREClient.isPlayerSpectator())
                 return;
-            SuperStarPlayerComponent starComp = ModComponents.STAR.get(client.player);
+            SuperStarPlayerComponent starComp = ModComponents.STAR.getNullable(client.player);
+            if (starComp == null) return;
             if (!starComp.isActive)
                 return;
             Font textRenderer = client.font;

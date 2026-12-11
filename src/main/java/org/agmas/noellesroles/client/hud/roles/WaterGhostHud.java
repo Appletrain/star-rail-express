@@ -13,7 +13,8 @@ public class WaterGhostHud {
             Minecraft client = Minecraft.getInstance();
             if (SREClient.gameComponent == null) { return; }
             if (!SREClient.isPlayerAliveAndInSurvival()) { return; }
-            WaterGhostPlayerComponent component = WaterGhostPlayerComponent.KEY.get(client.player);
+            WaterGhostPlayerComponent component = WaterGhostPlayerComponent.KEY.getNullable(client.player);
+            if (component == null) return;
             int screenWidth = client.getWindow().getGuiScaledWidth();
             int screenHeight = client.getWindow().getGuiScaledHeight();
             int x = screenWidth - 120;

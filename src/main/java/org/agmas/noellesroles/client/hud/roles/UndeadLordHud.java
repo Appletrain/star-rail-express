@@ -13,7 +13,7 @@ public class UndeadLordHud {
         RoleHudRenderCallback.EVENT.register(ModRoles.UNDEAD_LORD.identifier(), (context, deltaTracker) -> {
             Minecraft client = Minecraft.getInstance();
             if (client.player == null) { return; }
-            var comp = UndeadLordPlayerComponent.KEY.maybeGet(client.player).orElse(null);
+            var comp = UndeadLordPlayerComponent.KEY.maybePeek(client.player).orElse(null);
             var ability = SREAbilityPlayerComponent.KEY.maybeGet(client.player).orElse(null);
             if (comp == null || ability == null) { return; }
             Font font = client.font;

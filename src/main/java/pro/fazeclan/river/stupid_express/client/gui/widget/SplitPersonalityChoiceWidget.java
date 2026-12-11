@@ -16,7 +16,7 @@ public class SplitPersonalityChoiceWidget {
     private final SplitPersonalityComponent component;
     public SplitPersonalityChoiceWidget(Player player) {
         this.player = player;
-        this.component = SplitPersonalityComponent.KEY.get(player);
+        this.component = SplitPersonalityComponent.KEY.getNullable(player);
     }
     public Button createSacrificeButton(int x, int y) {
         var btn = Button.builder(Component.translatable("hud.stupid_express.split_personality.sacrifice"), button -> {
@@ -26,14 +26,16 @@ public class SplitPersonalityChoiceWidget {
                 betrayButton.active = true;
             submitChoice(SplitPersonalityComponent.ChoiceType.SACRIFICE);
         }).bounds(x, y, BUTTON_WIDTH, BUTTON_HEIGHT).build();
-        if (component.isMainPersonality()) {
-            if (component.getMainPersonalityChoice().equals(ChoiceType.SACRIFICE)) {
-                btn.active = false;
-            } else { btn.active = true; }
-        } else {
-            if (component.getSecondPersonalityChoice().equals(ChoiceType.SACRIFICE)) {
-                btn.active = false;
-            } else { btn.active = true; }
+        if (component != null) {
+            if (component.isMainPersonality()) {
+                if (component.getMainPersonalityChoice().equals(ChoiceType.SACRIFICE)) {
+                    btn.active = false;
+                } else { btn.active = true; }
+            } else {
+                if (component.getSecondPersonalityChoice().equals(ChoiceType.SACRIFICE)) {
+                    btn.active = false;
+                } else { btn.active = true; }
+            }
         }
         this.sacrificeButton = btn;
         return btn;
@@ -46,14 +48,16 @@ public class SplitPersonalityChoiceWidget {
                 betrayButton.active = false;
             submitChoice(SplitPersonalityComponent.ChoiceType.BETRAY);
         }).bounds(x, y, BUTTON_WIDTH, BUTTON_HEIGHT).build();
-        if (component.isMainPersonality()) {
-            if (component.getMainPersonalityChoice().equals(ChoiceType.BETRAY)) {
-                btn.active = false;
-            } else { btn.active = true; }
-        } else {
-            if (component.getSecondPersonalityChoice().equals(ChoiceType.BETRAY)) {
-                btn.active = false;
-            } else { btn.active = true; }
+        if (component != null) {
+            if (component.isMainPersonality()) {
+                if (component.getMainPersonalityChoice().equals(ChoiceType.BETRAY)) {
+                    btn.active = false;
+                } else { btn.active = true; }
+            } else {
+                if (component.getSecondPersonalityChoice().equals(ChoiceType.BETRAY)) {
+                    btn.active = false;
+                } else { btn.active = true; }
+            }
         }
         this.betrayButton = btn;
         return btn;

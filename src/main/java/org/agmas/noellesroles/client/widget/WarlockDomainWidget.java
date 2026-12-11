@@ -29,7 +29,7 @@ public class WarlockDomainWidget extends Button {
         this.targetPlayer = targetPlayer;
     }
     private static boolean isReady(AbstractClientPlayer player) {
-        WarlockPlayerComponent comp = WarlockPlayerComponent.KEY.get(player);
+        WarlockPlayerComponent comp = WarlockPlayerComponent.KEY.getNullable(player);
         long gameTime = player.level().getGameTime();
         return comp != null && gameTime >= comp.domainCooldownEndTick;
     }
@@ -37,7 +37,7 @@ public class WarlockDomainWidget extends Button {
         AbstractClientPlayer player = Minecraft.getInstance().player;
         if (player == null)
             return;
-        WarlockPlayerComponent comp = WarlockPlayerComponent.KEY.get(player);
+        WarlockPlayerComponent comp = WarlockPlayerComponent.KEY.getNullable(player);
         if (comp == null)
             return;
         long gameTime = player.level().getGameTime();

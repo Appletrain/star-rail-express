@@ -26,8 +26,8 @@ public class SilencerPlayerWidget extends Button {
         super(x, y, 16, 16, Component.nullToEmpty(skillTarget.getProfile().getName()), (a) -> {
             var player = Minecraft.getInstance().player;
             if (player != null) {
-                SilencerPlayerComponent component = SilencerPlayerComponent.KEY.get(player);
-                if (component.skillCooldownTicks == 0 && component.phase == 0) {
+                SilencerPlayerComponent component = SilencerPlayerComponent.KEY.getNullable(player);
+                if (component != null && component.skillCooldownTicks == 0 && component.phase == 0) {
                     ClientPlayNetworking.send(new SilencerC2SPacket(skillTarget.getProfile().getId()));
                 }
             }
@@ -47,7 +47,8 @@ public class SilencerPlayerWidget extends Button {
     @Override protected void renderWidget(GuiGraphics context, int mouseX, int mouseY, float delta) {
         var player = Minecraft.getInstance().player;
         if (player == null) return;
-        SilencerPlayerComponent component = SilencerPlayerComponent.KEY.get(player);
+        SilencerPlayerComponent component = SilencerPlayerComponent.KEY.getNullable(player);
+        if (component == null) return;
         if (component.skillCooldownTicks == 0 && component.phase == 0) {
             super.renderWidget(context, mouseX, mouseY, delta);
             context.blitSprite(io.wifi.starrailexpress.util.ShopEntry.Type.POISON.getTexture(), this.getX() - 7, this.getY() - 7, 30, 30);

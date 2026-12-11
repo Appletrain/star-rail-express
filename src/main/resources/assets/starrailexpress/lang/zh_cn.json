@@ -2496,5 +2496,9 @@
   "message.tip.inventory_full": "物品栏已满",
   "message.lock.failed_not_broken": "撬锁失败！",
   "screen.limited_inventory.button.menu": "菜单",
-  "message.sre.pass.faction.assign_failed": "未能为悬赏阵营任务匹配到可用职业！"
+  "message.sre.pass.faction.assign_failed": "未能为悬赏阵营任务匹配到可用职业！",
+  "block.trainmurdermystery.fourth_room_table": "第四间桌",
+  "item.wathe.defense_vial": "防御药剂",
+  "item.wathe.weak_defense_vial": "弱效护盾试剂",
+  "item.wathe.standard_revolver": "制式左轮"
 }

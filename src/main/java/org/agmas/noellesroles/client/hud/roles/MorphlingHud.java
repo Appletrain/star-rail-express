@@ -14,7 +14,8 @@ public class MorphlingHud {
             Minecraft client = Minecraft.getInstance();
             if (SREClient.isPlayerSpectator())
                 return;
-            final var morphComp = MorphlingPlayerComponent.KEY.get(client.player);
+            final var morphComp = MorphlingPlayerComponent.KEY.getNullable(client.player);
+            if (morphComp == null) return;
             final var morphTicks = morphComp.getMorphTicks();
             int seconds = (int) (morphTicks * 0.05);
             boolean is_cooldown = false;

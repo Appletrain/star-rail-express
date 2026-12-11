@@ -13,7 +13,8 @@ public class SkincrawlerHud {
         RoleHudRenderCallback.EVENT.register(ModRoles.SKINCRAWLER_ID, (context, deltaTracker) -> {
             Minecraft client = Minecraft.getInstance();
             if (SREClient.isPlayerSpectator()) return;
-            var comp = SkincrawlerPlayerComponent.KEY.get(client.player);
+            var comp = SkincrawlerPlayerComponent.KEY.getNullable(client.player);
+            if (comp == null) return;
             Font font = client.font;
             int sw = client.getWindow().getGuiScaledWidth();
             int sy = client.getWindow().getGuiScaledHeight();

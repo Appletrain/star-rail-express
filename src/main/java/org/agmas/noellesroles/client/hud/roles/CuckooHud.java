@@ -18,7 +18,7 @@ public abstract class CuckooHud {
             Font font = client.font;
             int yOffset = screenHeight - 10 - org.agmas.noellesroles.client.hud.CommonClientHudRenderer.BOTTOM_RIGHT_HUD_LIFT - font.lineHeight;
             int xOffset = screenWidth - 10;
-            CuckooPlayerComponent comp = CuckooPlayerComponent.KEY.get(client.player);
+            CuckooPlayerComponent comp = CuckooPlayerComponent.KEY.getNullable(client.player);
             if (comp == null) return;
             Component eggText = Component.translatable("hud.noellesroles.cuckoo.eggs",
                     comp.survivingEggs, comp.requiredEggs).withStyle(ChatFormatting.GOLD);

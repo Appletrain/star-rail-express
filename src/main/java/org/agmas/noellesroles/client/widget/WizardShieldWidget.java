@@ -24,8 +24,8 @@ public class WizardShieldWidget extends Button {
         super(x, y, 16, 16, Component.literal(targetPlayer.getProfile().getName()), (button) -> {
             AbstractClientPlayer player = Minecraft.getInstance().player;
             if (player != null) {
-                WizardPlayerComponent comp = WizardPlayerComponent.KEY.get(player);
-                if (comp.selectedSpell == WizardPlayerComponent.Spell.ARMOR && isArmorUsable(comp)) {
+                WizardPlayerComponent comp = WizardPlayerComponent.KEY.getNullable(player);
+                if (comp != null && comp.selectedSpell == WizardPlayerComponent.Spell.ARMOR && isArmorUsable(comp)) {
                     ClientPlayNetworking.send(new WizardShieldC2SPacket(targetPlayer.getProfile().getId()));
                 }
             }
@@ -59,9 +59,11 @@ public class WizardShieldWidget extends Button {
         boolean armorAvailable = false;
         Component reason = null;
         if (player != null) {
-            WizardPlayerComponent comp = WizardPlayerComponent.KEY.get(player);
-            armorAvailable = isArmorUsable(comp);
-            if (!armorAvailable) { reason = getArmorUnavailableReason(comp); }
+            WizardPlayerComponent comp = WizardPlayerComponent.KEY.getNullable(player);
+            if (comp != null) {
+                armorAvailable = isArmorUsable(comp);
+                if (!armorAvailable) { reason = getArmorUnavailableReason(comp); }
+            }
         }
         if (!armorAvailable) {
             context.fillGradient(RenderType.guiOverlay(), this.getX(), this.getY(),

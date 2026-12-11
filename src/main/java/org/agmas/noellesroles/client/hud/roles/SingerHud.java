@@ -15,7 +15,8 @@ public class SingerHud {
             Minecraft client = Minecraft.getInstance();
             if (SREClient.isPlayerSpectator())
                 return;
-            SingerPlayerComponent singerComp = ModComponents.SINGER.get(client.player);
+            SingerPlayerComponent singerComp = ModComponents.SINGER.getNullable(client.player);
+            if (singerComp == null) return;
             if (!singerComp.isActive)
                 return;
             Font textRenderer = client.font;

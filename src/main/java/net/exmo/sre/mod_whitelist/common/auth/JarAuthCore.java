@@ -12,9 +12,11 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.security.MessageDigest;
 import java.util.Optional;
+import java.util.concurrent.atomic.AtomicBoolean;
 import static io.wifi.starrailexpress.SRE.MOD_ID;
 public final class JarAuthCore {
     public static final String KEY_FILE_NAME = "sre_auth_key.txt";
+    private static final AtomicBoolean WARMUP_STARTED = new AtomicBoolean(false);
     private static volatile String cachedDigest;
     private static volatile String cachedKey;
     private static volatile boolean resolved;
@@ -23,6 +25,17 @@ public final class JarAuthCore {
     public static boolean hasKey() {
         resolve();
         return cachedKey != null;
+    }
+    @Nullable
+    public static String getOrComputeSelfDigest() {
+        resolve();
+        return cachedDigest;
+    }
+    public static void warmUpAsync() {
+        if (resolved || !WARMUP_STARTED.compareAndSet(false, true)) { return; }
+        Thread thread = new Thread(JarAuthCore::warmUp, "SRE-JarAuth-WarmUp");
+        thread.setDaemon(true);
+        thread.start();
     }
     @Nullable
     public static String computeResponse(String nonceHex, String modVersion) {

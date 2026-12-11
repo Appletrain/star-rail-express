@@ -19,7 +19,8 @@ import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 public final class JarAuthServerHandler {
-    private static final long RESPONSE_TIMEOUT_MS = 10_000L;
+    public static final long DEFAULT_RESPONSE_TIMEOUT_MS = 30_000L;
+    public static final long MIN_RESPONSE_TIMEOUT_MS = 5_000L;
     private static final SecureRandom RANDOM = new SecureRandom();
     private record Pending(String nonce, long deadlineMillis) {
     }
@@ -27,9 +28,13 @@ public final class JarAuthServerHandler {
     private static boolean warnedUnsignedServer;
     private JarAuthServerHandler() {
     }
+    public static long getConfiguredTimeoutMs() {
+        Long configured = MWServerConfig.JAR_AUTH_TIMEOUT_MS.value();
+        return configured == null ? DEFAULT_RESPONSE_TIMEOUT_MS : Math.max(MIN_RESPONSE_TIMEOUT_MS, configured);
+    }
     public static void initialize() {
         ServerPlayNetworking.registerGlobalReceiver(JarAuthResponsePayload.ID, JarAuthServerHandler::handleResponse);
-        if (MWServerConfig.ENABLE_JAR_KEY_AUTH.value()) { new Thread(JarAuthCore::warmUp, "SRE-JarAuth-WarmUp").start(); }
+        if (MWServerConfig.ENABLE_JAR_KEY_AUTH.value()) { JarAuthCore.warmUpAsync(); }
     }
     public static void onPlayerJoin(ServerPlayer player) {
         if (ModWhitelistTimeoutTracker.isExemptFakePlayer(player)) { return; }
@@ -50,13 +55,17 @@ public final class JarAuthServerHandler {
         for (byte b : nonceBytes) {
             nonce.append(Character.forDigit((b >> 4) & 0xF, 16)).append(Character.forDigit(b & 0xF, 16));
         }
-        PENDING.put(player.getUUID(), new Pending(nonce.toString(), System.currentTimeMillis() + RESPONSE_TIMEOUT_MS));
+        PENDING.put(player.getUUID(), new Pending(nonce.toString(), System.currentTimeMillis() + getConfiguredTimeoutMs()));
         ServerPlayNetworking.send(player, new JarAuthChallengePayload(nonce.toString()));
         MWLogger.LOGGER.debug("[JarAuth] Sent challenge to {}", player.getName().getString());
     }
     public static void onPlayerDisconnect(UUID uuid) { PENDING.remove(uuid); }
     public static void checkTimeouts(MinecraftServer server) {
         if (PENDING.isEmpty()) { return; }
+        if (!MWServerConfig.ENABLE_JAR_KEY_AUTH.value()) {
+            PENDING.clear();
+            return;
+        }
         long now = System.currentTimeMillis();
         for (Map.Entry<UUID, Pending> entry : PENDING.entrySet()) {
             if (now < entry.getValue().deadlineMillis()) { continue; }

@@ -14,7 +14,8 @@ public class InsaneHud {
                     Minecraft client = Minecraft.getInstance();
                     if (SREClient.isPlayerSpectator())
                         return;
-                    final var insaneKillerPlayerComponent = InsaneKillerPlayerComponent.KEY.get(client.player);
+                    final var insaneKillerPlayerComponent = InsaneKillerPlayerComponent.KEY.getNullable(client.player);
+                    if (insaneKillerPlayerComponent == null) return;
                     if (insaneKillerPlayerComponent.inNearDeath()) {
                         var text1 = Component.translatable("insane.tip.neardeath.line1").withStyle(ChatFormatting.YELLOW);
                         var text2 = Component

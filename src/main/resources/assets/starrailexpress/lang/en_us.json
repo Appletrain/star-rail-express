@@ -2605,5 +2605,12 @@
   "sre.map_helper.view": "View",
   "commands.sre.switchmap.list_vote_map.header": "Configured vote map list:",
   "commands.sre.switchmap.list_vote_map.none": "No vote map list configured!",
-  "gui.sre.role_rotation.selected_adjust": "You selected %s, though this may not be your final class."
+  "gui.sre.role_rotation.selected_adjust": "You selected %s, though this may not be your final class.",
+  "block.trainmurdermystery.fourth_room_table": "Fourth Room Table",
+  "item.wathe.defense_vial": "Defense Vial",
+  "item.wathe.weak_defense_vial": "Weak Shield Vial",
+  "item.wathe.standard_revolver": "Standard Revolver",
+  "item.starrailexpress.open_light_tool": "Light Toggle Tool",
+  "item.starrailexpress.breaking_bridge_tool": "Breaking Bridge Tool",
+  "item.starrailexpress.fake_block_tool": "Fake Block Tool"
 }

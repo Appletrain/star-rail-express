@@ -44,7 +44,7 @@ public class DeductionBookScreen extends Screen {
     public DeductionBookScreen() { super(GameNarrator.NO_TITLE); }
     private GreatDetectivePlayerComponent component() {
         if (minecraft == null || minecraft.player == null) { return null; }
-        return GreatDetectivePlayerComponent.KEY.get(minecraft.player);
+        return GreatDetectivePlayerComponent.KEY.getNullable(minecraft.player);
     }
     @Override protected void init() {
         super.init();

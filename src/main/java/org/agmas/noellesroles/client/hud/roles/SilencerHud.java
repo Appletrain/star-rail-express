@@ -13,7 +13,8 @@ public class SilencerHud {
             Minecraft client = Minecraft.getInstance();
             if (SREClient.isPlayerSpectator())
                 return;
-            final var comp = SilencerPlayerComponent.KEY.get(client.player);
+            final var comp = SilencerPlayerComponent.KEY.getNullable(client.player);
+            if (comp == null) return;
             MutableComponent content;
             if (comp.phase > 0) {
                 content = Component.translatable("hud.silencer.active", Component.translatable("hud.silencer.phase" + comp.phase),

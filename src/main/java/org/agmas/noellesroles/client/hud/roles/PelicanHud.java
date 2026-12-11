@@ -12,7 +12,7 @@ public class PelicanHud {
             Minecraft client = Minecraft.getInstance();
             if (client.player == null || SREClient.isPlayerSpectator())
                 return;
-            PelicanPlayerComponent comp = PelicanPlayerComponent.KEY.maybeGet(client.player).orElse(null);
+            PelicanPlayerComponent comp = PelicanPlayerComponent.KEY.maybePeek(client.player).orElse(null);
             if (comp == null) return;
             int guiWidth = context.guiWidth();
             int guiHeight = context.guiHeight();

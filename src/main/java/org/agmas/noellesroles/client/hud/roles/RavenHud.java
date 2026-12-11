@@ -14,7 +14,8 @@ public final class RavenHud {
         RoleHudRenderCallback.EVENT.register(ModRoles.RAVEN_ID, (context, tickCounter) -> {
             if (SREClient.isPlayerSpectator()) return;
             var player = Minecraft.getInstance().player;
-            RavenPlayerComponent raven = ModComponents.RAVEN.get(player);
+            RavenPlayerComponent raven = ModComponents.RAVEN.getNullable(player);
+            if (raven == null) return;
             int x = context.guiWidth() - 180;
             int y = context.guiHeight() - 55;
             context.drawString(Minecraft.getInstance().font, Component.translatable("hud.noellesroles.raven.charge_progress",

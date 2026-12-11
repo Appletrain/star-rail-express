@@ -15,7 +15,8 @@ public class VultureHud {
                 return;
             SREAbilityPlayerComponent abilityPlayerComponent = (SREAbilityPlayerComponent) SREAbilityPlayerComponent.KEY
                     .get(client.player);
-            VulturePlayerComponent vulturePlayerComponent = VulturePlayerComponent.KEY.get(client.player);
+            VulturePlayerComponent vulturePlayerComponent = VulturePlayerComponent.KEY.getNullable(client.player);
+            if (vulturePlayerComponent == null) return;
             int drawY = context.guiHeight();
             Component line = Component.translatable("tip.vulture", vulturePlayerComponent.bodiesEaten,
                     vulturePlayerComponent.bodiesRequired);

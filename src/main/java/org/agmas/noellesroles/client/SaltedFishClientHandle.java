@@ -12,7 +12,7 @@ public class SaltedFishClientHandle {
     }
     private static boolean isLocalSaltedFishActive(LocalPlayer localPlayer) {
         if (localPlayer == null) { return false; }
-        SaltedFishPlayerComponent component = SaltedFishPlayerComponent.KEY.maybeGet(localPlayer).orElse(null);
+        SaltedFishPlayerComponent component = SaltedFishPlayerComponent.KEY.maybePeek(localPlayer).orElse(null);
         return component != null && component.isActive();
     }
 }

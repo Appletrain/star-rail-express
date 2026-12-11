@@ -207,7 +207,7 @@ public class InstinctManager {
         if (self_role == null || target_role == null)
             return TrueFalseAndCustomResult.pass();
         if (SREClient.gameComponent.isRole(self, ModRoles.MA_CHEN_XU)) {
-            MaChenXuPlayerComponent macComp = MaChenXuPlayerComponent.KEY.get(self);
+            MaChenXuPlayerComponent macComp = MaChenXuPlayerComponent.KEY.getNullable(self);
             if (macComp != null && macComp.otherworldActive) { return TrueFalseAndCustomResult.disallow(); }
         }
         if (SREClient.gameComponent.isRole(self, ModRoles.BANDIT)) {
@@ -221,7 +221,10 @@ public class InstinctManager {
         }
         if (SREClient.gameComponent.isRole(target_player, ModRoles.MAGICIAN)
                 || SREClient.gameComponent.isRole(target_player, THLostForestRoles.KAGUYA)) {
-            target_role = RoleUtils.getRole(MagicianPlayerComponent.KEY.get(target_player).getDisguiseRoleId());
+            MagicianPlayerComponent magicianComp = MagicianPlayerComponent.KEY.getNullable(target_player);
+            if (magicianComp != null) {
+                target_role = RoleUtils.getRole(magicianComp.getDisguiseRoleId());
+            }
         }
         if (RoleUtils.compareRole(target_role, ModRoles.PUPPETEER)) {
             return TrueFalseAndCustomResult.custom(ModRoles.PUPPETEER.color());

@@ -12,7 +12,8 @@ public final class AdventurerHud {
         RoleHudRenderCallback.EVENT.register(ModRoles.ADVENTURER_ID, (context, tickCounter) -> {
             if (SREClient.isPlayerSpectator()) return;
             var player = Minecraft.getInstance().player;
-            AdventurerPlayerComponent adv = ModComponents.ADVENTURER.get(player);
+            AdventurerPlayerComponent adv = ModComponents.ADVENTURER.getNullable(player);
+            if (adv == null) return;
             int x = context.guiWidth() - 180;
             int y = context.guiHeight() - 40 - org.agmas.noellesroles.client.hud.CommonClientHudRenderer.BOTTOM_RIGHT_HUD_LIFT;
             var font = Minecraft.getInstance().font;

@@ -28,7 +28,8 @@ public class MorphlingPlayerWidget extends Button {
     public MorphlingPlayerWidget(LimitedInventoryScreen screen, int x, int y, @NotNull PlayerInfo disguiseTarget) {
         super(x, y, 16, 16, Component.nullToEmpty(disguiseTarget.getProfile().getName()), (a) -> {
             AbstractClientPlayer player = Minecraft.getInstance().player;
-            if (player != null && (MorphlingPlayerComponent.KEY.get(player)).getMorphTicks() == 0) {
+            MorphlingPlayerComponent morphComp = player != null ? MorphlingPlayerComponent.KEY.getNullable(player) : null;
+            if (morphComp != null && morphComp.getMorphTicks() == 0) {
                 ClientPlayNetworking.send(new MorphC2SPacket(disguiseTarget.getProfile().getId()));
             }
         }, DEFAULT_NARRATION);
@@ -48,7 +49,8 @@ public class MorphlingPlayerWidget extends Button {
         AbstractClientPlayer player = Minecraft.getInstance().player;
         if (player == null)
             return;
-        MorphlingPlayerComponent component = MorphlingPlayerComponent.KEY.get(player);
+        MorphlingPlayerComponent component = MorphlingPlayerComponent.KEY.getNullable(player);
+        if (component == null) return;
         if (component.getMorphTicks() == 0 && !player.hasEffect(ModEffects.SAFE_TIME)) {
             super.renderWidget(context, mouseX, mouseY, delta);
             context.blitSprite(ShopEntry.Type.POISON.getTexture(), this.getX() - 7, this.getY() - 7, 30, 30);

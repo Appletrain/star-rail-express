@@ -232,7 +232,8 @@ public class RiceReceiverRegister {
                     if (!(target instanceof ServerPlayer serverTarget) || serverTarget == sender
                             || serverTarget.level() != sender.level()
                             || !GameUtils.isPlayerAliveAndSurvival(serverTarget)
-                            || serverTarget.hasEffect(ModEffects.SAFE_TIME))
+                            || serverTarget.hasEffect(ModEffects.SAFE_TIME)
+                            || io.wifi.starrailexpress.api.TargetSelectionFilter.isServerTargetBlocked(sender, serverTarget.getUUID()))
                         return;
                     if (sender.distanceToSqr(serverTarget) > 36.0)
                         return;
@@ -366,7 +367,8 @@ public class RiceReceiverRegister {
             Player target = player.serverLevel().getPlayerByUUID(payload.targetUuid());
             if (!(target instanceof ServerPlayer serverTarget) || serverTarget.level() != player.level()
                     || !GameUtils.isPlayerAliveAndSurvival(serverTarget)
-                    || player.distanceToSqr(serverTarget) > 25.0) {
+                    || player.distanceToSqr(serverTarget) > 25.0
+                    || io.wifi.starrailexpress.api.TargetSelectionFilter.isServerTargetBlocked(player, serverTarget.getUUID())) {
                 player.displayClientMessage(
                         Component.translatable("message.noellesroles.detective.invalid_target"), true);
                 return;
@@ -392,7 +394,8 @@ public class RiceReceiverRegister {
             ServerPlayer player = context.player();
             if (!ServerPacketPreconditions.canUseRoleSkill(player, ModRoles.GREAT_DETECTIVE, true, true))
                 return;
-            if (payload.killer() == null)
+            if (payload.killer() == null
+                    || io.wifi.starrailexpress.api.TargetSelectionFilter.isServerTargetBlocked(player, payload.killer()))
                 return;
             GreatDetectivePlayerComponent comp = GreatDetectivePlayerComponent.KEY.get(player);
             if (comp.clueCount(payload.killer()) < 3)
@@ -529,7 +532,9 @@ public class RiceReceiverRegister {
                 return;
             }
             Player target = player.serverLevel().getPlayerByUUID(payload.targetUuid());
-            if (target == null || target.level() != player.level()) {
+            if (target == null || target.level() != player.level()
+                    || (!target.getUUID().equals(player.getUUID())
+                        && io.wifi.starrailexpress.api.TargetSelectionFilter.isServerTargetBlocked(player, target.getUUID()))) {
                 player.displayClientMessage(
                         Component.translatable("message.noellesroles.psychologist.invalid_target"), true);
                 return;

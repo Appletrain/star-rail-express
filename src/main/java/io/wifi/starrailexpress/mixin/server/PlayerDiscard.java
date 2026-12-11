@@ -20,6 +20,6 @@ public class PlayerDiscard {
             }
         }
         io.wifi.starrailexpress.cca.SRERoleDataPlayerComponent.KEY.maybeGet(serverPlayer)
-                .ifPresent(roleData -> roleData.clearAllSlots(false));
+                .ifPresent(io.wifi.starrailexpress.cca.SRERoleDataPlayerComponent::clearForDiscard);
     }
 }

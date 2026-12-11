@@ -31,9 +31,9 @@ public class ManipulatorPlayerWidget extends Button {
         super(x, y, 16, 16, Component.literal(targetPlayer.getProfile().getName()), (button) -> {
             AbstractClientPlayer player = Minecraft.getInstance().player;
             if (player != null) {
-                ManipulatorPlayerComponent manipulatorComp = ManipulatorPlayerComponent.KEY.get(player);
+                ManipulatorPlayerComponent manipulatorComp = ManipulatorPlayerComponent.KEY.getNullable(player);
                 SREAbilityPlayerComponent abilityComp = SREAbilityPlayerComponent.KEY.get(player);
-                if (abilityComp.cooldown <= 0 && !manipulatorComp.isControlling) {
+                if (manipulatorComp != null && abilityComp.cooldown <= 0 && !manipulatorComp.isControlling) {
                     ClientPlayNetworking.send(new ManipulatorC2SPacket(targetPlayer.getProfile().getId()));
                 }
             }
@@ -53,7 +53,8 @@ public class ManipulatorPlayerWidget extends Button {
     @Override protected void renderWidget(GuiGraphics context, int mouseX, int mouseY, float delta) {
         AbstractClientPlayer player = Minecraft.getInstance().player;
         if (player == null) return;
-        ManipulatorPlayerComponent manipulatorComp = ManipulatorPlayerComponent.KEY.get(player);
+        ManipulatorPlayerComponent manipulatorComp = ManipulatorPlayerComponent.KEY.getNullable(player);
+        if (manipulatorComp == null) return;
         SREAbilityPlayerComponent abilityComp = SREAbilityPlayerComponent.KEY.get(player);
         boolean canControl = abilityComp.cooldown <= 0 && !manipulatorComp.isControlling && !player.hasEffect(ModEffects.SAFE_TIME);
         if (canControl) {

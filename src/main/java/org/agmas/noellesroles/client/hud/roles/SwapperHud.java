@@ -14,7 +14,8 @@ public final class SwapperHud {
         RoleHudRenderCallback.EVENT.register(ModRoles.SWAPPER_ID, (context, deltaTracker) -> {
             Minecraft client = Minecraft.getInstance();
             if (client.player == null || SREClient.isPlayerSpectator()) return;
-            var swapper = ModComponents.SWAPPER.get(client.player);
+            var swapper = ModComponents.SWAPPER.getNullable(client.player);
+            if (swapper == null) return;
             var ability = SREAbilityPlayerComponent.KEY.get(client.player);
             Font font = client.font;
             int sw = context.guiWidth();

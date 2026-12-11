@@ -3714,5 +3714,13 @@
   "message.noellesroles.swapper.target_blocked": "%s is in a special state and cannot be swapped",
   "message.noellesroles.trapper.inventory_full": "Inventory full, cannot buy net gun",
   "message.noellesroles.warlock.domain_busy": "Another domain is already active",
-  "message.noellesroles.watcher.on_cooldown": "Skill on cooldown, %s seconds remaining"
+  "message.noellesroles.watcher.on_cooldown": "Skill on cooldown, %s seconds remaining",
+  "item.noellesroles.newspaper": "Newspaper",
+  "item.noellesroles.reimu_gohei": "Reimu's Gohei",
+  "item.noellesroles.reimu_gohei.tooltip": "Right-click to fire when held in your inventory",
+  "item.noellesroles.danmuku": "Danmaku",
+  "death_reason.noellesroles.danmuku": "Danmaku",
+  "item.noellesroles.mini_bagualu": "Mini-Hakkero",
+  "item.noellesroles.mini_bagualu.tooltip": "Right-click a player to inspect their role alignment (innocent or killer)!",
+  "item.noellesroles.scarlet_perception_sword": "Sword of Hisou"
 }

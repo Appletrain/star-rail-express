@@ -14,7 +14,8 @@ public final class AmonHud {
         RoleHudRenderCallback.EVENT.register(ModRoles.AMON_ID, (context, tickCounter) -> {
             if (SREClient.isPlayerSpectator()) return;
             var player = Minecraft.getInstance().player;
-            AmonPlayerComponent amon = ModComponents.AMON.get(player);
+            AmonPlayerComponent amon = ModComponents.AMON.getNullable(player);
+            if (amon == null) return;
             int x = context.guiWidth() - 190;
             int y = context.guiHeight() - 57;
             if (amon.finalePhase) {

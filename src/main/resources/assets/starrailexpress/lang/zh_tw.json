@@ -2497,5 +2497,9 @@
   "commands.sre.switchmap.list_vote_map.header": "投票中配置的地圖列表:",
   "commands.sre.switchmap.list_vote_map.none": "未配置投票地圖列表！",
   "gui.sre.role_rotation.selected_adjust": "你選擇了 %s，但這個職業可能不是你的最終職業。",
-  "message.sre.task_reward_received": "你完成了任務獎勵條件，獲得獎勵物品！"
+  "message.sre.task_reward_received": "你完成了任務獎勵條件，獲得獎勵物品！",
+  "block.trainmurdermystery.fourth_room_table": "第四間桌",
+  "item.wathe.defense_vial": "防禦藥劑",
+  "item.wathe.weak_defense_vial": "弱效護盾試劑",
+  "item.wathe.standard_revolver": "制式左輪"
 }

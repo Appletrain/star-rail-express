@@ -16,7 +16,8 @@ public class AvengerHud {
             Minecraft client = Minecraft.getInstance();
             final Font renderer = client.font;
             final LocalPlayer player = client.player;
-            AvengerPlayerComponent avengerComponent = AvengerPlayerComponent.KEY.get(player);
+            AvengerPlayerComponent avengerComponent = AvengerPlayerComponent.KEY.getNullable(player);
+            if (avengerComponent == null) return;
             context.pose().pushPose();
             int screenWidth = context.guiWidth();
             int screenHeight = context.guiHeight();
