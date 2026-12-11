@@ -163,10 +163,7 @@ public class RoleShopHandler {
         BLOOD_FEUDIST_SHOP.add(new ShopEntry(TMMItems.LOCKPICK.getDefaultInstance(), 80, ShopEntry.Type.TOOL));
         BLOOD_FEUDIST_SHOP.add(new ShopEntry(TMMItems.PSYCHO_MODE.getDefaultInstance(), 275, ShopEntry.Type.WEAPON) {
             @Override public boolean onBuy(Player player) {
-                var psycc = SREPlayerPsychoComponent.KEY.get(player);
-                boolean success = psycc.startPsycho();
-                if (success) { player.getCooldowns().addCooldown(TMMItems.PSYCHO_MODE, 20 * 60); }
-                return success;
+                return SREPlayerShopComponent.usePsychoMode(player);
             }
         });
     }
@@ -1107,7 +1104,7 @@ public class RoleShopHandler {
         }
         {
             var SHOP = new ArrayList<ShopEntry>();
-            SHOP.add(new ShopEntry(TMMItems.KNIFE.getDefaultInstance(), 130, ShopEntry.Type.TOOL));
+            SHOP.add(new KillerKnifeShopEntry(130));
             SHOP.add(new ShopEntry(ModItems.FAKE_REVOLVER.getDefaultInstance(), 50, ShopEntry.Type.TOOL));
             SHOP.add(new ShopEntry(TMMItems.DERRINGER.getDefaultInstance(), 400, ShopEntry.Type.TOOL));
             SHOP.add(new ShopEntry(TMMItems.BODY_BAG.getDefaultInstance(), SREConfig.instance().bodyBagPrice,

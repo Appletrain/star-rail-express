@@ -143,20 +143,11 @@ public class CommonClientHudRenderer {
       metaRows.add(TrainHudChrome.cleanPlainText(foldHelpDisplayTip.mutableComponent()));
     }
 
-    String headerText = null;
-    if (modeText != null && !modeText.isEmpty() && mapText != null && !mapText.isEmpty()) {
-      headerText = modeText + " · " + mapText;
-    } else if (modeText != null && !modeText.isEmpty()) {
-      headerText = modeText;
-    } else if (mapText != null && !mapText.isEmpty()) {
-      headerText = mapText;
-    }
-
-    String foldKeyHint = gameRunning
-        ? TrainHudChrome.cleanPlainText(Component.keybind("key.noellesroles.show_help_display"))
-        : null;
-
     if (inventory) {
+      String headerText = TrainHudChrome.formatMatchHeader(modeText, mapText);
+      String foldKeyHint = gameRunning
+          ? TrainHudChrome.cleanPlainText(Component.keybind("key.noellesroles.show_help_display"))
+          : null;
       return TrainHudChrome.renderConductorTelegraphCard(
           guiGraphics, client.font, 24,
           headerText, alertRows, gameplayRows, metaRows,
@@ -164,8 +155,8 @@ public class CommonClientHudRenderer {
     }
     return TrainHudChrome.renderUnifiedTopRightStatusStrip(
         guiGraphics, client.font, 6,
-        headerText, alertRows, gameplayRows, metaRows,
-        expanded, foldKeyHint);
+        null, alertRows, gameplayRows, metaRows,
+        expanded, null);
   }
   public static void registerFather() {
     FakeHudRenderCallback.EVENT.register((guiGraphics, trueDeltaTracker) -> {
@@ -921,7 +912,7 @@ public class CommonClientHudRenderer {
       var font = client.font;
       int yOffset = screenHeight - 10 - BOTTOM_RIGHT_HUD_LIFT - font.lineHeight;
       int xOffset = screenWidth - 10;
-      var abpc = RoleData.getOrCreate(HoanMeirinRoleData.class, client.player);
+      var abpc = RoleData.getNullable(HoanMeirinRoleData.class, client.player);
       if (abpc == null)
         return;
       var shpc = SREArmorPlayerComponent.KEY.getNullable(client.player);

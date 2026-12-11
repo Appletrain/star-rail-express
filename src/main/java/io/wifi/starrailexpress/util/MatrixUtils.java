@@ -5,7 +5,10 @@ import net.minecraft.client.Camera;
 import net.minecraft.client.Minecraft;
 import net.minecraft.world.phys.Vec3;
 import org.joml.Matrix4f;
+import net.fabricmc.api.EnvType;
+import net.fabricmc.api.Environment;
 import org.joml.Vector4f;
+@Environment(EnvType.CLIENT)
 public interface MatrixUtils {
     static Vec3 matrixToVec(PoseStack matrixStack) {
         matrixStack.translate(0.0F, 0.075F, -0.25F);

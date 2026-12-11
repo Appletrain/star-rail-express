@@ -1103,14 +1103,15 @@ public class ModPacketsReciever {
       java.util.List<UUID> uuids = new java.util.ArrayList<>();
       for (var p : players)
         uuids.add(p.getUUID());
-      java.util.Collections.shuffle(uuids, new java.util.Random());
+      java.util.Random rng = new java.util.Random();
+      for (int i = uuids.size() - 1; i > 0; i--) {
+        java.util.Collections.swap(uuids, i, rng.nextInt(i));
+      }
       for (int i = 0; i < uuids.size(); i++) {
         UUID from = players.get(i).getUUID();
         UUID to = uuids.get(i);
-        if (from.equals(to))
-          to = uuids.get((i + 1) % uuids.size());
         swaps.put(from, to);
-        pitches.put(from, 0.7F + (new java.util.Random().nextFloat() * 0.6F));
+        pitches.put(from, 0.7F + (rng.nextFloat() * 0.6F));
       }
       comp.skinSwaps = swaps;
       comp.voicePitches = new ConcurrentHashMap<>(pitches);

@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package org.agmas.noellesroles.game.roles.killer.creeper;
 import io.wifi.starrailexpress.api.NormalRole;
+import io.wifi.starrailexpress.game.KillerKnifeShopEntry;
 import io.wifi.starrailexpress.index.TMMItems;
 import io.wifi.starrailexpress.util.ShopEntry;
 import net.minecraft.resources.ResourceLocation;
@@ -19,7 +20,7 @@ public class RainbowCreeperRole extends NormalRole {
         return 0xFF000000 | Mth.hsvToRgb(hue, 1.0f, 1.0f);
     }
     @Override public List<ShopEntry> getShopEntries() {
-        return List.of(new ShopEntry(TMMItems.KNIFE.getDefaultInstance(), 130, ShopEntry.Type.WEAPON),
+        return List.of(new KillerKnifeShopEntry(130),
                 new ShopEntry(TMMItems.LOCKPICK.getDefaultInstance(), 130, ShopEntry.Type.TOOL));
     }
 }

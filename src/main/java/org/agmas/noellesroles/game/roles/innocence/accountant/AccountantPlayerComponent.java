@@ -31,7 +31,7 @@ public class AccountantPlayerComponent implements RoleComponent, ServerTickingCo
     public static final int MODE_INCOME = 0;
     public static final int MODE_EXPENSE = 1;
     private final Player player;
-    private int passiveIncomeTimer = 0;
+    private int passiveIncomeTimer = PASSIVE_INCOME_INTERVAL;
     private int currentMode = MODE_INCOME;
     private java.util.UUID markedPlayerUUID = null;
     private int markedPlayerInitialBalance = 0;
@@ -58,7 +58,7 @@ public class AccountantPlayerComponent implements RoleComponent, ServerTickingCo
         tag.putInt("MarkedPlayerInitialBalance", this.markedPlayerInitialBalance);
     }
     @Override public void init() {
-        this.passiveIncomeTimer = 0;
+        this.passiveIncomeTimer = PASSIVE_INCOME_INTERVAL;
         this.currentMode = MODE_INCOME;
         this.markedPlayerUUID = null;
         this.markedPlayerInitialBalance = 0;
@@ -75,12 +75,11 @@ public class AccountantPlayerComponent implements RoleComponent, ServerTickingCo
         if (!gameWorldComponent.isRole(player, ModRoles.ACCOUNTANT)) { return; }
         if (!GameUtils.isPlayerAliveAndSurvival(player)) { return; }
         boolean shouldSync = false;
-        if (passiveIncomeTimer > 0) {
-            passiveIncomeTimer--;
-            if (passiveIncomeTimer % 200 == 0) { shouldSync = true; }
-        } else {
+        if (--passiveIncomeTimer <= 0) {
             givePassiveIncome();
             passiveIncomeTimer = PASSIVE_INCOME_INTERVAL;
+            shouldSync = true;
+        } else if (passiveIncomeTimer % 200 == 0) {
             shouldSync = true;
         }
         if (markTimer > 0) {

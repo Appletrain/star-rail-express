@@ -8,7 +8,10 @@ import net.minecraft.client.renderer.RenderType;
 import net.minecraft.client.renderer.texture.OverlayTexture;
 import org.joml.Matrix4f;
 import org.joml.Vector3f;
+import net.fabricmc.api.EnvType;
+import net.fabricmc.api.Environment;
 import java.util.concurrent.CopyOnWriteArrayList;
+@Environment(EnvType.CLIENT)
 public class HPManager {
     private final CopyOnWriteArrayList<HandParticle> p_arr = new CopyOnWriteArrayList<>();
     public static Vector3f vector;

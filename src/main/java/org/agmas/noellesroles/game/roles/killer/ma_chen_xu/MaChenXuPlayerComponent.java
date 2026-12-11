@@ -677,7 +677,12 @@ public class MaChenXuPlayerComponent implements RoleComponent, ServerTickingComp
     public boolean soulDevour(Player target) {
         if (!(player instanceof ServerPlayer sp))
             return false;
-        if (SREGameWorldComponent.KEY.get(player.level()).canUseKillerFeatures(target))
+        SREGameWorldComponent gameWorld = SREGameWorldComponent.KEY.get(player.level());
+        if (gameWorld == null || !gameWorld.isRunning())
+            return false;
+        if (sp.hasEffect(ModEffects.SAFE_TIME) || sp.hasEffect(ModEffects.USED_BANED))
+            return false;
+        if (gameWorld.canUseKillerFeatures(target))
             return false;
         float mood = SREPlayerMoodComponent.KEY.get(target).getMood();
         if (mood > SOUL_DEVOUR_THRESHOLD)
@@ -703,6 +708,11 @@ public class MaChenXuPlayerComponent implements RoleComponent, ServerTickingComp
     }
     public boolean markPlayer(Player target) {
         if (!(player instanceof ServerPlayer sp))
+            return false;
+        SREGameWorldComponent gameWorld = SREGameWorldComponent.KEY.get(player.level());
+        if (gameWorld == null || !gameWorld.isRunning())
+            return false;
+        if (sp.hasEffect(ModEffects.SAFE_TIME) || sp.hasEffect(ModEffects.USED_BANED))
             return false;
         if (!otherworldActive)
             return false;

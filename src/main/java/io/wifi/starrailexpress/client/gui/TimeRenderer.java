@@ -43,19 +43,17 @@ public class TimeRenderer {
             view.setFrozen(isFrozen);
 
             int centerX = context.guiWidth() / 2;
-            int plaqueWidth = 68;
+            int clipWidth = 68;
             if (isFrozen) {
                 String frozenStr = TrainHudChrome.cleanPlainText(Component.translatable("hud.time.frozen"));
-                plaqueWidth = Math.max(76, 38 + 8 + renderer.width(frozenStr) + 22);
+                clipWidth = Math.max(76, 38 + 8 + renderer.width(frozenStr) + 22);
             }
-            int plaqueHeight = 21;
-            TrainHudChrome.drawHangingDepartureClock(context, centerX, plaqueWidth, plaqueHeight, isFrozen);
-            TrainHudChrome.markTopClockRendered(plaqueHeight + 4);
+            TrainHudChrome.markTopClockRendered(20);
 
             int colour = isFrozen ? TrainHudChrome.STATE_FROZEN : TrainHudChrome.TEXT_PRIMARY;
-            int clipLeft = centerX - plaqueWidth / 2 + 4;
-            int clipRight = centerX + plaqueWidth / 2 - 4;
-            context.enableScissor(clipLeft, 3, clipRight, plaqueHeight - 3);
+            int clipLeft = centerX - clipWidth / 2 + 4;
+            int clipRight = centerX + clipWidth / 2 - 4;
+            context.enableScissor(clipLeft, 3, clipRight, 18);
             context.pose().pushPose();
             context.pose().translate(context.guiWidth() / 2f - 3f, 6, 0);
             view.render(renderer, context, 0, 0, colour, delta);
@@ -170,9 +168,9 @@ public class TimeRenderer {
             float alpha = (1.0f - offset) * 255.0f;
             int baseColour = colour | (int) alpha << 24;
             int nextColour = colour | (int) (offset * 255.0f) << 24;
-            if ((baseColour & -67108864) != 0)
+            if ((baseColour >>> 24) >= 8)
                 context.drawString(renderer, DIGIT_STRINGS[digit], 0, 0, baseColour);
-            if ((nextColour & -67108864) != 0)
+            if ((nextColour >>> 24) >= 8)
                 context.drawString(renderer, DIGIT_STRINGS[digitNext], 0, renderer.lineHeight + 2, nextColour);
             context.pose().popPose();
         }

@@ -21,7 +21,7 @@ public class PlayerPsychoComponentCooldownMixin {
         if (!Boolean.TRUE.equals(cir.getReturnValue()) || player.level().isClientSide()) { return; }
         SREGameWorldComponent gameWorld = SREGameWorldComponent.KEY.get(player.level());
         if (gameWorld != null && gameWorld.isRole(player, ModRoles.BLOOD_FEUDIST)) {
-            player.getCooldowns().addCooldown(TMMItems.PSYCHO_MODE, 15 * 20 + SREConfig.instance().psychoModeCooldown);
+            player.getCooldowns().addCooldown(TMMItems.PSYCHO_MODE, (15 + SREConfig.instance().psychoModeCooldown) * 20);
             SREPlayerPsychoComponent psychoComponent = SREPlayerPsychoComponent.KEY.get(player);
             psychoComponent.setPsychoTicks(20 * 22);
         }

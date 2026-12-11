@@ -27,9 +27,7 @@ public interface RoleData {
     }
     @Nullable
     public static <T extends RoleData> T getOrCreate(Class<T> clazz, Player player) {
-        RoleData roleData = SRERoleDataPlayerComponent.KEY.get(player).roleData;
-        if (roleData != null && clazz.isInstance(roleData)) { return clazz.cast(roleData); }
-        return create(clazz, player);
+        return SRERoleDataPlayerComponent.KEY.get(player).getOrCreateRoleData(clazz);
     }
     @Nullable
     public static <T extends RoleData> T create(Class<T> clazz, Player player) {

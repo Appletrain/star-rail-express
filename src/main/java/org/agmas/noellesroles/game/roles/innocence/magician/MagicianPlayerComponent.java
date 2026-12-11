@@ -19,6 +19,7 @@ import net.minecraft.world.entity.player.Player;
 import org.agmas.noellesroles.Noellesroles;
 import org.agmas.noellesroles.init.ModItems;
 import org.agmas.noellesroles.role.ModRoles;
+import org.agmas.noellesroles.role.touhou.THLostForestRoles;
 import org.agmas.noellesroles.utils.RoleUtils;
 import org.jetbrains.annotations.NotNull;
 import io.wifi.starrailexpress.api.SparseRoleSlotKey;
@@ -57,7 +58,9 @@ public class MagicianPlayerComponent implements RoleComponent, ServerTickingComp
     public void startDisguiseRandomRole() {
         if (!(player instanceof ServerPlayer serverPlayer)) { return; }
         SREGameWorldComponent gameWorldComponent = SREGameWorldComponent.KEY.get(serverPlayer.level());
-        if (!gameWorldComponent.isRunning() || !gameWorldComponent.isRole(serverPlayer, ModRoles.MAGICIAN)
+        if (!gameWorldComponent.isRunning()
+                || !(gameWorldComponent.isRole(serverPlayer, ModRoles.MAGICIAN)
+                        || gameWorldComponent.isRole(serverPlayer, THLostForestRoles.KAGUYA))
                 || !GameUtils.isPlayerAliveAndSurvival(serverPlayer)) {
             return;
         }

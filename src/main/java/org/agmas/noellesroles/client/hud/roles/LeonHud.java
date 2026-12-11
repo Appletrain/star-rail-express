@@ -19,7 +19,7 @@ public final class LeonHud {
             int screenHeight = context.guiHeight();
             int lineHeight = font.lineHeight + 2;
             SREAbilityPlayerComponent abilityComponent = SREAbilityPlayerComponent.KEY.get(client.player);
-            LeonRoleData leonComponent = RoleData.getOrCreate(LeonRoleData.class, client.player);
+            LeonRoleData leonComponent = RoleData.getNullable(LeonRoleData.class, client.player);
             int y = screenHeight - 10 - org.agmas.noellesroles.client.hud.CommonClientHudRenderer.BOTTOM_RIGHT_HUD_LIFT - font.lineHeight;
             Component skillText;
             int skillColor;
@@ -37,7 +37,7 @@ public final class LeonHud {
             y -= lineHeight;
             Component blueText;
             int blueColor;
-            if (leonComponent.blueHerbGiven) {
+            if (leonComponent != null && leonComponent.blueHerbGiven) {
                 blueText = Component.translatable("hud.noellesroles.leon.blue_herb.ready").withStyle(ChatFormatting.AQUA);
                 blueColor = 0x55FFFF;
             } else {
@@ -49,7 +49,7 @@ public final class LeonHud {
             y -= lineHeight;
             Component redText;
             int redColor;
-            if (leonComponent.redHerbGiven) {
+            if (leonComponent != null && leonComponent.redHerbGiven) {
                 redText = Component.translatable("hud.noellesroles.leon.red_herb.ready").withStyle(ChatFormatting.RED);
                 redColor = 0xFF5555;
             } else {

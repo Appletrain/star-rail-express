@@ -10,6 +10,8 @@ import java.time.format.DateTimeFormatter;
 public final class RecordClientUtil {
     private static final DateTimeFormatter DATE_FORMAT =
             DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm").withZone(ZoneId.systemDefault());
+    private static final DateTimeFormatter COMPACT_DATE_FORMAT =
+            DateTimeFormatter.ofPattern("MM-dd HH:mm").withZone(ZoneId.systemDefault());
     private RecordClientUtil() {
     }
     public static Component parseComponent(String json) {
@@ -22,4 +24,13 @@ public final class RecordClientUtil {
         } catch (Exception exception) { return Component.literal(json); }
     }
     public static String formatDate(long epochMillis) { return DATE_FORMAT.format(Instant.ofEpochMilli(epochMillis)); }
+    public static String formatCompactDate(long epochMillis) {
+        return COMPACT_DATE_FORMAT.format(Instant.ofEpochMilli(epochMillis));
+    }
+    public static String formatFixedClock(long relativeMillis) {
+        long totalSeconds = Math.max(0L, relativeMillis / 1000L);
+        long minutes = totalSeconds / 60L;
+        long seconds = totalSeconds % 60L;
+        return String.format(java.util.Locale.ROOT, "%02d:%02d", minutes, seconds);
+    }
 }

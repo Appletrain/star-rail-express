@@ -310,6 +310,29 @@ public class SRERoleDataPlayerComponent implements RoleComponent, ServerTickingC
         }
         flushDirtySlots();
     }
+    public <T extends RoleData> @Nullable T getOrCreateRoleData(Class<T> clazz) {
+        if (this.roleData != null && clazz.isInstance(this.roleData)) {
+            return clazz.cast(this.roleData);
+        }
+        try {
+            var ctor = clazz.getDeclaredConstructor(RoleDataContext.class);
+            SRERole currentRole = SREGameWorldComponent.getInstance(player).getRole(player);
+            RoleDataContext ctx = new RoleDataContext(player, currentRole,
+                    player.level().isClientSide() ? null : this::sync);
+            T created = ctor.newInstance(ctx);
+            this.playerRole = currentRole;
+            this.roleData = created;
+            if (!player.level().isClientSide()) {
+                this.initSync = true;
+                created.init();
+                this.sync();
+            }
+            return created;
+        } catch (ReflectiveOperationException e) {
+            SRE.LOGGER.error("Error while create instance.", e);
+            return null;
+        }
+    }
     @Override public void init() { serverInit(); }
     public void serverInit() {
         final var cca = SREGameWorldComponent.getInstance(player);

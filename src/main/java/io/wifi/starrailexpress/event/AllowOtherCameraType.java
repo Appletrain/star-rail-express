@@ -3,7 +3,10 @@ package io.wifi.starrailexpress.event;
 import net.fabricmc.fabric.api.event.Event;
 import net.minecraft.client.CameraType;
 import net.minecraft.client.player.LocalPlayer;
+import net.fabricmc.api.EnvType;
+import net.fabricmc.api.Environment;
 import static net.fabricmc.fabric.api.event.EventFactory.createArrayBacked;
+@Environment(EnvType.CLIENT)
 public interface AllowOtherCameraType {
     public enum ReturnCameraType {
         NO_CHANGE, FIRST_PERSON, THIRD_PERSON_BACK, THIRD_PERSON_FRONT

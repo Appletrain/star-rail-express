@@ -13,7 +13,10 @@ import net.minecraft.world.phys.Vec3;
 import java.util.ArrayList;
 import java.util.Iterator;
 import java.util.List;
+import net.fabricmc.api.EnvType;
+import net.fabricmc.api.Environment;
 import java.util.OptionalDouble;
+@Environment(EnvType.CLIENT)
 public final class GunTracerRenderer {
     private static final int LIFE_TICKS = 8;
     private static final List<Tracer> TRACERS = new ArrayList<>();

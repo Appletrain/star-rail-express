@@ -16,18 +16,20 @@ public class StoreRenderer {
 
     public static void renderHud(Font renderer, @NotNull LocalPlayer player, @NotNull GuiGraphics context, float delta) {
         SREGameWorldComponent gameWorldComponent = SREGameWorldComponent.KEY.get(player.level());
+        boolean gameRunning = gameWorldComponent.isRunning();
         SRERole role = gameWorldComponent.getRole(player);
-        if (role == null) {
+        if (role == null && !gameRunning) {
             return;
         }
-        boolean showCoin = role.canSeeCoin();
+        boolean showCoin = role != null && role.canSeeCoin();
         int balance = showCoin ? SREPlayerShopComponent.KEY.get(player).balance : 0;
         if (showCoin && view.getTarget() != balance) {
             offsetDelta = balance > view.getTarget() ? .6f : -.6f;
             view.setTarget(balance);
         }
         offsetDelta = Mth.lerp(delta / 16, offsetDelta, 0f);
-        TrainHudChrome.renderTicketCoinBadge(renderer, player, context, view.model(), showCoin, balance, delta);
+        String modeHeader = gameRunning ? TrainHudChrome.resolveActiveMatchHeader(gameWorldComponent) : null;
+        TrainHudChrome.renderInventoryTopRightPlaque(renderer, player, context, modeHeader, view.model(), showCoin, balance, delta);
     }
 
     public static void tick() {

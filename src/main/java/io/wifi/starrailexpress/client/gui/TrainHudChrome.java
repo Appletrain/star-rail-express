@@ -180,7 +180,7 @@ public final class TrainHudChrome {
                     || GameUtils.isPlayerSpectatingOrCreative(mc.player)
                     || SREClient.cachedCanSeeTime;
             if (canSeeTime) {
-                y = 26;
+                y = 20;
             }
             if (mc.player.hasEffect(ModEffects.SAFE_TIME)) {
                 y += 17;
@@ -549,6 +549,10 @@ public final class TrainHudChrome {
         private float target;
         private int lastClientPlayerTick = Integer.MIN_VALUE;
 
+        public RollingBalanceModel() {
+            this.digits.add(new DigitRoller(true));
+        }
+
         public void tickOncePerClientTick() {
             Minecraft mc = Minecraft.getInstance();
             if (mc != null && mc.player != null) {
@@ -759,65 +763,124 @@ public final class TrainHudChrome {
         topRightMoneyBottomY = topY + capsuleH + 4;
     }
 
+    @Nullable
+    public static String formatMatchHeader(@Nullable String modeText, @Nullable String mapText) {
+        String cleanMode = modeText == null ? "" : modeText.trim();
+        String cleanMap = mapText == null ? "" : mapText.trim();
+        if (!cleanMode.isEmpty() && !cleanMap.isEmpty()) {
+            return cleanMode + " · " + cleanMap;
+        }
+        if (!cleanMode.isEmpty()) {
+            return cleanMode;
+        }
+        if (!cleanMap.isEmpty()) {
+            return cleanMap;
+        }
+        return null;
+    }
+
     /**
-     * 在右上角 {@code (guiWidth - 8, 6)} 绘制精简低对比度「票币徽章」（GuiGraphics 版，供背包商店购买时查阅余额）。
+     * 提取当前运行对局的「模式 · 地图」简标（仅在打开背包界面时展示，局内游玩 HUD 不再显示模式）。
+     */
+    @Nullable
+    public static String resolveActiveMatchHeader(@Nullable SREGameWorldComponent gameWorldComponent) {
+        if (gameWorldComponent == null || !gameWorldComponent.isRunning()) {
+            return null;
+        }
+        String modeText = gameWorldComponent.gameMode != null
+                ? cleanPlainText(gameWorldComponent.gameMode.getName())
+                : null;
+        String mapText = (SREClient.areaComponent != null
+                && SREClient.areaComponent.mapDisplayName != null
+                && !SREClient.areaComponent.mapDisplayName.isBlank())
+                ? cleanPlainText(Component.translatable(SREClient.areaComponent.mapDisplayName))
+                : null;
+        return formatMatchHeader(modeText, mapText);
+    }
+
+    /**
+     * 在右上角 {@code (guiWidth - 8, 6)} 绘制精简低对比度「票币徽章」（GuiGraphics 版兼容入口）。
      */
     public static void renderTicketCoinBadge(Font font, LocalPlayer player, GuiGraphics g,
                                              RollingBalanceModel model, boolean showCoin, int balance, float delta) {
-        if (showCoin && model.getTarget() != balance) {
+        renderInventoryTopRightPlaque(font, player, g, null, model, showCoin, balance, delta);
+    }
+
+    /**
+     * 打开背包（{@code LimitedInventoryScreen}）时在右上角 {@code (guiWidth - 8, 6)} 绘制带装饰切角底框的
+     * 「模式 · 地图 | 代币 + 滚动金币」铭牌。
+     */
+    public static void renderInventoryTopRightPlaque(Font font, @Nullable LocalPlayer player, GuiGraphics g,
+                                                     @Nullable String headerText,
+                                                     @Nullable RollingBalanceModel model,
+                                                     boolean showCoin, int balance, float delta) {
+        boolean canRenderCoin = showCoin && model != null;
+        if (canRenderCoin && model.getTarget() != balance) {
             model.setTarget(balance);
         }
-        SREPlayerMinigameTaskComponent minigameTask = SREPlayerMinigameTaskComponent.KEY.getNullable(player);
+        SREPlayerMinigameTaskComponent minigameTask = player != null
+                ? SREPlayerMinigameTaskComponent.KEY.getNullable(player)
+                : null;
         int tokens = minigameTask != null ? minigameTask.getTokens() : 0;
         boolean showTokens = tokens > 0;
-        if (!showCoin && !showTokens) {
+        boolean hasHeader = headerText != null && !headerText.isBlank();
+        boolean hasBalance = canRenderCoin || showTokens;
+        if (!hasHeader && !hasBalance) {
             return;
         }
 
         Component tokenComp = showTokens ? Component.translatable("hud.sre.game_token", tokens) : null;
         int tokenW = tokenComp != null ? font.width(tokenComp) : 0;
-        int coinW = showCoin ? model.getWidth(font) : 0;
+        int coinW = canRenderCoin ? model.getWidth(font) : 0;
+        int headerW = hasHeader ? font.width(headerText) : 0;
         int padX = 6;
-        int dividerBlockW = (showCoin && showTokens) ? 9 : 0;
-        int capsuleH = 15;
-        int capsuleW = padX * 2 + coinW + tokenW + dividerBlockW;
+        int divHeaderBalanceW = (hasHeader && hasBalance) ? 9 : 0;
+        int divTokenCoinW = (canRenderCoin && showTokens) ? 7 : 0;
+        int plaqueH = 15;
+        int plaqueW = padX * 2 + headerW + divHeaderBalanceW + tokenW + divTokenCoinW + coinW;
 
         int rightEdge = g.guiWidth() - 8;
         int topY = 6;
-        int leftX = rightEdge - capsuleW;
+        int leftX = rightEdge - plaqueW;
 
-        drawChamferPlaque(g, leftX, topY, capsuleW, capsuleH,
-                0xA8121D31, 0xBC090F1C, 0x888A6A35, 0);
+        drawChamferPlaque(g, leftX, topY, plaqueW, plaqueH,
+                0xB4121D31, 0xC8090F1C, 0x968A6A35, 0x55D0A658);
 
-        int textY = topY + (capsuleH - font.lineHeight) / 2;
-        int contentRight = rightEdge - padX;
-
-        if (showCoin) {
-            g.enableScissor(leftX + 2, topY + 1, rightEdge - 2, topY + capsuleH - 1);
-            model.renderReal(font, g, contentRight, textY, STATUS_STRIP_COIN_DIGIT, STATUS_STRIP_COIN_ICON, delta);
-            g.disableScissor();
-            contentRight -= coinW;
+        int textY = topY + (plaqueH - font.lineHeight) / 2;
+        if (hasHeader) {
+            g.drawString(font, headerText, leftX + padX, textY, STATUS_STRIP_MODE_TEXT, true);
         }
-        if (showCoin && showTokens) {
-            int sepX = contentRight - 5;
-            g.fill(sepX, topY + 3, sepX + 1, topY + capsuleH - 3, STATUS_STRIP_DIVIDER);
-            contentRight -= dividerBlockW;
+
+        int rightCursor = rightEdge - padX;
+        if (canRenderCoin) {
+            g.enableScissor(leftX + 2, topY + 1, rightEdge - 2, topY + plaqueH - 1);
+            model.renderReal(font, g, rightCursor, textY, STATUS_STRIP_COIN_DIGIT, 0xFFFFFFFF, delta);
+            g.disableScissor();
+            rightCursor -= coinW;
+        }
+        if (canRenderCoin && showTokens) {
+            int sepX = rightCursor - 4;
+            g.fill(sepX, topY + 3, sepX + 1, topY + plaqueH - 3, STATUS_STRIP_DIVIDER);
+            rightCursor -= divTokenCoinW;
         }
         if (showTokens && tokenComp != null) {
-            g.drawString(font, tokenComp, contentRight - tokenW, textY, STATUS_STRIP_COIN_ICON, true);
+            g.drawString(font, tokenComp, rightCursor - tokenW, textY, STATUS_STRIP_COIN_DIGIT, true);
+            rightCursor -= tokenW;
+        }
+        if (hasHeader && hasBalance) {
+            int sepX = rightCursor - 5;
+            g.fill(sepX, topY + 3, sepX + 1, topY + plaqueH - 3, STATUS_STRIP_DIVIDER);
         }
     }
 
     /**
-     * 对局运行中（{@code client.screen == null}）在右上角 {@code (guiWidth - 8, 6)} 绘制唯一一条
-     * 一体化低对比度「午夜皮革局内态势窄条」：
+     * 对局游玩过程中（{@code client.screen == null}）在右上角 {@code (guiWidth - 8, 6)} 绘制无装饰底框的纯净金币 HUD：
      * <ul>
-     *   <li>默认折叠态（高约 15px 单行）：{@code 模式 · 地图 | 代币 + 滚动票币 | [H]}；</li>
-     *   <li>高优警示（技能禁用/冻结、死亡惩罚、已激活任务透视）即使在折叠态也在单行正下方紧贴展示；</li>
-     *   <li>按 {@code H} 展开后在同一容器内向下展开快捷键操作提示与语音/收起提示。</li>
+     *   <li>仅显示金币（及大于 0 的小游戏代币），不显示对局模式/地图名称，也不绘制任何切角装饰底框；</li>
+     *   <li>高优警示或按 {@code H} 展开的快捷键提示同样以无底框右对齐阴影文字排布于金币下方。</li>
      * </ul>
      *
-     * @return 容器底部 {@code Y + 4}（供 {@code StatusEffectRenderer} 紧随其下渲染；若无内容返回 {@code 0}）
+     * @return 区域底部 {@code Y + 4}（供 {@code StatusEffectRenderer} 紧随其下渲染；若无内容返回 {@code 0}）
      */
     public static int renderUnifiedTopRightStatusStrip(FakeGuiGraphics g, Font font, int topY,
                                                        @Nullable String headerText,
@@ -826,202 +889,97 @@ public final class TrainHudChrome {
                                                        List<String> metaRows,
                                                        boolean expanded,
                                                        @Nullable String foldKeyHint) {
-        boolean hasHeader = headerText != null && !headerText.isBlank();
         boolean showCoin = stagedHudBalanceActive && stagedShowCoin && stagedHudModel != null;
         boolean showTokens = stagedHudBalanceActive && stagedGameTokens > 0;
         boolean hasAlerts = alertRows != null && !alertRows.isEmpty();
         boolean hasGameplay = expanded && gameplayRows != null && !gameplayRows.isEmpty();
         boolean hasMeta = expanded && metaRows != null && !metaRows.isEmpty();
 
-        String foldBadge = (foldKeyHint != null && !foldKeyHint.isBlank())
-                ? "[" + foldKeyHint + "]"
-                : null;
-        boolean hasCollapsedAlertDot = !expanded && hasAlerts;
-
-        if (!hasHeader && !showCoin && !showTokens && !hasAlerts && !hasGameplay && !hasMeta) {
-            topRightMoneyBottomY = topY;
-            return 0;
-        }
-
-        final int padX = 6;
-        final int topBarH = 15;
-        final int rowH = font.lineHeight + 3;
-        final int rightEdge = g.guiWidth() - 8;
-
-        Component tokenComp = showTokens ? Component.translatable("hud.sre.game_token", stagedGameTokens) : null;
-        int tokenW = tokenComp != null ? font.width(tokenComp) : 0;
-        int coinW = showCoin ? stagedHudModel.getWidth(font) : 0;
-        int headerW = hasHeader ? font.width(headerText) : 0;
-
-        boolean hasBalanceBlock = showCoin || showTokens;
-        int divHeaderBalanceW = (hasHeader && hasBalanceBlock) ? 9 : 0;
-        int divTokenCoinW = (showTokens && showCoin) ? 7 : 0;
-        int foldBadgeW = foldBadge != null ? font.width(foldBadge) : 0;
-        int alertDotW = hasCollapsedAlertDot ? (foldBadge != null ? 6 : 4) : 0;
-        boolean hasRightHint = foldBadge != null || hasCollapsedAlertDot;
-        int foldGapW = (hasRightHint && (hasHeader || hasBalanceBlock)) ? 6 : 0;
-
-        int topRowContentW = headerW + divHeaderBalanceW + tokenW + divTokenCoinW + coinW
-                + foldGapW + foldBadgeW + alertDotW;
-        boolean hasTopRow = topRowContentW > 0;
-
-        int maxSubW = 0;
-        if (hasAlerts) {
-            for (int i = 0; i < alertRows.size(); i++) {
-                maxSubW = Math.max(maxSubW, font.width(alertRows.get(i).text()) + 6);
-            }
-        }
-        if (hasGameplay) {
-            for (int i = 0; i < gameplayRows.size(); i++) {
-                maxSubW = Math.max(maxSubW, font.width(gameplayRows.get(i).text()));
-            }
-        }
-        if (hasMeta) {
-            for (int i = 0; i < metaRows.size(); i++) {
-                maxSubW = Math.max(maxSubW, font.width(metaRows.get(i)));
-            }
-        }
-
+        boolean hasTopRow = showCoin || showTokens;
         int subRowCount = (hasAlerts ? alertRows.size() : 0)
                 + (hasGameplay ? gameplayRows.size() : 0)
                 + (hasMeta ? metaRows.size() : 0);
 
-        int topToSubGap = (hasTopRow && subRowCount > 0) ? 3 : 0;
-        boolean showMetaDivider = hasMeta && (hasAlerts || hasGameplay);
-        int metaDividerH = showMetaDivider ? 4 : 0;
+        if (!hasTopRow && subRowCount == 0) {
+            topRightMoneyBottomY = topY;
+            return 0;
+        }
 
-        int stripW = Math.max(topRowContentW, maxSubW) + padX * 2;
-        int stripH = (hasTopRow ? topBarH : 3)
-                + topToSubGap
-                + (subRowCount > 0 ? (subRowCount * rowH + 1) : 0)
-                + metaDividerH;
-        int stripX = rightEdge - stripW;
-
-        drawChamferPlaque(g, stripX, topY, stripW, stripH,
-                STATUS_STRIP_TOP, STATUS_STRIP_BOTTOM, STATUS_STRIP_BORDER, 0);
-
-        int textLeft = stripX + padX;
-        int contentRight = rightEdge - padX;
+        final int topBarH = 15;
+        final int rowH = font.lineHeight + 3;
+        final int rightEdge = g.guiWidth() - 8;
         int curY = topY;
 
-        // 1) 顶栏单行：模式·地图 | 代币 + 滚动金币 | [H] 折叠微标
+        // 1) 游玩态顶行：无装饰底框、无模式文字、无 [H] 微标，仅纯净展示金币（及小游戏代币）
         if (hasTopRow) {
             int topTextY = topY + (topBarH - font.lineHeight) / 2;
-            if (hasHeader) {
-                drawSafeString(g, font, headerText, textLeft, topTextY, STATUS_STRIP_MODE_TEXT, true);
-            }
+            int rightCursor = rightEdge;
 
-            int rightCursor = contentRight;
-            if (hasCollapsedAlertDot) {
-                int dotColor = resolveCollapsedAlertColor(alertRows);
-                drawMicroDiamond(g, rightCursor - 1, topY + topBarH / 2, dotColor);
-                rightCursor -= alertDotW;
-            }
-            if (foldBadge != null) {
-                int foldCol = expanded ? withFixedAlpha(STATUS_STRIP_MODE_TEXT, 0xB8) : STATUS_STRIP_FOLD_HINT;
-                drawSafeString(g, font, foldBadge, rightCursor - foldBadgeW, topTextY, foldCol, false);
-                rightCursor -= foldBadgeW;
-            }
-            if (hasRightHint && hasBalanceBlock) {
-                rightCursor -= foldGapW;
-            }
             if (showCoin && stagedHudModel != null) {
-                g.enableScissor(stripX + 2, topY + 1, rightEdge - 2, topY + topBarH - 1);
+                int coinW = stagedHudModel.getWidth(font);
+                g.enableScissor(Math.max(0, rightCursor - coinW - 4), topY + 1, rightEdge + 2, topY + topBarH - 1);
                 stagedHudModel.renderFake(font, g, rightCursor, topTextY,
-                        STATUS_STRIP_COIN_DIGIT, STATUS_STRIP_COIN_ICON, stagedCoinDelta);
+                        BRASS_HI, 0xFFFFFFFF, stagedCoinDelta);
                 g.disableScissor();
                 rightCursor -= coinW;
             }
             if (showCoin && showTokens) {
-                int sepX = rightCursor - 4;
-                g.fill(sepX, topY + 3, sepX + 1, topY + topBarH - 3, STATUS_STRIP_DIVIDER);
-                rightCursor -= divTokenCoinW;
+                rightCursor -= 6;
             }
-            if (showTokens && tokenComp != null) {
-                drawSafeString(g, font, tokenComp, rightCursor - tokenW, topTextY, STATUS_STRIP_COIN_ICON, true);
-                rightCursor -= tokenW;
-            }
-            if (hasHeader && hasBalanceBlock) {
-                int sepX = rightCursor - 5;
-                g.fill(sepX, topY + 3, sepX + 1, topY + topBarH - 3, STATUS_STRIP_DIVIDER);
+            if (showTokens) {
+                Component tokenComp = Component.translatable("hud.sre.game_token", stagedGameTokens);
+                int tokenW = font.width(tokenComp);
+                drawSafeString(g, font, tokenComp, rightCursor - tokenW, topTextY, BRASS_HI, true);
             }
             curY += topBarH;
-        } else {
-            curY += 3;
         }
 
-        if (topToSubGap > 0) {
-            g.fill(textLeft, curY, contentRight, curY + 1, withFixedAlpha(BRASS_DIM, 0x36));
-            curY += topToSubGap;
+        if (hasTopRow && subRowCount > 0) {
+            curY += 2;
         }
 
-        // 2) 高优警示与激活态微签（即使在 H 折叠态也紧贴顶栏展示，平时为空则严格保持单行 15px）
+        // 2) 高优警示与激活态微签（无装饰底框，右对齐带阴影文字）
         if (hasAlerts) {
             for (int i = 0; i < alertRows.size(); i++) {
                 TelegraphEntry alert = alertRows.get(i);
-                int pillBg;
-                int pillAccent;
                 int pillText;
                 if (alert.alertLevel() >= 2) {
-                    pillBg = 0x68381218;
-                    pillAccent = STATE_DANGER;
                     pillText = STATE_DANGER_TEXT;
                 } else if (alert.positiveState()) {
-                    pillBg = STATE_SAFE_ROW_BG;
-                    pillAccent = STATE_SAFE;
                     pillText = STATE_SAFE;
                 } else {
-                    pillBg = 0x5E332410;
-                    pillAccent = STATE_WARN;
                     pillText = STATE_WARN;
                 }
-                g.fill(textLeft - 2, curY - 1, contentRight + 1, curY + font.lineHeight + 1, pillBg);
-                g.fill(textLeft - 2, curY - 1, textLeft - 1, curY + font.lineHeight + 1, pillAccent);
-                drawSafeString(g, font, alert.text(), textLeft + 3, curY, pillText, true);
+                int w = font.width(alert.text());
+                drawSafeString(g, font, alert.text(), rightEdge - w, curY, pillText, true);
                 curY += rowH;
             }
         }
 
-        // 3) H 展开态：快捷键操作提示行
+        // 3) H 展开态：快捷键操作提示行（无装饰底框，右对齐带阴影文字）
         if (hasGameplay) {
             for (int i = 0; i < gameplayRows.size(); i++) {
                 TelegraphEntry gp = gameplayRows.get(i);
                 int col = gp.positiveState() ? STATE_SAFE : TEXT_SECONDARY;
-                drawSafeString(g, font, gp.text(), textLeft, curY, col, true);
+                int w = font.width(gp.text());
+                drawSafeString(g, font, gp.text(), rightEdge - w, curY, col, true);
                 curY += rowH;
             }
         }
 
-        // 4) H 展开态：1px 暗铜细分隔线 + 精简元信息（语音键、按 [H] 收起提示；零水印）
+        // 4) H 展开态：精简元信息（语音键、按 [H] 收起提示；无装饰底框）
         if (hasMeta) {
-            if (showMetaDivider) {
-                int divY = curY + 1;
-                g.fill(textLeft, divY, contentRight, divY + 1, STATUS_STRIP_DIVIDER);
-                curY += metaDividerH;
-            }
             for (int i = 0; i < metaRows.size(); i++) {
-                drawSafeString(g, font, metaRows.get(i), textLeft, curY, TEXT_MUTED, false);
+                String meta = metaRows.get(i);
+                int w = font.width(meta);
+                drawSafeString(g, font, meta, rightEdge - w, curY, TEXT_MUTED, true);
                 curY += rowH;
             }
         }
 
-        int nextEffectStartY = topY + stripH + 4;
+        int nextEffectStartY = curY + 4;
         topRightMoneyBottomY = nextEffectStartY;
         return nextEffectStartY;
-    }
-
-    private static int resolveCollapsedAlertColor(List<TelegraphEntry> alertRows) {
-        boolean hasWarning = false;
-        for (int i = 0; i < alertRows.size(); i++) {
-            TelegraphEntry entry = alertRows.get(i);
-            if (entry.alertLevel() >= 2) {
-                return STATE_DANGER;
-            }
-            if (!entry.positiveState()) {
-                hasWarning = true;
-            }
-        }
-        return hasWarning ? STATE_WARN : STATE_SAFE;
     }
 
     // ==================== 7. 区域 B2：右上角「列车长折叠电报信息卡」 ====================

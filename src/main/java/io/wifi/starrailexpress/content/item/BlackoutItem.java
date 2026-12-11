@@ -11,7 +11,7 @@ public class BlackoutItem extends Item {
     public BlackoutItem(Properties properties) { super(properties); }
     @Override public InteractionResultHolder<ItemStack> use(Level world, Player user, InteractionHand hand) {
         var item = user.getItemInHand(hand);
-        if (user.getCooldowns().isOnCooldown(this)) { InteractionResultHolder.pass(item); }
+        if (user.getCooldowns().isOnCooldown(this)) { return InteractionResultHolder.pass(item); }
         if (!user.isSpectator() && !world.isClientSide())
             if (!SREPlayerShopComponent.useBlackout(user))
                 return InteractionResultHolder.fail(item);

@@ -101,6 +101,8 @@ class TrainHudChromeTest {
 
         assertNoellesrolesHelpDefaultsCollapsedInBytecode();
         assertNoWatermarkLiteralsInHudBytecode();
+        assertInGameHudFramelessCoinOnlyAndInventoryFramedWithModeInBytecode();
+        assertTopCenterTimeRendererFramelessInBytecode();
 
         org.agmas.noellesroles.client.screen.RoleIntroScreenRegistry.setSuppressDefaultInventoryIntroOverlay(true);
         assertTrue(org.agmas.noellesroles.client.screen.RoleIntroScreenRegistry.isDefaultInventoryIntroOverlaySuppressed());
@@ -110,6 +112,102 @@ class TrainHudChromeTest {
                 TrainHudChrome.extractShortLabel(net.minecraft.network.chat.Component.literal("Map: Orient Express")));
         assertEquals("东方快车",
                 TrainHudChrome.extractShortLabel(net.minecraft.network.chat.Component.literal("地图：东方快车")));
+        assertEquals("谋杀模式 · map2", TrainHudChrome.formatMatchHeader("谋杀模式", "map2"));
+        assertEquals("谋杀模式", TrainHudChrome.formatMatchHeader("谋杀模式", " "));
+        assertEquals("map2", TrainHudChrome.formatMatchHeader(null, "map2"));
+        org.junit.jupiter.api.Assertions.assertNull(TrainHudChrome.formatMatchHeader(" ", null));
+    }
+
+    private static void assertInGameHudFramelessCoinOnlyAndInventoryFramedWithModeInBytecode() throws Exception {
+        try (var in = TrainHudChromeTest.class.getClassLoader()
+                .getResourceAsStream("io/wifi/starrailexpress/client/gui/TrainHudChrome.class")) {
+            org.junit.jupiter.api.Assertions.assertNotNull(in, "TrainHudChrome.class must exist on classpath");
+            org.objectweb.asm.tree.ClassNode cn = new org.objectweb.asm.tree.ClassNode();
+            new org.objectweb.asm.ClassReader(in).accept(cn, 0);
+            boolean checkedInGameStrip = false;
+            boolean checkedInventoryPlaque = false;
+            for (org.objectweb.asm.tree.MethodNode mn : cn.methods) {
+                if ("renderUnifiedTopRightStatusStrip".equals(mn.name)) {
+                    checkedInGameStrip = true;
+                    for (var insn = mn.instructions.getFirst(); insn != null; insn = insn.getNext()) {
+                        if (insn instanceof org.objectweb.asm.tree.MethodInsnNode min) {
+                            org.junit.jupiter.api.Assertions.assertNotEquals(
+                                    "drawChamferPlaque",
+                                    min.name,
+                                    "In-game top-right HUD must NOT render decorative background plaque");
+                        }
+                    }
+                } else if ("renderInventoryTopRightPlaque".equals(mn.name)) {
+                    checkedInventoryPlaque = true;
+                    boolean drawsPlaque = false;
+                    for (var insn = mn.instructions.getFirst(); insn != null; insn = insn.getNext()) {
+                        if (insn instanceof org.objectweb.asm.tree.MethodInsnNode min
+                                && "drawChamferPlaque".equals(min.name)) {
+                            drawsPlaque = true;
+                            break;
+                        }
+                    }
+                    assertTrue(drawsPlaque, "Inventory top-right plaque must render decorative chamfer background");
+                }
+            }
+            assertTrue(checkedInGameStrip, "renderUnifiedTopRightStatusStrip must exist");
+            assertTrue(checkedInventoryPlaque, "renderInventoryTopRightPlaque must exist");
+        }
+
+        try (var in = TrainHudChromeTest.class.getClassLoader()
+                .getResourceAsStream("io/wifi/starrailexpress/client/gui/StoreRenderer.class")) {
+            org.junit.jupiter.api.Assertions.assertNotNull(in, "StoreRenderer.class must exist on classpath");
+            org.objectweb.asm.tree.ClassNode cn = new org.objectweb.asm.tree.ClassNode();
+            new org.objectweb.asm.ClassReader(in).accept(cn, 0);
+            boolean resolvesHeader = false;
+            boolean rendersInventoryPlaque = false;
+            for (org.objectweb.asm.tree.MethodNode mn : cn.methods) {
+                if (!"renderHud".equals(mn.name)) {
+                    continue;
+                }
+                for (var insn = mn.instructions.getFirst(); insn != null; insn = insn.getNext()) {
+                    if (insn instanceof org.objectweb.asm.tree.MethodInsnNode min) {
+                        if ("resolveActiveMatchHeader".equals(min.name)) {
+                            resolvesHeader = true;
+                        } else if ("renderInventoryTopRightPlaque".equals(min.name)) {
+                            rendersInventoryPlaque = true;
+                        }
+                    }
+                }
+            }
+            assertTrue(resolvesHeader, "StoreRenderer.renderHud must resolve match mode header when inventory is open");
+            assertTrue(rendersInventoryPlaque, "StoreRenderer.renderHud must draw the framed mode+coin plaque in inventory");
+        }
+    }
+
+    private static void assertTopCenterTimeRendererFramelessInBytecode() throws Exception {
+        try (var in = TrainHudChromeTest.class.getClassLoader()
+                .getResourceAsStream("io/wifi/starrailexpress/client/gui/TimeRenderer.class")) {
+            org.junit.jupiter.api.Assertions.assertNotNull(in, "TimeRenderer.class must exist on classpath");
+            org.objectweb.asm.tree.ClassNode cn = new org.objectweb.asm.tree.ClassNode();
+            new org.objectweb.asm.ClassReader(in).accept(cn, 0);
+            boolean checkedRenderHud = false;
+            boolean marksTopClockFlow = false;
+            for (org.objectweb.asm.tree.MethodNode mn : cn.methods) {
+                if (!"renderHud".equals(mn.name)) {
+                    continue;
+                }
+                checkedRenderHud = true;
+                for (var insn = mn.instructions.getFirst(); insn != null; insn = insn.getNext()) {
+                    if (insn instanceof org.objectweb.asm.tree.MethodInsnNode min) {
+                        org.junit.jupiter.api.Assertions.assertNotEquals(
+                                "drawHangingDepartureClock",
+                                min.name,
+                                "Top-center in-game TimeRenderer must NOT render decorative hanging clock background plaque");
+                        if ("markTopClockRendered".equals(min.name)) {
+                            marksTopClockFlow = true;
+                        }
+                    }
+                }
+            }
+            assertTrue(checkedRenderHud, "TimeRenderer.renderHud must exist");
+            assertTrue(marksTopClockFlow, "TimeRenderer.renderHud must advance top-center vertical flow cursor");
+        }
     }
 
     private static void assertNoellesrolesHelpDefaultsCollapsedInBytecode() throws Exception {

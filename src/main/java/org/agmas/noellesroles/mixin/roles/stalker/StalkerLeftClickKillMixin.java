@@ -65,12 +65,17 @@ public abstract class StalkerLeftClickKillMixin {
     }
     @Inject(method = "attack", at = @At("HEAD"), cancellable = true)
     private void onMaChenXuKnifeAttack(Entity target, CallbackInfo ci) {
+        if (SRE.isLobby)
+            return;
         ServerPlayer attacker = (ServerPlayer) (Object) this;
         if (!(target instanceof Player targetPlayer))
             return;
-        if (!SREGameWorldComponent.KEY.get(attacker.level()).isRole(attacker, ModRoles.MA_CHEN_XU))
+        SREGameWorldComponent gameWorld = SREGameWorldComponent.KEY.get(attacker.level());
+        if (gameWorld == null || !gameWorld.isRunning() || !gameWorld.isRole(attacker, ModRoles.MA_CHEN_XU))
             return;
         if (!GameUtils.isPlayerAliveAndSurvivalIgnoreShitSplit(attacker))
+            return;
+        if (attacker.hasEffect(ModEffects.SAFE_TIME) || attacker.hasEffect(ModEffects.USED_BANED))
             return;
         if (!GameUtils.isPlayerAliveAndSurvivalIgnoreShitSplit(targetPlayer))
             return;

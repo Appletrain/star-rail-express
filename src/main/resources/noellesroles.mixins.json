@@ -70,9 +70,7 @@
     "roles.writter.WrittenBookMixin",
     "time_stop.PlayerMixin",
     "time_stop.ServerPacketBlocker",
-    "game.PelicanAliveCheckMixin",
-    "client.roles.puppeteer.PuppeteerBodyKnifeTargetMixin",
-    "client.roles.undead_lord.UndeadGunTargetMixin"
+    "game.PelicanAliveCheckMixin"
   ],
   "injectors": {
     "defaultRequire": 1
@@ -151,7 +149,9 @@
     "client.time_stop.StatusHudMixin",
     "roles.photographer.BlindnessEffectMixin",
     "client.C4ItemEntityRendererMixin",
-    "client.AbstractClientPlayerSkinMixin"
+    "client.AbstractClientPlayerSkinMixin",
+    "client.roles.puppeteer.PuppeteerBodyKnifeTargetMixin",
+    "client.roles.undead_lord.UndeadGunTargetMixin"
   ],
   "overwrites": {
     "requireAnnotations": true

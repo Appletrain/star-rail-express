@@ -1,54 +1,119 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package org.agmas.noellesroles.client.widget;
+
+import io.wifi.starrailexpress.client.gui.SleeperModalChrome;
+import net.minecraft.ChatFormatting;
+import net.minecraft.Util;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.Button;
-import net.minecraft.client.gui.components.PlayerFaceRenderer;
 import net.minecraft.client.multiplayer.PlayerInfo;
-import net.minecraft.client.renderer.RenderType;
+import net.minecraft.client.resources.DefaultPlayerSkin;
 import net.minecraft.network.chat.Component;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.util.Mth;
 import org.agmas.noellesroles.client.screen.GuessRoleScreen;
 import org.jetbrains.annotations.NotNull;
-import java.awt.*;
+import org.jetbrains.annotations.Nullable;
+
+import java.util.List;
+import java.util.Optional;
+
 public class GuessPlayerWidget extends Button {
     public final GuessRoleScreen screen;
     public final PlayerInfo player;
-    private final int size;
-    private final String guessedRole;
+    private final @Nullable String rawGuessedRole;
+    private @Nullable SleeperModalChrome.Rect clipBounds;
+    private boolean keyboardFocused;
+    private float hoverProgress;
+    private long lastRenderMs = -1L;
+
     public GuessPlayerWidget(GuessRoleScreen screen, int x, int y, int size,
-                             @NotNull PlayerInfo player, String guessedRole) {
-        super(x, y, size, size + 15, Component.nullToEmpty(player.getProfile().getName()),
+                             @NotNull PlayerInfo player, @Nullable String guessedRole) {
+        this(screen, x, y, SleeperModalChrome.PLAYER_CARD_W, SleeperModalChrome.PLAYER_CARD_H, player, guessedRole);
+    }
+
+    public GuessPlayerWidget(GuessRoleScreen screen, int x, int y, int width, int height,
+                             @NotNull PlayerInfo player, @Nullable String guessedRole) {
+        super(x, y, width, height, Component.nullToEmpty(player.getProfile().getName()),
                 (button) -> screen.onPlayerSelected(player.getProfile().getId(), player.getProfile().getName()),
                 DEFAULT_NARRATION);
         this.screen = screen;
         this.player = player;
-        this.size = size;
-        this.guessedRole = guessedRole != null ? guessedRole : "???";
+        this.rawGuessedRole = (guessedRole != null && !guessedRole.isBlank()) ? guessedRole : null;
     }
-    @Override protected void renderWidget(GuiGraphics context, int mouseX, int mouseY, float delta) {
-        int bgColor = this.isHovered() ? new Color(100, 50, 150, 200).getRGB() : new Color(50, 25, 75, 150).getRGB();
-        context.fill(getX() - 2, getY() - 2, getX() + size + 2, getY() + size + 15, bgColor);
-        int borderColor = this.isHovered() ? new Color(150, 100, 200).getRGB() : new Color(75, 50, 100).getRGB();
-        context.renderOutline(getX() - 2, getY() - 2, size + 4, size + 17, borderColor);
-        PlayerFaceRenderer.draw(context, player.getSkin(), getX(), getY(), size);
+
+    public void setClipBounds(@Nullable SleeperModalChrome.Rect clipBounds) {
+        this.clipBounds = clipBounds;
+    }
+
+    public void setKeyboardFocused(boolean keyboardFocused) {
+        this.keyboardFocused = keyboardFocused;
+    }
+
+    public boolean isInsideClip(double mx, double my) {
+        return clipBounds == null || clipBounds.contains(mx, my);
+    }
+
+    @Override
+    public boolean isMouseOver(double mouseX, double mouseY) {
+        return isInsideClip(mouseX, mouseY) && super.isMouseOver(mouseX, mouseY);
+    }
+
+    @Override
+    public boolean mouseClicked(double mouseX, double mouseY, int button) {
+        if (!isInsideClip(mouseX, mouseY)) {
+            return false;
+        }
+        return super.mouseClicked(mouseX, mouseY, button);
+    }
+
+    @Override
+    protected void renderWidget(GuiGraphics context, int mouseX, int mouseY, float delta) {
+        boolean hov = (isInsideClip(mouseX, mouseY) && this.isHovered()) || keyboardFocused;
+        stepHover(hov);
+        float lift = SleeperModalChrome.isLowMotion() ? 0.0f : hoverProgress * 2.0f;
         Font font = Minecraft.getInstance().font;
-        Component roleText = Component.literal(guessedRole);
-        int textWidth = font.width(roleText);
-        int textX = getX() + (size - textWidth) / 2;
-        int textY = getY() + size + 4;
-        context.drawString(font, roleText, textX, textY, 0xFFFFFF, true);
-        if (this.isHovered()) {
-            drawShopSlotHighlight(context, getX(), getY(), 0);
-            int nameWidth = font.width(player.getProfile().getName());
-            context.renderTooltip(font, Component.nullToEmpty(player.getProfile().getName()),
-                    getX() - 12 + (size - nameWidth) / 2, getY() - 2);
+        ResourceLocation skin = player.getSkin() != null
+                ? player.getSkin().texture()
+                : DefaultPlayerSkin.get(player.getProfile().getId()).texture();
+        boolean hasNote = rawGuessedRole != null;
+        String badge = hasNote
+                ? rawGuessedRole
+                : Component.translatable("screen.noellesroles.modal.badge.unnoted").getString();
+        int accent = hasNote ? SleeperModalChrome.BRASS_HI : 0xFF6B7389;
+        SleeperModalChrome.drawPlayerCard(
+                context, font, getX(), getY(), getWidth(), getHeight(),
+                skin, player.getProfile().getName(),
+                badge, accent, hov, keyboardFocused, false, lift
+        );
+    }
+
+    public void renderHoverTooltip(GuiGraphics context, Font font, int mouseX, int mouseY) {
+        if (isInsideClip(mouseX, mouseY) && this.isHovered()) {
+            Component line1 = Component.literal(player.getProfile().getName()).withStyle(ChatFormatting.GOLD);
+            Component line2 = rawGuessedRole != null
+                    ? Component.translatable("screen.noellesroles.modal.tooltip.noted", rawGuessedRole).withStyle(ChatFormatting.YELLOW)
+                    : Component.translatable("screen.noellesroles.modal.tooltip.unnoted").withStyle(ChatFormatting.GRAY);
+            context.renderTooltip(font, List.of(line1, line2), Optional.empty(), mouseX, mouseY);
         }
     }
-    private void drawShopSlotHighlight(GuiGraphics context, int x, int y, int z) {
-        int color = new Color(150, 100, 200, 100).getRGB();
-        context.fillGradient(RenderType.guiOverlay(), x, y, x + size, y + size, color, color, z);
+
+    private void stepHover(boolean hoveredNow) {
+        long now = Util.getMillis();
+        float target = hoveredNow ? 1.0f : 0.0f;
+        if (SleeperModalChrome.isLowMotion() || lastRenderMs < 0L) {
+            hoverProgress = target;
+            lastRenderMs = now;
+            return;
+        }
+        float dt = Mth.clamp((now - lastRenderMs) / 1000.0f, 0.0f, 0.1f);
+        lastRenderMs = now;
+        hoverProgress = Mth.lerp(1.0f - (float) Math.exp(-20.0f * dt), hoverProgress, target);
     }
-    @Override public void renderString(GuiGraphics context, Font textRenderer, int color) {
+
+    @Override
+    public void renderString(GuiGraphics context, Font textRenderer, int color) {
     }
 }

@@ -1069,6 +1069,9 @@ public class NoellesrolesClient implements ClientModInitializer {
         }));
         registerClientEvents();
         setupItemCallbacks();
+        net.minecraft.client.renderer.item.ItemProperties.register(ModItems.ANTIDOTE,
+                net.minecraft.resources.ResourceLocation.withDefaultNamespace("cooldown"),
+                (stack, world, entity, seed) -> (entity instanceof Player p && p.getCooldowns().isOnCooldown(ModItems.ANTIDOTE)) ? 1.0F : 0.0F);
         net.minecraft.client.renderer.item.ItemProperties.register(ModItems.BOMB, Noellesroles.id("visible"),
                 (stack, world, entity, seed) -> {
                     if (entity instanceof Player player && player.level() != null) {
