@@ -3,6 +3,7 @@ package org.agmas.noellesroles.game.roles.innocence.fool;
 import io.wifi.starrailexpress.cca.SREGameWorldComponent;
 import io.wifi.starrailexpress.cca.SREPlayerNoteComponent;
 import io.wifi.starrailexpress.content.entity.NoteEntity;
+import io.wifi.starrailexpress.content.entity.NoteLineCodec;
 import io.wifi.starrailexpress.content.item.NoteItem;
 import net.minecraft.ChatFormatting;
 import net.minecraft.network.chat.Component;
@@ -29,10 +30,10 @@ public class HonoredNoteItem extends NoteItem {
             }
             SREPlayerNoteComponent component = SREPlayerNoteComponent.KEY.get(player);
             component.setNote(
-                    Component.translatable("item.noellesroles.honored_note.line1").getString(),
-                    Component.translatable("item.noellesroles.honored_note.line2").getString(),
-                    Component.translatable("item.noellesroles.honored_note.line3").getString(),
-                    Component.translatable("item.noellesroles.honored_note.line4").getString()
+                    NoteLineCodec.translatableLine("item.noellesroles.honored_note.line1"),
+                    NoteLineCodec.translatableLine("item.noellesroles.honored_note.line2"),
+                    NoteLineCodec.translatableLine("item.noellesroles.honored_note.line3"),
+                    NoteLineCodec.translatableLine("item.noellesroles.honored_note.line4")
             );
         }
         return super.useOn(context);

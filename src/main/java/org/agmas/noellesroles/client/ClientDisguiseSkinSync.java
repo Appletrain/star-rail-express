@@ -3,8 +3,11 @@ package org.agmas.noellesroles.client;
 
 import io.wifi.starrailexpress.SRE;
 import io.wifi.starrailexpress.api.SRERole;
+import io.wifi.starrailexpress.api.TMMRoles;
 import io.wifi.starrailexpress.client.SREClient;
+import io.wifi.starrailexpress.client.mirror.MirrorPlayerCopy;
 import io.wifi.starrailexpress.client.util.ClientSkinCache;
+import io.wifi.starrailexpress.game.roles.SpecialGameModeRoles;
 import io.wifi.starrailexpress.event.OnGettingPlayerSkin;
 import io.wifi.starrailexpress.event.OnGettingPlayerSkin.PlayerSkinResult;
 import net.fabricmc.api.EnvType;
@@ -19,6 +22,8 @@ import net.minecraft.world.level.Level;
 import org.agmas.harpymodloader.component.WorldModifierComponent;
 import org.agmas.noellesroles.ConfigWorldComponent;
 import org.agmas.noellesroles.game.roles.killer.morphling.MorphlingPlayerComponent;
+import org.agmas.noellesroles.init.ModEffects;
+import org.agmas.noellesroles.utils.RoleUtils;
 import pro.fazeclan.river.stupid_express.constants.SEModifiers;
 import pro.fazeclan.river.stupid_express.modifier.split_personality.cca.SkinSplitPersonalityComponent;
 
@@ -68,13 +73,18 @@ public final class ClientDisguiseSkinSync {
                 return PlayerSkinResult.SKIP;
             }
             Level level = player.level();
-            if (level == null || level != client.level) {
+            if (level == null || level != client.level || SRE.isLobby || SREClient.isInLobby) {
+                return PlayerSkinResult.SKIP;
+            }
+            if (player.hasEffect(ModEffects.DISGUISE)) {
                 return PlayerSkinResult.SKIP;
             }
 
             OverrideInputs inputs = collectInputs(player, level, originalSkin);
+            UUID effectiveUuid = effectivePlayerUuid(player);
             PlayerSkin resolved = resolvePlayerSkin(inputs, originalSkin,
-                    targetUuid -> lookupCachedPlayerSkin(client, targetUuid));
+                    targetUuid -> lookupCachedPlayerSkin(client, targetUuid),
+                    () -> JebBuiltInSkins.getOrAssign(effectiveUuid));
             if (resolved != null && resolved.texture() != null) {
                 return PlayerSkinResult.playerSkin(resolved);
             }
@@ -86,8 +96,12 @@ public final class ClientDisguiseSkinSync {
         }
     }
 
+    private static UUID effectivePlayerUuid(AbstractClientPlayer player) {
+        return player instanceof MirrorPlayerCopy mirror ? mirror.getSourceId() : player.getUUID();
+    }
+
     private static OverrideInputs collectInputs(AbstractClientPlayer player, Level level, PlayerSkin originalSkin) {
-        UUID playerUuid = player.getUUID();
+        UUID playerUuid = effectivePlayerUuid(player);
         boolean isSlim = originalSkin.model() == PlayerSkin.Model.SLIM;
 
         ResourceLocation roleNormalSkin = null;
@@ -107,12 +121,18 @@ public final class ClientDisguiseSkinSync {
 
         boolean hasJebModifier = false;
         UUID jebTarget = null;
-        WorldModifierComponent worldModifiers = WorldModifierComponent.KEY.getNullable(level);
-        if (worldModifiers != null && worldModifiers.isModifier(player, SEModifiers.JEB_)) {
+        boolean concealedByLooseEnd = SREClient.getLooseEndPenalty()
+                || RoleUtils.isPlayerTheJob(player, TMMRoles.LOOSE_END)
+                || RoleUtils.isPlayerTheJob(player, SpecialGameModeRoles.SUPER_LOOSE_END);
+        WorldModifierComponent worldModifiers = concealedByLooseEnd ? null : WorldModifierComponent.KEY.getNullable(level);
+        if (worldModifiers != null && worldModifiers.isModifier(playerUuid, SEModifiers.JEB_)) {
             hasJebModifier = true;
             Map<UUID, UUID> jebCache = NoellesrolesClient.JEB_SHUFFLED_PLAYER_ENTRIES_CACHE;
             if (jebCache != null) {
-                jebTarget = jebCache.get(playerUuid);
+                UUID candidate = jebCache.get(playerUuid);
+                if (candidate != null && !candidate.equals(playerUuid)) {
+                    jebTarget = candidate;
+                }
             }
         }
 
@@ -170,6 +190,15 @@ public final class ClientDisguiseSkinSync {
             PlayerSkin originalSkin,
             Function<UUID, PlayerSkin> targetSkinLookup
     ) {
+        return resolvePlayerSkin(inputs, originalSkin, targetSkinLookup, null);
+    }
+
+    static PlayerSkin resolvePlayerSkin(
+            OverrideInputs inputs,
+            PlayerSkin originalSkin,
+            Function<UUID, PlayerSkin> targetSkinLookup,
+            java.util.function.Supplier<PlayerSkin> jebBuiltInFallback
+    ) {
         if (inputs == null || originalSkin == null) {
             return null;
         }
@@ -180,9 +209,26 @@ public final class ClientDisguiseSkinSync {
             return new PlayerSkin(inputs.psychoSkin(), null, null, null, originalSkin.model(), true);
         }
 
-        UUID shuffledTarget = inputs.hasJebModifier() ? inputs.jebTarget() : inputs.insaneShuffleTarget();
-        if (shuffledTarget != null) {
-            return validSkin(targetSkinLookup == null ? null : targetSkinLookup.apply(shuffledTarget));
+        if (inputs.hasJebModifier()) {
+            if (inputs.jebTarget() != null) {
+                PlayerSkin onlineTarget = targetSkinLookup == null
+                        ? null
+                        : validSkin(targetSkinLookup.apply(inputs.jebTarget()));
+                if (onlineTarget != null) {
+                    return onlineTarget;
+                }
+                return jebBuiltInFallback == null ? null : validSkin(jebBuiltInFallback.get());
+            }
+            if (jebBuiltInFallback != null) {
+                return validSkin(jebBuiltInFallback.get());
+            }
+        }
+
+        if (!inputs.hasJebModifier()) {
+            UUID shuffledTarget = inputs.insaneShuffleTarget();
+            if (shuffledTarget != null) {
+                return validSkin(targetSkinLookup == null ? null : targetSkinLookup.apply(shuffledTarget));
+            }
         }
 
         if (inputs.splitPersonalityTarget() != null) {

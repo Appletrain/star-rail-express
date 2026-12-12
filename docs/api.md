@@ -50,6 +50,7 @@
 12. [游戏模式系统 / Game Mode System](#游戏模式系统--game-mode-system)
     - [GameMode — 游戏模式基类](#gamemode--游戏模式基类)
     - [SREGameModes — 游戏模式注册表](#sregamemodes--游戏模式注册表)
+    - [职业可见性](#职业可见性)
 13. [HUD 渲染 / HUD Rendering](#hud-渲染--hud-rendering)
 14. [工具类 / Utilities](#工具类--utilities)
     - [GameUtils — 游戏工具](#gameutils--游戏工具)
@@ -156,7 +157,8 @@ void rightClickEntity(Player player, Entity victim)
 void leftClickEntity(Player player, Entity victim)
 
 // 使用物品（G 键）
-void onAbilityUse(Player player)
+boolean onAbilityUse(ServerPlayer player)
+SkillExecutionService.Result onAbilityUseResult(ServerPlayer player)
 
 // 使用左轮手枪
 boolean onUseGun(Player player)
@@ -519,7 +521,7 @@ SREAbilityPlayerComponent comp = SRERole.getCooldownComponent(player);
 
 ### RoleSkill — 技能注册
 
-**包 / Package:** `org.agmas.noellesroles`
+**包 / Package** `io.wifi.starrailexpress.api`
 
 服务端 G 键技能的注册与触发中心。玩家按下技能键时，客户端自动发送 `AbilityC2SPacket`，服务端通过 `RoleSkill` 分发处理。  
 Central registry and dispatcher for server-side G-key role skills. The client auto-sends `AbilityC2SPacket` on G-key press; the server dispatches via `RoleSkill`.
@@ -527,26 +529,27 @@ Central registry and dispatcher for server-side G-key role skills. The client au
 #### 数据类 / Data Class
 
 ```java
-public record RoleSkillContext(ServerPlayer player, @Nullable UUID target) {}
+public record RoleSkillContext(ServerPlayer player, @Nullable UUID target,
+        ResourceLocation skillId, Phase phase, boolean skillReady,
+        Definition definition, SREAbilityPlayerComponent abilityCCA) {}
 ```
 
 #### 注册技能 / Registering Skills
 
 ```java
-// 注册技能处理器
-RoleSkill.register(MY_ROLE_ID, (context) -> {
-    ServerPlayer player = context.player();
-    // 实现技能逻辑...
-});
+RoleSkill.register(MY_ROLE_ID, RoleSkill.skill(MY_SKILL_ID, "skill.example.action",
+        context -> tryUse(context.player(), context.target())).cooldownSeconds(10).build());
 
-// 或通过 SRERole 对象注册
-RoleSkill.register(ModRoles.MY_ROLE, (context) -> {
-    // ...
-});
+RoleSkill.registerLegacy(OTHER_ROLE_ID, context -> tryUse(context.player(), context.target()));
 
-// 带目标的技能（需客户端发送 AbilityWithTargetC2SPacket）
 RoleSkill.beginUseWithTarget(player, targetUUID);
 ```
+
+`tryUse` 代表附属模组自己的布尔处理器。新技能优先用 `Definition`，成功时由框架按定义处理冷却、充能与播报。已有自管冷却的技能可以用 `registerLegacy(ResourceLocation, Handler)` 或 `registerLegacy(SRERole, Handler)`，只响应 `PRESS`，上下文的 `definition()` 为空。返回 `false` 会终止这次请求。
+
+`register(..., Consumer<RoleSkillContext>)` 和 `tryRegister` 保留旧签名。无返回值回调仍执行一次，框架无法确认是否成功，`beginUse` 返回 `false`，不发 `AFTER`，也不调用后备技能。依赖成功事件的附属模组应迁移到布尔处理器。调用方不能根据 `false` 再提交一次请求。
+
+Prefer `Definition` for new skills. For skills that manage their own cooldowns, use `registerLegacy` and return `true` only on success. A void `Consumer` still runs once. Its result is unconfirmed, so `beginUse` returns `false` without firing `AFTER` or trying another handler.
 
 #### 其他方法 / Other Methods
 
@@ -563,8 +566,24 @@ boolean beginUseWithTarget(ServerPlayer player, UUID target)
 
 #### 技能前后钩子 / Before/After Hooks
 
-技能触发前后会分别调用 `OnRoleSkillUse.BEFORE` 和 `OnRoleSkillUse.AFTER` 事件（见[事件系统](#事件系统--event-system)）。  
-Before/after skill use, the `OnRoleSkillUse.BEFORE` and `.AFTER` events are fired (see [Event System](#事件系统--event-system)).
+`OnRoleSkillUse.BEFORE` 可以否决请求。`RoleSkill.beginUse` 只有收到 `SkillExecutionService.Result.SUCCESS` 才返回 `true` 并发送一次 `AFTER`。`RELEASE` 负责结束持续施放，即使受到冻结限制也能松键，不产生成功事件。
+
+没有注册技能且专用目标处理器未接管时，框架调用 `SRERole.onAbilityUseResult(ServerPlayer)`。默认实现沿用旧 `onAbilityUse` 的约定，`true` 表示成功，`false` 表示 `UNHANDLED`。只有 `UNHANDLED` 会继续调用已注册的后备处理器。要明确拒绝，可返回 `REJECTED`、`BLOCKED`、`COOLDOWN`、`INVALID_TARGET` 或 `INSUFFICIENT_RESOURCES`。已注册的布尔处理器返回 `false` 会终止请求。
+
+`BEFORE` may veto a request. Only `SUCCESS` fires `AFTER` and returns `true`. Releasing a held skill stops casting even while frozen. Override `SRERole.onAbilityUseResult(ServerPlayer)` to distinguish rejection from `UNHANDLED`. Only `UNHANDLED` delegates to registered fallbacks. The default implementation maps the old role hook's `false` to `UNHANDLED`. A registered boolean handler's `false` means rejection.
+
+#### 内容扩展 / Content extensions
+
+`io.wifi.starrailexpress.api` 下的以下入口仅在公共 `ModInitializer.onInitialize()` 中注册一次。各表独立，按注册顺序调用；同表重复 ID 抛 `IllegalArgumentException`，不覆盖旧值。禁止在分发中、每次开服或客户端加入时注册，不要捕获服务器、世界或玩家实例。注册跨存档保留。内置入口在 SRE 初始化时校验，缺失抛 `IllegalStateException`。不改变 `SREGameModes` 的同 ID 覆盖规则。
+
+| 入口 | 调用与返回契约 |
+| --- | --- |
+| `SkillExtensions.registerRestrictions(id, restrictions)` | `blocksInput(player, possessed)` 先于观战判定；`blocksCast` 只用于普通施放，不用于切换模式。两者均为纯检查，`BEFORE` 后可再调用。`consumeFailure(player)` 有副作用，仅在符合条件的按下时调用一次；任一限制返回 `true` 即停止。 |
+| `SkillExtensions.registerTarget(roleId, handler)` | 无统一定义的 `PRESS` 在旧注册处理器未接管且目标 UUID 非空时，按职业 ID 选择一个处理器。处理器自行核对目标，返回非空 `SkillExecutionService.Result`。缺失或 `UNHANDLED` 才继续到职业钩子。 |
+| `SkillExtensions.registerFallback(id, handler)` | 仅职业钩子返回 `UNHANDLED` 后调用，直到首个非 `UNHANDLED` 结果。所有处理器都未接管则不发成功事件。不要再次调用 `beginUse` 或自行发 `AFTER`。 |
+| `RoundCleanup.register(id, listener)` | `onWorld(world, stage)` 区分 `BEFORE_STOP`、状态变更 `STOPPING`、`BEFORE_SETTLEMENT`、`FINISH_WORLD` 和状态变更 `INACTIVE`。并非每局都经过全部阶段，淡入回滚也能触发 `INACTIVE`。`onPlayerReset(player)` 只对应单人 `resetPlayer`，不可广播；不要提前清除胜负依据。 |
+
+Register once per common initializer, never per world. Duplicate IDs within a registry fail immediately. Pure checks can run twice; only `consumeFailure` may spend a pending denial. Optional targets and fallbacks delegate only on `UNHANDLED`. Cleanup callbacks are synchronous, may run on different paths, and do not replace `OnGameEnd`.
 
 ---
 
@@ -969,13 +988,15 @@ AllowGameEnd.EVENT.register((serverLevel, currentWinStatus, isLooseEndsMode) -> 
 
 #### `OnGameEnd` — 游戏结束时
 
-**类型:** 通知型，所有监听器都会调用。
+`OnGameEnd` 是结算前通知。附属模组可以在这里补充胜利条件和自定义赢家名单。请保留 `CustomWinnerRole.didPlayerWin` 需要的状态，尤其是角色槽位、契约进度和人数。
 
-```java
-OnGameEnd.EVENT.register((serverLevel, gameWorldComponent) -> {
-    // 游戏结束后的清理逻辑
-});
-```
+正常结算依次调用 `OnGameEnd`、`GameMode.recordWinStats`、`RoundSettlementService.commit`、`RoleMethodDispatcher.onEndGame` 和 `GameMode.finalizeGame`。请在模式统计钩子返回前完成补判，不要从 `OnGameEnd` 主动重复统计。提交后可通过 `SREGameRoundEndComponent.didWin(uuid)` 读取个人结果。新一局初始化时清空旧结果。启动中止不会触发 `OnGameEnd`。
+
+`GameReplayData.getPlayerResults()` 返回只读的 `Map<UUID, Boolean>`。`true` 表示胜，`false` 表示负，缺失表示没有个人判定。旧回放缺字段时返回空表，战绩 `MatchRecord.MatchPlayer.won` 缺失时为 `null`。不要把无结果的旁观者、选角中止或旧档计为失败。
+
+Finish winner adjustments before `GameMode.recordWinStats` returns. The committed result drives stats and progression, then reaches the replay and match record. A missing entry in `GameReplayData.getPlayerResults()` or a null `MatchPlayer.won` means no recorded decision.
+
+在结束或清场回调内再次调用 `stopGame`、`finalizeGame` 不会重复分派。请等 `finalizeGame` 返回，再为下一局设置名单和启动请求。若结束回调抛错，后续尚未执行的结算步骤不再补发；服务端尝试清场并抛回首个异常，后续清理错误见 `getSuppressed()`。不要重试已写入的统计或战绩。
 
 #### `OnGameTrueStarted` — 游戏真正开始时
 
@@ -1112,7 +1133,9 @@ OnTeammateKilledTeammate.EVENT.register((victim, killer) -> { /* ... */ });
 
 #### `OnRoleSkillUse` — 角色技能使用
 
-**类型:** 可拦截（BEFORE 和 AFTER 均可）。
+`BEFORE` 返回 `false` 会取消技能。`AFTER` 在成功后通知，返回 `false` 可以阻止后续同一事件监听器执行，无法撤销已经发生的技能效果。
+
+走专用数据包的技能也要检查执行结果。疯杀收到技能包后，在 `BEFORE` 返回时复查世界、职业和技能限制。`InsaneKillerPlayerComponent.tryToggleAbility()` 仅在状态切换并同步后返回 `true`，由收包端通知一次 `AFTER`。濒死和冷却中无法开启时均无成功通知。旧 `toggleAbility()` 仍可调用。
 
 ```java
 // 技能使用前（返回 false 可取消技能）
@@ -1354,7 +1377,13 @@ modifier.setHidden(true);
 
 #### `ModdedRoleAssigned` — 职业分配时
 
-**类型:** 通知型。职业被分配给玩家时触发（同时自动调用 `RoleMethodDispatcher.onInit`）。
+在服务端写入新职业映射后触发一次。`RoleAssignmentService.assign` 发初始物品并写入通用能力、初始冷却和初始余额，然后 `RoleMethodDispatcher.onInit` 依次调用职业 `onInit`、`RoleData` 初始化和启用自动重置的职业组件初始化，最后分发监听器。需要自管槽位的职业使用 `setAutoReset(false)`。转职时先触发移除事件，重连或恢复已有状态时避免重发分配事件，以免重复发物品。
+
+Fire once after updating the server-side role mapping. Listeners see the initial items, ability defaults, balance, role initialization, `RoleData` and automatic slots already in place. Manage opted-out slots explicitly. Rejoining, reviving without a role change and restoring a snapshot must not replay the assignment.
+
+`OnGamePlayerRolesConfirm`、`ModdedRoleAssigned` 或 `ModifierAssigned` 的监听器如果同步中止或重开本局，当前事件会停止通知剩余监听器。内置模式也会退出旧分配循环。自行遍历玩家的附属模式需在回调返回后确认仍属于同一局。相同的模式实例可被下一局复用。
+
+赌徒分配监听器看到的抽取间隔在赌徒模式为 300 刻，在普通模式为 2400 刻。赌徒模式在 `gameStarted` 对仍为赌徒且候选为空的玩家执行首抽。附属监听器可以保留自定义的计时进度，无需再次初始化组件。
 
 ```java
 ModdedRoleAssigned.EVENT.register((player, role) -> {
@@ -1451,7 +1480,7 @@ public abstract class GameMode {
     // 客户端每 Tick
     public void tickClientGameLoop() {}
     // 服务端每 Tick（必须实现）
-    public abstract void tickServerGameLoop(ServerLevel serverWorld, SREGameWorldComponent gameWorldComponent);
+    public void tickServerGameLoop(ServerLevel serverWorld, SREGameWorldComponent gameWorldComponent) { /* 默认处理安全时间 */ }
 
     // 游戏初始化（必须实现）
     public abstract void initializeGame(ServerLevel serverWorld, SREGameWorldComponent gameWorldComponent,
@@ -1460,6 +1489,12 @@ public abstract class GameMode {
     public void finalizeGame(ServerLevel serverWorld, SREGameWorldComponent gameWorldComponent) {}
 }
 ```
+
+`GameMode.isRoleSelectionPending()` 默认返回 `false`。需要选角的模式可在选角阶段返回 `true`。此时 `OnGameStarted` 和回放的 `GAME_START` 仍按原时机触发，默认统计会跳过占位角色。选角完成后，模式应退出选角状态，按最终参赛名单调用一次 `updateReplayInitialRoles` 和 `recordPlayerStats`。重复调用 `initializeReplay` 会丢失已记录的事件。
+
+`game.getGameMode()` 返回注册对象，支持与 `SREGameModes.MURDER` 等常量做身份比较。`game.getModeRuntime()` 返回当前世界的运行实例；在延迟回调中要检查世界、对局阶段和 `game.getModeRuntime() == this`，不能用注册对象判断本局归属。`GameMode.resetServerState()` 应幂等，调用 `super.resetServerState()`，清空本局缓存，不依赖在线玩家，不移除事件注册。
+
+初始化失败后，回滚期间仍占用本局，完成清理后才允许重开。若 `resetServerState()` 也抛错，框架继续恢复原模式、计时器和玩家模式，清空职业与胜负结果。调用方仍收到最初的异常，可通过 `getSuppressed()` 查看清理错误。
 
 ### SREGameModes — 游戏模式注册表
 
@@ -1470,16 +1505,29 @@ public abstract class GameMode {
 | 常量 | ID | 说明 |
 |------|-----|------|
 | `MURDER` | `sre:murder` | 标准谋杀模式 |
-| `LOOSE_ENDS` | `wathe:loose_ends` | 散局模式 |
-
-`DISCOVERY_ID = sre:discovery` — Discovery 模式 ID（仅注册，无对应 `GameMode` 常量）
+| `ROLE_PICK` | `sre:role_pick` | 自选 |
+| `ROLE_ROTATION` | `sre:role_rotation` | 轮抽 |
+| `GAMBLER` | `sre:gambler` | 赌徒 |
+| `EVIL_WAR` | `sre:evil_war` | 邪恶战争 |
+| `SUPER_LOOSE_END` | `sre:super_loose_end` | 超级亡命徒 |
+| `TNT_TAG` | `sre:tnt_tag` | 烫手的山芋 |
 
 #### 注册自定义游戏模式
 
 ```java
-public static final ResourceLocation MY_MODE_ID = SRE.id("my_mode");
-public static final GameMode MY_MODE = SREGameModes.registerGameMode(MY_MODE_ID, new MyGameMode(MY_MODE_ID));
+public static final ResourceLocation MY_MODE_ID = ResourceLocation.fromNamespaceAndPath("myaddon", "my_mode");
+public static final GameMode MY_MODE = SREGameModes.registerGameMode(MY_MODE_ID, MyGameMode::new);
 ```
+
+工厂接收模式 ID，每次返回相同 ID 的新实例。`MY_MODE.definition()` 提供 ID、名称、最低人数、默认时长和创建方式。把事件注册放在公共初始化入口，不要在构造器中重复注册。旧 `registerGameMode(instance)` 保留单例语义，附属仍须自行清理状态。内置模式和工厂模式在服务端按局、客户端按世界及局重新创建，读档只恢复模式选择，不续跑残局。
+
+`writeToNbt` 只写服务端存档。面向客户端的数据请覆写 `writeClientData(CompoundTag, HolderLookup.Provider, ServerPlayer)`，只写该接收者可见的字段，客户端用 `readFromNbt` 读取。默认不发送模式私有数据。不要把候选表或真实身份表写进公共字段。
+
+### 职业可见性
+
+服务端 `SREGameWorldComponent.getRole` / `getRoles()` 仍是权威数据。客户端只持有授权快照，`game.getVisibleRole(targetId)` 可能是伪装职业或 `null`（未知），不能用缺失推断乘客或死亡。仅需队友标识时用 `game.isVisibleTeammate(targetId)`；临时侦查标记读 `SRERoleWorldComponent.KEY.get(level).isInspected(targetId)`。不要把结果 HUD 的 `lastRole` 当作局中身份来源。
+
+服务端技能完成自身合法性检查后，调用 `RoleVisibilityService.get(level).grant(viewer, target, ticks)`，返回 `true` 才表示已授权读取该目标的真实职业。提前结束调用 `revoke(viewer, target.getUUID())`。匿名线索、仅公开阵营的技能不要调用 `grant`。伪装职业在公共初始化时用 `RoleVisibilityService.registerDisguise(roleId, player -> displayRole)` 注册一次，变更时同步职业组件。模式可覆写 `allowSpectatorRoles(viewer)` 和 `revealFinalRoles()` 收紧权限。详见[协议与迁移清单](phase4-visibility.md)。
 
 ---
 
@@ -1593,12 +1641,14 @@ Core utilities for game flow, player state checks, and kill logic.
 
 #### 游戏流程 / Game Flow
 
-```java
-// 启动游戏（isLobby=false 时才生效）
-GameUtils.startGame(serverLevel, gameMode, timeInMinutes);
+`startGame` 接受的时间单位是游戏刻。它可能排队重置地图。`trueStartGame` 是启动确认入口，地图加载失败或重置任务取消也会经过此入口，方便附属模组解除等待。确认成功时世界状态为 `STARTING`，淡入结束后还会复查人数。需要等待对局可用时，订阅 `OnGameStarted`。
 
-// 强制真正开始游戏（跳过准备阶段）
-GameUtils.trueStartGame(serverLevel, gameMode, timeInMinutes);
+服务端只接受当前对局所属世界的一次初始化。`initializeGame` 同步回调期间新加入 `GameUtils.serverTaskQueue` 或 `GameUtils.serverAsynTaskLists` 的任务随本次初始化回滚；进入初始化前已经排队的任务保留。请勿在初始化回调里提交必须跨局保留的工作。该契约不包括外部调度器、已经执行的副作用或回调返回后才异步提交的任务。`OnGameStarted` 之后的回调仍可能失败，不能仅凭对外的 `ACTIVE` 状态断定初始化已经完成。
+
+自选和轮抽在选角期间对外仍为 `ACTIVE`。`isRoleSelectionPending()` 在职业与词条分配完成前保持为真；中止时不记录占位角色的默认参赛和胜负统计。分配监听器可能结束本局，返回后旧提交不会继续为新局分配职业或回填回放。选角阶段不是新的网络状态，附属模组无需改动 `GameStatus` 处理。
+
+```java
+GameUtils.startGame(serverLevel, gameMode, GameConstants.getInTicks(timeInMinutes, 0));
 
 // 停止游戏
 GameUtils.stopGame(serverLevel);
@@ -1890,7 +1940,7 @@ boolean joined = MeetingApi.isParticipant(playerUuid);
 
 - 角色系统源码：`src/main/java/io/wifi/starrailexpress/api/`
 - 事件列表：`src/main/java/io/wifi/starrailexpress/event/`
-- 技能系统：`src/main/java/org/agmas/noellesroles/RoleSkill.java`
+- 技能系统见 `src/main/java/io/wifi/starrailexpress/api/RoleSkill.java`
 - 修饰符系统：`src/main/java/org/agmas/harpymodloader/modifiers/`
 - Harpymodloader 事件：`src/main/java/org/agmas/harpymodloader/events/`
 - Noellesroles 事件：`src/main/java/org/agmas/noellesroles/events/`

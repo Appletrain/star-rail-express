@@ -3,6 +3,7 @@ package org.agmas.noellesroles.game.roles.innocence.singer;
 
 import io.wifi.starrailexpress.SRE;
 import io.wifi.starrailexpress.api.RoleComponent;
+import io.wifi.starrailexpress.api.RoundCleanup;
 import io.wifi.starrailexpress.cca.SREGameWorldComponent;
 import io.wifi.starrailexpress.cca.SREPlayerMoodComponent;
 import io.wifi.starrailexpress.event.OnGameEnd;
@@ -72,6 +73,15 @@ public class SingerPlayerComponent implements RoleComponent, ServerTickingCompon
     public static final double MUSIC_RANGE = 24.0;
     public static final int MUSIC_DURATION = 1200;
     public static final double SPEED_EFFECT_RANGE = 16.0;
+    public static final double LUPINUS_EFFECT_RANGE = 4.0;
+
+    public static double getBuffRange(int discId) {
+        return switch (discId) {
+            case 1 -> MUSIC_RANGE;
+            case 5 -> LUPINUS_EFFECT_RANGE;
+            default -> SPEED_EFFECT_RANGE;
+        };
+    }
 
     private static final SoundEvent[] MUSIC_DISCS = {
             MUSIC_DISC_PIGSTEP_CUT.value(), MUSIC_DISC_LAVA_CHICKEN_CUT.value(), MUSIC_DISC_CREATOR_CUT.value(),
@@ -143,6 +153,19 @@ public class SingerPlayerComponent implements RoleComponent, ServerTickingCompon
         if (comp != null) {
             comp.stopMusic();
         }
+    }
+
+    public static void registerCleanup() {
+        RoundCleanup.register(Noellesroles.id("singer"), new RoundCleanup.Listener() {
+            @Override public void onWorld(ServerLevel world, RoundCleanup.Stage stage) {
+                switch (stage) {
+                    case BEFORE_STOP, STOPPING, BEFORE_SETTLEMENT, INACTIVE -> stopAllMusic(world.getServer());
+                    case FINISH_WORLD -> {}
+                }
+            }
+
+            @Override public void onPlayerReset(ServerPlayer player) { stopAllMusicForPlayer(player); }
+        });
     }
 
     public static void stopAllMusic(@Nullable MinecraftServer server) {
@@ -312,7 +335,7 @@ public class SingerPlayerComponent implements RoleComponent, ServerTickingCompon
         }
         if (this.musicRemainingTicks > 0) {
             this.musicRemainingTicks--;
-            if (this.musicRemainingTicks % 20 == 0) {
+            if (this.musicRemainingTicks > 0 && this.musicRemainingTicks % 20 == 0) {
                 applySpeedEffectToNearbyPlayers();
                 this.sync();
             }

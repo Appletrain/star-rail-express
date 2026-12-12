@@ -123,9 +123,12 @@ public class NostalgistPlayerComponent implements RoleComponent, ServerTickingCo
         }
     }
     public void tryManualCollapse(ServerPlayer serverPlayer) {
-        if (!isActiveBackWorld()) { return; }
-        if (collapseWindup > 0) { return; }
+        beginManualCollapse(serverPlayer);
+    }
+    public boolean beginManualCollapse(ServerPlayer serverPlayer) {
+        if (!isActiveBackWorld() || collapseWindup > 0) return false;
         startCollapseWindup(serverPlayer);
+        return true;
     }
     private void startCollapseWindup(ServerPlayer serverPlayer) {
         collapseWindup = Math.max(1, NoellesRolesConfig.HANDLER.instance().nostalgistCollapseWindupTicks);

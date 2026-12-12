@@ -43,7 +43,7 @@ import org.agmas.noellesroles.game.roles.innocence.cake_maker.CakeMakerRole;
 import org.agmas.noellesroles.game.roles.innocence.clock_maker.ClockmakerPlayerComponent;
 import org.agmas.noellesroles.game.roles.innocence.detective.AgentPlayerComponent;
 import org.agmas.noellesroles.game.roles.innocence.driver.DiverPlayerComponent;
-import org.agmas.noellesroles.game.roles.innocence.fool.FoolPlayerComponent;
+import org.agmas.noellesroles.game.roles.innocence.fool.TarotAssemblyManager;
 import org.agmas.noellesroles.game.roles.innocence.fortuneteller.FortunetellerPlayerComponent;
 import org.agmas.noellesroles.game.roles.innocence.ghost.GhostPlayerComponent;
 import org.agmas.noellesroles.game.roles.innocence.glitch_robot.GlitchRobotPlayerComponent;
@@ -719,12 +719,7 @@ public class ModRoles {
             .setKillerTeammateScreenVisibility(true, false).setHideRoleInfoWhenSeen(true).setCanBeRandomedByOtherRoles(false)
             .setDefaultMax(1).setDefaultEnableChance(2000).setDefaultEnableNeededPlayerCount(12);
     public static boolean isVisibleKillerTeammate(io.wifi.starrailexpress.api.SRERole role) {
-        if (role == null)
-            return false;
-        if (role.hasKillerTeammateVisibilityOverride())
-            return role.canBeSeenAsKillerTeammate();
-        if (role.isKillerTeam() || role.isKiller() || role.isNeutralForKiller()) { return true; }
-        return false;
+        return role != null && role.isVisibleKillerTeammate();
     }
     public static SRERole STALKER = TMMRoles.registerRole(new NormalRole(STALKER_ID, new Color(47, 79, 79).getRGB(), false, true,
             SRERole.MoodType.FAKE, Integer.MAX_VALUE, true
@@ -939,7 +934,7 @@ public class ModRoles {
         ModRoles.PELICAN.addTwoWayOpposingRole(ModRoles.GODFATHER);
         ModRoles.PELICAN.addTwoWayOpposingRole(ModRoles.PUPPETEER);
         ModRoles.PELICAN.addTwoWayOpposingRole(ModRoles.RAVEN);
-        RoleSkill.register(ModRoles.THE_FOOL, FoolPlayerComponent::useSkill);
+        RoleSkill.registerLegacy(ModRoles.THE_FOOL, context -> TarotAssemblyManager.tryStartAssembly(context.player()));
         TraitorAndModifiers.init();
         ModifierEffects.init();
     }

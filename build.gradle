@@ -150,6 +150,59 @@ test {
     useJUnitPlatform()
 }
 
+if (providers.gradleProperty("lifecycleGameTest").isPresent() || providers.gradleProperty("lifecycleClientTest").isPresent()) {
+    dependencies {
+        modRuntimeOnly resolveVendorJar("architectury-13.0.11-fabric.jar")
+        modRuntimeOnly resolveVendorJar("ForgeConfigAPIPort-v21.1.6-1.21.1-Fabric.jar")
+    }
+}
+
+if (providers.gradleProperty("lifecycleGameTest").isPresent()) {
+    sourceSets {
+        gametest {
+            compileClasspath += sourceSets.main.output + sourceSets.main.compileClasspath
+        }
+    }
+    dependencies {
+        runtimeOnly files(sourceSets.gametest.output)
+    }
+    loom.runs.server {
+        runDir "build/lifecycle-world"
+        vmArg "-Dfabric-api.gametest"
+        vmArg "-Dfabric-api.gametest.report-file=reports/lifecycle.xml"
+    }
+    tasks.named("runServer") {
+        dependsOn "gametestClasses"
+    }
+}
+
+if (providers.gradleProperty("lifecycleClientTest").isPresent()) {
+    def testDir = project.ext.has('lifecycleClientDir') ? project.ext.lifecycleClientDir : 'lifecycle-client'
+    def reportName = project.ext.has('lifecycleClientReport') ? project.ext.lifecycleClientReport : 'world-cycle.txt'
+    sourceSets {
+        clienttest {
+            compileClasspath += sourceSets.main.output + sourceSets.main.compileClasspath
+        }
+    }
+    dependencies {
+        runtimeOnly files(sourceSets.clienttest.output)
+    }
+    loom.runs.client {
+        runDir "build/${testDir}"
+    }
+    tasks.named("runClient") {
+        dependsOn "clienttestClasses"
+        def report = layout.buildDirectory.file("${testDir}/${reportName}")
+        doFirst {
+            report.get().asFile.parentFile.mkdirs()
+            report.get().asFile.text = "STARTED"
+        }
+        doLast {
+            if (report.get().asFile.text != "PASS") throw new GradleException("Client test did not complete: ${reportName}")
+        }
+    }
+}
+
 processResources {
     inputs.property "version", project.version
     inputs.property "minecraft_version", project.minecraft_version

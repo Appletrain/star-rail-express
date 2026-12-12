@@ -82,7 +82,7 @@ public class PartyPlayerComponent implements RoleComponent, ServerTickingCompone
             if (pendingPartySoundTicks == 0) {
                 if (pendingPartySoundPos != null) {
                     ServerLevel level = (ServerLevel) sp.level();
-                    level.playSound(null, pendingPartySoundPos, NRSounds.PARTY_SKILL, SoundSource.PLAYERS, 2.0F, 1.0F);
+                    level.playSound(null, pendingPartySoundPos, NRSounds.PARTY_SKILL, SoundSource.PLAYERS, 1.2F, 1.0F);
                     pendingPartySoundPos = null;
                 }
                 sync();

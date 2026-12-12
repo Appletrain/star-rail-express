@@ -206,8 +206,12 @@ public class SRERoleDataPlayerComponent implements RoleComponent, ServerTickingC
     @Override public void writeSyncPacket(RegistryFriendlyByteBuf buf, ServerPlayer recipient) {
         buf.writeByte(MODE_FULL);
         CompoundTag tag = new CompoundTag();
-        if (this.player == recipient || (roleData != null && roleData.shouldSyncWith(recipient))) {
+        if (this.player == recipient || (roleData != null && roleData.shouldSyncWith(recipient)
+                && player.level() == recipient.level() && playerRole != null
+                && SRERoleWorldComponent.KEY.get(player.level()).visibility().snapshot(recipient).roles().get(player.getUUID()) == playerRole)) {
             this.writeToSyncNbtWithPlayer(tag, buf.registryAccess(), recipient);
+        } else {
+            tag.putBoolean("__clear__", true);
         }
         buf.writeNbt(tag);
         if (activeSlots == null || activeSlots.isEmpty()) {

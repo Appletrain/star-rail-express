@@ -12,9 +12,13 @@ public final class ProgressionDataManager {
     public static void registerEvents() {}
     public static ProgressionState get(ServerPlayer player) { return EMPTY; }
     public static void onRoleAssigned(ServerPlayer player, SRERole role) {}
-    public static void onRoleAssigned(Player player, SRERole role) {}
+    public static void onRoleAssigned(Player player, SRERole role) {
+        if (player instanceof ServerPlayer sp) onRoleAssigned(sp, role);
+    }
     public static void onRoundQuestFinished(ServerPlayer player, String questName) {}
-    public static void onRoundQuestFinished(Player player, String questName) {}
+    public static void onRoundQuestFinished(Player player, String questName) {
+        if (player instanceof ServerPlayer sp) onRoundQuestFinished(sp, questName);
+    }
     public static void onPlayerKill(ServerPlayer player) {}
     public static void onPlayerKillDifferentTeam(ServerPlayer player) {}
     public static void onRoundSettled(ServerPlayer player, SRERole role, boolean isWinner) {}

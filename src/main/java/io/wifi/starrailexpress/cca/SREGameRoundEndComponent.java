@@ -33,6 +33,20 @@ public class SREGameRoundEndComponent implements AutoSyncedComponent {
     public int CustomWinnerColor = 0;
     public SREGameRoundEndComponent(Level world) { this.world = world; }
     public void sync() { KEY.sync(this.world); }
+    public void resetForNewGame() {
+        clearResult();
+        sync();
+    }
+    private void clearResult() {
+        players.clear();
+        winStatus = WinStatus.NONE;
+        CustomWinnerPlayers.clear();
+        CustomWinnerExtraRoleIds = new ArrayList<>();
+        CustomWinnerTitle = null;
+        CustomWinnerSubtitle = null;
+        CustomWinnerID = "";
+        CustomWinnerColor = 0;
+    }
     public void setPlayerWin(UUID playerUid, boolean hasWin) {
         if (playerUid == null)
             return;
@@ -73,8 +87,7 @@ public class SREGameRoundEndComponent implements AutoSyncedComponent {
         this.sync();
     }
     @Override public void readFromNbt(@NotNull CompoundTag tag, HolderLookup.Provider registryLookup) {
-        this.players.clear();
-        this.CustomWinnerPlayers.clear();
+        clearResult();
         for (Tag element : tag.getList("players", 10))
             this.players.add(new RoundEndData((CompoundTag) element));
         this.winStatus = GameUtils.WinStatus.values()[tag.getInt("winstatus")];

@@ -17,7 +17,6 @@ import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.Entity;
-import org.agmas.harpymodloader.events.ModdedRoleAssigned;
 import org.agmas.harpymodloader.events.ModdedRoleRemoved;
 import org.agmas.noellesroles.config.NoellesRolesConfig;
 import org.agmas.noellesroles.init.ModEffects;
@@ -28,12 +27,6 @@ public class UndeadLordHandler {
     public static void init() {
         if (initialized) { return; }
         initialized = true;
-        ModdedRoleAssigned.EVENT.register((player, role) -> {
-            if (RoleUtils.compareRole(role, ModRoles.UNDEAD_LORD)) {
-                UndeadLordPlayerComponent comp = UndeadLordPlayerComponent.KEY.getNullable(player);
-                if (comp != null) { comp.init(); }
-            }
-        });
         OnPlayerDeath.EVENT.register((victim, deathReason) -> {
             UndeadLordPlayerComponent comp = UndeadLordPlayerComponent.KEY.getNullable(victim);
             if (comp != null) { comp.cleanupOnExit(); }

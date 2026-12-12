@@ -108,14 +108,20 @@ public class NoiseMakerPlayerComponent implements RoleComponent, ServerTickingCo
             if (cooldown % 20 == 0 || cooldown == 0) { sync(); }
         }
     }
-    public void useAbility() {
-        if (!(player instanceof ServerPlayer serverPlayer)) { return; }
+    private boolean canUseAbility(ServerPlayer serverPlayer) {
         var gameWorldComponent = SREGameWorldComponent.KEY.get(serverPlayer.level());
-        if (!gameWorldComponent.isRunning() || !gameWorldComponent.isSkillAvailable
-                || !gameWorldComponent.isRole(serverPlayer, ModRoles.NOISEMAKER)
-                || !GameUtils.isPlayerAliveAndSurvival(serverPlayer)) {
-            return;
-        }
+        return gameWorldComponent.isRunning() && gameWorldComponent.isSkillAvailable
+                && gameWorldComponent.isRole(serverPlayer, ModRoles.NOISEMAKER)
+                && GameUtils.isPlayerAliveAndSurvival(serverPlayer);
+    }
+    public boolean tryUseAbility() {
+        if (!(player instanceof ServerPlayer serverPlayer) || !canUseAbility(serverPlayer)) return false;
+        useAbility();
+        return true;
+    }
+    public void useAbility() {
+        if (!(player instanceof ServerPlayer serverPlayer) || !canUseAbility(serverPlayer)) return;
+        var gameWorldComponent = SREGameWorldComponent.KEY.get(serverPlayer.level());
         serverPlayer.addEffect(new MobEffectInstance(MobEffects.LUCK, 120, 0, false, false, false));
         Component msg = Component.translatable("gui.noellesroles.noisemaker.ability").withStyle(ChatFormatting.AQUA,
                 ChatFormatting.BOLD);

@@ -622,6 +622,9 @@ public abstract class SRERole extends SREAbstractInfoClass {
         return SREAbilityPlayerComponent.KEY.get(player);
     }
     public boolean onAbilityUse(ServerPlayer player) { return false; }
+    public SkillExecutionService.Result onAbilityUseResult(ServerPlayer player) {
+        return onAbilityUse(player) ? SkillExecutionService.Result.SUCCESS : SkillExecutionService.Result.UNHANDLED;
+    }
     public InteractionResultHolder<ItemStack> onItemUse(Player player, Level world, InteractionHand hand) {
         return InteractionResultHolder.pass(ItemStack.EMPTY);
     }
@@ -966,6 +969,10 @@ public abstract class SRERole extends SREAbstractInfoClass {
     }
     public boolean hasKillerTeammateVisibilityOverride() { return killerTeammateVisibilityOverride; }
     public boolean canBeSeenAsKillerTeammate() { return canBeSeenAsKillerTeammate; }
+    public boolean isVisibleKillerTeammate() {
+        return hasKillerTeammateVisibilityOverride() ? canBeSeenAsKillerTeammate()
+                : isKillerTeam() || isKiller() || isNeutralForKiller();
+    }
     protected boolean hideRoleInfoWhenSeen = false;
     public SRERole setHideRoleInfoWhenSeen(boolean hide) {
         this.hideRoleInfoWhenSeen = hide;

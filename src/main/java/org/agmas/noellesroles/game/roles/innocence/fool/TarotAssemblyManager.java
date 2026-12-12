@@ -127,34 +127,37 @@ public class TarotAssemblyManager {
         return player != null && activeParticipantUuids.contains(player.getUUID());
     }
     public static void startAssembly(ServerPlayer fool) {
-        if (fool == null || !(fool.level() instanceof ServerLevel serverLevel)) { return; }
+        tryStartAssembly(fool);
+    }
+    public static boolean tryStartAssembly(ServerPlayer fool) {
+        if (fool == null || !(fool.level() instanceof ServerLevel serverLevel)) { return false; }
         SREGameWorldComponent gameComponent = SREGameWorldComponent.KEY.get(serverLevel);
         if (gameComponent == null || !gameComponent.isRunning() || !gameComponent.isRole(fool, ModRoles.THE_FOOL)) {
-            return;
+            return false;
         }
-        if (net.exmo.sre.meeting.MeetingManager.isActive()) { return; }
+        if (net.exmo.sre.meeting.MeetingManager.isActive()) { return false; }
         FoolPlayerComponent comp = FoolPlayerComponent.KEY.get(fool);
         long currentTick = serverLevel.getGameTime();
         if (comp.inMeeting) {
-            if (currentTick < comp.meetingStartTick + MANUAL_ADVANCE_LOCK_TICKS) { return; }
+            if (currentTick < comp.meetingStartTick + MANUAL_ADVANCE_LOCK_TICKS) { return false; }
             finalizeVotingAndEndMeeting(fool);
-            return;
+            return true;
         }
         if (havingMeeting) {
             fool.displayClientMessage(Component.translatable("message.noellesroles.fool.meeting_already_active")
                     .withStyle(ChatFormatting.RED), true);
-            return;
+            return false;
         }
         if (comp.tarotMembers.isEmpty()) {
             fool.displayClientMessage(Component.translatable("message.noellesroles.fool.tarot_not_enough_members")
                             .withStyle(ChatFormatting.RED), true);
-            return;
+            return false;
         }
         if (currentTick < comp.tarotCooldownEndTick) {
             long remaining = (comp.tarotCooldownEndTick - currentTick) / 20;
             fool.displayClientMessage(Component.translatable("message.noellesroles.fool.tarot_cooldown", remaining)
                             .withStyle(ChatFormatting.RED), true);
-            return;
+            return false;
         }
         boolean isAlive = GameUtils.isPlayerAliveAndSurvival(fool);
         int cooldownTicks = isAlive ? COOLDOWN_ALIVE_TICKS : COOLDOWN_DEAD_TICKS;
@@ -188,6 +191,7 @@ public class TarotAssemblyManager {
         comp.sync();
         fool.displayClientMessage(
                 Component.translatable("message.noellesroles.fool.tarot_started").withStyle(ChatFormatting.GOLD), true);
+        return true;
     }
     private static void sendTarotInvitation(ServerPlayer player) {
         Component title = Component.translatable("message.noellesroles.fool.tarot_invite_title")

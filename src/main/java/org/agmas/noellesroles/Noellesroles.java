@@ -21,6 +21,7 @@ import org.agmas.noellesroles.game.modifier.NRModifiers;
 import org.agmas.noellesroles.game.presets.Preset;
 import org.agmas.noellesroles.init.*;
 import org.agmas.noellesroles.init.ModEventsRegister;
+import org.agmas.noellesroles.game.roles.innocence.singer.SingerPlayerComponent;
 import org.agmas.noellesroles.register.NRCommandRegister;
 import org.agmas.noellesroles.register.NREventRegister;
 import org.agmas.noellesroles.role.ModRoles;
@@ -112,6 +113,9 @@ public class Noellesroles implements ModInitializer {
         );
         HSRConstants.init();
         ModRoles.init();
+        org.agmas.noellesroles.game.roles.innocence.magician.MagicianPlayerComponent.registerVisibility();
+        SingerPlayerComponent.registerCleanup();
+        AbilityHandler.registerExtensions();
         NRModifiers.init();
         RoleInitialItems.initializeInitialItems();
         initializeVanillaRoles();

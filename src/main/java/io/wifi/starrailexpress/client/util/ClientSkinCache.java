@@ -18,6 +18,15 @@ public class ClientSkinCache {
         if (uid == null)
             return null;
         PlayerInfo pf = PLAYER_ENTRIES_CACHE.getOrDefault(uid, null);
+        if (pf == null) {
+            Minecraft mc = Minecraft.getInstance();
+            if (mc != null && mc.getConnection() != null) {
+                pf = mc.getConnection().getPlayerInfo(uid);
+                if (pf != null && pf.getProfile() != null && pf.getSkin() != null) {
+                    PLAYER_ENTRIES_CACHE.put(uid, pf);
+                }
+            }
+        }
         return pf;
     }
     public static void init() {
@@ -43,7 +52,7 @@ public class ClientSkinCache {
             if (action.contains(ClientboundPlayerInfoUpdatePacket.Action.ADD_PLAYER)) {
                 if (playerinfo.getProfile() != null && playerinfo.getSkin() != null) {
                     var id = playerinfo.getProfile().getId();
-                    if (Minecraft.getInstance().player == null || id == Minecraft.getInstance().player.getUUID())
+                    if (id == null)
                         return;
                     PLAYER_ENTRIES_CACHE.put(id, playerinfo);
                 }

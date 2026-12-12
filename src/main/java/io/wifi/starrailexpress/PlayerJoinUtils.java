@@ -44,6 +44,7 @@ public class PlayerJoinUtils {
     }
     public static void register() {
         ServerTickEvents.END_SERVER_TICK.register(PlayerJoinUtils::tick);
+        net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents.SERVER_STOPPED.register(server -> pendingJoins.clear());
         OnGameInitialized.EVENT.register((t) -> {
             pendingJoins.clear();
         });

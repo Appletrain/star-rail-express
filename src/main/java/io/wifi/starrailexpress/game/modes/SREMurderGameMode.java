@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package io.wifi.starrailexpress.game.modes;
+import io.wifi.starrailexpress.SRE;
 import io.wifi.starrailexpress.SREConfig;
 import io.wifi.starrailexpress.api.GameMode;
 import io.wifi.starrailexpress.api.SRERole;
@@ -7,6 +8,7 @@ import io.wifi.starrailexpress.api.TMMRoles;
 import io.wifi.starrailexpress.cca.*;
 import io.wifi.starrailexpress.event.AllowGameEnd;
 import io.wifi.starrailexpress.game.GameConstants;
+import io.wifi.starrailexpress.game.GameLifecycleManager;
 import io.wifi.starrailexpress.game.GameUtils;
 import io.wifi.starrailexpress.game.utils.RoleInstance;
 import io.wifi.starrailexpress.network.original.AnnounceWelcomePayload;
@@ -51,6 +53,19 @@ public class SREMurderGameMode extends GameMode {
         super(identifier, SREConfig.instance().defaultStartTimeForMurder, 6);
     }
     @Override public boolean shouldRecordPlayerStats() { return true; }
+    void recordSelectedRoles(ServerLevel world, SREGameWorldComponent game, List<ServerPlayer> participants) {
+        HashMap<UUID, SRERole> roles = new HashMap<>();
+        ArrayList<ServerPlayer> assigned = new ArrayList<>();
+        for (ServerPlayer player : participants) {
+            SRERole role = game.getRole(player);
+            if (role != null) {
+                roles.put(player.getUUID(), role);
+                assigned.add(player);
+            }
+        }
+        SRE.REPLAY_MANAGER.updateReplayInitialRoles(assigned, roles);
+        recordPlayerStats(world, game, assigned);
+    }
     public SREMurderGameMode(ResourceLocation identifier, int defaultStartTime, int minPlayerCount) {
         super(identifier, defaultStartTime, minPlayerCount);
     }
@@ -62,17 +77,23 @@ public class SREMurderGameMode extends GameMode {
     }
     @Override
     public void initializeGame(ServerLevel serverWorld, SREGameWorldComponent gameWorldComponent, List<ServerPlayer> players) {
+        var current = GameLifecycleManager.assignmentGuard(serverWorld);
         Harpymodloader.refreshRoles();
         gameWorldComponent.clearRoleMap();
         addPlayersToTeam(serverWorld.getServer().createCommandSourceStack(), players, "harpymodloader_game");
         executeFunction(serverWorld.getServer().createCommandSourceStack(), "harpymodloader:start_game");
+        if (!current.getAsBoolean()) return;
         MurderTimeEventComponent.KEY.get(serverWorld).initializeDefaults();
         Harpymodloader.setRoleMaximum(ModRoles.SHERIFF_ID, 100);
         assignRole(serverWorld, gameWorldComponent, players);
     }
     public static void assignRole(ServerLevel serverWorld, SREGameWorldComponent gameWorldComponent, List<ServerPlayer> players) {
+        var current = GameLifecycleManager.assignmentGuard(serverWorld);
+        if (!current.getAsBoolean()) return;
         Map<Player, SRERole> roleAssignments = assignRolesToPlayers(serverWorld, players);
+        if (!current.getAsBoolean()) return;
         OnGamePlayerRolesConfirm.EVENT.invoker().beforeAssignRole(serverWorld, roleAssignments);
+        if (!current.getAsBoolean()) return;
         long killCount = roleAssignments.values().stream()
                 .filter(role -> role != null && role != TMMRoles.CIVILIAN && role.isKiller()).count();
         for (Map.Entry<Player, SRERole> entry : roleAssignments.entrySet()) {
@@ -99,10 +120,12 @@ public class SREMurderGameMode extends GameMode {
             ServerPlayNetworking.send(player, new AnnounceWelcomePayload(role.getIdentifier().toString(), (int) killCount,
                             (int) (players.size() - killCount)));
             ModdedRoleAssigned.EVENT.invoker().assignModdedRole(player, role);
+            if (!current.getAsBoolean()) return;
         }
         int modifierRoleCount = (int) ((float) players.size()
                 * HarpyModLoaderConfig.HANDLER.instance().modifierMultiplier);
         assignModifiers(modifierRoleCount, serverWorld, gameWorldComponent, players);
+        if (!current.getAsBoolean()) return;
         Harpymodloader.FORCED_MODDED_ROLE.clear();
         Harpymodloader.FORCED_MODDED_ROLE_FLIP.clear();
         Harpymodloader.FORCED_MODDED_MODIFIER.clear();
@@ -133,6 +156,8 @@ public class SREMurderGameMode extends GameMode {
     }
     public static void assignModifiers(int desiredModifierCount, ServerLevel serverWorld,
             SREGameWorldComponent gameWorldComponent, List<ServerPlayer> players) {
+        var current = GameLifecycleManager.assignmentGuard(serverWorld);
+        if (!current.getAsBoolean()) return;
         WorldModifierComponent worldModifierComponent = WorldModifierComponent.KEY.get(serverWorld);
         worldModifierComponent.getModifiers().clear();
         Map<UUID, List<SREModifier>> tempModifierAssignments = new HashMap<>();
@@ -190,6 +215,7 @@ public class SREMurderGameMode extends GameMode {
                 }
                 worldModifierComponent.addModifier(playerUuid, mod, false);
                 ModifierAssigned.EVENT.invoker().assignModifier(p, mod);
+                if (!current.getAsBoolean()) return;
             }
         }
         worldModifierComponent.sync();

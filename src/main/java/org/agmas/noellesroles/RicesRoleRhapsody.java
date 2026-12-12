@@ -11,16 +11,7 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import org.agmas.noellesroles.client.screen.ModScreenHandlers;
 import org.agmas.noellesroles.component.ModComponents;
-import org.agmas.noellesroles.game.roles.innocence.athlete.AthletePlayerComponent;
-import org.agmas.noellesroles.game.roles.innocence.boxer.BoxerPlayerComponent;
-import org.agmas.noellesroles.game.roles.innocence.detective.AgentPlayerComponent;
-import org.agmas.noellesroles.game.roles.innocence.psychologist.PsychologistPlayerComponent;
-import org.agmas.noellesroles.game.roles.innocence.singer.SingerPlayerComponent;
-import org.agmas.noellesroles.game.roles.innocence.super_star.SuperStarPlayerComponent;
-import org.agmas.noellesroles.game.roles.innocence.telegrapher.TelegrapherPlayerComponent;
-import org.agmas.noellesroles.game.roles.killer.conspirator.ConspiratorPlayerComponent;
 import org.agmas.noellesroles.game.roles.killer.stalker.StalkerPlayerComponent;
-import org.agmas.noellesroles.game.roles.killer.trapper.TrapperPlayerComponent;
 import org.agmas.noellesroles.game.roles.neutral.admirer.AdmirerPlayerComponent;
 import org.agmas.noellesroles.game.roles.neutral.puppeteer.PuppeteerPlayerComponent;
 import org.agmas.noellesroles.game.roles.neutral.slippery_ghost.SlipperyGhostPlayerComponent;
@@ -31,7 +22,6 @@ import org.agmas.noellesroles.packet.*;
 import org.agmas.noellesroles.register.RiceEventRegister;
 import org.agmas.noellesroles.register.RicePacketTypeRegister;
 import org.agmas.noellesroles.register.RiceReceiverRegister;
-import org.agmas.noellesroles.role.BounsRoles;
 import org.agmas.noellesroles.role.ModRoles;
 import java.util.ArrayList;
 import static org.agmas.noellesroles.Noellesroles.LOGGER;
@@ -120,78 +110,20 @@ public class RicesRoleRhapsody implements ModInitializer {
                 puppeteerComp.clearAll();
             }
         }
-        if (role.equals(ModRoles.AVENGER)) {
-        }
-        if (role.equals(ModRoles.CONSPIRATOR)) {
-            ConspiratorPlayerComponent conspiratorComponent = ModComponents.CONSPIRATOR.get(player);
-            conspiratorComponent.init();
-        }
         if (role.equals(ModRoles.PRANKSTER)) {
             SlipperyGhostPlayerComponent slipperyGhostComponent = ModComponents.PRANKSTER.get(player);
             slipperyGhostComponent.init();
-        }
-        if (role.equals(ModRoles.ENGINEER)) {
-        }
-        if (role.equals(ModRoles.FIGHTER)) {
-            BoxerPlayerComponent boxerComponent = ModComponents.FIGHTER.get(player);
-            boxerComponent.init();
-        }
-        if (role.equals(ModRoles.SILENCER)) {
-            org.agmas.noellesroles.game.roles.killer.silencer.SilencerPlayerComponent silencerComponent =
-                org.agmas.noellesroles.game.roles.killer.silencer.SilencerPlayerComponent.KEY.get(player);
-            silencerComponent.init();
-        }
-        if (role.equals(ModRoles.AGENT)) {
-            AgentPlayerComponent detectiveComponent = ModComponents.AGENT.get(player);
-            detectiveComponent.init();
-        }
-        if (role.equals(BounsRoles.TELEGRAPHER)) {
-            TelegrapherPlayerComponent telegrapherComponent = ModComponents.TELEGRAPHER.get(player);
-            telegrapherComponent.init();
-        }
-        if (role.equals(ModRoles.STALKER)) {
-            StalkerPlayerComponent stalkerComponent = ModComponents.STALKER.get(player);
-            stalkerComponent.init();
-        }
-        if (role.equals(ModRoles.ATHLETE)) {
-            AthletePlayerComponent athleteComponent = ModComponents.ATHLETE.get(player);
-            athleteComponent.init();
-        }
-        if (role.equals(ModRoles.ADMIRER)) {
-            // RoleMethodDispatcher.onInit already initializes AdmirerPlayerComponent via autoReset sparse slot.
-        }
-        if (role.equals(ModRoles.TRAPPER)) {
-            TrapperPlayerComponent trapperComponent = ModComponents.TRAPPER.get(player);
-            trapperComponent.init();
-        }
-        if (role.equals(ModRoles.SUPERSTAR)) {
-            SuperStarPlayerComponent starComponent = ModComponents.STAR.get(player);
-            starComponent.init();
-        }
-        if (role.equals(ModRoles.VETERAN)) {
-        }
-        if (role.equals(ModRoles.SINGER)) {
-            SingerPlayerComponent singerComponent = ModComponents.SINGER.get(player);
-            singerComponent.init();
-        }
-        if (role.equals(ModRoles.PSYCHOLOGIST)) {
-            PsychologistPlayerComponent psychComponent = ModComponents.PSYCHOLOGIST.get(player);
-            psychComponent.init();
         }
         if (role.equals(ModRoles.PUPPETEER)) {
             PuppeteerPlayerComponent puppeteerComponent = ModComponents.PUPPETEER.get(player);
             SREGameWorldComponent gameWorld = SREGameWorldComponent.KEY.get(player.level());
             boolean isGameRunning = gameWorld != null && gameWorld.isRunning();
-            if (isGameRunning && puppeteerComponent.isPuppeteerMarked) {
+            if (isGameRunning && puppeteerComponent.isActivePuppeteer()) {
                 LOGGER.info("Puppeteer returned to body - keeping existing state");
             } else {
                 LOGGER.info("Puppeteer reset - new game or new puppeteer assignment");
                 puppeteerComponent.init();
             }
-        }
-        if (role.equals(ModRoles.BUILDER)) {
-            org.agmas.noellesroles.game.roles.innocence.builder.BuilderPlayerComponent builderComponent = org.agmas.noellesroles.component.ModComponents.BUILDER.get(player);
-            builderComponent.init();
         }
     }
     public static ResourceLocation id(String path) { return ResourceLocation.fromNamespaceAndPath(MOD_ID, path); }

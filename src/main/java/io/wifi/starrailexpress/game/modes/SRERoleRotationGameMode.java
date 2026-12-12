@@ -9,6 +9,8 @@ import io.wifi.starrailexpress.cca.SREGameTimeComponent;
 import io.wifi.starrailexpress.cca.SREGameWorldComponent;
 import io.wifi.starrailexpress.cca.SREPlayerShopComponent;
 import io.wifi.starrailexpress.game.GameConstants;
+import io.wifi.starrailexpress.game.GameLifecycleManager;
+import io.wifi.starrailexpress.game.GameLifecycleManager.Selection;
 import io.wifi.starrailexpress.game.GameUtils;
 import io.wifi.starrailexpress.game.roles.SpecialGameModeRoles;
 import io.wifi.starrailexpress.game.utils.RoleInstance;
@@ -50,7 +52,7 @@ public class SRERoleRotationGameMode extends SREMurderGameMode {
     private int turnDurationTicks = 200;
     private int turnTicksLeft = 0;
     private int matchResetTicks = 0;
-    private boolean drafting = false;
+    private Selection selection;
 
     public SRERoleRotationGameMode(ResourceLocation identifier) {
         super(identifier, SREConfig.instance().defaultStartTimeForMurder, 2);
@@ -60,6 +62,9 @@ public class SRERoleRotationGameMode extends SREMurderGameMode {
     public boolean autoTriggerGameTrueStarted() {
         return false;
     }
+
+    @Override
+    public boolean isRoleSelectionPending() { return selection != null || GameLifecycleManager.selectionPending(this); }
 
     @Override
     public void initializeGame(ServerLevel serverWorld, SREGameWorldComponent gameWorldComponent, List<ServerPlayer> players) {
@@ -90,7 +95,7 @@ public class SRERoleRotationGameMode extends SREMurderGameMode {
         int turnSeconds = Math.max(10, Math.min(35, perRoleSeconds * 4));
         this.turnDurationTicks = turnSeconds * 20;
         this.turnTicksLeft = this.turnDurationTicks;
-        this.drafting = true;
+        selection = new Selection(serverWorld, this);
 
         syncDraftState(serverWorld, true);
     }
@@ -144,7 +149,13 @@ public class SRERoleRotationGameMode extends SREMurderGameMode {
     }
 
     public void handleSelectPacket(ServerPlayer player, String requestedRoleId) {
-        if (!drafting || player == null || !(player.level() instanceof ServerLevel serverWorld)) {
+        if (player != null && GameLifecycleManager.runtime(player.level(), this) instanceof SRERoleRotationGameMode runtime
+                && runtime != this) {
+            runtime.handleSelectPacket(player, requestedRoleId);
+            return;
+        }
+        if (selection == null || player == null || !(player.level() instanceof ServerLevel serverWorld)
+                || !selection.accepts(serverWorld)) {
             return;
         }
         if (currentTurnIndex < 0 || currentTurnIndex >= draftOrder.size()) {
@@ -203,7 +214,7 @@ public class SRERoleRotationGameMode extends SREMurderGameMode {
         }
 
         if (currentTurnIndex >= draftOrder.size()) {
-            finishDraftAndStartMatch(serverWorld);
+            selection.commit(serverWorld, this::finishDraftAndStartMatch);
         } else {
             this.turnTicksLeft = this.turnDurationTicks;
             syncDraftState(serverWorld, true);
@@ -248,14 +259,18 @@ public class SRERoleRotationGameMode extends SREMurderGameMode {
     }
 
     private void finishDraftAndStartMatch(ServerLevel serverWorld) {
-        this.drafting = false;
         SREGameWorldComponent gameWorldComponent = SREGameWorldComponent.KEY.get(serverWorld);
+        Selection pending = selection;
+        if (pending == null || gameWorldComponent.getGameStatus() != SREGameWorldComponent.GameStatus.ACTIVE
+                || gameWorldComponent.getModeRuntime() != this) return;
 
         List<ServerPlayer> activePlayers = new ArrayList<>();
         for (UUID uuid : draftOrder) {
             ServerPlayer sp = serverWorld.getServer().getPlayerList().getPlayer(uuid);
             if (sp != null && sp.level() == serverWorld && !io.wifi.starrailexpress.api.PlayerParticipationFilter.isExcluded(sp)) {
                 activePlayers.add(sp);
+            } else {
+                selectedRoles.remove(uuid);
             }
         }
 
@@ -284,7 +299,7 @@ public class SRERoleRotationGameMode extends SREMurderGameMode {
                 }
             }
         }
-        gameWorldComponent.syncRoles();
+        gameWorldComponent.resetRole(SpecialGameModeRoles.CUSTOM_PENDING);
 
         for (ServerPlayer player : activePlayers) {
             SRERole role = gameWorldComponent.getRole(player);
@@ -292,10 +307,15 @@ public class SRERoleRotationGameMode extends SREMurderGameMode {
             ServerPlayNetworking.send(player, new AnnounceWelcomePayload(
                     role.identifier().toString(), (int) killerCount, (int) (activePlayers.size() - killerCount)));
             ModdedRoleAssigned.EVENT.invoker().assignModdedRole(player, role);
+            if (selection != pending || !pending.isCurrent(serverWorld)) return;
         }
 
         int modifierRoleCount = (int) (activePlayers.size() * HarpyModLoaderConfig.HANDLER.instance().modifierMultiplier);
         assignModifiers(modifierRoleCount, serverWorld, gameWorldComponent, activePlayers);
+        if (selection != pending || !pending.complete(activePlayers)) return;
+        selection = null;
+        recordSelectedRoles(serverWorld, gameWorldComponent, activePlayers);
+        if (!pending.isCurrent(serverWorld)) return;
         MurderTimeEventComponent.KEY.get(serverWorld).initializeDefaults();
         if (matchResetTicks > 0) {
             SREGameTimeComponent.KEY.get(serverWorld).setTime(matchResetTicks);
@@ -308,20 +328,34 @@ public class SRERoleRotationGameMode extends SREMurderGameMode {
 
     @Override
     public void finalizeGame(ServerLevel serverWorld, SREGameWorldComponent gameWorldComponent) {
-        this.drafting = false;
+        resetServerState();
         for (ServerPlayer player : serverWorld.players()) {
             ServerPlayNetworking.send(player, RoleDraftSyncS2CPayload.close());
         }
-        draftOrder.clear();
-        playerNames.clear();
-        selectedRoles.clear();
-        remainingCandidates.clear();
         super.finalizeGame(serverWorld, gameWorldComponent);
     }
 
     @Override
+    public void resetServerState() {
+        super.resetServerState();
+        selection = null;
+        currentTurnIndex = 0;
+        turnTicksLeft = 0;
+        matchResetTicks = 0;
+        draftOrder.clear();
+        playerNames.clear();
+        selectedRoles.clear();
+        remainingCandidates.clear();
+    }
+
+    @Override
     public void tickServerGameLoop(ServerLevel serverWorld, SREGameWorldComponent gameWorldComponent) {
-        if (drafting) {
+        if (GameLifecycleManager.runtime(serverWorld, this) instanceof SRERoleRotationGameMode runtime && runtime != this) {
+            runtime.tickServerGameLoop(serverWorld, gameWorldComponent);
+            return;
+        }
+        if (selection != null) {
+            if (!selection.accepts(serverWorld)) return;
             if (matchResetTicks > 0) {
                 SREGameTimeComponent.KEY.get(serverWorld).setTime(matchResetTicks);
             }
@@ -332,7 +366,7 @@ public class SRERoleRotationGameMode extends SREMurderGameMode {
                 }
             }
             if (currentTurnIndex >= draftOrder.size()) {
-                finishDraftAndStartMatch(serverWorld);
+                selection.commit(serverWorld, this::finishDraftAndStartMatch);
                 return;
             }
             UUID currentUuid = draftOrder.get(currentTurnIndex);

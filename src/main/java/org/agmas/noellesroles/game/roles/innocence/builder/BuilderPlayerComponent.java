@@ -67,10 +67,11 @@ public class BuilderPlayerComponent implements RoleComponent, ServerTickingCompo
         this.init();
     }
     @Override public boolean shouldSyncWith(ServerPlayer player) { return this.player == player; }
-    public void switchMode() {
-        if (!(player instanceof ServerPlayer serverPlayer) || !GameUtils.isPlayerAliveAndSurvival(serverPlayer)) { return; }
+    public void switchMode() { trySwitchMode(); }
+    public boolean trySwitchMode() {
+        if (!(player instanceof ServerPlayer serverPlayer) || !GameUtils.isPlayerAliveAndSurvival(serverPlayer)) { return false; }
         SREGameWorldComponent gameWorld = SREGameWorldComponent.KEY.get(serverPlayer.level());
-        if (gameWorld == null || !gameWorld.isRunning() || !gameWorld.isRole(serverPlayer, ModRoles.BUILDER)) { return; }
+        if (gameWorld == null || !gameWorld.isRunning() || !gameWorld.isRole(serverPlayer, ModRoles.BUILDER)) { return false; }
         if (currentMode == BuildMode.BUILD) {
             currentMode = BuildMode.DEMOLISH;
         } else { currentMode = BuildMode.BUILD; }
@@ -80,6 +81,7 @@ public class BuilderPlayerComponent implements RoleComponent, ServerTickingCompo
         serverPlayer.displayClientMessage(Component.translatable("hud.noellesroles.builder.mode_switched", modeName)
                         .withStyle(ChatFormatting.YELLOW), true);
         this.sync();
+        return true;
     }
     public boolean useBuildAbility() {
         if (!(player instanceof ServerPlayer serverPlayer) || !GameUtils.isPlayerAliveAndSurvival(serverPlayer)) { return false; }

@@ -136,13 +136,14 @@ public class CommanderHandler {
             return true;
         });
     }
-    public static void tryActiveAbility(ServerPlayer player) {
+    public static void tryActiveAbility(ServerPlayer player) { trySwitchChannel(player); }
+    public static boolean trySwitchChannel(ServerPlayer player) {
         if (player == null)
-            return;
+            return false;
         SREGameWorldComponent gameWorld = SREGameWorldComponent.KEY.get(player.level());
         if (!gameWorld.isRunning() || !gameWorld.isRole(player, ModRoles.COMMANDER)
                 || !GameUtils.isPlayerAliveAndSurvivalIgnoreShitSplit(player)) {
-            return;
+            return false;
         }
         var napc = SREAbilityPlayerComponent.KEY.get(player);
         if (napc.status == 1) {
@@ -158,5 +159,6 @@ public class CommanderHandler {
             napc.status = 1;
             napc.sync();
         }
+        return true;
     }
 }

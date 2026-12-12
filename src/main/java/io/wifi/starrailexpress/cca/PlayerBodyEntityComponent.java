@@ -2,6 +2,7 @@
 package io.wifi.starrailexpress.cca;
 import io.wifi.starrailexpress.SRE;
 import io.wifi.starrailexpress.api.RoleComponent;
+import io.wifi.starrailexpress.api.RoleVisibilityService;
 import io.wifi.starrailexpress.api.TMMRoles;
 import io.wifi.starrailexpress.content.entity.PlayerBodyEntity;
 import io.wifi.starrailexpress.content.gui.PlayerBodyEntityContainer;
@@ -125,11 +126,16 @@ public class PlayerBodyEntityComponent implements RoleComponent, ServerTickingCo
             }
         }
     }
+    @Override public void writeToSyncNbtWithPlayer(CompoundTag tag, HolderLookup.Provider registryLookup, ServerPlayer recipient) {
+        writeToSyncNbt(tag, registryLookup);
+        if (!vultured && playerRole != null && playerBodyEntity.level() == recipient.level()
+                && RoleVisibilityService.get(recipient.serverLevel()).canInspectBodies(recipient)) {
+            tag.putString("playerRole", playerRole.toString());
+        }
+    }
     @Override public void writeToSyncNbt(CompoundTag tag, HolderLookup.Provider registryLookup) {
         if (ownerName != null)
             tag.putString("oname", ownerName);
-        if (playerRole != null)
-            tag.putString("playerRole", playerRole.toString());
         tag.putBoolean("vultured", vultured);
         tag.putBoolean("isFakeBody", isFakeBody);
         if (killer != null) { tag.putUUID("Killer", killer); }
@@ -140,8 +146,7 @@ public class PlayerBodyEntityComponent implements RoleComponent, ServerTickingCo
     }
     @Override public void readFromSyncNbt(CompoundTag tag, HolderLookup.Provider registryLookup) {
         this.ownerName = tag.contains("oname") ? tag.getString("oname") : "";
-        if (tag.contains("playerRole"))
-            this.playerRole = ResourceLocation.tryParse(tag.getString("playerRole"));
+        this.playerRole = tag.contains("playerRole") ? ResourceLocation.tryParse(tag.getString("playerRole")) : null;
         if (this.playerRole == null)
             this.playerRole = TMMRoles.DISCOVERY_CIVILIAN.identifier();
         this.vultured = tag.contains("vultured") && tag.getBoolean("vultured");

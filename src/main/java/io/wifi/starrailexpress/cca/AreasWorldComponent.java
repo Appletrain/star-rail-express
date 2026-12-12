@@ -179,6 +179,39 @@ public class AreasWorldComponent implements AutoSyncedComponent {
         this.world = world;
         initializeDefaultRoomPositions();
     }
+    public void copyMapFrom(AreasWorldComponent source) {
+        mapName = source.mapName;
+        mapDisplayName = source.mapDisplayName;
+        areasSettings = source.areasSettings;
+        spawnPos = source.spawnPos;
+        spectatorSpawnPos = source.spectatorSpawnPos;
+        readyArea = source.readyArea;
+        playArea = source.playArea;
+        playAreaOffset = source.playAreaOffset;
+        resetTemplateArea = source.resetTemplateArea;
+        resetPasteArea = source.resetPasteArea;
+        sceneArea = source.sceneArea;
+        sceneAreaConfigured = source.sceneAreaConfigured;
+        sceneId = source.sceneId;
+        sceneScroll = source.sceneScroll;
+        sceneAssetHash = source.sceneAssetHash;
+        sceneAssetRemoteUrl = source.sceneAssetRemoteUrl;
+        sceneAssetTrusted = source.sceneAssetTrusted;
+        sceneDisplayOffset = source.sceneDisplayOffset;
+        roomCount = source.roomCount;
+        roomPositions.clear();
+        roomPositions.putAll(source.roomPositions);
+        disabledTasks.clear();
+        disabledTasks.addAll(source.disabledTasks);
+        disabledRoles.clear();
+        disabledRoles.addAll(source.disabledRoles);
+        disabledModifiers.clear();
+        disabledModifiers.addAll(source.disabledModifiers);
+        enableSceneTask.clear();
+        enableSceneTask.addAll(source.enableSceneTask);
+        gameModes.clear();
+        gameModes.addAll(source.gameModes);
+    }
     private void initializeDefaultRoomPositions() { roomPositions.put(1, new Vec3(0, 0, 0)); }
     public void sync() { KEY.sync(this.world); }
     public void loadReadyAreaFromFile() {

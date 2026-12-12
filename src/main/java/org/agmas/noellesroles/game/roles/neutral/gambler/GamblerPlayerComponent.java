@@ -4,6 +4,7 @@ import io.wifi.starrailexpress.api.RoleComponent;
 import io.wifi.starrailexpress.api.SRERole;
 import io.wifi.starrailexpress.cca.SREGameWorldComponent;
 import io.wifi.starrailexpress.game.GameUtils;
+import io.wifi.starrailexpress.game.modes.SREGamblerGameMode;
 import io.wifi.starrailexpress.index.TMMItems;
 import net.minecraft.advancements.CriteriaTriggers;
 import net.minecraft.core.HolderLookup;
@@ -26,6 +27,8 @@ import java.util.Collections;
 import java.util.List;
 import java.util.stream.Collectors;
 public class GamblerPlayerComponent implements RoleComponent, ServerTickingComponent, ClientTickingComponent {
+    private static final int DEFAULT_DRAW_INTERVAL = 120 * 20;
+    private static final int GAMBLER_MODE_DRAW_INTERVAL = 15 * 20;
     public static final io.wifi.starrailexpress.api.SparseRoleSlotKey<GamblerPlayerComponent> KEY = io.wifi.starrailexpress.api.SparseRoleSlotKey.getOrCreate(
             ResourceLocation.fromNamespaceAndPath(Noellesroles.MOD_ID, "gambler"), GamblerPlayerComponent.class, GamblerPlayerComponent::new);
     private final Player player;
@@ -33,15 +36,11 @@ public class GamblerPlayerComponent implements RoleComponent, ServerTickingCompo
     public List<ResourceLocation> availableRoles = new ArrayList<>();
     public ResourceLocation selectedRole = null;
     public int roleDrawTimer = 0;
-    public int drawInterval = 120 * 20;
+    public int drawInterval = DEFAULT_DRAW_INTERVAL;
     @Override public Player getPlayer() { return player; }
     @Override public void init() {
-        this.usedAbility = false;
-        this.availableRoles.clear();
-        this.selectedRole = null;
-        this.roleDrawTimer = 0;
-        this.drawInterval = 120 * 20;
-        this.sync();
+        var game = SREGameWorldComponent.KEY.get(player.level());
+        initWithDrawInterval(game.getGameMode() instanceof SREGamblerGameMode ? GAMBLER_MODE_DRAW_INTERVAL : DEFAULT_DRAW_INTERVAL);
     }
     public void initWithDrawInterval(int drawInterval) {
         this.usedAbility = false;
@@ -137,7 +136,7 @@ public class GamblerPlayerComponent implements RoleComponent, ServerTickingCompo
         this.usedAbility = tag.contains("usedAbility") && tag.getBoolean("usedAbility");
         if (tag.contains("di")) {
             this.drawInterval = tag.getInt("di");
-        } else { this.drawInterval = 120 * 20; }
+        } else { this.drawInterval = DEFAULT_DRAW_INTERVAL; }
         availableRoles.clear();
         if (tag.contains("availableRoles")) {
             ListTag rolesTag = tag.getList("availableRoles", Tag.TAG_STRING);

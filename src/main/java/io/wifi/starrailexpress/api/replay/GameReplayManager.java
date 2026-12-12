@@ -40,6 +40,7 @@ public class GameReplayManager implements IGameReplayRecorder {
   protected ReplayFormatter formatter;
   protected ReplayStorage storage;
   private boolean replayFinalized = false;
+  private boolean publicReplay;
   public GameReplayManager(MinecraftServer server) {
     this.server = server;
     this.currentReplayData = new GameReplayData();
@@ -60,6 +61,7 @@ public class GameReplayManager implements IGameReplayRecorder {
   }
   public void resetReplay() {
     this.replayFinalized = false;
+    this.publicReplay = false;
     this.currentReplayData = new GameReplayData();
     this.currentReplay = new GameReplay(0, GameUtils.WinStatus.NONE, new java.util.ArrayList<>(), new java.util.ArrayList<>());
     this.session.reset(this.currentReplayData);
@@ -304,6 +306,10 @@ public class GameReplayManager implements IGameReplayRecorder {
     currentReplayData.setPlayerRoles(roleMap);
   }
   public void finalizeReplay(GameUtils.WinStatus winStatus, SREGameRoundEndComponent roundEndData) {
+    finalizeReplay(winStatus, roundEndData, false);
+  }
+  public boolean isPublicReplay() { return publicReplay; }
+  public void finalizeReplay(GameUtils.WinStatus winStatus, SREGameRoundEndComponent roundEndData, boolean publish) {
     if (this.replayFinalized) {
       return;
     }
@@ -316,6 +322,7 @@ public class GameReplayManager implements IGameReplayRecorder {
       currentReplayData.setWinningTitle(roundEndData.CustomWinnerTitle);
     } else { currentReplayData.setWinningTeam(winStatus.name()); }
     saveReplay();
+    this.publicReplay = publish;
   }
   public void recordPlayerName(Player player) { playerNames.put(player.getUUID(), player.getName().getString()); }
   public void recordPlayerName(UUID uuid, String name) { playerNames.put(uuid, name); }
@@ -368,7 +375,8 @@ public class GameReplayManager implements IGameReplayRecorder {
         }
         Component finalEventText = eventText;
         SRE.SERVER.getPlayerList().getPlayers().forEach(player -> {
-              if (gameWorldComponent != null && gameWorldComponent.isRunning() && (!GameUtils.isPlayerAliveAndSurvival(player)
+              if (gameWorldComponent != null && gameWorldComponent.isRunning() && player.level() == SRE.SERVER.overworld()
+                      && gameWorldComponent.getModeRuntime().allowSpectatorRoles(player) && (!GameUtils.isPlayerAliveAndSurvival(player)
                       || ReplayRules.matchesCanSendReplay(player))) {
                 try {
                   {
@@ -520,10 +528,10 @@ public class GameReplayManager implements IGameReplayRecorder {
     return events.stream().filter(event -> !event.hidden()).toList();
   }
   public Component generateScreenReplay(int maxLines) {
-    return formatter.formatScreen(currentReplayData, getTimelineEvents(true), maxLines);
+    return formatter.formatScreen(currentReplayData, getTimelineEvents(false), maxLines);
   }
   public List<Component> generateScreenReplayLines(int maxLines) {
-    return formatter.formatScreenLines(currentReplayData, getTimelineEvents(true), maxLines);
+    return formatter.formatScreenLines(currentReplayData, getTimelineEvents(false), maxLines);
   }
   @Override public void recordEvent(ReplayEventTypes.EventType eventType, ReplayEventTypes.EventDetails details) {
     recordEvent(eventType, details, false);

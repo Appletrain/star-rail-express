@@ -98,14 +98,15 @@ public class AccountantPlayerComponent implements RoleComponent, ServerTickingCo
                 Component.translatable("message.noellesroles.accountant.passive_income", PASSIVE_INCOME_AMOUNT)
                         .withStyle(ChatFormatting.GOLD), true);
     }
-    public void toggleMode() {
+    public void toggleMode() { tryToggleMode(); }
+    public boolean tryToggleMode() {
         if (!(player instanceof ServerPlayer serverPlayer))
-            return;
+            return false;
         SREGameWorldComponent gameWorld = SREGameWorldComponent.KEY.get(serverPlayer.level());
         if (gameWorld == null || !gameWorld.isRunning()
                 || !gameWorld.isRole(serverPlayer, ModRoles.ACCOUNTANT)
                 || !GameUtils.isPlayerAliveAndSurvival(serverPlayer)) {
-            return;
+            return false;
         }
         if (currentMode == MODE_INCOME) {
             currentMode = MODE_EXPENSE;
@@ -118,6 +119,7 @@ public class AccountantPlayerComponent implements RoleComponent, ServerTickingCo
         }
         serverPlayer.displayClientMessage(message, true);
         sync();
+        return true;
     }
     public boolean useAbility() {
         if (!(player instanceof ServerPlayer serverPlayer))

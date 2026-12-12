@@ -13,20 +13,34 @@ import java.io.Writer;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.nio.file.Paths;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 public class ServerMapConfig {
     private static final Gson gson = new Gson();
     private static ServerMapConfig instance;
+    private transient Path configPath;
     private List<MapConfig.MapEntry> maps;
     public static synchronized ServerMapConfig getInstance(ServerLevel sl) { return getInstance(sl.getServer()); }
     public static synchronized ServerMapConfig getInstance(MinecraftServer sl) {
-        if (instance == null) { instance = loadOrCreateConfig(sl); }
+        return forWorld(sl.getWorldPath(LevelResource.ROOT));
+    }
+    static synchronized ServerMapConfig forWorld(Path root) {
+        Path path = root.resolve("train_vote_maps.json").toAbsolutePath().normalize();
+        if (instance == null || !path.equals(instance.configPath)) {
+            reset();
+            instance = loadOrCreateConfig(path);
+        }
         return instance;
     }
-    public static synchronized void reload(MinecraftServer sl) { instance = loadOrCreateConfig(sl); }
+    public static synchronized void reset() {
+        instance = null;
+        cache_maps = new ArrayList<>();
+    }
+    public static synchronized void reload(MinecraftServer sl) {
+        reset();
+        getInstance(sl);
+    }
     public static synchronized void reload(ServerLevel sl) { reload(sl.getServer()); }
     public List<MapEntry> getRandomMaps() { return getRandomMaps(SREConfig.instance().mapRandomCount); }
     public static List<MapEntry> cache_maps = new ArrayList<>();
@@ -51,9 +65,9 @@ public class ServerMapConfig {
         cache_maps = mapEntries;
         return mapEntries;
     }
-    private static ServerMapConfig loadOrCreateConfig(MinecraftServer sl) {
+    private static ServerMapConfig loadOrCreateConfig(Path configPath) {
         ServerMapConfig config = new ServerMapConfig();
-        Path configPath = Paths.get(sl.getWorldPath(LevelResource.ROOT).toString(), "train_vote_maps.json");
+        config.configPath = configPath;
         if (Files.exists(configPath)) {
             try (BufferedReader reader = Files.newBufferedReader(configPath, StandardCharsets.UTF_8)) {
                 MapConfig loadedConfig = gson.fromJson(reader, MapConfig.class);
@@ -65,12 +79,19 @@ public class ServerMapConfig {
         }
         MapConfig defaultConfig = MapConfig.createDefaultConfig();
         config.maps = defaultConfig.getMaps();
-        config.saveConfig(sl);
+        config.saveConfig(configPath);
         return config;
     }
     public void saveConfig(MinecraftServer sl) {
+        Path target = sl.getWorldPath(LevelResource.ROOT).resolve("train_vote_maps.json").toAbsolutePath().normalize();
+        if (configPath != null && !configPath.equals(target)) {
+            SRE.LOGGER.warn("Ignoring map configuration from a different world");
+            return;
+        }
+        saveConfig(target);
+    }
+    private void saveConfig(Path configPath) {
         try {
-            Path configPath = Paths.get(sl.getWorldPath(LevelResource.ROOT).toString(), "train_vote_maps.json");
             Files.createDirectories(configPath.getParent());
             MapConfig tempConfig = new MapConfig();
             tempConfig.maps = this.maps;

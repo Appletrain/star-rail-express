@@ -191,19 +191,28 @@ public class SuperLooseEndPlayerComponent implements RoleComponent, ServerTickin
         SREArmorPlayerComponent armorPlayerComponent = SREArmorPlayerComponent.KEY.get(player);
         return (armorPlayerComponent.getArmor() > 3 ? (armorPlayerComponent.getArmor() - 3) * 0.5d : 0) + 2.5d;
     }
-    public void useAbility(boolean isShiftPressed) {
+    public void useAbility(boolean isShiftPressed) { tryUseAbility(isShiftPressed); }
+    public boolean tryUseAbility(boolean isShiftPressed) {
         if (superLooseEndAbilities.isEmpty())
-            return;
+            return false;
         if (!GameUtils.isGameRunning(player) || !GameUtils.isPlayerAliveAndSurvival(player))
-            return;
+            return false;
+        boolean used = false;
         if (isShiftPressed) {
+            int previous = curAbilityIdx;
             ++curAbilityIdx;
             curAbilityIdx %= superLooseEndAbilities.size();
+            used = curAbilityIdx != previous && getCurAbility() != null;
         } else {
-            if (curAbilityIdx >= 0 && curAbilityIdx < superLooseEndAbilities.size())
-                superLooseEndAbilities.get(curAbilityIdx).second.useAbility(superLooseEndAbilities.get(curAbilityIdx).first);
+            var ability = getCurAbility();
+            if (ability != null) {
+                int previousCooldown = ability.first.cooldown;
+                ability.second.useAbility(ability.first);
+                used = previousCooldown <= 0 && ability.first.cooldown > 0;
+            }
         }
         sync();
+        return used;
     }
     @Override public void serverTick() {
         if (!GameUtils.isGameRunning(player)) { return; }

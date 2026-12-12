@@ -376,7 +376,8 @@ public class ImitatorPlayerComponent implements RoleComponent, ServerTickingComp
         markedCorpses.add(corpse.getUUID());
         corpse.addEffect(new MobEffectInstance(MobEffects.GLOWING, 20000, 0, false, false, false));
     }
-    public void switchSlot() {
+    public void switchSlot() { trySwitchSlot(); }
+    public boolean trySwitchSlot() {
         java.util.List<Integer> options = new java.util.ArrayList<>();
         if (tempCopiedRoleId != null)
             options.add(-1);
@@ -435,6 +436,7 @@ public class ImitatorPlayerComponent implements RoleComponent, ServerTickingComp
             }
         }
         this.sync();
+        return nextOpt != currentOpt;
     }
     public boolean useActiveAbility(ServerPlayer self, @Nullable UUID target) {
         if (self == null || !GameUtils.isPlayerAliveAndSurvival(self))

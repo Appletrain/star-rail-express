@@ -45,13 +45,14 @@ public class RecallerPlayerComponent implements RoleComponent, ServerTickingComp
     }
     public void serverTick() {
     }
-    public void setPosition() {
-        if (!(player instanceof ServerPlayer serverPlayer)) { return; }
+    public void setPosition() { trySetPosition(); }
+    public boolean trySetPosition() {
+        if (!(player instanceof ServerPlayer serverPlayer)) { return false; }
         SREGameWorldComponent gameWorld = SREGameWorldComponent.KEY.get(serverPlayer.level());
         if (!gameWorld.isRunning() || !gameWorld.isSkillAvailable
                 || !gameWorld.isRole(serverPlayer, ModRoles.RECALLER)
                 || !GameUtils.isPlayerAliveAndSurvival(serverPlayer)) {
-            return;
+            return false;
         }
         x = serverPlayer.getX();
         y = serverPlayer.getY();
@@ -59,23 +60,24 @@ public class RecallerPlayerComponent implements RoleComponent, ServerTickingComp
         markedDimension = serverPlayer.level().dimension().location();
         placed = true;
         this.sync();
+        return true;
     }
-    public void teleport() {
-        if (!(player instanceof ServerPlayer serverPlayer)) { return; }
-        if (!placed) { return; }
+    public void teleport() { tryTeleport(); }
+    public boolean tryTeleport() {
+        if (!(player instanceof ServerPlayer serverPlayer) || !placed) { return false; }
         SREGameWorldComponent gameWorld = SREGameWorldComponent.KEY.get(serverPlayer.level());
         if (!gameWorld.isRunning() || !gameWorld.isSkillAvailable
                 || !gameWorld.isRole(serverPlayer, ModRoles.RECALLER)
                 || !GameUtils.isPlayerAliveAndSurvival(serverPlayer)) {
-            return;
+            return false;
         }
         ResourceLocation currentDim = serverPlayer.level().dimension().location();
         if (markedDimension != null && !markedDimension.equals(currentDim)) {
-            return;
+            return false;
         }
         ServerLevel serverLevel = serverPlayer.serverLevel();
         if (!serverLevel.isLoaded(BlockPos.containing(x, y, z))) {
-            return;
+            return false;
         }
         double fromX = serverPlayer.getX();
         double fromY = serverPlayer.getY();
@@ -88,6 +90,7 @@ public class RecallerPlayerComponent implements RoleComponent, ServerTickingComp
         placed = false;
         markedDimension = null;
         this.sync();
+        return true;
     }
     private void playTeleportEffects(ServerLevel serverLevel, double centerX, double centerY, double centerZ) {
         double particleY = centerY + 0.9D;

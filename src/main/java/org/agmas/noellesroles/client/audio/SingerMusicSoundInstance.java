@@ -17,6 +17,7 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.phys.Vec3;
 import org.agmas.noellesroles.client.TwoDimensionalCameraClientHandle;
 import org.agmas.noellesroles.game.roles.innocence.singer.SingerPlayerComponent;
+import org.agmas.noellesroles.role.ModRoles;
 
 import java.util.UUID;
 
@@ -30,25 +31,40 @@ import java.util.UUID;
  */
 @Environment(EnvType.CLIENT)
 public final class SingerMusicSoundInstance extends AbstractTickableSoundInstance {
-    /** Full volume inside the Singer's buff/debuff aura radius. */
+    /** Full volume inside the Singer's buff/debuff aura radius (default disc baseline). */
     public static final double FULL_VOLUME_RANGE = SingerPlayerComponent.SPEED_EFFECT_RANGE;
-    /** Smoothly reaches silence at this distance (blocks). */
-    public static final double MAX_AUDIBLE_RANGE = 48.0;
+    /** Extra falloff distance beyond the disc's buff aura where audio fades cleanly to silence. */
+    public static final double AUDIO_FADE_MARGIN = 6.0;
+    /** Smoothly reaches silence at this distance (blocks) for the default disc baseline. */
+    public static final double MAX_AUDIBLE_RANGE = FULL_VOLUME_RANGE + AUDIO_FADE_MARGIN;
     /** Short fade-out (ticks) on natural song end / Singer death to avoid clicks. */
     public static final int FADE_OUT_TICKS = 6;
+    /** Grace ticks before trusting synced CCA playing state (avoids racing initial S2C packet). */
+    private static final int COMPONENT_SYNC_GRACE_TICKS = 20;
 
     private final UUID singerUuid;
     private final ClientLevel originLevel;
+    private final double fullVolumeRange;
+    private final double maxAudibleRange;
     private int remainingTicks;
+    private int elapsedTicks;
     private boolean fadeOutRequested;
     private int fadeOutRemaining = FADE_OUT_TICKS;
+    private int fadeOutWatchdogTicks;
     private boolean immediateStopRequested;
 
     public SingerMusicSoundInstance(UUID singerUuid, ClientLevel originLevel, SoundEvent sound,
                                     int durationTicks, double x, double y, double z) {
+        this(singerUuid, originLevel, sound, 0, durationTicks, x, y, z);
+    }
+
+    public SingerMusicSoundInstance(UUID singerUuid, ClientLevel originLevel, SoundEvent sound,
+                                    int discId, int durationTicks, double x, double y, double z) {
         super(sound, SoundSource.RECORDS, SoundInstance.createUnseededRandom());
         this.singerUuid = singerUuid;
         this.originLevel = originLevel;
+        this.fullVolumeRange = buffRangeForDisc(discId);
+        this.maxAudibleRange = this.fullVolumeRange + AUDIO_FADE_MARGIN;
         this.remainingTicks = Math.max(1, durationTicks);
         this.x = x;
         this.y = y;
@@ -57,7 +73,7 @@ public final class SingerMusicSoundInstance extends AbstractTickableSoundInstanc
         this.delay = 0;
         this.relative = false;
         this.attenuation = Attenuation.NONE;
-        this.volume = computeInitialVolume(x, y, z);
+        this.volume = computeInitialVolume(x, y, z, this.fullVolumeRange, this.maxAudibleRange);
     }
 
     public UUID getSingerUuid() {
@@ -76,6 +92,18 @@ public final class SingerMusicSoundInstance extends AbstractTickableSoundInstanc
 
     public void requestFadeOut() {
         this.fadeOutRequested = true;
+    }
+
+    /** Called from client tick to guard against stalled SoundEngine fade-out ticks. */
+    public boolean advanceWatchdogAndCheckForceStop() {
+        if (this.immediateStopRequested || this.isStopped()) {
+            return true;
+        }
+        if (this.fadeOutRequested) {
+            this.fadeOutWatchdogTicks++;
+            return this.fadeOutWatchdogTicks > FADE_OUT_TICKS + 4;
+        }
+        return false;
     }
 
     public void stopImmediate() {
@@ -105,9 +133,15 @@ public final class SingerMusicSoundInstance extends AbstractTickableSoundInstanc
             return;
         }
 
+        this.elapsedTicks++;
         Player singer = level.getPlayerByUUID(this.singerUuid);
         if (singer != null) {
-            if (!singer.isAlive() || singer.isSpectator() || !GameUtils.isPlayerAliveAndSurvival(singer)) {
+            boolean roleLost = !SREClient.gameComponent.isRole(singer, ModRoles.SINGER);
+            SingerPlayerComponent syncedComp = this.elapsedTicks >= COMPONENT_SYNC_GRACE_TICKS
+                    ? SingerPlayerComponent.KEY.getNullable(singer) : null;
+            boolean compStopped = syncedComp != null && !syncedComp.isPlayingMusic();
+            if (!singer.isAlive() || singer.isSpectator() || !GameUtils.isPlayerAliveAndSurvival(singer)
+                    || roleLost || compStopped) {
                 this.fadeOutRequested = true;
             } else {
                 this.x = singer.getX();
@@ -122,7 +156,7 @@ public final class SingerMusicSoundInstance extends AbstractTickableSoundInstanc
 
         Vec3 listener = resolveListenerPosition(mc, localPlayer);
         double distance = listener.distanceTo(new Vec3(this.x, this.y, this.z));
-        float targetVolume = computeDistanceVolume(distance);
+        float targetVolume = computeDistanceVolume(distance, this.fullVolumeRange, this.maxAudibleRange);
 
         if (this.fadeOutRequested) {
             if (this.fadeOutRemaining <= 0) {
@@ -139,27 +173,39 @@ public final class SingerMusicSoundInstance extends AbstractTickableSoundInstanc
         this.volume = targetVolume;
     }
 
+    public static double buffRangeForDisc(int discId) {
+        return switch (discId) {
+            case 1 -> SingerPlayerComponent.MUSIC_RANGE;
+            case 5 -> SingerPlayerComponent.LUPINUS_EFFECT_RANGE;
+            default -> SingerPlayerComponent.SPEED_EFFECT_RANGE;
+        };
+    }
+
     public static float computeDistanceVolume(double distance) {
+        return computeDistanceVolume(distance, FULL_VOLUME_RANGE, MAX_AUDIBLE_RANGE);
+    }
+
+    public static float computeDistanceVolume(double distance, double fullVolumeRange, double maxAudibleRange) {
         if (Double.isNaN(distance) || distance < 0.0) {
             return 0.0F;
         }
-        if (distance <= FULL_VOLUME_RANGE) {
+        if (distance <= fullVolumeRange) {
             return 1.0F;
         }
-        if (distance >= MAX_AUDIBLE_RANGE) {
+        if (distance >= maxAudibleRange || maxAudibleRange <= fullVolumeRange) {
             return 0.0F;
         }
-        double t = 1.0 - (distance - FULL_VOLUME_RANGE) / (MAX_AUDIBLE_RANGE - FULL_VOLUME_RANGE);
+        double t = 1.0 - (distance - fullVolumeRange) / (maxAudibleRange - fullVolumeRange);
         return Mth.clamp((float) (t * t), 0.0F, 1.0F);
     }
 
-    private static float computeInitialVolume(double x, double y, double z) {
+    private static float computeInitialVolume(double x, double y, double z, double fullRange, double maxRange) {
         Minecraft mc = Minecraft.getInstance();
         if (mc == null || mc.player == null) {
             return 0.0F;
         }
         Vec3 listener = resolveListenerPosition(mc, mc.player);
-        return computeDistanceVolume(listener.distanceTo(new Vec3(x, y, z)));
+        return computeDistanceVolume(listener.distanceTo(new Vec3(x, y, z)), fullRange, maxRange);
     }
 
     private static Vec3 resolveListenerPosition(Minecraft mc, LocalPlayer localPlayer) {

@@ -55,6 +55,7 @@ public final class ReplayBoardService {
     }
     public static boolean show(ServerLevel currentLevel, ReplayBoardSavedData.ReplayScreenEntry entry,
             GameReplayManager manager) {
+        if (!manager.isPublicReplay() || !io.wifi.starrailexpress.game.GameLifecycleManager.canPublishReplay(currentLevel)) return false;
         ServerLevel level = currentLevel.getServer().getLevel(entry.dimension());
         if (level == null) { return false; }
         buildBackground(level, entry);
@@ -65,6 +66,7 @@ public final class ReplayBoardService {
         animation.tick(level);
         return true;
     }
+    public static void clearAnimations() { ACTIVE_ANIMATIONS.clear(); }
     public static void tick(MinecraftServer server) {
         Iterator<Map.Entry<String, ScrollAnimation>> iterator = ACTIVE_ANIMATIONS.entrySet().iterator();
         while (iterator.hasNext()) {

@@ -40,11 +40,16 @@ import org.agmas.noellesroles.utils.RoleUtils;
 import org.jetbrains.annotations.Nullable;
 import java.awt.*;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
 public abstract class GameMode {
     public final ResourceLocation identifier;
     public final int defaultStartTime;
     public final int minPlayerCount;
+    GameModeDefinition definition;
+    public final GameModeDefinition definition() {
+        return definition != null ? definition : new GameModeDefinition(this, () -> this);
+    }
     public long safeTimeStarted = 0;
     public boolean canPickBodyContent() {
         return false;
@@ -72,6 +77,8 @@ public abstract class GameMode {
     }
     public void writeToNbt(CompoundTag nbtCompound, HolderLookup.Provider wrapperLookup) {
     }
+    public void writeClientData(CompoundTag tag, HolderLookup.Provider registries, ServerPlayer recipient) {
+    }
     public void readFromNbt(CompoundTag nbtCompound, HolderLookup.Provider wrapperLookup) {
     }
     public void tickCommonGameLoop(Level level) {
@@ -79,12 +86,17 @@ public abstract class GameMode {
     public void tickClientGameLoop(Level level) {
     }
     public boolean shouldRecordPlayerStats() { return false; }
+    public boolean isRoleSelectionPending() { return false; }
+    public boolean allowSpectatorRoles(ServerPlayer viewer) { return true; }
+    public boolean revealFinalRoles() { return true; }
     public boolean requiresAssignedRole() { return true; }
     public boolean onlyOneWinner() { return this.isLooseEndMode(); }
     public boolean isLooseEndMode() { return false; }
     public void recordPlayerStats(ServerLevel serverWorld, SREGameWorldComponent gameComponent,
             ArrayList<ServerPlayer> readyPlayerList) {
-        if (shouldRecordPlayerStats()) { GameUtils.recordPlayerStats(serverWorld, gameComponent, readyPlayerList); }
+        if (!isRoleSelectionPending() && shouldRecordPlayerStats()) {
+            GameUtils.recordPlayerStats(serverWorld, gameComponent, readyPlayerList);
+        }
     }
     public void gameStarted(ServerLevel serverWorld, SREGameWorldComponent gameComponent,
             ArrayList<ServerPlayer> readyPlayerList) {
@@ -129,6 +141,7 @@ public abstract class GameMode {
     }
     public void finalizeGame(ServerLevel serverWorld, SREGameWorldComponent gameWorldComponent) {
     }
+    public void resetServerState() { safeTimeStarted = 0; }
     public boolean hasSafeTime() { return true; }
     public boolean hasMood() { return true; }
     public Component getName() {
@@ -137,16 +150,20 @@ public abstract class GameMode {
     }
     public void afterInitializeGame(ServerLevel serverWorld, SREGameWorldComponent gameComponent,
             ArrayList<ServerPlayer> readyPlayerList) {
-        SRE.REPLAY_MANAGER.initializeReplay(readyPlayerList, gameComponent.getRoles());
+        boolean pending = isRoleSelectionPending();
+        SRE.REPLAY_MANAGER.initializeReplay(readyPlayerList, pending ? new HashMap<>() : gameComponent.getRoles());
         SRE.REPLAY_MANAGER.addEvent(GameReplayData.EventType.GAME_START, null, null, null, null);
-        SRE.REPLAY_MANAGER.updateRolesFromComponent(gameComponent);
+        if (!pending) SRE.REPLAY_MANAGER.updateRolesFromComponent(gameComponent);
     }
     public void stopGame(ServerLevel world) {
     }
     public void recordWinStats(ServerLevel world, SREGameRoundEndComponent roundEnd, SREGameWorldComponent gameComponent) {
-        if (shouldRecordPlayerStats()) { GameUtils.recordWinStats(world, roundEnd, gameComponent, this.onlyOneWinner()); }
+        if (!isRoleSelectionPending() && shouldRecordPlayerStats()) {
+            GameUtils.recordWinStats(world, roundEnd, gameComponent, this.onlyOneWinner());
+        }
     }
     public void showReplay(ServerLevel world, SREGameRoundEndComponent roundEnd, SREGameWorldComponent gameComponent) {
+        if (!revealFinalRoles()) return;
         Component text = SRE.REPLAY_MANAGER.generateReplay();
         for (ServerPlayer player : world.players()) { GameReplayManager.sendSystemMessage(player, text); }
         ReplayBoardService.showDefault(world, SRE.REPLAY_MANAGER);

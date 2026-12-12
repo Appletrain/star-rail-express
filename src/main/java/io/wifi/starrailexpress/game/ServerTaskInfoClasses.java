@@ -19,8 +19,10 @@ import java.util.List;
 import java.util.Set;
 public class ServerTaskInfoClasses {
     public static abstract class ServerTaskInfo {
+        final GameSession.Tasks owner = GameLifecycleManager.taskOwner();
         public boolean finished = false;
         public boolean cancelled = false;
+        boolean canRun() { return !cancelled && (owner == null || !owner.cancelled()); }
         public boolean onTick(MinecraftServer server) { return true; }
         public void onFinished() {}
     }
@@ -88,12 +90,13 @@ public class ServerTaskInfoClasses {
             return this.progress >= this.totalProgress;
         }
         @Override public void onFinished() {
+            if (shouldStartGame && !GameUtils.ownsStartTask(this)) return;
             GameUtils.resetPoints = new ArrayList<>(collectedResetPoints);
             Component doneMsg = Component.translatable("message.sre.reseting", "100").withStyle(ChatFormatting.YELLOW);
             for (var p : this.serverWorld.players()) p.displayClientMessage(doneMsg, true);
             MapScannerManager.loadOrScanAndSaveScannerArea(serverWorld, area);
             if (shouldStartGame) {
-                GameUtils.serverTaskQueue.addLast(new OnlySomeBlockResetTask(GameUtils.resetPoints, serverWorld, gameMode, time, this.area));
+                GameUtils.queueResetTask(this, new OnlySomeBlockResetTask(GameUtils.resetPoints, serverWorld, gameMode, time, this.area));
             }
             MapResetManager.saveArea(serverWorld);
         }
@@ -104,9 +107,7 @@ public class ServerTaskInfoClasses {
         int totalProgress = 0;
         int count = 0;
         private final ServerLevel world;
-        private final GameMode gameMode;
         public boolean shouldStartGame = true;
-        private final int time;
         private static final int MAX_RESET_PER = 2048;
         BlockPos backupMinPos;
         BlockPos backupMaxPos;
@@ -119,8 +120,6 @@ public class ServerTaskInfoClasses {
             this.blocks = new ArrayList<>(points);
             this.totalProgress = this.blocks.size();
             this.world = world;
-            this.gameMode = gameMode;
-            this.time = gameStartTime;
             this.backupMinPos = BlockPos.containing(areas.getResetTemplateArea().getMinPosition());
             this.backupMaxPos = BlockPos.containing(areas.getResetTemplateArea().getMaxPosition());
             this.backupTrainBox = BoundingBox.fromCorners(backupMinPos, backupMaxPos);
@@ -146,6 +145,7 @@ public class ServerTaskInfoClasses {
         }
         @SuppressWarnings("deprecation")
         @Override public void onFinished() {
+            if (shouldStartGame && !GameUtils.ownsStartTask(this)) return;
             GameUtils.chunksToClearEntities.clear();
             if (!world.hasChunksAt(trainMinPos, trainMaxPos)) {
                 int cMinX = trainMinPos.getX() >> 4, cMinZ = trainMinPos.getZ() >> 4;
@@ -161,7 +161,7 @@ public class ServerTaskInfoClasses {
             GameUtils.resetEntities(world);
             if (shouldStartGame) {
                 SREWorldBlackoutComponent.KEY.get(this.world).reset();
-                GameUtils.serverTaskQueue.add(new SchedulerTask(5, () -> GameUtils.trueStartGame(this.world, this.gameMode, this.time)));
+                GameUtils.queueResetTask(this, GameUtils.startConfirmationTask());
                 Component startingMsg = Component.translatable("message.sre.starting").withStyle(ChatFormatting.GREEN);
                 for (var p : this.world.players()) p.displayClientMessage(startingMsg, true);
             } else {
@@ -181,6 +181,6 @@ public class ServerTaskInfoClasses {
             if (timeleft > 0) { timeleft--; return false; }
             return true;
         }
-        @Override public void onFinished() { func.run(); }
+        @Override public void onFinished() { if (canRun()) func.run(); }
     }
 }

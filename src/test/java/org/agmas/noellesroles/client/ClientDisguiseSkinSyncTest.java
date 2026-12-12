@@ -169,6 +169,22 @@ class ClientDisguiseSkinSyncTest {
     }
 
     @Test
+    void jebBuiltInFallbackCoversNullAndMissingOnlineTargets() {
+        UUID missingJebTarget = UUID.randomUUID();
+        var nullInputs = new ClientDisguiseSkinSync.OverrideInputs(
+                null, null, true, null, null, null, null);
+        PlayerSkin fromNull = ClientDisguiseSkinSync.resolvePlayerSkin(
+                nullInputs, ORIGINAL_WIDE, id -> null, () -> TARGET_SLIM);
+        assertSame(TARGET_SLIM, fromNull);
+
+        var missingInputs = new ClientDisguiseSkinSync.OverrideInputs(
+                null, null, true, missingJebTarget, null, null, null);
+        PlayerSkin fromMissing = ClientDisguiseSkinSync.resolvePlayerSkin(
+                missingInputs, ORIGINAL_WIDE, id -> null, () -> OTHER_WIDE);
+        assertSame(OTHER_WIDE, fromMissing);
+    }
+
+    @Test
     void skinWithNullTextureIsRejected() {
         UUID jebTarget = UUID.randomUUID();
         PlayerSkin brokenSkin = new PlayerSkin(null, null, null, null, PlayerSkin.Model.WIDE, true);

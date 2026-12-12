@@ -3,6 +3,8 @@ package io.wifi.starrailexpress.cca;
 import io.wifi.starrailexpress.SRE;
 import io.wifi.starrailexpress.api.AreasSettings;
 import io.wifi.starrailexpress.api.GameMode;
+import io.wifi.starrailexpress.game.GameLifecycleManager;
+import io.wifi.starrailexpress.api.RoundCleanup;
 import io.wifi.starrailexpress.api.SREGameModes;
 import io.wifi.starrailexpress.api.SRERole;
 import io.wifi.starrailexpress.game.GameConstants;
@@ -72,7 +74,7 @@ public class SREGameWorldComponent implements AutoSyncedComponent, ServerTicking
     public HashMap<UUID, PlayerBannedBlockTimeInfo> playerBannedBlockTime = new HashMap<>();
     @Override public void writeSyncPacket(RegistryFriendlyByteBuf buf, ServerPlayer recipient) {
         CompoundTag tag = new CompoundTag();
-        this.writeToNbt(tag, buf.registryAccess());
+        writeState(tag, buf.registryAccess(), recipient);
         buf.writeNbt(tag);
     }
     @CheckEnvironment(EnvType.CLIENT)
@@ -213,6 +215,8 @@ public class SREGameWorldComponent implements AutoSyncedComponent, ServerTicking
         INACTIVE, STARTING, INITIATING, ACTIVE, STOPPING
     }
     public GameMode gameMode = SREGameModes.MURDER;
+    private GameMode clientRuntime;
+    private boolean interruptedSave;
     public boolean bound = true;
     public GameStatus gameStatus = GameStatus.INACTIVE;
     public int fade = 0;
@@ -241,9 +245,15 @@ public class SREGameWorldComponent implements AutoSyncedComponent, ServerTicking
         if (this.gameStatus != gameStatus) {
             this.gameStatus = gameStatus;
             CollisionRuntimeCache.bumpEpoch();
+            if (world instanceof ServerLevel) {
+                var roles = SRERoleWorldComponent.KEY.get(world);
+                if (gameStatus == GameStatus.STARTING || gameStatus == GameStatus.INACTIVE) roles.visibility().reset();
+                roles.sync();
+            }
             if (this.world instanceof ServerLevel serverLevel
                     && (gameStatus == GameStatus.STOPPING || gameStatus == GameStatus.INACTIVE)) {
-                org.agmas.noellesroles.game.roles.innocence.singer.SingerPlayerComponent.stopAllMusic(serverLevel.getServer());
+                RoundCleanup.onWorld(serverLevel, gameStatus == GameStatus.STOPPING
+                        ? RoundCleanup.Stage.STOPPING : RoundCleanup.Stage.INACTIVE);
             }
         }
         this.sync();
@@ -303,6 +313,13 @@ public class SREGameWorldComponent implements AutoSyncedComponent, ServerTicking
         if (roleWorldComponent == null) { roleWorldComponent = SRERoleWorldComponent.KEY.get(world); }
         return roleWorldComponent.getRole(uuid);
     }
+    public @Nullable SRERole getVisibleRole(UUID target) { return getRole(target); }
+    public boolean isVisibleTeammate(UUID target) {
+        return SRERoleWorldComponent.KEY.get(world).isVisibleTeammate(target);
+    }
+    public boolean isInspected(UUID target) {
+        return SRERoleWorldComponent.KEY.get(world).isInspected(target);
+    }
     public List<UUID> getAllKillerPlayers() {
         if (roleWorldComponent == null) { roleWorldComponent = SRERoleWorldComponent.KEY.get(world); }
         return roleWorldComponent.getAllKillerPlayers();
@@ -359,6 +376,11 @@ public class SREGameWorldComponent implements AutoSyncedComponent, ServerTicking
         return this.psychosActive;
     }
     public GameMode getGameMode() { return gameMode == null ? SREGameModes.MURDER : gameMode; }
+    public boolean interruptedSave() { return interruptedSave; }
+    public GameMode getModeRuntime() {
+        if (world != null && world.isClientSide) return clientRuntime == null ? getGameMode() : clientRuntime;
+        return GameLifecycleManager.runtime(world, getGameMode());
+    }
     public void setGameMode(GameMode gameMode) {
         this.gameMode = gameMode;
         this.sync();
@@ -394,12 +416,11 @@ public class SREGameWorldComponent implements AutoSyncedComponent, ServerTicking
         if (nbtCompound.contains("StartingPlayerCount")) {
             this.startingPlayerCount = nbtCompound.getInt("StartingPlayerCount");
         } else { this.startingPlayerCount = 0; }
+        GameMode previousMode = gameMode;
+        GameStatus previousStatus = gameStatus;
         if (nbtCompound.contains("GameMode", Tag.TAG_STRING)) {
             ResourceLocation modeId = ResourceLocation.tryParse(nbtCompound.getString("GameMode"));
             this.gameMode = modeId != null ? SREGameModes.GAME_MODES.get(modeId) : null;
-            if (this.gameMode != null && nbtCompound.contains("GameModeData", Tag.TAG_COMPOUND)) {
-                this.gameMode.readFromNbt(nbtCompound.getCompound("GameModeData"), wrapperLookup);
-            }
         } else
             this.gameMode = null;
         if (nbtCompound.contains("GameStatus", Tag.TAG_STRING)) {
@@ -412,6 +433,25 @@ public class SREGameWorldComponent implements AutoSyncedComponent, ServerTicking
             }
         } else
             this.gameStatus = GameStatus.INACTIVE;
+        if (world instanceof ServerLevel) {
+            interruptedSave = nbtCompound.contains("GameStatus") && !GameStatus.INACTIVE.name().equals(nbtCompound.getString("GameStatus"));
+            gameStatus = GameStatus.INACTIVE;
+            startingPlayerCount = playerCount = fade = psychosActive = 0;
+            isSkillAvailable = false;
+            looseEndWinner = null;
+            drawnCategories.clear();
+            draggedCorpseOwners.clear();
+            CollisionRuntimeCache.bumpEpoch();
+            return;
+        }
+        if (previousMode != gameMode || gameStatus == GameStatus.INACTIVE
+                || (gameStatus == GameStatus.STARTING && previousStatus != gameStatus)) clientRuntime = null;
+        if (gameMode != null && gameStatus != GameStatus.INACTIVE) {
+            if (clientRuntime == null) clientRuntime = gameMode.definition().createRuntime();
+            if (nbtCompound.contains("GameModeData", Tag.TAG_COMPOUND)) {
+                clientRuntime.readFromNbt(nbtCompound.getCompound("GameModeData"), wrapperLookup);
+            }
+        }
         if (nbtCompound.contains("PsychosActive"))
             this.psychosActive = nbtCompound.getInt("PsychosActive");
         else
@@ -438,10 +478,14 @@ public class SREGameWorldComponent implements AutoSyncedComponent, ServerTicking
         return ret;
     }
     @Override public void writeToNbt(@NotNull CompoundTag nbtCompound, HolderLookup.Provider wrapperLookup) {
+        writeState(nbtCompound, wrapperLookup, null);
+    }
+    private void writeState(CompoundTag nbtCompound, HolderLookup.Provider wrapperLookup, @Nullable ServerPlayer recipient) {
         if (this.gameMode != null) {
             nbtCompound.putString("GameMode", this.gameMode.identifier.toString());
             CompoundTag gameModeTag = new CompoundTag();
-            this.gameMode.writeToNbt(gameModeTag, wrapperLookup);
+            if (recipient == null) getModeRuntime().writeToNbt(gameModeTag, wrapperLookup);
+            else getModeRuntime().writeClientData(gameModeTag, wrapperLookup, recipient);
             nbtCompound.put("GameModeData", gameModeTag);
             if ((this.gameMode.isLooseEndMode() || this.gameMode.onlyOneWinner()) && this.looseEndWinner != null)
                 nbtCompound.putUUID("LooseEndWinner", this.looseEndWinner);
@@ -477,12 +521,13 @@ public class SREGameWorldComponent implements AutoSyncedComponent, ServerTicking
         if (this.isRunning()) {
             if (gameMode == null)
                 return;
-            gameMode.tickClientGameLoop(this.world);
+            getModeRuntime().tickClientGameLoop(this.world);
         }
     }
     @Override public void serverTick() {
         tickCommon();
         if (!(this.world instanceof ServerLevel serverWorld)) { return; }
+        if (isRunning()) SRERoleWorldComponent.KEY.get(world).visibility().tick();
         AreasWorldComponent areas = AreasWorldComponent.KEY.get(serverWorld);
         {
             if (this.gameStatus == GameStatus.ACTIVE || this.gameStatus == GameStatus.INITIATING) {
@@ -504,14 +549,15 @@ public class SREGameWorldComponent implements AutoSyncedComponent, ServerTicking
                 }
                 var worldModifierComponent = WorldModifierComponent.KEY.get(world);
                 boolean boundNow = isBound();
-                boolean reqRole = gameMode.requiresAssignedRole();
-                boolean envDetect = gameMode.enableEnvironmentDetection();
+                GameMode runtime = getModeRuntime();
+                boolean reqRole = runtime.requiresAssignedRole();
+                boolean envDetect = runtime.enableEnvironmentDetection();
                 for (int i = 0, n = levelPlayers.size(); i < n; i++) {
                     ServerPlayer player = levelPlayers.get(i);
                     if (io.wifi.starrailexpress.api.PlayerParticipationFilter.isExcluded(player)) continue;
                     boolean alive = GameUtils.isPlayerAliveAndSurvival(player, worldModifierComponent);
                     if (!alive) {
-                        if (boundNow && !player.isCreative()) { this.gameMode.limitSpectatorPlayer(player, this, areas); }
+                        if (boundNow && !player.isCreative()) { runtime.limitSpectatorPlayer(player, this, areas); }
                         continue;
                     }
                     if (reqRole && this.getRole(player) == null) {
@@ -523,7 +569,7 @@ public class SREGameWorldComponent implements AutoSyncedComponent, ServerTicking
                         io.wifi.starrailexpress.stats.PlayerStatsManager.get(player).addPlayTime(1);
                     }
                 }
-                gameMode.tickServerGameLoop(serverWorld, this);
+                if (getModeRuntime() == runtime) runtime.tickServerGameLoop(serverWorld, this);
                 tickBlood(serverWorld);
             }
         }
@@ -815,7 +861,7 @@ public class SREGameWorldComponent implements AutoSyncedComponent, ServerTicking
         } else if (this.fade > 0) { this.fade--; }
         if (this.isRunning()) {
             if (gameMode == null) { return; }
-            gameMode.tickCommonGameLoop(this.world);
+            getModeRuntime().tickCommonGameLoop(this.world);
         }
     }
     public boolean canSeeKillerTeammate(Player player) {
@@ -826,7 +872,7 @@ public class SREGameWorldComponent implements AutoSyncedComponent, ServerTicking
         return role != null && role.isKillerTeam();
     }
     public boolean isKillerTeam(UUID player) {
-        return player != null && isKillerTeamRole(this.getRole(player));
+        return player != null && (isKillerTeamRole(this.getRole(player)) || (world.isClientSide && isVisibleTeammate(player)));
     }
     public boolean isKillerTeam(Player player) {
         if (player != null) { return isKillerTeam(player.getUUID()); }

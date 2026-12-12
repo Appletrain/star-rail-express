@@ -109,12 +109,13 @@ public class ReturnTravelerPlayerComponent implements RoleComponent, ServerTicki
             }
         }
     }
-    public void toggleMode() {
-        if (!(player instanceof ServerPlayer serverPlayer)) { return; }
-        if (!GameUtils.isPlayerAliveAndSurvival(serverPlayer)) { return; }
+    public void toggleMode() { tryToggleMode(); }
+    public boolean tryToggleMode() {
+        if (!(player instanceof ServerPlayer serverPlayer)) { return false; }
+        if (!GameUtils.isPlayerAliveAndSurvival(serverPlayer)) { return false; }
         SREGameWorldComponent gameWorld = SREGameWorldComponent.KEY.get(serverPlayer.level());
         if (gameWorld == null || !gameWorld.isRunning() || !gameWorld.isRole(serverPlayer, ModRoles.RETURN_TRAVELER)) {
-            return;
+            return false;
         }
         currentMode = (currentMode == MODE_OLD_FERRY) ? MODE_LAST_TRAIN : MODE_OLD_FERRY;
         Component message = (currentMode == MODE_OLD_FERRY)
@@ -124,6 +125,7 @@ public class ReturnTravelerPlayerComponent implements RoleComponent, ServerTicki
                         .withStyle(ChatFormatting.GOLD);
         serverPlayer.displayClientMessage(message, true);
         sync();
+        return true;
     }
     public boolean useAbility() {
         if (!(player instanceof ServerPlayer serverPlayer)) { return false; }

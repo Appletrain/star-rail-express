@@ -1,0 +1,249 @@
+package io.wifi.starrailexpress.game;
+
+import io.netty.buffer.Unpooled;
+import io.netty.channel.ChannelHandlerContext;
+import io.netty.channel.ChannelOutboundHandlerAdapter;
+import io.netty.channel.ChannelPromise;
+import io.wifi.starrailexpress.SRE;
+import io.wifi.starrailexpress.api.GameMode;
+import io.wifi.starrailexpress.api.RoleVisibilityService;
+import io.wifi.starrailexpress.api.SREGameModes;
+import io.wifi.starrailexpress.api.TMMRoles;
+import io.wifi.starrailexpress.cca.SREGameWorldComponent;
+import io.wifi.starrailexpress.cca.SREGameWorldComponent.GameStatus;
+import io.wifi.starrailexpress.cca.SRERoleWorldComponent;
+import io.wifi.starrailexpress.game.LifecycleGameTest.TestPlayer;
+import net.fabricmc.fabric.api.gametest.v1.FabricGameTest;
+import net.minecraft.core.HolderLookup;
+import net.minecraft.gametest.framework.GameTest;
+import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.network.DisconnectionDetails;
+import net.minecraft.network.RegistryFriendlyByteBuf;
+import net.minecraft.network.chat.Component;
+import net.minecraft.network.protocol.common.ClientboundCustomPayloadPacket;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.server.network.CommonListenerCookie;
+import net.minecraft.world.level.GameType;
+import org.agmas.noellesroles.game.roles.innocence.magician.MagicianPlayerComponent;
+import org.agmas.noellesroles.role.ModRoles;
+import org.ladysnake.cca.internal.base.ComponentUpdatePayload;
+
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+
+public final class RoleVisibilityGameTest implements FabricGameTest {
+    private static final class Capture extends ChannelOutboundHandlerAdapter {
+        final SRERoleWorldComponent client = new SRERoleWorldComponent(null);
+        final TestPlayer player;
+        CompoundTag tag;
+
+        Capture(TestPlayer player) {
+            this.player = player;
+            player.channel.pipeline().addLast(this);
+        }
+
+        @Override public void write(ChannelHandlerContext context, Object packet, ChannelPromise promise) throws Exception {
+            if (packet instanceof ClientboundCustomPayloadPacket custom && custom.payload() instanceof ComponentUpdatePayload<?> update
+                    && update.componentKeyId().equals(SRERoleWorldComponent.KEY.getId())) {
+                var buffer = new RegistryFriendlyByteBuf(update.buf().duplicate(), player.registryAccess());
+                tag = buffer.readNbt();
+                buffer.readerIndex(update.buf().readerIndex());
+                client.applySyncPacket(buffer);
+            }
+            super.write(context, packet, promise);
+        }
+
+        SRERoleWorldComponent view() {
+            player.channel.runPendingTasks();
+            if (tag == null || client.incompatibleView()) throw new AssertionError("Missing v2 view for " + player.getScoreboardName());
+            return client;
+        }
+    }
+
+    @GameTest(template = EMPTY_STRUCTURE)
+    public void viewsAreReplacedPerRecipient(GameTestHelper helper) {
+        var world = helper.getLevel();
+        var game = SREGameWorldComponent.KEY.get(world);
+        var previous = game.gameMode;
+        var service = RoleVisibilityService.get(world);
+        try (var normal = new TestPlayer(world, "view_normal"); var ally = new TestPlayer(world, "view_ally");
+             var target = new TestPlayer(world, "view_target"); var scout = new TestPlayer(world, "view_scout");
+             var spectator = new TestPlayer(world, "view_spectator")) {
+            var normalWire = new Capture(normal);
+            var teamWire = new Capture(ally);
+            var scoutWire = new Capture(scout);
+            var observerWire = new Capture(spectator);
+            for (var player : List.of(normal, ally, target, scout)) player.setGameMode(GameType.ADVENTURE);
+            spectator.setGameMode(GameType.SPECTATOR);
+            game.gameMode = SREGameModes.MURDER;
+            game.addRole(normal, TMMRoles.CIVILIAN, false);
+            game.addRole(ally, TMMRoles.KILLER, false);
+            game.addRole(target, ModRoles.BOMBER, false);
+            game.addRole(scout, TMMRoles.VIGILANTE, false);
+            game.setGameStatus(GameStatus.ACTIVE);
+            helper.assertTrue(normalWire.view().getRoles().equals(Map.of(normal.getUUID(), TMMRoles.CIVILIAN))
+                    && !normalWire.tag.toString().contains(target.getUUID().toString()), "Unrelated identity sent");
+            helper.assertTrue(teamWire.view().isVisibleTeammate(target.getUUID()) && teamWire.view().getRole(target) == ModRoles.BOMBER
+                    && teamWire.view().getRole(normal) == null, "Wrong ally visibility");
+            game.addRole(ally, ModRoles.JESTER);
+            helper.assertTrue(teamWire.view().isVisibleTeammate(target.getUUID()) && teamWire.view().getRole(target) == null
+                    && !teamWire.tag.toString().contains(ModRoles.BOMBER.identifier().toString()), "Faction-only view sent real role");
+            game.addRole(ally, ModRoles.LOST_KILLER);
+            helper.assertTrue(!teamWire.view().isVisibleTeammate(target.getUUID()) && teamWire.view().getRole(target) == null,
+                    "Hidden killer received team information");
+            game.addRole(ally, TMMRoles.KILLER);
+            helper.assertTrue(observerWire.view().getRoles().equals(game.getRoles()), "Spectator missing roles");
+            helper.assertTrue(service.grant(scout, target, 100) && scoutWire.view().isInspected(target.getUUID())
+                    && scoutWire.view().getRoles().keySet().equals(Set.of(scout.getUUID(), target.getUUID())), "Grant scope");
+            service.revoke(scout, target.getUUID());
+            helper.assertTrue(scoutWire.view().getRole(target) == null && !scoutWire.view().isInspected(target.getUUID()), "Stale grant");
+            service.grant(scout, target, 100);
+            game.addRole(target, ModRoles.MAGICIAN);
+            MagicianPlayerComponent.KEY.get(target).setDisguiseRoleId(ModRoles.BOMBER.identifier());
+            helper.assertTrue(teamWire.view().getRole(target) == ModRoles.BOMBER && !teamWire.tag.toString().contains(ModRoles.MAGICIAN.identifier().toString())
+                    && scoutWire.view().getRole(target) == null && observerWire.view().getRole(target) == ModRoles.MAGICIAN, "Disguise or change leaked");
+            spectator.setGameMode(GameType.ADVENTURE);
+            service.tick();
+            helper.assertTrue(observerWire.view().getRoles().isEmpty(), "Spectator retained access");
+            normal.setGameMode(GameType.SPECTATOR);
+            service.tick();
+            helper.assertTrue(normalWire.view().getRoles().size() == 4, "Death did not update view");
+            normal.setGameMode(GameType.ADVENTURE);
+            service.tick();
+            helper.assertTrue(normalWire.view().getRoles().size() == 1, "Revival retained observer data");
+            var saved = new CompoundTag();
+            SRERoleWorldComponent.KEY.get(world).writeToNbt(saved, world.registryAccess());
+            helper.assertTrue(saved.getCompound("roles").size() == 4 && !saved.contains("roleViewVersion"), "Save was filtered");
+            var legacy = new SRERoleWorldComponent(null);
+            legacy.readFromNbt(normalWire.tag, world.registryAccess());
+            helper.assertTrue(legacy.getRoles().equals(normalWire.view().getRoles()), "Legacy client got additional roles");
+            var oldServer = new RegistryFriendlyByteBuf(Unpooled.buffer(), world.registryAccess());
+            try {
+                oldServer.writeNbt(saved);
+                legacy.applySyncPacket(oldServer);
+                helper.assertTrue(legacy.incompatibleView() && legacy.getRoles().isEmpty(), "Accepted unversioned full map");
+            } finally { oldServer.release(); }
+            service.publishFinalRoles();
+            helper.assertTrue(normalWire.view().getRoles().equals(game.getRoles()), "Final snapshot missing");
+            game.setGameStatus(GameStatus.INACTIVE);
+            helper.assertTrue(normalWire.view().getRoles().isEmpty(), "Final snapshot survived round");
+        } finally {
+            game.gameMode = previous;
+            game.clearRoleMap(false);
+            game.setGameStatus(GameStatus.INACTIVE);
+        }
+        helper.succeed();
+    }
+
+    @GameTest(template = EMPTY_STRUCTURE)
+    public void inspectionExpiresAndDoesNotFollowReconnect(GameTestHelper helper) {
+        var world = helper.getLevel();
+        var game = SREGameWorldComponent.KEY.get(world);
+        var service = RoleVisibilityService.get(world);
+        var clock = world.getServer().getWorldData().overworldData();
+        long start = clock.getGameTime();
+        try (var scout = new TestPlayer(world, "view_rejoin"); var target = new TestPlayer(world, "view_expiry")) {
+            var wire = new Capture(scout);
+            scout.setGameMode(GameType.ADVENTURE);
+            target.setGameMode(GameType.ADVENTURE);
+            game.addRole(scout, TMMRoles.VIGILANTE, false);
+            game.addRole(target, TMMRoles.KILLER, false);
+            game.setGameStatus(GameStatus.ACTIVE);
+            helper.assertTrue(service.grant(scout, target, 5), "Grant failed");
+            clock.setGameTime(start + 4);
+            service.tick();
+            helper.assertTrue(wire.view().getRole(target) == TMMRoles.KILLER, "Grant expired early");
+            long revision = wire.view().viewRevision();
+            clock.setGameTime(start + 5);
+            service.tick();
+            service.tick();
+            helper.assertTrue(wire.view().getRole(target) == null && wire.view().viewRevision() == revision + 1,
+                    "Expiry failed to send exactly one replacement");
+            service.grant(scout, target, 100);
+            var cookie = CommonListenerCookie.createInitial(scout.getGameProfile(), false);
+            scout.connection.onDisconnect(new DisconnectionDetails(Component.literal("rejoin")));
+            try (var next = new TestPlayer(world, cookie)) {
+                var second = new Capture(next);
+                next.setGameMode(GameType.ADVENTURE);
+                SRERoleWorldComponent.KEY.get(world).syncWith(next);
+                helper.assertTrue(second.view().getRole(next) == TMMRoles.VIGILANTE && second.view().getRole(target) == null,
+                        "Reconnected entity inherited inspection");
+            }
+        } finally {
+            clock.setGameTime(start);
+            game.clearRoleMap(false);
+            game.setGameStatus(GameStatus.INACTIVE);
+        }
+        helper.succeed();
+    }
+
+    @GameTest(template = EMPTY_STRUCTURE)
+    public void modeControlsClientDataAndResults(GameTestHelper helper) {
+        var world = helper.getLevel();
+        var game = SREGameWorldComponent.KEY.get(world);
+        var previous = game.gameMode;
+        var packet = new RegistryFriendlyByteBuf(Unpooled.buffer(), world.registryAccess());
+        try (var observer = new TestPlayer(world, "view_private"); var target = new TestPlayer(world, "view_secret")) {
+            game.gameMode = new GameMode(SRE.id("private_view"), 600, 2) {
+                @Override public void initializeGame(ServerLevel level, SREGameWorldComponent component, List<ServerPlayer> players) {}
+                @Override public boolean canHaveMeeting() { return false; }
+                @Override public boolean allowSpectatorRoles(ServerPlayer viewer) { return false; }
+                @Override public boolean revealFinalRoles() { return false; }
+                @Override public void writeToNbt(CompoundTag tag, HolderLookup.Provider registries) { tag.putString("secret", "private"); }
+                @Override public void writeClientData(CompoundTag tag, HolderLookup.Provider registries, ServerPlayer recipient) {
+                    tag.putUUID("viewer", recipient.getUUID());
+                }
+            };
+            var capture = new Capture(observer);
+            observer.setGameMode(GameType.SPECTATOR);
+            game.addRole(target, TMMRoles.KILLER, false);
+            game.setGameStatus(GameStatus.ACTIVE);
+            helper.assertTrue(capture.view().getRoles().isEmpty(), "Private mode exposed live roles");
+            RoleVisibilityService.get(world).publishFinalRoles();
+            helper.assertTrue(capture.view().getRoles().isEmpty() && !capture.tag.getBoolean("finalRoles"), "Private results exposed");
+            var saved = new CompoundTag();
+            game.writeToNbt(saved, world.registryAccess());
+            game.writeSyncPacket(packet, observer);
+            var wire = packet.readNbt().getCompound("GameModeData");
+            helper.assertTrue(saved.getCompound("GameModeData").contains("secret") && !wire.contains("secret")
+                    && wire.getUUID("viewer").equals(observer.getUUID()), "Mode data crossed save/wire boundary");
+        } finally {
+            packet.release();
+            game.gameMode = previous;
+            game.clearRoleMap(false);
+            game.setGameStatus(GameStatus.INACTIVE);
+        }
+        helper.succeed();
+    }
+
+    @GameTest(template = EMPTY_STRUCTURE)
+    public void oldSavesCannotResumeHalfARound(GameTestHelper helper) {
+        var world = helper.getLevel();
+        for (var mode : SREGameModes.GAME_MODES.values()) {
+            var first = new GameSession(world, mode, 40, null);
+            var second = new GameSession(world, mode, 40, null);
+            var runtime = first.modeSession.runtime();
+            if (mode.identifier.getNamespace().equals("sre")) {
+                helper.assertTrue(runtime != mode && runtime != second.modeSession.runtime(), "Shared mode: " + mode.identifier);
+                runtime.safeTimeStarted = 123;
+                helper.assertTrue(second.modeSession.runtime().safeTimeStarted == 0, "Timer leaked");
+            }
+            var legacy = new CompoundTag();
+            legacy.putString("GameMode", mode.identifier.toString());
+            legacy.putString("GameStatus", "ACTIVE");
+            legacy.putInt("StartingPlayerCount", 7);
+            legacy.putBoolean("isSkillAvailable", true);
+            var restored = new SREGameWorldComponent(world);
+            restored.readFromNbt(legacy, world.registryAccess());
+            helper.assertTrue(restored.getGameMode() == mode && restored.getGameStatus() == GameStatus.INACTIVE
+                    && restored.getStartingPlayerCount() == 0 && !restored.isSkillAvailable, "Unsafe resume: " + mode.identifier);
+            legacy.putString("GameMode", "bad mode");
+            restored.readFromNbt(legacy, world.registryAccess());
+            helper.assertTrue(restored.getGameMode() == SREGameModes.MURDER && !restored.isRunning(), "Invalid mode fallback");
+        }
+        helper.succeed();
+    }
+}

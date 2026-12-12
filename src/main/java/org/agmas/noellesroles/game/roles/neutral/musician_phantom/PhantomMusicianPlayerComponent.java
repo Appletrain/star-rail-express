@@ -114,32 +114,35 @@ public class PhantomMusicianPlayerComponent implements RoleComponent, ServerTick
             randomSoundCooldown--;
     }
     public void useTeleport() {
+        tryTeleport();
+    }
+    public boolean tryTeleport() {
         if (!(player instanceof ServerPlayer serverPlayer))
-            return;
+            return false;
         SREGameWorldComponent gameWorld = SREGameWorldComponent.KEY.get(serverPlayer.level());
         if (!gameWorld.isRunning() || !gameWorld.isSkillAvailable
                 || !gameWorld.isRole(serverPlayer, ModRoles.PHANTOM_MUSICIAN)
                 || !GameUtils.isPlayerAliveAndSurvival(serverPlayer)
                 || PelicanManager.isStashed(serverPlayer)) {
-            return;
+            return false;
         }
         if (serverPlayer.hasEffect(ModEffects.SAFE_TIME)
                 || serverPlayer.hasEffect(ModEffects.SKILL_BANED)
                 || serverPlayer.hasEffect(ModEffects.SKILL_FREEZED)) {
-            return;
+            return false;
         }
         if (teleportCooldown > 0) {
             serverPlayer.displayClientMessage(
                     Component.translatable("message.noellesroles.musician_phantom.teleport.cooldown",
                             (teleportCooldown + 19) / 20).withStyle(ChatFormatting.RED), true);
-            return;
+            return false;
         }
         SREPlayerShopComponent shop = SREPlayerShopComponent.KEY.get(serverPlayer);
         if (shop.balance < TELEPORT_COST) {
             serverPlayer.displayClientMessage(
                     Component.translatable("message.noellesroles.musician_phantom.teleport.no_coin")
                             .withStyle(ChatFormatting.RED), true);
-            return;
+            return false;
         }
         ServerLevel serverLevel = serverPlayer.serverLevel();
         List<ServerPlayer> targets = new ArrayList<>();
@@ -156,7 +159,7 @@ public class PhantomMusicianPlayerComponent implements RoleComponent, ServerTick
             serverPlayer.displayClientMessage(
                     Component.translatable("message.noellesroles.musician_phantom.teleport.no_target")
                             .withStyle(ChatFormatting.RED), true);
-            return;
+            return false;
         }
         Collections.shuffle(targets);
         ServerPlayer target = targets.get(0);
@@ -175,6 +178,7 @@ public class PhantomMusicianPlayerComponent implements RoleComponent, ServerTick
                         .withStyle(ChatFormatting.GREEN), true);
         teleportCooldown = TELEPORT_COOLDOWN;
         this.sync();
+        return true;
     }
     private void playTeleportEffects(ServerLevel serverLevel, double centerX, double centerY, double centerZ) {
         double particleY = centerY + 0.9D;

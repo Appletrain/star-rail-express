@@ -206,20 +206,21 @@ public class BloodFeudistPlayerComponent implements RoleComponent, CommonTicking
     public boolean hasHaste2() { return gotHaste2; }
     public boolean hasSpeed2() { return gotSpeed2; }
     public boolean hasImmunity() { return gotImmunity; }
-    public void toggleEffects() {
+    public void toggleEffects() { tryToggleEffects(); }
+    public boolean tryToggleEffects() {
         if (player.level().isClientSide())
-            return;
+            return false;
         var gwc = SREGameWorldComponent.KEY.get(this.player.level());
         if (!gwc.isRunning() || !gwc.isRole(player, ModRoles.BLOOD_FEUDIST)
                 || !GameUtils.isPlayerAliveAndSurvival(player)) {
-            return;
+            return false;
         }
         if (!gotSpeed1 && !gotSpeed2 && !gotHaste2) {
             if (player instanceof ServerPlayer sp) {
                 sp.sendSystemMessage(Component.translatable("message.noellesroles.blood_feudist.no_effects")
                         .withStyle(net.minecraft.ChatFormatting.RED));
             }
-            return;
+            return false;
         }
         boolean anyEnabled = false;
         if ((gotSpeed1 || gotSpeed2) && speedEnabled) { anyEnabled = true; }
@@ -241,6 +242,7 @@ public class BloodFeudistPlayerComponent implements RoleComponent, CommonTicking
                         .withStyle(net.minecraft.ChatFormatting.GRAY));
             }
         }
+        return true;
     }
     public boolean isSpeedEnabled() { return speedEnabled; }
     public boolean isHasteEnabled() { return hasteEnabled; }

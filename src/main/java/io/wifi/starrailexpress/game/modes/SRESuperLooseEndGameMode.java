@@ -8,6 +8,7 @@ import io.wifi.starrailexpress.cca.SREGameTimeComponent;
 import io.wifi.starrailexpress.cca.SREGameWorldComponent;
 import io.wifi.starrailexpress.cca.SREPlayerShopComponent;
 import io.wifi.starrailexpress.game.GameConstants;
+import io.wifi.starrailexpress.game.GameLifecycleManager;
 import io.wifi.starrailexpress.game.GameUtils;
 import io.wifi.starrailexpress.game.roles.SpecialGameModeRoles;
 import io.wifi.starrailexpress.network.original.AnnounceWelcomePayload;
@@ -54,6 +55,7 @@ public class SRESuperLooseEndGameMode extends GameMode {
 
     @Override
     public void initializeGame(ServerLevel serverWorld, SREGameWorldComponent gameWorldComponent, List<ServerPlayer> players) {
+        var current = GameLifecycleManager.assignmentGuard(serverWorld);
         Harpymodloader.refreshRoles();
         gameWorldComponent.clearRoleMap();
         WorldModifierComponent modifierComp = WorldModifierComponent.KEY.get(serverWorld);
@@ -73,6 +75,7 @@ public class SRESuperLooseEndGameMode extends GameMode {
             ServerPlayNetworking.send(player, new AnnounceWelcomePayload(
                     SpecialGameModeRoles.SUPER_LOOSE_END.identifier().toString(), players.size(), 0));
             ModdedRoleAssigned.EVENT.invoker().assignModdedRole(player, SpecialGameModeRoles.SUPER_LOOSE_END);
+            if (!current.getAsBoolean()) return;
         }
     }
 

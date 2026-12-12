@@ -11,6 +11,7 @@ import net.minecraft.network.protocol.common.ClientboundCustomPayloadPacket;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.network.ServerCommonPacketListenerImpl;
+import net.minecraft.server.network.ServerGamePacketListenerImpl;
 import org.jetbrains.annotations.Nullable;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
@@ -20,11 +21,24 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 @Mixin(Connection.class)
 public abstract class NetworkStatisticsMixin {
     @Shadow @Nullable public abstract PacketListener getPacketListener();
+    @Inject(method = "sendPacket(Lnet/minecraft/network/protocol/Packet;Lnet/minecraft/network/PacketSendListener;Z)V",
+            at = @At("HEAD"), require = 0)
+    private void onComponentSend(Packet<?> packet, PacketSendListener callback, boolean flush, CallbackInfo ci) {
+        if (!NetworkStatsCommand.started_record || !(packet instanceof ClientboundCustomPayloadPacket custom)) return;
+        try {
+            if (getPacketListener() instanceof ServerGamePacketListenerImpl listener) {
+                NetworkStatistics.getInstance().recordComponentSend(custom.payload(), listener.player);
+            }
+        } catch (RuntimeException | LinkageError ignored) {
+        }
+    }
+
     @Inject(method = "send(Lnet/minecraft/network/protocol/Packet;Lnet/minecraft/network/PacketSendListener;)V",
             at = @At("HEAD"))
     private void onSendPacket(Packet<?> packet, PacketSendListener sendCallback, CallbackInfo ci) {
         if (!NetworkStatsCommand.started_record)return;
         try {
+            if (packet instanceof ClientboundCustomPayloadPacket custom && NetworkStatistics.isComponentUpdate(custom.payload())) return;
             long packetSize = NetworkUtils.estimatePacketSize(packet);
             String packetId = packet.getClass().getSimpleName();
             if (packet instanceof ClientboundCustomPayloadPacket customPayloadPacket) {
@@ -51,7 +65,7 @@ public abstract class NetworkStatisticsMixin {
             } else {
                 NetworkStatistics.getInstance().recordPacketSend(packetId, packetSize, net.minecraft.network.protocol.PacketFlow.CLIENTBOUND, targetPlayer);
             }
-        } catch (Exception e) {
+        } catch (Exception | LinkageError ignored) {
         }
     }
 }

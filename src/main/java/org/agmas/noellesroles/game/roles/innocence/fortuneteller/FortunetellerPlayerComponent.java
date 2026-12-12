@@ -2,6 +2,7 @@
 package org.agmas.noellesroles.game.roles.innocence.fortuneteller;
 import io.wifi.starrailexpress.api.RoleComponent;
 import io.wifi.starrailexpress.cca.SREGameWorldComponent;
+import io.wifi.starrailexpress.cca.SREPlayerShopComponent;
 import io.wifi.starrailexpress.game.GameUtils;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.HolderLookup;
@@ -48,17 +49,28 @@ public class FortunetellerPlayerComponent implements RoleComponent, ServerTickin
                 ppi.time--;
         }
     }
-    public void protectPlayer(Player target) {
-        if (!(player instanceof ServerPlayer serverPlayer)) { return; }
+    public void protectPlayer(Player target) { tryProtectPlayer(target, 0); }
+    public boolean tryBuyProtection(Player target) { return tryProtectPlayer(target, 200); }
+    private boolean tryProtectPlayer(Player target, int cost) {
+        if (!(player instanceof ServerPlayer serverPlayer)) { return false; }
         SREGameWorldComponent gameWorld = SREGameWorldComponent.KEY.get(serverPlayer.level());
         if (gameWorld == null || !gameWorld.isRunning()
                 || !gameWorld.isRole(serverPlayer, ModRoles.FORTUNETELLER)
                 || !GameUtils.isPlayerAliveAndSurvival(serverPlayer)) {
-            return;
+            return false;
         }
         if (target == null || target == serverPlayer || target.level() != serverPlayer.level()
                 || !GameUtils.isPlayerAliveAndSurvival(target)) {
-            return;
+            return false;
+        }
+        if (cost > 0) {
+            var shop = SREPlayerShopComponent.KEY.get(serverPlayer);
+            if (shop.balance < cost) {
+                serverPlayer.displayClientMessage(Component.translatable("message.noellesroles.insufficient_funds")
+                        .withStyle(ChatFormatting.RED), true);
+                return false;
+            }
+            shop.addToBalance(-cost);
         }
         ConfigWorldComponent.onPlayerUsedSkill(serverPlayer);
         UUID puid = target.getUUID();
@@ -69,6 +81,7 @@ public class FortunetellerPlayerComponent implements RoleComponent, ServerTickin
         target.displayClientMessage(Component.translatable("message.fortuneteller.been_protected", player.getDisplayName())
                         .withStyle(ChatFormatting.GOLD), true);
         this.sync();
+        return true;
     }
     public void serverTick() {
         SREGameWorldComponent gameWorld = SREGameWorldComponent.KEY.get(player.level());

@@ -24,6 +24,7 @@ public class GameReplayData {
     private String winningTeam;
     private final List<ReplayEvent> timeline;
     private Map<UUID, String> playerRoles;
+    private Map<UUID, Boolean> playerResults = Map.of();
     public MutableComponent winningTitle = null;
     public GameReplayData() {
         this.playerCount = 0;
@@ -55,6 +56,10 @@ public class GameReplayData {
     public String getWinningTeam() { return winningTeam; }
     public List<ReplayEvent> getTimeline() { return timeline; }
     public Map<UUID, String> getPlayerRoles() { return playerRoles; }
+    public Map<UUID, Boolean> getPlayerResults() {
+        return playerResults == null ? Map.of() : Collections.unmodifiableMap(playerResults);
+    }
+    public void setPlayerResults(Map<UUID, Boolean> results) { playerResults = Map.copyOf(results); }
     public void setPlayerRoles(Map<UUID, String> playerRoles) { this.playerRoles = playerRoles; }
     public static final Map<ResourceLocation, Item> DEATH_REASON_TO_ITEM = new HashMap<>();
     static {

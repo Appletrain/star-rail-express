@@ -47,11 +47,8 @@ public class PartyKillerPlayerWidget extends Button {
         if (targetInfo.getGameMode() != GameType.ADVENTURE) {
             setDisplayText(Component.translatable("hud.general.dead").withStyle(ChatFormatting.DARK_RED));
         } else {
-            if (SREClient.gameComponent != null && SREClient.gameComponent.getRole(targetInfo.getProfile().getId()) != null) {
-                if (org.agmas.noellesroles.role.ModRoles.isVisibleKillerTeammate(
-                        SREClient.gameComponent.getRole(targetInfo.getProfile().getId()))) {
-                    setDisplayText(Component.translatable("hud.general.killer_friend").withStyle(ChatFormatting.GOLD));
-                }
+            if (SREClient.gameComponent != null && SREClient.gameComponent.isVisibleTeammate(targetInfo.getProfile().getId())) {
+                setDisplayText(Component.translatable("hud.general.killer_friend").withStyle(ChatFormatting.GOLD));
             }
         }
     }

@@ -3,6 +3,7 @@ package io.wifi.starrailexpress.content.entity;
 import net.minecraft.core.Direction;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.network.chat.Component;
 import net.minecraft.network.syncher.EntityDataAccessor;
 import net.minecraft.network.syncher.EntityDataSerializers;
 import net.minecraft.network.syncher.SynchedEntityData;
@@ -22,6 +23,16 @@ public class NoteEntity extends Entity {
             EntityDataSerializers.STRING);
     private static final EntityDataAccessor<String> LINE4 = SynchedEntityData.defineId(NoteEntity.class,
             EntityDataSerializers.STRING);
+    public static final String TRANSLATABLE_LINE_PREFIX = NoteLineCodec.TRANSLATABLE_LINE_PREFIX;
+
+    public static String translatableLine(String translationKey) {
+        return NoteLineCodec.translatableLine(translationKey);
+    }
+
+    public static Component resolveLineComponent(String rawLine) {
+        return NoteLineCodec.resolveLineComponent(rawLine);
+    }
+
     public final int seed;
     public NoteEntity(EntityType<?> type, Level world) {
         super(type, world);

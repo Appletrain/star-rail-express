@@ -42,7 +42,8 @@ public class StartCommand {
                 })));
   }
   private static int execute(CommandSourceStack source, GameMode gameMode, int minutes, boolean forceAll) {
-    if (SREGameWorldComponent.KEY.get(source.getLevel()).isRunning()) {
+    if (GameUtils.isStartingGame || SREGameWorldComponent.KEY.get(source.getLevel()).getGameStatus()
+        != SREGameWorldComponent.GameStatus.INACTIVE) {
       source.sendFailure(Component.translatable("game.start_error.game_running"));
       return -1;
     }
@@ -59,22 +60,23 @@ public class StartCommand {
         return -1;
       }
     }
-    int startMinutes = minutes;
+    if (gameMode != SREGameModes.MURDER && !Harpymodloader.officialVerify) {
+      source.sendFailure(Component.translatable("game.start_error.credit"));
+      return 0;
+    }
     if (forceAll) {
       ParticipationComponent participation = ParticipationComponent.KEY.get(source.getLevel());
       List<ServerPlayer> allPlayers = source.getLevel().getServer().getPlayerList().getPlayers();
       List<UUID> forcedReady = allPlayers.stream().filter(participation::isParticipating).map(ServerPlayer::getUUID).toList();
       GameUtils.setForcedReadyPlayers(forcedReady);
     }
-    final int resolvedStartMinutes = startMinutes;
-    if (gameMode != SREGameModes.MURDER) {
-      if (!Harpymodloader.officialVerify) {
-        source.sendFailure(Component.translatable("game.start_error.credit"));
-        return 0;
-      }
+    final int resolvedStartMinutes = minutes >= 0 ? minutes : gameMode.defaultStartTime;
+    GameUtils.startGame(source.getLevel(), gameMode, GameConstants.getInTicks(resolvedStartMinutes, 0));
+    if (!GameUtils.isStartingGame) {
+      GameUtils.clearForcedReadyPlayers();
+      source.sendFailure(Component.translatable("commands.sre.start.error.rejected"));
+      return 0;
     }
-    GameUtils.startGame(source.getLevel(), gameMode,
-        GameConstants.getInTicks(resolvedStartMinutes >= 0 ? resolvedStartMinutes : gameMode.defaultStartTime, 0));
     source.sendSuccess(() -> Component.translatable("commands.sre.start", gameMode.toString(), resolvedStartMinutes)
             .withStyle(style -> style.withColor(0x00FF00)), true);
     return 1;

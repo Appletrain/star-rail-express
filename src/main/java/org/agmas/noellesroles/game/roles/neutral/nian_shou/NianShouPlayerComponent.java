@@ -80,11 +80,12 @@ public class NianShouPlayerComponent implements RoleComponent, ServerTickingComp
         this.redPacketCount++;
         ModComponents.NIAN_SHOU.sync(this.player);
     }
-    public void useRedPacket() {
-        if (redPacketCount > 0) {
-            redPacketCount--;
-            ModComponents.NIAN_SHOU.sync(this.player);
-        }
+    public void useRedPacket() { tryUseRedPacket(); }
+    public boolean tryUseRedPacket() {
+        if (redPacketCount <= 0) return false;
+        redPacketCount--;
+        ModComponents.NIAN_SHOU.sync(this.player);
+        return true;
     }
     public void onTaskCompleted() {
         this.tasksCompleted++;

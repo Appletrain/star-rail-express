@@ -50,13 +50,14 @@ public class BomberPlayerComponent implements RoleComponent {
         }
     }
     @Override public void clear() { this.init(); }
-    public void buyBomb() {
+    public void buyBomb() { tryBuyBomb(); }
+    public boolean tryBuyBomb() {
         if (!(player instanceof ServerPlayer sp) || sp.level().isClientSide())
-            return;
+            return false;
         SREGameWorldComponent gameWorld = SREGameWorldComponent.KEY.get(sp.level());
         if (!gameWorld.isRunning() || !gameWorld.isRole(sp, ModRoles.BOMBER)
                 || !GameUtils.isPlayerAliveAndSurvival(sp)) {
-            return;
+            return false;
         }
         SREPlayerShopComponent shopComponent = SREPlayerShopComponent.KEY.get(sp);
         if (shopComponent.balance >= BOMB_COST) {
@@ -68,12 +69,14 @@ public class BomberPlayerComponent implements RoleComponent {
             var customData = CustomData.of(tag);
             bombStack.set(DataComponents.CUSTOM_DATA, customData);
             RoleUtils.giveOrDropItem(sp, bombStack);
+            return true;
         } else {
             sp.displayClientMessage(Component.translatable("message.noellesroles.insufficient_funds"), true);
             sp.connection.send(new ClientboundSoundPacket(
                     BuiltInRegistries.SOUND_EVENT.wrapAsHolder(TMMSounds.UI_SHOP_BUY_FAIL),
                     SoundSource.PLAYERS, sp.getX(), sp.getY(), sp.getZ(), 1.0F,
                     0.9F + sp.getRandom().nextFloat() * 0.2F, sp.getRandom().nextLong()));
+            return false;
         }
     }
     @Override public void readFromNbt(CompoundTag tag, HolderLookup.Provider registryLookup) {

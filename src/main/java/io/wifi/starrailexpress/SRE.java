@@ -3,6 +3,8 @@ package io.wifi.starrailexpress;
 import com.google.common.reflect.Reflection;
 import io.wifi.ConfigCompact.ConfigEvents;
 import io.wifi.StarRailExpressID;
+import io.wifi.starrailexpress.api.RoundCleanup;
+import io.wifi.starrailexpress.api.SkillExtensions;
 import io.wifi.starrailexpress.api.TMMRoles;
 import io.wifi.starrailexpress.api.replay.EmptyGameReplayManager;
 import io.wifi.starrailexpress.api.replay.GameReplayManager;
@@ -65,6 +67,10 @@ public class SRE extends StarRailExpressID implements ModInitializer {
         return FabricLoader.getInstance().getEnvironmentType() == EnvType.CLIENT && SREClient.canSeeBarrier();
     }
     @Override public void onInitialize() {
+        RoundCleanup.require(ResourceLocation.parse("noellesroles:singer"));
+        RoundCleanup.require(ResourceLocation.parse("harpymodloader:modifiers"));
+        SkillExtensions.require(ResourceLocation.parse("noellesroles:skills"),
+                ResourceLocation.parse("noellesroles:exampler"), ResourceLocation.parse("noellesroles:imitator"));
         CustomMotdManager.init();
         OpenScreenManager.init();
         initConfig();

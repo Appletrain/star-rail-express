@@ -44,18 +44,26 @@ class SingerMusicTest {
     }
 
     @Test
-    void distanceAttenuationIsFullInsideAuraAndSilentAtLobbyDistances() {
+    void distanceAttenuationIsFullInsideAuraAndSilentBeyondBuffMargin() {
         assertEquals(1.0F, SingerMusicSoundInstance.computeDistanceVolume(0.0), 1e-6F);
         assertEquals(1.0F, SingerMusicSoundInstance.computeDistanceVolume(SingerMusicSoundInstance.FULL_VOLUME_RANGE), 1e-6F);
 
-        float mid = SingerMusicSoundInstance.computeDistanceVolume(32.0);
-        assertTrue(mid > 0.0F && mid < 1.0F, "Expected smooth attenuation at 32 blocks, got " + mid);
-        float nearer = SingerMusicSoundInstance.computeDistanceVolume(24.0);
+        double midDist = SingerMusicSoundInstance.FULL_VOLUME_RANGE + SingerMusicSoundInstance.AUDIO_FADE_MARGIN * 0.5;
+        float mid = SingerMusicSoundInstance.computeDistanceVolume(midDist);
+        assertTrue(mid > 0.0F && mid < 1.0F, "Expected smooth attenuation at " + midDist + " blocks, got " + mid);
+        float nearer = SingerMusicSoundInstance.computeDistanceVolume(SingerMusicSoundInstance.FULL_VOLUME_RANGE + 1.0);
         assertTrue(nearer > mid, "Attenuation must decrease monotonically with distance");
 
         assertEquals(0.0F, SingerMusicSoundInstance.computeDistanceVolume(SingerMusicSoundInstance.MAX_AUDIBLE_RANGE), 1e-6F);
         assertEquals(0.0F, SingerMusicSoundInstance.computeDistanceVolume(200.0), 1e-6F);
         assertEquals(0.0F, SingerMusicSoundInstance.computeDistanceVolume(Double.NaN), 1e-6F);
         assertEquals(0.0F, SingerMusicSoundInstance.computeDistanceVolume(-5.0), 1e-6F);
+
+        // Per-disc buff ranges align audio cutoff tightly with actual buff radius
+        assertEquals(24.0, SingerMusicSoundInstance.buffRangeForDisc(1), 1e-6);
+        assertEquals(16.0, SingerMusicSoundInstance.buffRangeForDisc(2), 1e-6);
+        assertEquals(4.0, SingerMusicSoundInstance.buffRangeForDisc(5), 1e-6);
+        assertEquals(1.0F, SingerMusicSoundInstance.computeDistanceVolume(4.0, 4.0, 10.0), 1e-6F);
+        assertEquals(0.0F, SingerMusicSoundInstance.computeDistanceVolume(10.0, 4.0, 10.0), 1e-6F);
     }
 }

@@ -83,20 +83,32 @@ public class DelayerPlayerComponent implements RoleComponent, ServerTickingCompo
         penaltyPending = true;
         beginReturn(sp);
     }
-    public void anchor() {
-        if (!(player instanceof ServerPlayer sp)) { return; }
+    public void anchor() { tryAnchor(0); }
+    public boolean tryBuyAnchor() { return tryAnchor(75); }
+    private boolean tryAnchor(int cost) {
+        if (!(player instanceof ServerPlayer sp)) { return false; }
         var gameWorld = SREGameWorldComponent.KEY.get(sp.level());
         if (!gameWorld.isRunning() || !gameWorld.isRole(sp, ModRoles.DELAYER)
                 || !GameUtils.isPlayerAliveAndSurvival(sp)) {
-            return;
+            return false;
         }
         if (anchored || rewinding || downedTicksLeft > 0) {
-            return;
+            return false;
+        }
+        var shop = SREPlayerShopComponent.KEY.get(sp);
+        if (cost > 0) {
+            if (shop.balance < cost) {
+                sp.displayClientMessage(Component.translatable("message.noellesroles.delayer.no_money", cost)
+                        .withStyle(ChatFormatting.RED), true);
+                return false;
+            }
+            shop.balance -= cost;
+            shop.sync();
         }
         this.anchorX = sp.getX();
         this.anchorY = sp.getY();
         this.anchorZ = sp.getZ();
-        this.anchorBalance = SREPlayerShopComponent.KEY.get(sp).balance;
+        this.anchorBalance = shop.balance;
         this.effectSnapshot.clear();
         for (MobEffectInstance e : sp.getActiveEffects()) { this.effectSnapshot.add(new MobEffectInstance(e)); }
         this.rewinding = false;
@@ -118,6 +130,7 @@ public class DelayerPlayerComponent implements RoleComponent, ServerTickingCompo
         }
         sp.displayClientMessage(Component.translatable("message.noellesroles.delayer.anchored",
                 REWIND_DELAY_SECONDS).withStyle(ChatFormatting.LIGHT_PURPLE), true);
+        return true;
     }
     private void tickAnchored(ServerPlayer sp) {
         float hp = sp.getHealth();

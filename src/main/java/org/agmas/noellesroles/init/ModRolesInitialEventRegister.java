@@ -26,7 +26,6 @@ import org.agmas.harpymodloader.events.ModdedRoleAssigned;
 import org.agmas.harpymodloader.events.ModdedRoleRemoved;
 import org.agmas.noellesroles.ConfigWorldComponent;
 import org.agmas.noellesroles.RicesRoleRhapsody;
-import org.agmas.noellesroles.component.FoodDrinkGlowComponent;
 import org.agmas.noellesroles.component.InfectedPlayerComponent;
 import org.agmas.noellesroles.component.ModComponents;
 import org.agmas.noellesroles.component.PlayerVolumeComponent;
@@ -49,7 +48,6 @@ import org.agmas.noellesroles.game.roles.killer.executioner.ExecutionerPlayerCom
 import org.agmas.noellesroles.game.roles.killer.insane_killer.InsaneKillerPlayerComponent;
 import org.agmas.noellesroles.game.roles.killer.ma_chen_xu.MaChenXuPlayerComponent;
 import org.agmas.noellesroles.game.roles.killer.manipulator.InControlCCA;
-import org.agmas.noellesroles.game.roles.killer.manipulator.ManipulatorPlayerComponent;
 import org.agmas.noellesroles.game.roles.killer.spellbreaker.SpellbreakerPlayerComponent;
 import org.agmas.noellesroles.game.roles.killer.stalker.StalkerPlayerComponent;
 import org.agmas.noellesroles.game.roles.killer.trapper.TrapperPlayerComponent;
@@ -57,11 +55,9 @@ import org.agmas.noellesroles.game.roles.killer.watcher.WatcherPlayerComponent;
 import org.agmas.noellesroles.game.roles.killer.wraith_assassin.WraithAssassinPlayerComponent;
 import org.agmas.noellesroles.game.roles.neutral.candlebearer.CandleBearerPlayerComponent;
 import org.agmas.noellesroles.game.roles.neutral.commander.CommanderHandler;
-import org.agmas.noellesroles.game.roles.neutral.mercenary.MercenaryPlayerComponent;
 import org.agmas.noellesroles.game.roles.neutral.mortician.MorticianBodyMakerPlayerComponent;
 import org.agmas.noellesroles.game.roles.neutral.nian_shou.NianShouPlayerComponent;
 import org.agmas.noellesroles.game.roles.neutral.pelican.PelicanPlayerComponent;
-import org.agmas.noellesroles.game.roles.neutral.puppeteer.PuppeteerPlayerComponent;
 import org.agmas.noellesroles.game.roles.neutral.recorder.RecorderPlayerComponent;
 import org.agmas.noellesroles.game.roles.neutral.thief.ThiefPlayerComponent;
 import org.agmas.noellesroles.game.roles.neutral.vulture.VulturePlayerComponent;
@@ -108,10 +104,6 @@ public class ModRolesInitialEventRegister {
             return true;
         });
         ModdedRoleAssigned.EVENT.register((player, role) -> {
-            SREAbilityPlayerComponent abilityComponent = ModComponents.ABILITY.get(player);
-            abilityComponent.init();
-            int initialCoin = role.getInitialCoinCount();
-            if (initialCoin >= 0) { SREPlayerShopComponent.KEY.get(player).setBalance(initialCoin); }
             if (RoleUtils.compareRole(role, ModRoles.CONSPIRATOR)) {
                 ModEventsRegister.reJudgeSpectatorsPenalty(player.level());
             }
@@ -133,8 +125,8 @@ public class ModRolesInitialEventRegister {
                 }
             }
             RicesRoleRhapsody.onRoleAssigned(player, role);
-            assignRoleSpecifics(player, role, abilityComponent);
-            abilityComponent.sync();
+            assignRoleSpecifics(player, role);
+            SREAbilityPlayerComponent.KEY.get(player).sync();
         });
         ModdedRoleRemoved.EVENT.register((player, role) -> {
             if (RoleUtils.compareRole(role, THMiscRoles.SHIKIEIKI)) {
@@ -157,10 +149,7 @@ public class ModRolesInitialEventRegister {
         NoellesRolesConfig cfg = getConfig();
         return cfg != null ? Math.max(0, cfg.phantomInvisibilityDuration) : 30;
     }
-    private static void assignRoleSpecifics(Player player, io.wifi.starrailexpress.api.SRERole role,
-            SREAbilityPlayerComponent abilityPlayerComponent) {
-            if (role.identifier().equals(ModRoles.BARTENDER.identifier())) { FoodDrinkGlowComponent.KEY.get(player).init(); }
-            if (role.identifier().equals(ModRoles.CHEF.identifier())) { FoodDrinkGlowComponent.KEY.get(player).init(); }
+    private static void assignRoleSpecifics(Player player, io.wifi.starrailexpress.api.SRERole role) {
             if (RoleUtils.compareRole(role, THLostForestRoles.KAGUYA) || RoleUtils.compareRole(role, ModRoles.MAGICIAN)) {
                 var magicianComponent = MagicianPlayerComponent.KEY.get(player);
                 {
@@ -179,10 +168,6 @@ public class ModRolesInitialEventRegister {
                             .withStyle(ChatFormatting.GOLD));
                 }
             }
-            if (role.identifier().equals(ModRoles.DIO.identifier())) {
-                var tpc = DIOPlayerComponent.KEY.get(player);
-                tpc.init();
-            }
             if (role.identifier().equals(RedHouseRoles.FURANDORU.identifier())) {
                 var tpc = GhostPlayerComponent.KEY.get(player);
                 tpc.init();
@@ -195,29 +180,12 @@ public class ModRolesInitialEventRegister {
             }
             if (role.identifier().equals(ModRoles.RECORDER.identifier())) {
                 var tpc = RecorderPlayerComponent.KEY.get(player);
-                tpc.init();
                 tpc.initRecorder();
-            }
-            if (role.identifier().equals(ModRoles.EXAMPLER.identifier())) {
-                var tpc = SREAbilityPlayerComponent.KEY.get(player);
-                tpc.init(false);
-                tpc.status = 0;
-                tpc.sync();
-                return;
             }
             if (role.identifier().equals(ModRoles.THIEF.identifier())) {
                 int totalPlayers = SREGameWorldComponent.KEY.get(player.level()).getPlayerCount();
                 var tpc = ThiefPlayerComponent.KEY.get(player);
                 tpc.updateHonorCost(totalPlayers);
-            }
-            if (role.identifier().equals(ModRoles.WATCHER.identifier())) {
-                var tpc = WatcherPlayerComponent.KEY.get(player);
-                tpc.init();
-            }
-            if (role.identifier().equals(ModRoles.MERCENARY.identifier())) {
-                var mercenary = MercenaryPlayerComponent.KEY.get(player);
-                mercenary.init();
-                mercenary.sync();
             }
             if (role.identifier().equals(ModRoles.WAYFARER.identifier())) {
                 MCItemsUtils.clearItem(player);
@@ -225,21 +193,9 @@ public class ModRolesInitialEventRegister {
                 RoleUtils.insertStackInFreeSlot(player, ModItems.FAKE_KNIFE.getDefaultInstance());
                 return;
             }
-            if (role.identifier().equals(ModRoles.WIND_YAOSE.identifier())) { return; }
-            if (role.identifier().equals(ModRoles.ACCOUNTANT.identifier())) {
-                var accountantComponent = AccountantPlayerComponent.KEY.get(player);
-                accountantComponent.init();
-                return;
-            }
-            if (role.identifier().equals(ModRoles.ALCHEMIST.identifier())) {
-                var alchemistComponent = AlchemistPlayerComponent.KEY.get(player);
-                alchemistComponent.init();
-                return;
-            }
             if (role.identifier().equals(ModRoles.PARTY_KILLER.identifier())) {
                 int totalPlayers = SREGameWorldComponent.KEY.get(player.level()).getPlayerCount();
                 var partyComponent = org.agmas.noellesroles.game.roles.killer.party.PartyPlayerComponent.KEY.get(player);
-                partyComponent.init();
                 partyComponent.resetThresholdInitialization();
                 partyComponent.initThreshold(totalPlayers);
             }
@@ -253,7 +209,6 @@ public class ModRolesInitialEventRegister {
                 }
                 return;
             }
-            if (role.identifier().equals(ModRoles.SHERIFF_ID)) { return; }
             if (role.identifier().equals(ModRoles.ATTENDANT.identifier())) {
                 if (player instanceof ServerPlayer sp)
                     SRE.SendRoomInfoToPlayer(sp);
@@ -263,11 +218,7 @@ public class ModRolesInitialEventRegister {
                 SREPlayerShopComponent.KEY.get(player).setBalance(100);
             }
             NoellesRolesConfig cfg = getConfig();
-            abilityPlayerComponent.init(false);
-            abilityPlayerComponent.cooldown = cfg != null ? cfg.generalCooldownTicks
-                    : io.wifi.starrailexpress.game.GameConstants.getInTicks(0, 30);
             if (role.equals(ModRoles.BROADCASTER)) {
-                abilityPlayerComponent.cooldown = 0;
                 SREPlayerShopComponent playerShopComponent = SREPlayerShopComponent.KEY.get(player);
                 playerShopComponent.setBalance(200);
                 playerShopComponent.sync();
@@ -276,14 +227,12 @@ public class ModRolesInitialEventRegister {
                 ExecutionerPlayerComponent executionerPlayerComponent = (ExecutionerPlayerComponent) ExecutionerPlayerComponent.KEY
                         .get(player);
                 SREPlayerShopComponent playerShopComponent = (SREPlayerShopComponent) SREPlayerShopComponent.KEY.get(player);
-                executionerPlayerComponent.init();
                 playerShopComponent.setBalance(100);
                 executionerPlayerComponent.sync();
             }
             if (role.equals(ModRoles.VULTURE)) {
                 if (VulturePlayerComponent.KEY.isProvidedBy(player)) {
                     VulturePlayerComponent vulturePlayerComponent = VulturePlayerComponent.KEY.get(player);
-                    vulturePlayerComponent.init();
                     vulturePlayerComponent.bodiesRequired = Math.max(1, (int) ((player.level().players().size() / 3f)
                             - Math.floor(player.level().players().size() / 6f)));
                     vulturePlayerComponent.sync();
@@ -292,7 +241,6 @@ public class ModRolesInitialEventRegister {
             if (role.equals(ModRoles.PELICAN)) {
                 if (PelicanPlayerComponent.KEY.isProvidedBy(player)) {
                     var pelicanComponent = PelicanPlayerComponent.KEY.get(player);
-                    pelicanComponent.init();
                     int totalPlayers = SREGameWorldComponent.KEY.get(player.level()).getPlayerCount();
                     double percent = cfg != null ? cfg.pelicanEatPercentage : 70.0D;
                     pelicanComponent.requiredEaten = Math.max(1, (int) Math.ceil(totalPlayers * (percent / 100.0D)) - 1);
@@ -301,7 +249,6 @@ public class ModRolesInitialEventRegister {
             }
             if (role.equals(ModRoles.INSANE_KILLER)) {
                 final var insaneKillerPlayerComponent = InsaneKillerPlayerComponent.KEY.get(player);
-                insaneKillerPlayerComponent.init();
                 insaneKillerPlayerComponent.sync();
             }
             if (role.equals(ModRoles.RECORDER)) {
@@ -312,51 +259,31 @@ public class ModRolesInitialEventRegister {
             if (role.equals(ModRoles.GAMBLER)) {
                 org.agmas.noellesroles.game.roles.neutral.gambler.GamblerPlayerComponent gamblerPlayerComponent = org.agmas.noellesroles.game.roles.neutral.gambler.GamblerPlayerComponent.KEY
                         .get(player);
-                gamblerPlayerComponent.init();
                 gamblerPlayerComponent.sync();
             }
             if (role.equals(ModRoles.NOISEMAKER)) {
                 org.agmas.noellesroles.game.roles.innocence.noise_maker.NoiseMakerPlayerComponent noiseMakerPlayerComponent = org.agmas.noellesroles.game.roles.innocence.noise_maker.NoiseMakerPlayerComponent.KEY
                         .get(player);
-                noiseMakerPlayerComponent.init();
                 noiseMakerPlayerComponent.sync();
             }
             if (role.equals(ModRoles.GHOST)) {
                 org.agmas.noellesroles.game.roles.innocence.ghost.GhostPlayerComponent ghostPlayerComponent = org.agmas.noellesroles.game.roles.innocence.ghost.GhostPlayerComponent.KEY
                         .get(player);
-                ghostPlayerComponent.init();
                 ghostPlayerComponent.sync();
             }
             if (role.equals(ModRoles.CANDLE_BEARER)) {
                 CandleBearerPlayerComponent candleBearer = CandleBearerPlayerComponent.KEY.get(player);
-                candleBearer.init();
                 RoleUtils.insertStackInFreeSlot(player, Items.CANDLE.getDefaultInstance());
                 candleBearer.sync();
             }
             if (role.equals(ModRoles.CAKE_MAKER)) {
-                ModComponents.CAKE_MAKER.get(player).init();
                 ModComponents.CAKE_MAKER.sync(player);
-            }
-            if (role.equals(ModRoles.RAVEN)) { ModComponents.RAVEN.get(player).init(); }
-            if (role.equals(ModRoles.AMON)) { ModComponents.AMON.get(player).init(); }
-            if (role.equals(ModRoles.WRAITH_ASSASSIN)) { ModComponents.WRAITH_ASSASSIN.get(player).init(); }
-            if (role.equals(ModRoles.ADVENTURER)) { ModComponents.ADVENTURER.get(player).init(); }
-            if (role.equals(ModRoles.MANIPULATOR)) {
-                ManipulatorPlayerComponent manipulatorPlayerComponent = ManipulatorPlayerComponent.KEY.get(player);
-                manipulatorPlayerComponent.init();
-            }
-            if (role.equals(ModRoles.VOODOO)) {
-                abilityPlayerComponent.cooldown = 100 * 20;
-                abilityPlayerComponent.sync();
-                return;
             }
             if (role.equals(ModRoles.MONITOR)) {
                 MonitorPlayerComponent monitorComponent = MonitorPlayerComponent.KEY.get(player);
-                monitorComponent.init();
                 monitorComponent.sync();
             }
             if (role.equals(ModRoles.BOMBER)) {
-                ModComponents.BOMBER.get(player).init();
                 ModComponents.BOMBER.sync(player);
             }
             if (role.identifier().equals(ModRoles.ELF.identifier())) {
@@ -368,31 +295,17 @@ public class ModRolesInitialEventRegister {
                 player.addItem(SEItems.JERRY_CAN.getDefaultInstance().copy());
                 player.addItem(SEItems.LIGHTER.getDefaultInstance().copy());
             }
-            if (role.equals(ModRoles.NIAN_SHOU)) {
-                var comc = NianShouPlayerComponent.KEY.maybeGet(player).orElse(null);
-                if (comc != null) { comc.init(); }
-            }
-            if (role.equals(ModRoles.PUPPETEER)) {
-                var comc = PuppeteerPlayerComponent.KEY.maybeGet(player).orElse(null);
-                if (comc != null) {
-                    if (!comc.isActivePuppeteer())
-                        comc.init();
-                }
-            }
             if (role.equals(ModRoles.PAINTER)) {
                 var painterComponent = PainterPlayerComponent.KEY.get(player);
-                painterComponent.init();
                 painterComponent.sync();
             }
             if (role.equals(ModRoles.MORTICIAN_BODYMAKER)) {
                 var morticianComponent = MorticianBodyMakerPlayerComponent.KEY.get(player);
-                morticianComponent.init();
                 morticianComponent.sync();
             }
             if (role.equals(ModRoles.PHANTOM_MUSICIAN)) {
                 var pmComponent = org.agmas.noellesroles.game.roles.neutral.musician_phantom.PhantomMusicianPlayerComponent.KEY
                         .get(player);
-                pmComponent.init();
                 pmComponent.sync();
             }
             if (role.equals(ModRoles.GODFATHER)) {
@@ -435,9 +348,10 @@ public class ModRolesInitialEventRegister {
                     if (gameWorld.isRole(target, ModRoles.INFECTED) || !InfectedPlayerComponent.canDieFromInfection(target)) {
                         return false;
                     }
-                    InfectedPlayerComponent existingTarget = ModComponents.INFECTED.getNullable(target);
-                    if (existingTarget != null && existingTarget.infectedTicks > 0) { return false; }
-                    ModComponents.INFECTED.get(target).infect(player);
+                    var infection = ModComponents.INFECTED.get(target);
+                    if (infection.infectedTicks > 0) { return false; }
+                    infection.infect(player);
+                    if (infection.infectedTicks <= 0 || !player.getUUID().equals(infection.infector)) { return false; }
                     if (NRSounds.SYRINGE_STAB != null) {
                         player.serverLevel().playSound(null, player.getX(), player.getY(), player.getZ(),
                                 NRSounds.SYRINGE_STAB, SoundSource.MASTER, 0.5f, 0.5f);
@@ -555,27 +469,12 @@ public class ModRolesInitialEventRegister {
                         return false;
                     if (!GameUtils.isPlayerAliveAndSurvival(player))
                         return false;
-                    var delayer = ModComponents.DELAYER.get(player);
-                    if (delayer.isAnchored())
-                        return false;
-                    SREPlayerShopComponent shop = SREPlayerShopComponent.KEY.get(player);
-                    int cost = 75;
-                    if (shop.balance < cost) {
-                        player.displayClientMessage(Component.translatable("message.noellesroles.delayer.no_money", cost)
-                                        .withStyle(ChatFormatting.RED), true);
-                        return false;
-                    }
-                    shop.balance -= cost;
-                    shop.sync();
-                    delayer.anchor();
-                    return true;
+                    return ModComponents.DELAYER.get(player).tryBuyAnchor();
                 }).cooldownSeconds(120).showOnHud(true).build());
-        RoleSkill.register(ModRoles.PHANTOM_MUSICIAN, context -> {
+        RoleSkill.registerLegacy(ModRoles.PHANTOM_MUSICIAN, context -> {
             ServerPlayer player = context.player();
             var comp = org.agmas.noellesroles.game.roles.neutral.musician_phantom.PhantomMusicianPlayerComponent.KEY.get(player);
-            if (comp == null)
-                return;
-            comp.useTeleport();
+            return comp != null && comp.tryTeleport();
         });
         RoleSkill.register(ModRoles.SEA_KING, RoleSkill.skill(SRE.id("sea_king_aoe"), "skill.noellesroles.sea_king.aoe",
                 context -> {
@@ -644,10 +543,7 @@ public class ModRolesInitialEventRegister {
                 "skill.noellesroles.noisemaker.ability", context -> {
                     ServerPlayer player = context.player();
                     var comp = ModComponents.NOISEMAKER.get(player);
-                    if (comp == null)
-                        return false;
-                    comp.useAbility();
-                    return true;
+                    return comp != null && comp.tryUseAbility();
                 }).cooldownSeconds(60).build());
         RoleSkill.register(ModRoles.GHOST, RoleSkill.skill(SRE.id("ghost_invisibility"), "skill.noellesroles.ghost.invisibility",
                 context -> {
@@ -676,11 +572,7 @@ public class ModRolesInitialEventRegister {
                     return SpellbreakerPlayerComponent.KEY.get(player).useAbility();
                 }).cooldownSeconds(130).build());
         RoleSkill.register(ModRoles.ATTENDANT, RoleSkill.skill(SRE.id("attendant_light"), "skill.noellesroles.attendant.light",
-                context -> {
-                    ServerPlayer player = context.player();
-                    AttendantHandler.openLight(player);
-                    return true;
-                }).cooldownSeconds(60).build());
+                context -> AttendantHandler.tryOpenLight(context.player())).cooldownSeconds(60).build());
         RoleSkill.register(ModRoles.WATCHER, RoleSkill.skill(SRE.id("watcher_stance"), "skill.noellesroles.watcher.stance",
                 context -> {
                     ServerPlayer player = context.player();
@@ -702,27 +594,22 @@ public class ModRolesInitialEventRegister {
                             return VoiceChangerPlayerComponent.KEY.get(context.player()).markTarget(context.target());
                         }).shifted(true).cooldownSeconds(20).showOnHud(true).announceToSelf(false).build(),
                 RoleSkill.skill(SRE.id("voice_changer_switch"), "skill.noellesroles.voice_changer.switch", context -> {
-                            if (context.player().isShiftKeyDown()) {
-                                VoiceChangerPlayerComponent.KEY.get(context.player()).switchVoiceLevel();
-                            } else { VoiceChangerPlayerComponent.KEY.get(context.player()).switchVoiceType(); }
-                            return true;
+                            var voice = VoiceChangerPlayerComponent.KEY.get(context.player());
+                            return context.player().isShiftKeyDown() ? voice.trySwitchVoiceLevel() : voice.trySwitchVoiceType();
                         }).shifted(true).modeSwitch(true).announceToSelf(false).build());
         RoleSkill.register(ModRoles.ACCOUNTANT, RoleSkill.skill(SRE.id("accountant_ability"),
                         "skill.noellesroles.accountant.ability", context -> {
                             return AccountantPlayerComponent.KEY.get(context.player()).useAbility();
                         }).announceToSelf(false).showOnHud(false).build(), RoleSkill.skill(SRE.id("accountant_toggle_mode"),
                         "skill.noellesroles.accountant.toggle_mode", context -> {
-                            AccountantPlayerComponent.KEY.get(context.player()).toggleMode();
-                            return true;
+                            return AccountantPlayerComponent.KEY.get(context.player()).tryToggleMode();
                         }).shifted(true).modeSwitch(true).announceToSelf(false).build());
         RoleSkill.register(ModRoles.ALCHEMIST, RoleSkill.skill(SRE.id("alchemist_craft"), "skill.noellesroles.alchemist.craft",
                         context -> {
-                            AlchemistPlayerComponent.KEY.get(context.player()).craftPotion();
-                            return true;
+                            return AlchemistPlayerComponent.KEY.get(context.player()).tryCraftPotion();
                         }).build(), RoleSkill.skill(SRE.id("alchemist_switch_potion"),
                         "skill.noellesroles.alchemist.switch_potion", context -> {
-                            AlchemistPlayerComponent.KEY.get(context.player()).switchPotion();
-                            return true;
+                            return AlchemistPlayerComponent.KEY.get(context.player()).trySwitchPotion();
                         }).shifted(true).modeSwitch(true).announceToSelf(false).showOnHud(false).build());
         RoleSkill.register(ModRoles.BUILDER, RoleSkill.skill(SRE.id("builder_ability"), "skill.noellesroles.builder.ability",
                         context -> {
@@ -732,16 +619,14 @@ public class ModRolesInitialEventRegister {
                             } else { return comp.useDemolishAbility(); }
                         }).build(), RoleSkill.skill(SRE.id("builder_toggle_mode"), "skill.noellesroles.builder.toggle_mode",
                         context -> {
-                            org.agmas.noellesroles.component.ModComponents.BUILDER.get(context.player()).switchMode();
-                            return true;
+                            return ModComponents.BUILDER.get(context.player()).trySwitchMode();
                         }).shifted(true).modeSwitch(true).announceToSelf(false).showOnHud(false).build());
         RoleSkill.register(ModRoles.MORTICIAN_BODYMAKER, RoleSkill.skill(SRE.id("mortician_bodymaker_ability"),
                         "skill.noellesroles.mortician_bodymaker.ability", context -> {
                             return MorticianBodyMakerPlayerComponent.KEY.get(context.player()).useAbility();
                         }).build(), RoleSkill.skill(SRE.id("mortician_bodymaker_toggle_mode"),
                         "skill.noellesroles.mortician_bodymaker.toggle_mode", context -> {
-                            MorticianBodyMakerPlayerComponent.KEY.get(context.player()).toggleMode();
-                            return true;
+                            return MorticianBodyMakerPlayerComponent.KEY.get(context.player()).tryToggleMode();
                         }).shifted(true).modeSwitch(true).announceToSelf(false).showOnHud(false).build());
         RoleSkill.register(ModRoles.TRAPPER, RoleSkill.skill(SRE.id("trapper_ability"), "skill.noellesroles.trapper.ability",
                         context -> {
@@ -767,8 +652,7 @@ public class ModRolesInitialEventRegister {
                             return comp.useActiveAbility(context.player(), context.target());
                         }).build(), RoleSkill.skill(SRE.id("imitator_toggle_slot"), "skill.noellesroles.imitator.toggle_slot",
                         context -> {
-                            org.agmas.noellesroles.component.ModComponents.IMITATOR.get(context.player()).switchSlot();
-                            return true;
+                            return ModComponents.IMITATOR.get(context.player()).trySwitchSlot();
                         }).shifted(true).modeSwitch(true).announceToSelf(false).showOnHud(false).build());
         RoleSkill.register(ModRoles.PHANTOM, RoleSkill.skill(SRE.id("phantom_invisibility"),
                 "skill.noellesroles.phantom.invisibility", context -> {
@@ -792,18 +676,15 @@ public class ModRolesInitialEventRegister {
                 }).cooldownSeconds(getPhantomInvisibilityCooldownSeconds()).toggleable(true).build());
         RoleSkill.register(ModRoles.COMMANDER, RoleSkill.skill(SRE.id("commander_switch_channel"),
                 "skill.noellesroles.commander.switch_channel", context -> {
-                    CommanderHandler.tryActiveAbility(context.player());
-                    return true;
+                    return CommanderHandler.trySwitchChannel(context.player());
                 }).build());
         RoleSkill.register(ModRoles.BOMBER, RoleSkill.skill(SRE.id("bomber_buy_bomb"), "skill.noellesroles.bomber.buy_bomb",
                 context -> {
-                    ModComponents.BOMBER.get(context.player()).buyBomb();
-                    return true;
+                    return ModComponents.BOMBER.get(context.player()).tryBuyBomb();
                 }).build());
         RoleSkill.register(ModRoles.BLOOD_FEUDIST, RoleSkill.skill(SRE.id("blood_feudist_toggle"),
                 "skill.noellesroles.blood_feudist.toggle", context -> {
-                    ModComponents.BLOOD_FEUDIST.get(context.player()).toggleEffects();
-                    return true;
+                    return ModComponents.BLOOD_FEUDIST.get(context.player()).tryToggleEffects();
                 }).toggleable(true).build());
         RoleSkill.register(ModRoles.CLOCKMAKER, RoleSkill.skill(SRE.id("clockmaker_use_skill"),
                 "skill.noellesroles.clockmaker.use_skill", context -> {
@@ -811,12 +692,10 @@ public class ModRolesInitialEventRegister {
                 }).build());
         RoleSkill.register(SpecialGameModeRoles.SUPER_LOOSE_END, RoleSkill.skill(SRE.id("super_loose_end_ability"),
                         "skill.noellesroles.super_loose_end.ability", context -> {
-                            SuperLooseEndPlayerComponent.KEY.get(context.player()).useAbility(false);
-                            return true;
+                            return SuperLooseEndPlayerComponent.KEY.get(context.player()).tryUseAbility(false);
                         }).build(), RoleSkill.skill(SRE.id("super_loose_end_shift"), "skill.noellesroles.super_loose_end.shift",
                         context -> {
-                            SuperLooseEndPlayerComponent.KEY.get(context.player()).useAbility(true);
-                            return true;
+                            return SuperLooseEndPlayerComponent.KEY.get(context.player()).tryUseAbility(true);
                         }).shifted(true).build());
         RoleSkill.register(ModRoles.MA_CHEN_XU,
                 RoleSkill.skill(SRE.id("ma_chen_xu_veil"), "hud.noellesroles.ma_chen_xu.skill.veil",
@@ -851,8 +730,7 @@ public class ModRolesInitialEventRegister {
                         context -> ReturnTravelerPlayerComponent.KEY.get(context.player()).useAbility())
                         .showOnHud(true).announceToSelf(false).build(), RoleSkill.skill(SRE.id("return_traveler_toggle_mode"),
                         "skill.noellesroles.return_traveler.toggle_mode", context -> {
-                            ReturnTravelerPlayerComponent.KEY.get(context.player()).toggleMode();
-                            return true;
+                            return ReturnTravelerPlayerComponent.KEY.get(context.player()).tryToggleMode();
                         }).shifted(true).modeSwitch(true).announceToSelf(false).build());
         RoleSkill.register(ModRoles.LEATHER_PIG,
                 RoleSkill.skill(LeatherPigPlayerComponent.SKILL_ID, "skill.noellesroles.leather_pig.frenzy",
@@ -884,12 +762,11 @@ public class ModRolesInitialEventRegister {
                         return false;
                     }
                     NianShouPlayerComponent comp = NianShouPlayerComponent.KEY.getNullable(player);
-                    if (comp == null || comp.getRedPacketCount() <= 0) {
+                    if (comp == null || !comp.tryUseRedPacket()) {
                         player.displayClientMessage(Component.translatable("message.noellesroles.nianshou.no_red_packet")
                                         .withStyle(ChatFormatting.RED), true);
                         return false;
                     }
-                    comp.useRedPacket();
                     ConfigWorldComponent configWorld = ConfigWorldComponent.KEY.get(targetPlayer.level());
                     configWorld.addRedPacketTimer(targetPlayer.getUUID());
                     player.displayClientMessage(
@@ -915,15 +792,7 @@ public class ModRolesInitialEventRegister {
                             || player.distanceToSqr(targetPlayer) > 36.0D
                             || !player.hasLineOfSight(targetPlayer))
                         return false;
-                    SREPlayerShopComponent shop = SREPlayerShopComponent.KEY.get(player);
-                    if (shop.balance < 200) {
-                        player.displayClientMessage(Component.translatable("message.noellesroles.insufficient_funds")
-                                        .withStyle(ChatFormatting.RED), true);
-                        return false;
-                    }
-                    shop.addToBalance(-200);
-                    FortunetellerPlayerComponent.KEY.get(player).protectPlayer(targetPlayer);
-                    return true;
+                    return FortunetellerPlayerComponent.KEY.get(player).tryBuyProtection(targetPlayer);
                 }).cooldownSeconds(120).build());
         RoleSkill.register(RedHouseRoles.MAID_SAKUYA, RoleSkill.skill(SRE.id("maid_sakuya_timestop"),
                 "skill.maid_sakuya.timestop", context -> {

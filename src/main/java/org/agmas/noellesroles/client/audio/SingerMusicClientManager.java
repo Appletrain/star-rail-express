@@ -94,7 +94,7 @@ public final class SingerMusicClientManager {
 
         int duration = packet.durationTicks() > 0 ? packet.durationTicks() : SingerPlayerComponent.MUSIC_DURATION;
         SingerMusicSoundInstance instance = new SingerMusicSoundInstance(
-                packet.singerUuid(), level, sound, duration, packet.x(), packet.y(), packet.z());
+                packet.singerUuid(), level, sound, packet.discId(), duration, packet.x(), packet.y(), packet.z());
         ACTIVE_SOUNDS.put(packet.singerUuid(), instance);
         soundManager.play(instance);
     }
@@ -153,7 +153,12 @@ public final class SingerMusicClientManager {
         Iterator<Map.Entry<UUID, SingerMusicSoundInstance>> it = ACTIVE_SOUNDS.entrySet().iterator();
         while (it.hasNext()) {
             SingerMusicSoundInstance instance = it.next().getValue();
-            if (instance.isStopped() || (soundManager != null && !soundManager.isActive(instance))) {
+            boolean forceStop = instance.advanceWatchdogAndCheckForceStop();
+            if (forceStop || instance.isStopped() || (soundManager != null && !soundManager.isActive(instance))) {
+                instance.stopImmediate();
+                if (soundManager != null) {
+                    soundManager.stop(instance);
+                }
                 it.remove();
             }
         }

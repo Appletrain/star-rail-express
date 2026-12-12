@@ -94,7 +94,7 @@ public class SREReceiverRegister {
                         if (roleId == null || roleId.isBlank() || roleId.length() > 128) {
                             return;
                         }
-                        var activeMode = gameWorld.getGameMode();
+                        var activeMode = gameWorld.getModeRuntime();
                         if (activeMode instanceof io.wifi.starrailexpress.game.modes.SRERoleRotationGameMode rotationMode
                                 && "role_rotation".equals(payload.modePath())) {
                             rotationMode.handleSelectPacket(player, roleId);

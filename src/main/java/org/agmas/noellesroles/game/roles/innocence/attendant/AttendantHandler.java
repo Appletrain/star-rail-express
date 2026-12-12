@@ -14,8 +14,14 @@ public class AttendantHandler {
     public static final int ATTENDANT_LIGHT_DISTANCE = 5;
     public static void openLight(ServerPlayer player) { openLight(player, player.position(), ATTENDANT_LIGHT_DISTANCE); }
     public static void openLight(ServerPlayer player, Vec3 startPos, int distance) {
+        tryOpenLight(player, startPos, distance);
+    }
+    public static boolean tryOpenLight(ServerPlayer player) {
+        return player != null && tryOpenLight(player, player.position(), ATTENDANT_LIGHT_DISTANCE);
+    }
+    private static boolean tryOpenLight(ServerPlayer player, Vec3 startPos, int distance) {
         if (player == null || startPos == null || !(player.level() instanceof ServerLevel level))
-            return;
+            return false;
         int lightCount = 0;
         level.playSound(null, startPos.x(), startPos.y(), startPos.z(), TMMSounds.BLOCK_LIGHT_TOGGLE,
                 SoundSource.BLOCKS, 1F, 1F);
@@ -57,5 +63,6 @@ public class AttendantHandler {
         }
         player.displayClientMessage(Component.translatable(
                 "message.noellesroles.attendant.active", lightCount).withStyle(ChatFormatting.GOLD), true);
+        return true;
     }
 }

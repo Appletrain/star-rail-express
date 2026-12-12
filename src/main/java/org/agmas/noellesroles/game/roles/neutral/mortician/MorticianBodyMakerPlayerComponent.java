@@ -114,8 +114,9 @@ public class MorticianBodyMakerPlayerComponent extends SREAbilityPlayerComponent
         this.cooldown = cooldown;
         this.sync();
     }
-    public void toggleMode() {
-        if (this.draggedBody != null && this.draggedBody.isAlive()) { return; }
+    public void toggleMode() { tryToggleMode(); }
+    public boolean tryToggleMode() {
+        if (this.draggedBody != null && this.draggedBody.isAlive()) { return false; }
         this.currentMode = (this.currentMode + 1) % 3;
         if (player instanceof ServerPlayer serverPlayer) {
             Component modeName = switch (this.currentMode) {
@@ -132,6 +133,7 @@ public class MorticianBodyMakerPlayerComponent extends SREAbilityPlayerComponent
                     Component.translatable("message.noellesroles.mortician_bodymaker.current_mode").append(modeName), true);
         }
         this.sync();
+        return true;
     }
     @Override public boolean useAbility() {
         if (!(player instanceof ServerPlayer serverPlayer)) { return false; }

@@ -27,15 +27,18 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.EntityHitResult;
 import net.minecraft.world.phys.HitResult;
+import org.agmas.noellesroles.content.effects.TimeStopEffect;
 import org.agmas.noellesroles.content.entity.RainbowHorseEntity;
 import org.agmas.noellesroles.content.entity.CanyuesaHorseEntity;
 import org.agmas.noellesroles.content.entity.SuperPigHorseEntity;
+import org.agmas.noellesroles.init.ModEffects;
 import org.jetbrains.annotations.NotNull;
 import java.util.List;
 public class SniperRifleItem extends Item implements HeldLikeRevolver {
     public static final String SCOPE_ATTACHED_KEY = "ScopeAttached";
     public static final String AMMO_COUNT_KEY = "AmmoCount";
     public static final int MAX_AMMO = 2;
+    public static final int RELOAD_COOLDOWN_TICKS = 120;
     public SniperRifleItem(Properties settings) { super(settings.stacksTo(1)); }
     @Override public InteractionResultHolder<ItemStack> use(@NotNull Level world, @NotNull Player user, InteractionHand hand) {
         return InteractionResultHolder.consume(user.getItemInHand(hand));
@@ -58,9 +61,21 @@ public class SniperRifleItem extends Item implements HeldLikeRevolver {
         shoot(user.level(), user, stack);
         ScopeOverlayRenderer.setInScopeView(false);
     }
+    @Environment(EnvType.CLIENT)
     public static void tryReloadFromKeybind(Player user) {
+        if (user == null || user.isSpectator()) return;
         ItemStack stack = user.getMainHandItem();
         if (!stack.is(TMMItems.SNIPER_RIFLE)) return;
+        if (!user.isCreative()) {
+            final var gameComponent = SREClient.gameComponent;
+            if (gameComponent == null || !gameComponent.isRunning()) return;
+            if (user.hasEffect(ModEffects.SAFE_TIME)
+                    || user.hasEffect(ModEffects.USED_BANED)
+                    || (user.hasEffect(ModEffects.TIME_STOP)
+                        && !TimeStopEffect.canMovePlayers.contains(user.getUUID()))) {
+                return;
+            }
+        }
         if (user.getCooldowns().isOnCooldown(stack.getItem())) return;
         int currentAmmo = getAmmoCount(stack);
         if (currentAmmo >= MAX_AMMO) return;
@@ -72,9 +87,11 @@ public class SniperRifleItem extends Item implements HeldLikeRevolver {
             }
         }
         if (!hasBullet) return;
-        net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking.send(
+        ClientPlayNetworking.send(
                 new SniperShootPayload(SniperShootPayload.Action.RELOAD, user.getId()));
-        user.getCooldowns().addCooldown(TMMItems.SNIPER_RIFLE, 100);
+        if (!user.isCreative()) {
+            user.getCooldowns().addCooldown(TMMItems.SNIPER_RIFLE, RELOAD_COOLDOWN_TICKS);
+        }
     }
     private static void shoot(Level world, Player user, ItemStack stack) {
         if (world.isClientSide) {

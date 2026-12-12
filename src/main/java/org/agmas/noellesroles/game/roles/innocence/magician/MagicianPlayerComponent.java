@@ -2,6 +2,7 @@
 package org.agmas.noellesroles.game.roles.innocence.magician;
 import io.wifi.starrailexpress.SRE;
 import io.wifi.starrailexpress.api.RoleComponent;
+import io.wifi.starrailexpress.api.RoleVisibilityService;
 import io.wifi.starrailexpress.api.TMMRoles;
 import io.wifi.starrailexpress.cca.SREGameWorldComponent;
 import io.wifi.starrailexpress.cca.SREPlayerPsychoComponent;
@@ -34,7 +35,15 @@ public class MagicianPlayerComponent implements RoleComponent, ServerTickingComp
     public ResourceLocation disguiseRoleId = null;
     @Override public Player getPlayer() { return player; }
     public MagicianPlayerComponent(Player player) { this.player = player; }
-    @Override public boolean shouldSyncWith(ServerPlayer sp) { return true; }
+    public static void registerVisibility() {
+        for (var role : java.util.List.of(ModRoles.MAGICIAN_ID, THLostForestRoles.KAGUYA_ID)) {
+            RoleVisibilityService.registerDisguise(role, target -> {
+                var state = KEY.getNullable(target);
+                return state == null || state.disguiseRoleId == null ? null : TMMRoles.ROLES.get(state.disguiseRoleId);
+            });
+        }
+    }
+    @Override public boolean shouldSyncWith(ServerPlayer sp) { return player == sp; }
     public boolean startFakePsycho() {
         if (!(player instanceof ServerPlayer serverPlayer)) { return false; }
         SREGameWorldComponent gameWorldComponent = SREGameWorldComponent.KEY.get(serverPlayer.level());
@@ -100,6 +109,7 @@ public class MagicianPlayerComponent implements RoleComponent, ServerTickingComp
         if (player == null || player.level().isClientSide()) { return; }
         this.disguiseRoleId = roleId;
         this.sync();
+        SREGameWorldComponent.KEY.get(player.level()).syncRoles();
     }
     @Override public void serverTick() {
     }

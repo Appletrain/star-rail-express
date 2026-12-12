@@ -6,6 +6,7 @@ import io.wifi.starrailexpress.client.SREClient;
 import io.wifi.starrailexpress.client.data.ClientRoleRosterCache;
 import io.wifi.starrailexpress.content.entity.PlayerBodyEntity;
 import io.wifi.starrailexpress.content.vote.client.ClientVoteCache;
+import io.wifi.starrailexpress.game.data.MapConfig;
 import io.wifi.starrailexpress.game.data.MapStatusBarType;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
@@ -30,8 +31,27 @@ import java.util.Collections;
  */
 @Environment(EnvType.CLIENT)
 public final class ClientSessionCleanup {
+    private static boolean hasVoteConnection;
 
     private ClientSessionCleanup() {
+    }
+
+    static void onPlayJoin() {
+        hasVoteConnection = true;
+        clearVoteState();
+        resetAll();
+    }
+
+    static void checkVoteConnection(Minecraft client) {
+        if (hasVoteConnection && client.getConnection() == null) {
+            hasVoteConnection = false;
+            clearVoteState();
+        }
+    }
+
+    private static void clearVoteState() {
+        ClientVoteCache.clear();
+        MapConfig.reload();
     }
 
     /**
@@ -114,7 +134,6 @@ public final class ClientSessionCleanup {
             return;
         }
         resetAll();
-        ClientVoteCache.clear();
         RoleManageConfigUI.RoleEnableStatus.clear();
         RoleManageConfigUI.ModifierEnableStatus.clear();
         ClientRoleRosterCache.clear();

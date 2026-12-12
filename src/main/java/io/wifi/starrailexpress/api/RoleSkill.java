@@ -11,11 +11,6 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
-import org.agmas.noellesroles.AbilityHandler;
-import org.agmas.noellesroles.content.effects.TimeStopEffect;
-import org.agmas.noellesroles.game.roles.killer.spellbreaker.SpellbreakerPlayerComponent;
-import org.agmas.noellesroles.init.ModEffects;
-import org.agmas.noellesroles.role.ModRoles;
 import org.jetbrains.annotations.Nullable;
 import java.util.*;
 import java.util.function.Consumer;
@@ -220,7 +215,7 @@ public final class RoleSkill {
     }
     public record SkillEntry(ResourceLocation skillId, ResourceLocation roleId, String nameKey) {
     }
-    private static final Map<ResourceLocation, Consumer<RoleSkillContext>> LEGACY_SKILLS = new HashMap<>();
+    private static final Map<ResourceLocation, Function<RoleSkillContext, SkillExecutionService.Result>> LEGACY_SKILLS = new HashMap<>();
     private static final Map<ResourceLocation, List<Definition>> UNIFIED_SKILLS = new HashMap<>();
     private static final Map<ResourceLocation, SkillEntry> SKILL_REGISTRY = new HashMap<>();
     private RoleSkill() {
@@ -277,11 +272,7 @@ public final class RoleSkill {
     }
     public static boolean blockForSpectator(ServerPlayer player, boolean possessed) {
         if (player == null) { return true; }
-        if (player.hasEffect(ModEffects.SKILL_FREEZED)) { return true; }
-        if (!possessed && player.hasEffect(ModEffects.SKILL_BANED)) { return true; }
-        if (player.hasEffect(ModEffects.TIME_STOP) && !TimeStopEffect.canMovePlayers.contains(player.getUUID())) {
-            return true;
-        }
+        if (SkillExtensions.blocksInput(player, possessed)) { return true; }
         SREGameWorldComponent gameWorld = SREGameWorldComponent.KEY.get(player.level());
         if (gameWorld == null || !gameWorld.isRunning()) { return true; }
         if (!player.isSpectator()) { return false; }
@@ -310,80 +301,14 @@ public final class RoleSkill {
     }
     public static boolean beginUse(ServerPlayer player, @Nullable UUID target, int requestedSlot, Phase phase,
             boolean shifted, boolean possessed) {
-        if (player == null) { return false; }
-        SREGameWorldComponent gameWorld = SREGameWorldComponent.KEY.get(player.level());
-        if (gameWorld == null || !gameWorld.isRunning()) { return false; }
-        SRERole role = gameWorld.getRole(player);
-        if (role == null) { return false; }
-        if (blockForSpectator(player, possessed)) { return false; }
-        List<Definition> definitions = getDefinitions(role);
-        if (!definitions.isEmpty()) {
-            return useUnified(player, role, gameWorld, definitions, target, requestedSlot, phase, shifted, possessed);
-        }
-        if (phase != Phase.PRESS) { return false; }
-        if (!gameWorld.isSkillAvailable) { return false; }
-        if (!possessed && player.hasEffect(ModEffects.SAFE_TIME)) { return false; }
-        if (SpellbreakerPlayerComponent.consumePendingSkillFail(player)) { return false; }
-        if (!beforeUse(player, role)) { return false; }
-        Consumer<RoleSkillContext> consumer = LEGACY_SKILLS.get(role.identifier());
-        if (consumer != null) {
-            consumer.accept(new RoleSkillContext(player, target));
-        } else if (target != null && (role.identifier().equals(ModRoles.EXAMPLER_ID)
-                || role.identifier().equals(ModRoles.IMITATOR_ID))) {
-            AbilityHandler.handlerWithTarget(player, target, possessed);
-        } else if (!RoleMethodDispatcher.callOnAbilityUse(player)) { AbilityHandler.handler(player, possessed); }
-        afterUse(player, role);
-        return true;
+        return SkillExecutionService.execute(player, target, requestedSlot, phase, shifted, possessed).succeeded();
     }
-    private static boolean useUnified(ServerPlayer player, SRERole role, SREGameWorldComponent gameWorld,
-            List<Definition> definitions, @Nullable UUID target, int requestedSlot, Phase phase,
-            boolean shifted, boolean possessed) {
-        SREAbilityPlayerComponent ability = SREAbilityPlayerComponent.KEY.get(player);
-        List<Definition> applicable = definitions.stream().filter(d -> d.shifted() == shifted).toList();
-        if (applicable.isEmpty() && shifted) {
-            applicable = definitions.stream().filter(d -> !d.shifted() && !d.modeSwitch()).toList();
-        }
-        if (applicable.isEmpty()) { return false; }
-        int slot = requestedSlot < 0 ? ability.getSelectedSkill() : requestedSlot;
-        slot = Math.floorMod(slot, applicable.size());
-        Definition definition = applicable.get(slot);
-        ability.ensureSkills(definitions);
-        if (phase == Phase.HOLD && !definition.continuous()) { return false; }
-        if (phase == Phase.HOLD && !ability.shouldRunHold(definition.id(), definition.holdIntervalTicks())) { return false; }
-        if (phase == Phase.RELEASE) {
-            ability.stopCasting(definition.id());
-            return false;
-        }
-        if (!definition.modeSwitch()) {
-            if (!gameWorld.isSkillAvailable) { return false; }
-            if (!possessed && player.hasEffect(ModEffects.SAFE_TIME)) { return false; }
-        }
-        SkillState state = ability.getSkillState(definition.id());
-        boolean skillReady = (definition.modeSwitch() || possessed)
-                ? (state.cooldown <= 0 && (state.charges == -1 || state.charges > 0))
-                : ability.canUseSkill(definition.id());
-        if ((phase == Phase.PRESS || phase == Phase.HOLD) && !skillReady) {
-            if (phase == Phase.HOLD || !definition.toggleable()) {
-                if (phase == Phase.PRESS) {
-                    ability.showUnavailableMessage(definition.id());
-                }
-                return false;
-            }
-        }
-        if (phase == Phase.PRESS && !definition.modeSwitch() && skillReady
-                && SpellbreakerPlayerComponent.consumePendingSkillFail(player)) {
-            return false;
-        }
-        if (!beforeUse(player, role)) { return false; }
-        boolean used = definition.handler().use(
-                new RoleSkillContext(player, target, definition.id(), phase, skillReady, definition, ability));
-        if (!used) { return false; }
-        if (skillReady) {
-            ability.markSkillUsed(definition);
-        } else { ability.stopCasting(definition.id()); }
-        definition.announceInfo().doAnnounce(player, definition, ability.getSkillState(definition.id()), skillReady, target);
-        afterUse(player, role);
-        return true;
+    static boolean useUnified(RoleSkillContext context) {
+        return context.definition().handler().use(context);
+    }
+    static SkillExecutionService.Result useLegacy(SRERole role, ServerPlayer player, @Nullable UUID target) {
+        var handler = LEGACY_SKILLS.get(role.identifier());
+        return handler == null ? SkillExecutionService.Result.UNHANDLED : handler.apply(new RoleSkillContext(player, target));
     }
     public static boolean unregister(ResourceLocation role) {
         if (role == null) { return false; }
@@ -394,8 +319,20 @@ public final class RoleSkill {
     }
     public static boolean tryRegister(ResourceLocation role, Consumer<RoleSkillContext> handler) {
         if (role == null || handler == null || isRegistered(role)) { return false; }
-        LEGACY_SKILLS.put(role, handler);
+        LEGACY_SKILLS.put(role, context -> {
+            handler.accept(context);
+            return SkillExecutionService.Result.UNCONFIRMED;
+        });
         return true;
+    }
+    public static void registerLegacy(SRERole role, Handler handler) {
+        registerLegacy(role.identifier(), handler);
+    }
+    public static void registerLegacy(ResourceLocation role, Handler handler) {
+        if (role == null || handler == null || isRegistered(role)) {
+            throw new IllegalStateException("Invalid or already registered legacy skill for role '" + role + "'");
+        }
+        LEGACY_SKILLS.put(role, context -> SkillExecutionService.Result.handled(handler.use(context)));
     }
     public static void register(ResourceLocation role, Consumer<RoleSkillContext> handler) {
         if (!tryRegister(role, handler)) {

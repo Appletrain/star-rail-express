@@ -17,6 +17,7 @@ import io.wifi.starrailexpress.cca.SREPlayerShopComponent;
 import io.wifi.starrailexpress.content.item.SniperRifleItem;
 import io.wifi.starrailexpress.event.OnPlayerDeath;
 import io.wifi.starrailexpress.game.GameConstants;
+import io.wifi.starrailexpress.game.GameLifecycleManager;
 import io.wifi.starrailexpress.game.GameUtils;
 import io.wifi.starrailexpress.game.roles.SpecialGameModeRoles;
 import io.wifi.starrailexpress.index.SREDataComponentTypes;
@@ -160,6 +161,7 @@ public class SREEvilWarGameMode extends GameMode {
 
     @Override
     public void initializeGame(ServerLevel serverWorld, SREGameWorldComponent gameWorldComponent, List<ServerPlayer> players) {
+        var current = GameLifecycleManager.assignmentGuard(serverWorld);
         Harpymodloader.refreshRoles();
         gameWorldComponent.clearRoleMap();
         WorldModifierComponent modifierComp = WorldModifierComponent.KEY.get(serverWorld);
@@ -205,6 +207,7 @@ public class SREEvilWarGameMode extends GameMode {
             ServerPlayNetworking.send(player, new AnnounceWelcomePayload(
                     role.identifier().toString(), killerCount, superLooseEndCount));
             ModdedRoleAssigned.EVENT.invoker().assignModdedRole(player, role);
+            if (!current.getAsBoolean()) return;
             applyInitialEvilWarAdjustments(serverWorld, player, role);
         }
     }
@@ -212,9 +215,16 @@ public class SREEvilWarGameMode extends GameMode {
     @Override
     public void finalizeGame(ServerLevel serverWorld, SREGameWorldComponent gameWorldComponent) {
         clearEvilWarAttributes(serverWorld);
+        resetServerState();
+        super.finalizeGame(serverWorld, gameWorldComponent);
+    }
+
+    @Override
+    public void resetServerState() {
+        super.resetServerState();
+        matchStartTick = 0L;
         poisonousPillHoldTicks.clear();
         poisonousPillDamaged.clear();
-        super.finalizeGame(serverWorld, gameWorldComponent);
     }
 
     @Override

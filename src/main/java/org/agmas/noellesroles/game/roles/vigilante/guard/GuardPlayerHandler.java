@@ -11,13 +11,14 @@ import org.agmas.noellesroles.init.ModItems;
 import org.agmas.noellesroles.role.ModRoles;
 import org.agmas.noellesroles.utils.RoleUtils;
 public class GuardPlayerHandler {
-    public static void register() { RoleSkill.register(ModRoles.GUARD, GuardPlayerHandler::useSkill); }
-    public static void useSkill(RoleSkillContext context) {
+    public static void register() { RoleSkill.registerLegacy(ModRoles.GUARD, GuardPlayerHandler::tryUseSkill); }
+    public static void useSkill(RoleSkillContext context) { tryUseSkill(context); }
+    private static boolean tryUseSkill(RoleSkillContext context) {
         ServerPlayer player = context.player();
-        if (player == null || player.level().isClientSide) return;
+        if (player == null || player.level().isClientSide) return false;
         SREGameWorldComponent gameWorld = SREGameWorldComponent.KEY.get(player.level());
         if (!gameWorld.isRunning() || !gameWorld.isRole(player, ModRoles.GUARD) || !GameUtils.isPlayerAliveAndSurvival(player)) {
-            return;
+            return false;
         }
         ItemStack off = player.getOffhandItem();
         if (off != null && !off.isEmpty() && off.is(ModItems.RIOT_SHIELD)) {
@@ -25,7 +26,7 @@ public class GuardPlayerHandler {
             player.setItemInHand(InteractionHand.OFF_HAND, ItemStack.EMPTY);
             RoleUtils.giveOrDropItem(player, copy);
             player.containerMenu.broadcastChanges();
-            return;
+            return true;
         }
         ItemStack main = player.getMainHandItem();
         if (main != null && !main.isEmpty() && main.is(ModItems.RIOT_SHIELD)) {
@@ -43,7 +44,7 @@ public class GuardPlayerHandler {
                 }
             }
             player.containerMenu.broadcastChanges();
-            return;
+            return true;
         }
         for (int i = 0; i < player.getInventory().getContainerSize(); i++) {
             ItemStack s = player.getInventory().getItem(i);
@@ -58,8 +59,9 @@ public class GuardPlayerHandler {
                     RoleUtils.giveOrDropItem(player, previousOff);
                 }
                 player.containerMenu.broadcastChanges();
-                return;
+                return true;
             }
         }
+        return false;
     }
 }

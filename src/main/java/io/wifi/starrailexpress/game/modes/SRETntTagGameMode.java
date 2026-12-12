@@ -8,6 +8,7 @@ import io.wifi.starrailexpress.cca.SREGameRoundEndComponent;
 import io.wifi.starrailexpress.cca.SREGameTimeComponent;
 import io.wifi.starrailexpress.cca.SREGameWorldComponent;
 import io.wifi.starrailexpress.game.GameConstants;
+import io.wifi.starrailexpress.game.GameLifecycleManager;
 import io.wifi.starrailexpress.game.GameUtils;
 import io.wifi.starrailexpress.game.roles.SpecialGameModeModifiers;
 import io.wifi.starrailexpress.network.original.AnnounceWelcomePayload;
@@ -94,6 +95,7 @@ public class SRETntTagGameMode extends GameMode {
 
     @Override
     public void initializeGame(ServerLevel serverWorld, SREGameWorldComponent gameWorldComponent, List<ServerPlayer> players) {
+        var current = GameLifecycleManager.assignmentGuard(serverWorld);
         Harpymodloader.refreshRoles();
         gameWorldComponent.clearRoleMap();
         WorldModifierComponent modifierComp = WorldModifierComponent.KEY.get(serverWorld);
@@ -114,17 +116,24 @@ public class SRETntTagGameMode extends GameMode {
             ServerPlayNetworking.send(player, new AnnounceWelcomePayload(
                     TMMRoles.CIVILIAN.identifier().toString(), 0, players.size()));
             ModdedRoleAssigned.EVENT.invoker().assignModdedRole(player, TMMRoles.CIVILIAN);
+            if (!current.getAsBoolean()) return;
         }
     }
 
     @Override
     public void finalizeGame(ServerLevel serverWorld, SREGameWorldComponent gameWorldComponent) {
         clearAllPotatoes(serverWorld);
+        resetServerState();
+        super.finalizeGame(serverWorld, gameWorldComponent);
+    }
+
+    @Override
+    public void resetServerState() {
+        super.resetServerState();
         lastTransferTick.clear();
         roundActive = false;
         roundTicksLeft = 0;
         intermissionTicksLeft = 0;
-        super.finalizeGame(serverWorld, gameWorldComponent);
     }
 
     @Override
@@ -167,7 +176,7 @@ public class SRETntTagGameMode extends GameMode {
             return false;
         }
         SREGameWorldComponent gameWorld = SREGameWorldComponent.KEY.get(serverWorld);
-        if (!gameWorld.isRunning() || !(gameWorld.getGameMode() instanceof SRETntTagGameMode tntMode) || !tntMode.roundActive) {
+        if (!gameWorld.isRunning() || !(gameWorld.getModeRuntime() instanceof SRETntTagGameMode tntMode) || !tntMode.roundActive) {
             return false;
         }
         if (!GameUtils.isPlayerAliveAndSurvivalIgnoreShitSplit(fromPlayer)

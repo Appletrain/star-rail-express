@@ -64,6 +64,7 @@ public final class MatchRecordService {
             lastNewRole.put(player, message.substring(separator + 3));
         }
         Map<UUID, String> roles = data.getPlayerRoles();
+        Map<UUID, Boolean> results = data.getPlayerResults();
         if (roles != null) {
             for (Map.Entry<UUID, String> entry : roles.entrySet()) {
                 UUID uuid = entry.getKey();
@@ -77,6 +78,7 @@ public final class MatchRecordService {
                 player.roleId = currentRole;
                 player.oldRoleId = oldRole;
                 player.faction = factionOf(currentRole);
+                player.won = results.get(uuid);
                 record.players.add(player);
             }
         }

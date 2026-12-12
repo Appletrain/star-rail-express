@@ -23,6 +23,7 @@ public final class MatchRecord {
         public String oldRoleId;
         public int faction = -1;
         public boolean alive = true;
+        public Boolean won;
     }
     public static final class MatchEvent {
         public String type;

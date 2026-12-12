@@ -37,9 +37,7 @@ public class SilencerPlayerWidget extends Button {
         if (skillTarget.getGameMode() != GameType.ADVENTURE) {
             setDisplayText(Component.translatable("hud.general.dead").withStyle(ChatFormatting.DARK_RED));
         } else {
-            if (SREClient.gameComponent != null && SREClient.gameComponent.getRole(skillTarget.getProfile().getId()) != null
-                    && org.agmas.noellesroles.role.ModRoles.isVisibleKillerTeammate(
-                        SREClient.gameComponent.getRole(skillTarget.getProfile().getId()))) {
+            if (SREClient.gameComponent != null && SREClient.gameComponent.isVisibleTeammate(skillTarget.getProfile().getId())) {
                 setDisplayText(Component.translatable("hud.general.killer_friend").withStyle(ChatFormatting.GOLD));
             }
         }

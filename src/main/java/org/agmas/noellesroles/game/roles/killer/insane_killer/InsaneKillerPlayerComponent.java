@@ -138,14 +138,15 @@ public class InsaneKillerPlayerComponent
     public int getDeathState() { return deathState; }
     public boolean inNearDeath() { return deathState > 0; }
     @Override public void clear() { this.init(); }
-    public void toggleAbility() {
+    public void toggleAbility() { tryToggleAbility(); }
+    public boolean tryToggleAbility() {
         if (!GameUtils.isPlayerAliveAndSurvival(player))
-            return;
+            return false;
         SREGameWorldComponent gameWorld = SREGameWorldComponent.KEY.get(player.level());
         if (gameWorld == null || !gameWorld.isRunning() || !gameWorld.isRole(player, ModRoles.INSANE_KILLER))
-            return;
+            return false;
         if (inNearDeath())
-            return;
+            return false;
         if (isActive) {
             isActive = false;
             CollisionRuntimeCache.invalidateEntity(this.player);
@@ -165,6 +166,7 @@ public class InsaneKillerPlayerComponent
                     .withStyle(ChatFormatting.GREEN), true);
         }
         sync();
+        return true;
     }
     public void sync() { KEY.sync(this.player); }
     private void syncOwnerOnly() {

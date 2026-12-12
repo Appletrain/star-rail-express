@@ -26,11 +26,17 @@ import pro.fazeclan.river.stupid_express.constants.SEModifiers;
 import pro.fazeclan.river.stupid_express.modifier.split_personality.cca.SkinSplitPersonalityComponent;
 import java.util.UUID;
 public final class HatEquipmentApi {
+    /** Sentinel owner UUID for players concealed by fixed/anonymous/built-in skins so downstream wearables hide instead of leaking self. */
+    public static final UUID ANONYMOUS_OWNER_UUID = new UUID(0L, 0L);
+
     private HatEquipmentApi() {}
     @Environment(EnvType.CLIENT)
     public static void registerDefaultOwnerResolvers() {
         OnResolveDisplayedSkinOwner.EVENT.register(player -> {
             if (SRE.isLobby || SREClient.isInLobby) return null;
+            if (player.hasEffect(ModEffects.DISGUISE) || isConcealedByFixedSkin(player)) {
+                return ANONYMOUS_OWNER_UUID;
+            }
             UUID shuffled = resolveShuffledTarget(player);
             if (shuffled != null) return shuffled;
             var split = SkinSplitPersonalityComponent.KEY.getNullable(player);
@@ -64,13 +70,18 @@ public final class HatEquipmentApi {
     private static UUID resolveShuffledTarget(AbstractClientPlayer player) {
         final var level = player.level();
         if (level == null) return null;
-        var worldModifiers = WorldModifierComponent.KEY.get(level);
+        var worldModifiers = WorldModifierComponent.KEY.getNullable(level);
         if (worldModifiers != null && worldModifiers.isModifier(player, SEModifiers.JEB_)) {
-            return NoellesrolesClient.JEB_SHUFFLED_PLAYER_ENTRIES_CACHE.get(player.getUUID());
+            UUID target = NoellesrolesClient.JEB_SHUFFLED_PLAYER_ENTRIES_CACHE.get(player.getUUID());
+            if (target != null && !target.equals(player.getUUID())) {
+                return target;
+            }
+            return ANONYMOUS_OWNER_UUID;
         }
         if (SREClient.moodComponent == null) return null;
         if (!NoellesrolesClient.SHUFFLED_PLAYER_ENTRIES_CACHE.containsKey(player.getUUID())) return null;
-        if (ConfigWorldComponent.KEY.get(level).insaneSeesMorphs && SREClient.moodComponent.isLowerThanDepressed()) {
+        var config = ConfigWorldComponent.KEY.getNullable(level);
+        if (config != null && config.insaneSeesMorphs && SREClient.moodComponent.isLowerThanDepressed()) {
             return NoellesrolesClient.SHUFFLED_PLAYER_ENTRIES_CACHE.get(player.getUUID());
         }
         return null;

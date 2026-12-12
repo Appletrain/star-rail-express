@@ -88,7 +88,7 @@ public record SniperShootPayload(Action action, int targetOrShooterId, @Nullable
                     SniperRifleItem.consumeAmmo(mainHandStack);
                     player.inventoryMenu.broadcastChanges();
                     player.level().playSound(null, player.getX(), player.getY(), player.getZ(),
-                            TMMSounds.ITEM_SNIPER_RIFLE_SHOOT, SoundSource.MASTER, 10f,
+                            TMMSounds.ITEM_SNIPER_RIFLE_SHOOT, SoundSource.PLAYERS, 3.5f,
                             1f + player.getRandom().nextFloat() * .1f - .05f);
                     for (ServerPlayer tracking : PlayerLookup.tracking(player))
                         PacketTracker.sendToClient(tracking, new ShootMuzzleS2CPayload(player.getId()));
@@ -184,7 +184,7 @@ public record SniperShootPayload(Action action, int targetOrShooterId, @Nullable
                     player.level().playSound(null, player.getX(), player.getY(), player.getZ(),
                             TMMSounds.ITEM_SNIPER_RIFLE_RELOAD, SoundSource.PLAYERS, 0.5f, 1f);
                     if (!player.isCreative())
-                        player.getCooldowns().addCooldown(mainHandStack.getItem(), 120);
+                        player.getCooldowns().addCooldown(mainHandStack.getItem(), SniperRifleItem.RELOAD_COOLDOWN_TICKS);
                 }
                 case INSTALL_SCOPE -> {
                     if (player.getCooldowns().isOnCooldown(mainHandStack.getItem()))

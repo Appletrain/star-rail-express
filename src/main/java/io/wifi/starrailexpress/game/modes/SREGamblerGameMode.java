@@ -8,6 +8,7 @@ import io.wifi.starrailexpress.cca.MurderTimeEventComponent;
 import io.wifi.starrailexpress.cca.SREGameWorldComponent;
 import io.wifi.starrailexpress.cca.SREPlayerShopComponent;
 import io.wifi.starrailexpress.game.GameConstants;
+import io.wifi.starrailexpress.game.GameLifecycleManager;
 import io.wifi.starrailexpress.game.GameUtils;
 import io.wifi.starrailexpress.network.original.AnnounceWelcomePayload;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
@@ -29,7 +30,6 @@ import java.util.Collections;
 import java.util.List;
 
 public class SREGamblerGameMode extends SREMurderGameMode {
-    private static final int GAMBLER_MODE_DRAW_INTERVAL_TICKS = 15 * 20;
     private long gamblerKillDeadlineTick = 0L;
     private boolean deadlineEnforced = false;
 
@@ -38,11 +38,20 @@ public class SREGamblerGameMode extends SREMurderGameMode {
     }
 
     @Override
+    public void resetServerState() {
+        super.resetServerState();
+        gamblerKillDeadlineTick = 0L;
+        deadlineEnforced = false;
+    }
+
+    @Override
     public void initializeGame(ServerLevel serverWorld, SREGameWorldComponent gameWorldComponent, List<ServerPlayer> players) {
+        var current = GameLifecycleManager.assignmentGuard(serverWorld);
         Harpymodloader.refreshRoles();
         gameWorldComponent.clearRoleMap();
         addPlayersToTeam(serverWorld.getServer().createCommandSourceStack(), players, "harpymodloader_game");
         executeFunction(serverWorld.getServer().createCommandSourceStack(), "harpymodloader:start_game");
+        if (!current.getAsBoolean()) return;
         MurderTimeEventComponent.KEY.get(serverWorld).initializeDefaults();
 
         float gamblerPercent = Mth.clamp(SREConfig.instance().gamblerModeGamblerPercent, 0.1f, 0.95f);
@@ -79,20 +88,29 @@ public class SREGamblerGameMode extends SREMurderGameMode {
             ServerPlayNetworking.send(player, new AnnounceWelcomePayload(
                     role.identifier().toString(), killerCount, players.size() - killerCount));
             ModdedRoleAssigned.EVENT.invoker().assignModdedRole(player, role);
-            if (role == ModRoles.GAMBLER) {
-                GamblerPlayerComponent comp = GamblerPlayerComponent.KEY.get(player);
-                comp.initWithDrawInterval(GAMBLER_MODE_DRAW_INTERVAL_TICKS);
-                comp.drawNewRole();
-            }
+            if (!current.getAsBoolean()) return;
         }
 
         int modifierRoleCount = (int) (players.size() * HarpyModLoaderConfig.HANDLER.instance().modifierMultiplier);
         assignModifiers(modifierRoleCount, serverWorld, gameWorldComponent, players);
+        if (!current.getAsBoolean()) return;
 
         int killSeconds = Math.max(15, SREConfig.instance().gamblerModeGamblerKillTime);
         int safeSeconds = Math.max(0, SREConfig.instance().safeTimeCooldown);
         this.gamblerKillDeadlineTick = serverWorld.getGameTime() + (long) (safeSeconds + killSeconds) * 20L;
         this.deadlineEnforced = false;
+    }
+
+    @Override
+    public void gameStarted(ServerLevel world, SREGameWorldComponent game, ArrayList<ServerPlayer> players) {
+        var current = GameLifecycleManager.assignmentGuard(world);
+        super.gameStarted(world, game, players);
+        for (ServerPlayer player : players) {
+            if (!current.getAsBoolean()) return;
+            if (!game.isRole(player, ModRoles.GAMBLER)) continue;
+            var component = GamblerPlayerComponent.KEY.getNullable(player);
+            if (component != null && component.availableRoles.isEmpty()) component.drawNewRole();
+        }
     }
 
     @Override

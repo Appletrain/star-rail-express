@@ -1,0 +1,382 @@
+package io.wifi.starrailexpress.game;
+
+import io.wifi.starrailexpress.SRE;
+import io.wifi.starrailexpress.api.RoleSkill;
+import io.wifi.starrailexpress.api.SRERole;
+import io.wifi.starrailexpress.api.TMMRoles;
+import io.wifi.starrailexpress.cca.SREAbilityPlayerComponent;
+import io.wifi.starrailexpress.cca.SREArmorPlayerComponent;
+import io.wifi.starrailexpress.cca.SREGameWorldComponent;
+import io.wifi.starrailexpress.cca.SREGameWorldComponent.GameStatus;
+import io.wifi.starrailexpress.cca.SREPlayerShopComponent;
+import io.wifi.starrailexpress.event.OnRoleSkillUse;
+import io.wifi.starrailexpress.game.LifecycleGameTest.TestPlayer;
+import io.wifi.starrailexpress.game.roles.SpecialGameModeRoles;
+import io.wifi.starrailexpress.index.TMMEntities;
+import io.wifi.starrailexpress.util.SREItemUtils;
+import net.fabricmc.fabric.api.gametest.v1.FabricGameTest;
+import net.fabricmc.fabric.impl.networking.server.ServerNetworkingImpl;
+import net.minecraft.gametest.framework.GameTest;
+import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.GameType;
+import org.agmas.noellesroles.component.InfectedPlayerComponent;
+import org.agmas.noellesroles.component.ModComponents;
+import org.agmas.noellesroles.game.roles.innocence.alchemist.AlchemistPlayerComponent;
+import org.agmas.noellesroles.game.roles.innocence.fortuneteller.FortunetellerPlayerComponent;
+import org.agmas.noellesroles.game.roles.killer.bomber.BomberPlayerComponent;
+import org.agmas.noellesroles.game.roles.killer.insane_killer.InsaneKillerPlayerComponent;
+import org.agmas.noellesroles.game.roles.special.super_loose_end.SuperLooseEndPlayerComponent;
+import org.agmas.noellesroles.init.ModItems;
+import org.agmas.noellesroles.packet.InsaneKillerAbilityC2SPacket;
+import org.agmas.noellesroles.role.ModRoles;
+
+import java.util.UUID;
+import java.util.function.BiConsumer;
+import java.util.function.Consumer;
+
+public final class BuiltinSkillGameTest implements FabricGameTest {
+    private static final class Events {
+        int before;
+        int after;
+        int bridged;
+        boolean replaceRole;
+
+        Events(UUID playerId) {
+            OnRoleSkillUse.BEFORE.register((actor, role) -> {
+                if (playerId.equals(actor.getUUID())) {
+                    before++;
+                    if (replaceRole) {
+                        SREGameWorldComponent.KEY.get(actor.level()).addRole(actor, TMMRoles.CIVILIAN, false);
+                        replaceRole = false;
+                    }
+                }
+                return true;
+            });
+            OnRoleSkillUse.AFTER.register((actor, role) -> {
+                if (playerId.equals(actor.getUUID())) after++;
+                return true;
+            });
+            org.agmas.noellesroles.events.OnRoleSkillUse.AFTER.register((actor, role) -> {
+                if (playerId.equals(actor.getUUID())) bridged++;
+                return true;
+            });
+        }
+    }
+
+    private static final class Skills {
+        final TestPlayer player;
+        final SREAbilityPlayerComponent ability;
+        final SREPlayerShopComponent shop;
+        final SREGameWorldComponent game;
+        final GameTestHelper helper;
+        final Events events;
+
+        Skills(TestPlayer player, GameTestHelper helper) {
+            this.player = player;
+            this.helper = helper;
+            ability = SREAbilityPlayerComponent.KEY.get(player);
+            shop = SREPlayerShopComponent.KEY.get(player);
+            game = SREGameWorldComponent.KEY.get(player.level());
+            events = new Events(player.getUUID());
+        }
+
+        void as(SRERole role) {
+            game.addRole(player, role, false);
+            ability.init(false);
+        }
+
+        void press(String skill, boolean expected) { check(skill, null, 0, false, expected); }
+        void shift(String skill, boolean expected) { check(skill, null, 0, true, expected); }
+
+        void check(String skill, UUID target, int slot, boolean shifted, boolean expected) {
+            var state = ability.getSkillState(SRE.id(skill));
+            int casts = state.castCount;
+            int cooldown = state.cooldown;
+            int attempts = events.before;
+            int notifications = events.after;
+            int delta = expected ? 1 : 0;
+            boolean result = RoleSkill.beginUse(player, target, slot, RoleSkill.Phase.PRESS, shifted);
+            helper.assertTrue(events.before == attempts + 1, skill + " did not reach BEFORE exactly once");
+            helper.assertTrue(result == expected, skill + " returned " + result);
+            helper.assertTrue(state.castCount == casts + delta && (expected || state.cooldown == cooldown),
+                    skill + " changed the cast count or cooldown incorrectly");
+            helper.assertTrue(events.after == notifications + delta && events.bridged == notifications + delta,
+                    skill + " emitted unexpected AFTER notifications");
+        }
+    }
+
+    private static void withPlayer(GameTestHelper helper, String name, Consumer<Skills> test) {
+        var game = SREGameWorldComponent.KEY.get(helper.getLevel());
+        var previousStatus = game.getGameStatus();
+        boolean available = game.isSkillAvailable;
+        try (var player = new TestPlayer(helper.getLevel(), name)) {
+            player.setGameMode(GameType.ADVENTURE);
+            game.setGameStatus(GameStatus.ACTIVE);
+            game.isSkillAvailable = true;
+            try {
+                test.accept(new Skills(player, helper));
+            } finally {
+                game.removeRole(player);
+            }
+        } finally {
+            game.isSkillAvailable = available;
+            game.setGameStatus(previousStatus);
+        }
+        helper.succeed();
+    }
+
+    private static void withTarget(GameTestHelper helper, String name, BiConsumer<Skills, TestPlayer> test) {
+        try (var target = new TestPlayer(helper.getLevel(), "skill_target")) {
+            withPlayer(helper, name, skills -> {
+                target.setGameMode(GameType.ADVENTURE);
+                target.teleportTo(skills.player.getX(), skills.player.getY(), skills.player.getZ());
+                skills.game.addRole(target, TMMRoles.CIVILIAN, false);
+                try {
+                    test.accept(skills, target);
+                } finally {
+                    skills.game.removeRole(target);
+                }
+            });
+        }
+    }
+
+    @GameTest(template = EMPTY_STRUCTURE)
+    public void insaneToggleOnlyReportsStateChanges(GameTestHelper helper) {
+        withPlayer(helper, "toggle_probe", skills -> {
+            skills.as(ModRoles.INSANE_KILLER);
+            var component = InsaneKillerPlayerComponent.KEY.get(skills.player);
+            var receiver = ServerNetworkingImpl.getAddon(skills.player.connection);
+            var packet = new InsaneKillerAbilityC2SPacket();
+            component.cooldown = 0;
+            component.deathState = 20;
+            receiver.handle(packet);
+            helper.assertTrue(skills.events.before == 1 && !component.isActive && component.deathState == 20
+                    && component.cooldown == 0 && skills.events.after == 0 && skills.events.bridged == 0,
+                    "Near-death toggle emitted AFTER or changed state");
+            component.deathState = 0;
+            receiver.handle(packet);
+            helper.assertTrue(component.isActive && skills.events.after == 1 && skills.events.bridged == 1,
+                    "Activation should notify once");
+            receiver.handle(packet);
+            helper.assertTrue(!component.isActive && component.cooldown == 45 * 20 && skills.events.after == 2
+                    && skills.events.bridged == 2, "Deactivation should notify once and start cooldown");
+            receiver.handle(packet);
+            helper.assertTrue(!component.isActive && skills.events.after == 2 && skills.events.bridged == 2,
+                    "Cooldown emitted AFTER");
+            component.cooldown = 0;
+            skills.events.replaceRole = true;
+            receiver.handle(packet);
+            helper.assertTrue(!component.isActive && skills.events.after == 2 && skills.events.bridged == 2,
+                    "Invalidated role emitted AFTER");
+        });
+    }
+
+    @GameTest(template = EMPTY_STRUCTURE)
+    public void purchasesRequirePaymentAndMaterials(GameTestHelper helper) {
+        withPlayer(helper, "skill_cost", skills -> {
+            var player = skills.player;
+            player.getInventory().clearContent();
+            skills.as(ModRoles.BOMBER);
+            skills.shop.setBalance(BomberPlayerComponent.BOMB_COST - 1);
+            skills.press("bomber_buy_bomb", false);
+            helper.assertTrue(skills.shop.balance == BomberPlayerComponent.BOMB_COST - 1
+                    && !SREItemUtils.hasItem(player, ModItems.BOMB), "Rejected purchase changed balance or inventory");
+            skills.shop.setBalance(BomberPlayerComponent.BOMB_COST);
+            skills.press("bomber_buy_bomb", true);
+            helper.assertTrue(skills.shop.balance == 0 && SREItemUtils.countItem(player, ModItems.BOMB) == 1,
+                    "Purchase did not exchange the exact price for one item");
+
+            skills.as(ModRoles.ALCHEMIST);
+            int price = AlchemistPlayerComponent.getPotionCost(AlchemistPlayerComponent.POTION_ADRENALINE);
+            skills.shop.setBalance(price);
+            skills.press("alchemist_craft", false);
+            helper.assertTrue(skills.shop.balance == price, "Missing material spent gold");
+            player.getInventory().setItem(1, new ItemStack(ModItems.ALCHEMY_MATERIAL));
+            skills.shop.setBalance(price - 1);
+            skills.press("alchemist_craft", false);
+            helper.assertTrue(SREItemUtils.countItem(player, ModItems.ALCHEMY_MATERIAL) == 1,
+                    "Insufficient gold spent material");
+            skills.shop.setBalance(price);
+            skills.press("alchemist_craft", true);
+            var alchemist = AlchemistPlayerComponent.KEY.getNullable(player);
+            helper.assertTrue(alchemist != null && alchemist.getCurrentPotionCraftCount() == 1 && skills.shop.balance == 0
+                    && !SREItemUtils.hasItem(player, ModItems.ALCHEMY_MATERIAL)
+                    && SREItemUtils.countItem(player, ModItems.ADRENALINE) == 1, "Incorrect crafting result");
+        });
+    }
+
+    @GameTest(template = EMPTY_STRUCTURE)
+    public void superLooseEndUsesSelectedAbilityCooldown(GameTestHelper helper) {
+        withPlayer(helper, "skill_recall", skills -> {
+            skills.as(SpecialGameModeRoles.SUPER_LOOSE_END);
+            var armor = SREArmorPlayerComponent.KEY.get(skills.player);
+            armor.setArmor(0);
+            skills.press("super_loose_end_ability", false);
+            var component = SuperLooseEndPlayerComponent.KEY.getNullable(skills.player);
+            helper.assertTrue(component != null && component.getCurAbility().first.cooldown == 0,
+                    "No armor started a cooldown");
+            skills.player.setGameMode(GameType.CREATIVE);
+            skills.shift("super_loose_end_shift", false);
+            skills.player.setGameMode(GameType.ADVENTURE);
+            skills.shift("super_loose_end_shift", true);
+            helper.assertTrue(component.curAbilityIdx == 1, "Wrong selected ability");
+            skills.press("super_loose_end_ability", true);
+            var recall = component.getCurAbility().first;
+            helper.assertTrue(component.placed && recall.cooldown == SuperLooseEndPlayerComponent.RECALL_COOLDOWN / 10,
+                    "Mark did not start its short cooldown");
+            skills.press("super_loose_end_ability", false);
+            recall.cooldown = 0;
+            skills.press("super_loose_end_ability", false);
+            helper.assertTrue(component.placed && recall.cooldown == 0, "Rejected recall cleared the mark");
+            armor.setArmor(SuperLooseEndPlayerComponent.RECALL_COST);
+            skills.press("super_loose_end_ability", true);
+            helper.assertTrue(!component.placed && armor.getArmor() == 0
+                    && recall.cooldown == SuperLooseEndPlayerComponent.RECALL_COOLDOWN, "Recall did not commit once");
+        });
+    }
+
+    @GameTest(template = EMPTY_STRUCTURE)
+    public void rewindingCannotBuyAnotherAnchor(GameTestHelper helper) {
+        withPlayer(helper, "skill_anchor", skills -> {
+            skills.as(ModRoles.DELAYER);
+            skills.shop.setBalance(74);
+            skills.press("delayer_anchor", false);
+            helper.assertTrue(skills.shop.balance == 74, "Insufficient funds spent gold");
+            skills.shop.setBalance(150);
+            skills.press("delayer_anchor", true);
+            var delayer = ModComponents.DELAYER.getNullable(skills.player);
+            helper.assertTrue(delayer != null && delayer.isAnchored() && skills.shop.balance == 75
+                    && skills.ability.getSkillState(SRE.id("delayer_anchor")).cooldown == 120 * 20, "Anchor not purchased");
+            delayer.forceRewindByHit(skills.player);
+            skills.ability.setSkillCooldown(SRE.id("delayer_anchor"), 0);
+            skills.press("delayer_anchor", false);
+            helper.assertTrue(!delayer.isAnchored() && skills.shop.balance == 75, "Rewinding spent gold or anchored again");
+        });
+    }
+
+    @GameTest(template = EMPTY_STRUCTURE)
+    public void togglesRequireAStateChange(GameTestHelper helper) {
+        withPlayer(helper, "skill_toggle", skills -> {
+            skills.as(ModRoles.BLOOD_FEUDIST);
+            skills.press("blood_feudist_toggle", false);
+            var effects = ModComponents.BLOOD_FEUDIST.getNullable(skills.player);
+            effects.onAccidentalKill();
+            skills.press("blood_feudist_toggle", true);
+            helper.assertTrue(effects.isSpeedEnabled(), "Unlocked effect did not activate");
+            skills.as(ModRoles.IMITATOR);
+            skills.shift("imitator_toggle_slot", true);
+            skills.shift("imitator_toggle_slot", false);
+            var imitator = ModComponents.IMITATOR.getNullable(skills.player);
+            helper.assertTrue(imitator != null && imitator.isCopyMode, "Empty slots changed copy mode");
+            imitator.slotRoleId[0] = ModRoles.BUILDER.identifier();
+            skills.shift("imitator_toggle_slot", true);
+            helper.assertTrue(!imitator.isCopyMode && imitator.activeSlotIndex == 0, "Filled slot not selected");
+        });
+    }
+
+    @GameTest(template = EMPTY_STRUCTURE)
+    public void componentGuardsRejectCreativePlayers(GameTestHelper helper) {
+        withPlayer(helper, "skill_guards", skills -> {
+            skills.player.setGameMode(GameType.CREATIVE);
+            skills.as(ModRoles.NOISEMAKER);
+            skills.press("noisemaker_ability", false);
+            skills.as(ModRoles.COMMANDER);
+            skills.press("commander_switch_channel", false);
+            skills.as(ModRoles.ACCOUNTANT);
+            skills.shift("accountant_toggle_mode", false);
+            skills.as(ModRoles.ALCHEMIST);
+            skills.shift("alchemist_switch_potion", false);
+            skills.as(ModRoles.BUILDER);
+            skills.shift("builder_toggle_mode", false);
+            skills.as(ModRoles.RETURN_TRAVELER);
+            skills.shift("return_traveler_toggle_mode", false);
+            skills.as(ModRoles.VOICE_CHANGER);
+            skills.check("voice_changer_switch", null, 1, true, false);
+            skills.player.setShiftKeyDown(true);
+            skills.check("voice_changer_switch", null, 1, true, false);
+            skills.player.setGameMode(GameType.ADVENTURE);
+            skills.game.isSkillAvailable = false;
+            skills.check("voice_changer_switch", null, 1, true, true);
+            skills.player.setShiftKeyDown(false);
+            skills.check("voice_changer_switch", null, 1, true, true);
+        });
+    }
+
+    @GameTest(template = EMPTY_STRUCTURE)
+    public void protectionRequiresCurrentRoleAndPayment(GameTestHelper helper) {
+        withTarget(helper, "skill_protect", (skills, target) -> {
+            skills.as(ModRoles.FORTUNETELLER);
+            skills.shop.setBalance(200);
+            skills.events.replaceRole = true;
+            skills.check("fortuneteller_protect", target.getUUID(), 0, false, false);
+            helper.assertTrue(skills.game.isRole(skills.player, TMMRoles.CIVILIAN) && skills.shop.balance == 200,
+                    "Role changed in BEFORE but the old handler charged the player");
+            skills.as(ModRoles.FORTUNETELLER);
+            skills.shop.setBalance(199);
+            skills.check("fortuneteller_protect", target.getUUID(), 0, false, false);
+            helper.assertTrue(skills.shop.balance == 199, "Rejected protection spent gold");
+            skills.shop.setBalance(200);
+            skills.check("fortuneteller_protect", target.getUUID(), 0, false, true);
+            var component = FortunetellerPlayerComponent.KEY.getNullable(skills.player);
+            helper.assertTrue(skills.shop.balance == 0 && component != null && component.hasProtected(target),
+                    "Paid protection did not reach the target");
+        });
+    }
+
+    @GameTest(template = EMPTY_STRUCTURE)
+    public void cancelledInfectionDoesNotStartCooldown(GameTestHelper helper) {
+        withTarget(helper, "skill_infect", (skills, target) -> {
+            skills.as(ModRoles.INFECTED);
+            ModComponents.INFECTED.bindFactory(owner -> new InfectedPlayerComponent(owner) {
+                @Override public void infect(Player infector) {}
+            });
+            try {
+                skills.check("infected_infect", target.getUUID(), 0, false, false);
+                var blocked = ModComponents.INFECTED.getNullable(target);
+                helper.assertTrue(blocked != null && blocked.infectedTicks == 0, "Cancelled infection changed target");
+            } finally {
+                ModComponents.INFECTED.bindFactory(InfectedPlayerComponent::new);
+                ModComponents.INFECTED.remove(target);
+            }
+            skills.check("infected_infect", target.getUUID(), 0, false, true);
+            var active = ModComponents.INFECTED.getNullable(target);
+            helper.assertTrue(active != null && active.infectedTicks > 0 && skills.player.getUUID().equals(active.infector),
+                    "Successful infection missing its source");
+        });
+    }
+
+    @GameTest(template = EMPTY_STRUCTURE)
+    public void emptyRedPacketAndAreaLightUseDifferentConditions(GameTestHelper helper) {
+        withTarget(helper, "skill_area", (skills, target) -> {
+            skills.as(ModRoles.NIAN_SHOU);
+            ModComponents.NIAN_SHOU.get(skills.player).init();
+            skills.check("nian_shou_red_packet", target.getUUID(), 0, false, false);
+            skills.as(ModRoles.ATTENDANT);
+            skills.press("attendant_light", true);
+            helper.assertTrue(skills.ability.getSkillState(SRE.id("attendant_light")).cooldown == 60 * 20,
+                    "Completed area scan lost its cooldown");
+        });
+    }
+
+    @GameTest(template = EMPTY_STRUCTURE)
+    public void draggingBlocksModeSwitchUntilRelease(GameTestHelper helper) {
+        withPlayer(helper, "skill_drag", skills -> {
+            skills.as(ModRoles.MORTICIAN_BODYMAKER);
+            var body = TMMEntities.PLAYER_BODY.create(helper.getLevel());
+            helper.assertTrue(body != null, "Missing body for drag skill");
+            body.setPlayerUuid(skills.player.getUUID());
+            body.setPos(skills.player.getEyePosition().add(skills.player.getViewVector(1.0F).scale(2)));
+            try {
+                helper.assertTrue(helper.getLevel().addFreshEntity(body), "Could not spawn body");
+                skills.press("mortician_bodymaker_ability", true);
+                skills.shift("mortician_bodymaker_toggle_mode", false);
+                skills.press("mortician_bodymaker_ability", true);
+                skills.shift("mortician_bodymaker_toggle_mode", true);
+            } finally {
+                body.discard();
+            }
+        });
+    }
+}

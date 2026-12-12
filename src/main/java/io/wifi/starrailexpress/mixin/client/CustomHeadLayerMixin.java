@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package io.wifi.starrailexpress.mixin.client;
 import com.mojang.blaze3d.vertex.PoseStack;
+import io.wifi.starrailexpress.SRE;
+import io.wifi.starrailexpress.client.SREClient;
 import io.wifi.starrailexpress.client.render.entity.EmojiHelmetRenderer;
 import io.wifi.starrailexpress.index.TMMItems;
 import net.minecraft.client.model.EntityModel;
@@ -11,10 +13,13 @@ import net.minecraft.client.renderer.entity.layers.RenderLayer;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
+import org.agmas.harpymodloader.component.WorldModifierComponent;
+import org.agmas.noellesroles.init.ModEffects;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
+import pro.fazeclan.river.stupid_express.constants.SEModifiers;
 @Mixin(net.minecraft.client.renderer.entity.layers.CustomHeadLayer.class)
 public abstract class CustomHeadLayerMixin<T extends LivingEntity, M extends EntityModel<T> & HeadedModel>
         extends RenderLayer<T, M> {
@@ -27,6 +32,11 @@ public abstract class CustomHeadLayerMixin<T extends LivingEntity, M extends Ent
         if (!stack.is(TMMItems.EMOJI_HELMET)) { return; }
         ci.cancel();
         if (!(livingEntity instanceof Player player) || player.isInvisible()) { return; }
+        if (!SRE.isLobby && !SREClient.isInLobby) {
+            if (player.hasEffect(ModEffects.DISGUISE)) { return; }
+            var worldModifiers = WorldModifierComponent.KEY.getNullable(player.level());
+            if (worldModifiers != null && worldModifiers.isModifier(player, SEModifiers.JEB_)) { return; }
+        }
         poseStack.pushPose();
         this.getParentModel().getHead().translateAndRotate(poseStack);
         EmojiHelmetRenderer.renderOnFace(stack, poseStack, bufferSource);

@@ -1,5 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package org.agmas.noellesroles;
+import io.wifi.starrailexpress.api.RoleSkill;
+import io.wifi.starrailexpress.api.SkillExecutionService.Result;
+import io.wifi.starrailexpress.api.SkillExtensions;
 import io.wifi.starrailexpress.api.data.RoleData;
 import io.wifi.starrailexpress.cca.SREAbilityPlayerComponent;
 import io.wifi.starrailexpress.cca.SREGameWorldComponent;
@@ -34,6 +37,28 @@ import org.agmas.noellesroles.utils.RoleUtils;
 import java.util.List;
 import java.util.UUID;
 public class AbilityHandler {
+    static void registerExtensions() {
+        var id = Noellesroles.id("skills");
+        SkillExtensions.registerRestrictions(id, new SkillExtensions.Restrictions() {
+            @Override public boolean blocksInput(ServerPlayer player, boolean possessed) {
+                return player.hasEffect(ModEffects.SKILL_FREEZED)
+                        || (!possessed && player.hasEffect(ModEffects.SKILL_BANED))
+                        || (player.hasEffect(ModEffects.TIME_STOP) && !TimeStopEffect.canMovePlayers.contains(player.getUUID()));
+            }
+
+            @Override public boolean blocksCast(ServerPlayer player, boolean possessed) {
+                return !possessed && player.hasEffect(ModEffects.SAFE_TIME);
+            }
+
+            @Override public boolean consumeFailure(ServerPlayer player) {
+                return SpellbreakerPlayerComponent.consumePendingSkillFail(player);
+            }
+        });
+        SkillExtensions.registerTarget(ModRoles.EXAMPLER_ID, AbilityHandler::executeTargeted);
+        SkillExtensions.registerTarget(ModRoles.IMITATOR_ID, AbilityHandler::executeTargeted);
+        SkillExtensions.registerFallback(id, AbilityHandler::executeFallback);
+    }
+
     public static void handler(ServerPlayer player) { handler(player, false); }
     private static ServerPlayer findKickTarget(ServerPlayer player, double range) {
         net.minecraft.world.phys.Vec3 self = player.position();
@@ -77,20 +102,22 @@ public class AbilityHandler {
         return new net.minecraft.world.phys.Vec3(dx / len, 0, dz / len);
     }
     public static void handler(ServerPlayer player, boolean possessed) {
-        SREGameWorldComponent gameWorldComponent = (SREGameWorldComponent) SREGameWorldComponent.KEY.get(player.level());
-        if (gameWorldComponent == null || !gameWorldComponent.isRunning() || !gameWorldComponent.isSkillAvailable)
-            return;
-        var role = gameWorldComponent.getRole(player);
-        if (role == null)
-            return;
-        if (player.isSpectator() && !role.canUseSkillWhileSpectator())
-            return;
-        SREAbilityPlayerComponent abilityPlayerComponent = (SREAbilityPlayerComponent) SREAbilityPlayerComponent.KEY.get(player);
-        if (player.hasEffect(ModEffects.TIME_STOP) && !TimeStopEffect.canMovePlayers.contains(player.getUUID())) { return; }
-        if (player.hasEffect(ModEffects.SKILL_FREEZED)) { return; }
-        if (!possessed && player.hasEffect(ModEffects.SKILL_BANED)) { return; }
-        if (!possessed && player.hasEffect(ModEffects.SAFE_TIME)) { return; }
-        if (SpellbreakerPlayerComponent.consumePendingSkillFail(player)) { return; }
+        tryHandle(player, possessed);
+    }
+    private static boolean canUse(ServerPlayer player, boolean possessed) {
+        if (RoleSkill.blockForSpectator(player, possessed)) return false;
+        var game = SREGameWorldComponent.KEY.get(player.level());
+        return game.isSkillAvailable && game.getRole(player) != null
+                && (possessed || !player.hasEffect(ModEffects.SAFE_TIME))
+                && !SpellbreakerPlayerComponent.consumePendingSkillFail(player);
+    }
+    public static boolean tryHandle(ServerPlayer player, boolean possessed) {
+        return canUse(player, possessed) && executeFallback(player).succeeded();
+    }
+    @org.jetbrains.annotations.ApiStatus.Internal
+    public static Result executeFallback(ServerPlayer player) {
+        var gameWorldComponent = SREGameWorldComponent.KEY.get(player.level());
+        var abilityPlayerComponent = SREAbilityPlayerComponent.KEY.get(player);
         if (gameWorldComponent.isRole(player, RedHouseRoles.HOAN_MEIRIN)) {
             var cca = RoleData.getOrCreate(HoanMeirinRoleData.class, player);
             if (cca != null) {
@@ -98,29 +125,30 @@ public class AbilityHandler {
                     player.removeEffect(MobEffects.LEVITATION);
                     player.displayClientMessage(
                             Component.translatable("hud.hoan_meirin.ability_stop").withStyle(ChatFormatting.AQUA), true);
-                    return;
+                    return Result.SUCCESS;
                 }
-                if (cca.cooldown > 0) { return; }
+                if (cca.cooldown > 0) { return Result.COOLDOWN; }
                 player.addEffect(new MobEffectInstance(MobEffects.LEVITATION, 10 * 20, 1, true, false, true));
                 player.displayClientMessage(
                         Component.translatable("hud.hoan_meirin.ability_activated").withStyle(ChatFormatting.GREEN), true);
                 cca.setCooldown(60 * 20);
+                return Result.SUCCESS;
             }
-            return;
+            return Result.BLOCKED;
         }
         if (gameWorldComponent.isRole(player, ModRoles.EXAMPLER)) {
-            if (!GameUtils.isPlayerAliveAndSurvival(player)) { return; }
-            if (abilityPlayerComponent.hasCooldown()) { return; }
+            if (!GameUtils.isPlayerAliveAndSurvival(player)) { return Result.BLOCKED; }
+            if (abilityPlayerComponent.hasCooldown()) { return Result.COOLDOWN; }
             SREPlayerShopComponent shop = SREPlayerShopComponent.KEY.get(player);
             if (shop.balance < 300) {
                 player.displayClientMessage(Component.translatable("message.noellesroles.insufficient_funds_money", 300)
                                 .withStyle(ChatFormatting.RED), true);
-                return;
+                return Result.INSUFFICIENT_RESOURCES;
             }
             List<ServerPlayer> targets = player.serverLevel().players().stream()
                     .filter(sp -> GameUtils.isPlayerAliveAndSurvival(sp) && !sp.hasEffect(ModEffects.SAFE_TIME))
                     .toList();
-            if (targets.isEmpty()) { return; }
+            if (targets.isEmpty()) { return Result.INVALID_TARGET; }
             shop.addToBalance(-300);
             long now = player.serverLevel().getGameTime();
             for (ServerPlayer sp : targets) {
@@ -128,24 +156,24 @@ public class AbilityHandler {
                 ServerPlayNetworking.send(sp, new ProblemScreenOpenC2SPacket(true, 3));
             }
             abilityPlayerComponent.setCooldown(180 * 20);
-            return;
+            return Result.SUCCESS;
         }
         if (gameWorldComponent.isRole(player, ModRoles.GLITCH_ROBOT)) {
             if (!RoleUtils.isPlayerHasFreeSlot(player)) {
                 player.displayClientMessage(Component.translatable("message.hotbar.full").withStyle(ChatFormatting.RED), true);
-                return;
+                return Result.INSUFFICIENT_RESOURCES;
             }
             if (!player.getSlot(103).get().is(ModItems.NIGHT_VISION_GLASSES)) {
                 player.displayClientMessage(
                         Component.translatable("info.glitch_robot.noglasses_on_head").withStyle(ChatFormatting.RED), true);
-                return;
+                return Result.REJECTED;
             }
-            RoleUtils.insertStackInFreeSlot(player, player.getSlot(103).get().copy());
+            if (!RoleUtils.insertStackInFreeSlot(player, player.getSlot(103).get().copy())) return Result.INSUFFICIENT_RESOURCES;
             player.getInventory().armor.set(3, ItemStack.EMPTY);
             player.displayClientMessage(Component.translatable("info.glitch_robot.take_off_glasses.success")
                             .withStyle(ChatFormatting.GREEN), true);
             player.removeEffect(MobEffects.NIGHT_VISION);
-            return;
+            return Result.SUCCESS;
         }
         if (gameWorldComponent.isRole(player, ModRoles.DIVER)) {
             boolean removedAny = false;
@@ -176,9 +204,10 @@ public class AbilityHandler {
                 player.displayClientMessage(Component.translatable("info.diver.no_equipment").withStyle(ChatFormatting.RED),
                         true);
             }
-            return;
+            return Result.handled(removedAny);
         }
-        if (gameWorldComponent.isRole(player, ModRoles.LEON) && abilityPlayerComponent.cooldown <= 0) {
+        if (gameWorldComponent.isRole(player, ModRoles.LEON)) {
+            if (abilityPlayerComponent.hasCooldown()) return Result.COOLDOWN;
             NoellesRolesConfig cfg = NoellesRolesConfig.HANDLER.instance();
             player.swing(net.minecraft.world.InteractionHand.MAIN_HAND, true);
             ServerPlayer victim = findKickTarget(player, cfg.leonKickRange);
@@ -200,10 +229,11 @@ public class AbilityHandler {
                 player.displayClientMessage(Component.translatable("message.noellesroles.leon.kick_miss")
                                 .withStyle(ChatFormatting.GRAY), true);
             }
-            return;
+            return victim == null ? Result.INVALID_TARGET : Result.SUCCESS;
         }
-        if (gameWorldComponent.isRole(player, ModRoles.MORPHLING) && abilityPlayerComponent.cooldown <= 0) {
-            if (!io.wifi.starrailexpress.game.GameUtils.isPlayerAliveAndSurvival(player)) { return; }
+        if (gameWorldComponent.isRole(player, ModRoles.MORPHLING)) {
+            if (abilityPlayerComponent.hasCooldown()) return Result.COOLDOWN;
+            if (!GameUtils.isPlayerAliveAndSurvival(player)) { return Result.BLOCKED; }
             NoellesRolesConfig cfg = NoellesRolesConfig.HANDLER.instance();
             net.minecraft.server.level.ServerLevel level = player.serverLevel();
             org.agmas.noellesroles.game.roles.killer.morphling.MorphlingPlayerComponent morphComp = org.agmas.noellesroles.game.roles.killer.morphling.MorphlingPlayerComponent.KEY
@@ -226,45 +256,49 @@ public class AbilityHandler {
                     org.agmas.noellesroles.init.ModEntities.MORPHLING_KNIFE_DUMMY, level);
             dummy.setPos(player.getX() + dx * 1.5D, player.getY(), player.getZ() + dz * 1.5D);
             dummy.setup(player, skin, GameConstants.getInTicks(0, cfg.morphlingDummyLifetime), yaw);
-            level.addFreshEntity(dummy);
+            if (!level.addFreshEntity(dummy)) return Result.REJECTED;
             level.playSound(null, player.blockPosition(), net.minecraft.sounds.SoundEvents.PLAYER_ATTACK_STRONG,
                     net.minecraft.sounds.SoundSource.PLAYERS, 0.8f, 1.2f);
             abilityPlayerComponent.setCooldown(GameConstants.getInTicks(0, cfg.morphlingDummyCooldown));
             player.displayClientMessage(Component.translatable("message.noellesroles.morphling.dummy_spawned")
                             .withStyle(ChatFormatting.GREEN), true);
-            return;
+            return Result.SUCCESS;
         }
         if (gameWorldComponent.isRole(player, ModRoles.RECALLER)) {
-            if (abilityPlayerComponent.cooldown > 0) { return; }
+            if (abilityPlayerComponent.hasCooldown()) { return Result.COOLDOWN; }
             RecallerPlayerComponent recallerPlayerComponent = RecallerPlayerComponent.KEY.get(player);
             SREPlayerShopComponent playerShopComponent = SREPlayerShopComponent.KEY.get(player);
             if (!recallerPlayerComponent.placed) {
+                if (!recallerPlayerComponent.trySetPosition()) return Result.REJECTED;
                 abilityPlayerComponent.cooldown = GameConstants.getInTicks(0,
                         NoellesRolesConfig.HANDLER.instance().recallerMarkCooldown);
-                recallerPlayerComponent.setPosition();
                 abilityPlayerComponent.sync();
             } else if (playerShopComponent.balance >= 100) {
+                if (!recallerPlayerComponent.tryTeleport()) return Result.INVALID_TARGET;
                 playerShopComponent.balance -= 100;
                 playerShopComponent.sync();
                 abilityPlayerComponent.cooldown = GameConstants.getInTicks(0,
                         NoellesRolesConfig.HANDLER.instance().recallerTeleportCooldown);
-                recallerPlayerComponent.teleport();
                 abilityPlayerComponent.sync();
             } else {
                 player.displayClientMessage(Component.translatable("message.noellesroles.insufficient_funds_money", 100)
                                 .withStyle(ChatFormatting.RED), true);
+                return Result.INSUFFICIENT_RESOURCES;
             }
-            return;
+            return Result.SUCCESS;
         }
-        if (gameWorldComponent.isRole(player, ModRoles.JADE_GENERAL) && abilityPlayerComponent.cooldown <= 0) {
+        if (gameWorldComponent.isRole(player, ModRoles.JADE_GENERAL)) {
+            if (abilityPlayerComponent.hasCooldown()) return Result.COOLDOWN;
             JadeGeneralPlayerComponent jadeGeneral = ModComponents.JADE_GENERAL.get(player);
             if (jadeGeneral.useSkill()) {
                 abilityPlayerComponent.cooldown = GameConstants.getInTicks(0, 35);
                 abilityPlayerComponent.sync();
+                return Result.SUCCESS;
             }
-            return;
+            return Result.REJECTED;
         }
-        if (isGhostEyeRole(gameWorldComponent, player) && abilityPlayerComponent.cooldown <= 0) {
+        if (isGhostEyeRole(gameWorldComponent, player)) {
+            if (abilityPlayerComponent.hasCooldown()) return Result.COOLDOWN;
             GhostEyePlayerComponent ghostEye = ModComponents.GHOST_EYE.get(player);
             if (ghostEye.deployDomain()) {
                 abilityPlayerComponent.cooldown = GameConstants.getInTicks(0,
@@ -272,32 +306,31 @@ public class AbilityHandler {
                 abilityPlayerComponent.sync();
                 player.displayClientMessage(Component.translatable("message.noellesroles.ghost_eye.domain_deployed")
                                 .withStyle(ChatFormatting.DARK_AQUA), true);
+                return Result.SUCCESS;
             }
-            return;
+            return Result.REJECTED;
         }
         if (gameWorldComponent.isRole(player, ModRoles.WIZARD)) {
             WizardPlayerComponent wizard = ModComponents.WIZARD.get(player);
-            wizard.castSelectedSpell();
-            return;
+            return Result.handled(wizard.quickCast(wizard.selectedSpell));
         }
         if (gameWorldComponent.isRole(player, ModRoles.RAVEN)) {
             RavenPlayerComponent raven = ModComponents.RAVEN.get(player);
             if (raven.isHunting()) {
                 raven.returnFromHunt();
-            } else { raven.useAbility(); }
-            return;
+                return Result.SUCCESS;
+            }
+            return Result.handled(raven.useAbility());
         }
         if (gameWorldComponent.isRole(player, ModRoles.CAKE_MAKER)) {
-            ModComponents.CAKE_MAKER.get(player).useSmoker();
-            return;
+            return Result.handled(ModComponents.CAKE_MAKER.get(player).useSmoker());
         }
         if (gameWorldComponent.isRole(player, ModRoles.ADVENTURER)) {
-            ModComponents.ADVENTURER.get(player).useWaypointAbility();
-            return;
+            return Result.handled(ModComponents.ADVENTURER.get(player).tryUseWaypointAbility());
         }
         if (gameWorldComponent.isRole(player, ModRoles.OLDMAN)) {
             if (player.getVehicle() != null && player.getVehicle() instanceof WheelchairEntity we) {
-                if (player.getCooldowns().isOnCooldown(ModItems.WHEELCHAIR)) { return; }
+                if (player.getCooldowns().isOnCooldown(ModItems.WHEELCHAIR)) { return Result.COOLDOWN; }
                 var chairDurability = we.durability;
                 we.discard();
                 var it = ModItems.WHEELCHAIR.getDefaultInstance();
@@ -307,45 +340,41 @@ public class AbilityHandler {
                 player.getCooldowns().addCooldown(ModItems.WHEELCHAIR, 40);
                 player.displayClientMessage(
                         Component.translatable("message.oldman.get_back").withStyle(ChatFormatting.GOLD), true);
+                return Result.SUCCESS;
             }
-            return;
+            return Result.REJECTED;
         }
         if (gameWorldComponent.isRole(player, ModRoles.NOSTALGIST)) {
-            ModComponents.NOSTALGIST.get(player).tryManualCollapse(player);
-            return;
+            return Result.handled(ModComponents.NOSTALGIST.get(player).beginManualCollapse(player));
         }
+        return Result.UNHANDLED;
     }
     public static void handlerWithTarget(ServerPlayer player, UUID targetUUID) { handlerWithTarget(player, targetUUID, false); }
     public static void handlerWithTarget(ServerPlayer player, UUID targetUUID, boolean possessed) {
-        SREGameWorldComponent gameWorldComponent = (SREGameWorldComponent) SREGameWorldComponent.KEY.get(player.level());
-        if (gameWorldComponent == null || !gameWorldComponent.isRunning() || !gameWorldComponent.isSkillAvailable)
-            return;
-        var role = gameWorldComponent.getRole(player);
-        if (role == null)
-            return;
-        if (player.isSpectator() && !role.canUseSkillWhileSpectator())
-            return;
-        SREAbilityPlayerComponent abilityPlayerComponent = (SREAbilityPlayerComponent) SREAbilityPlayerComponent.KEY.get(player);
-        if (player.hasEffect(ModEffects.TIME_STOP) && !TimeStopEffect.canMovePlayers.contains(player.getUUID())) { return; }
-        if (player.hasEffect(ModEffects.SKILL_FREEZED)) { return; }
-        if (!possessed && player.hasEffect(ModEffects.SKILL_BANED)) { return; }
-        if (!possessed && player.hasEffect(ModEffects.SAFE_TIME)) { return; }
-        if (SpellbreakerPlayerComponent.consumePendingSkillFail(player)) { return; }
+        tryHandleWithTarget(player, targetUUID, possessed);
+    }
+    public static boolean tryHandleWithTarget(ServerPlayer player, UUID targetUUID, boolean possessed) {
+        return canUse(player, possessed) && executeTargeted(player, targetUUID).succeeded();
+    }
+    @org.jetbrains.annotations.ApiStatus.Internal
+    public static Result executeTargeted(ServerPlayer player, UUID targetUUID) {
+        var gameWorldComponent = SREGameWorldComponent.KEY.get(player.level());
+        var abilityPlayerComponent = SREAbilityPlayerComponent.KEY.get(player);
         if (gameWorldComponent.isRole(player, ModRoles.EXAMPLER)) {
             if (targetUUID == null || targetUUID.equals(player.getUUID()))
-                return;
+                return Result.INVALID_TARGET;
             if (!GameUtils.isPlayerAliveAndSurvival(player))
-                return;
-            if (abilityPlayerComponent.hasCooldown()) { return; }
+                return Result.BLOCKED;
+            if (abilityPlayerComponent.hasCooldown()) { return Result.COOLDOWN; }
             Player target = player.serverLevel().getPlayerByUUID(targetUUID);
             if (!(target instanceof ServerPlayer sp) || sp == player || sp.level() != player.level()
                     || !GameUtils.isPlayerAliveAndSurvival(sp) || sp.hasEffect(ModEffects.SAFE_TIME))
-                return;
+                return Result.INVALID_TARGET;
             SREPlayerShopComponent shop = SREPlayerShopComponent.KEY.get(player);
             if (shop.balance < 100) {
                 player.displayClientMessage(Component.translatable("message.noellesroles.insufficient_funds")
                                 .withStyle(ChatFormatting.RED), true);
-                return;
+                return Result.INSUFFICIENT_RESOURCES;
             }
             shop.addToBalance(-100);
             long now = player.serverLevel().getGameTime();
@@ -354,8 +383,9 @@ public class AbilityHandler {
             ServerPlayNetworking.send(player, new ProblemScreenOpenC2SPacket(true, 2));
             ServerPlayNetworking.send(sp, new ProblemScreenOpenC2SPacket(true, 2));
             abilityPlayerComponent.setCooldown(90 * 20);
-            return;
+            return Result.SUCCESS;
         }
+        return Result.UNHANDLED;
     }
     private static boolean isGhostEyeRole(SREGameWorldComponent gameWorldComponent, Player player) {
         if (gameWorldComponent == null || player == null)

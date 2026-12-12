@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package org.agmas.harpymodloader;
 import io.wifi.starrailexpress.api.GameMode;
+import io.wifi.starrailexpress.api.RoundCleanup;
 import io.wifi.starrailexpress.api.SREGameModes;
 import io.wifi.starrailexpress.api.SRERole;
 import io.wifi.starrailexpress.api.TMMRoles;
@@ -9,6 +10,7 @@ import net.fabricmc.api.ModInitializer;
 import net.fabricmc.fabric.api.command.v2.ArgumentTypeRegistry;
 import net.fabricmc.fabric.api.command.v2.CommandRegistrationCallback;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
+import org.agmas.harpymodloader.component.WorldModifierComponent;
 import net.minecraft.commands.synchronization.SingletonArgumentInfo;
 import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.resources.ResourceLocation;
@@ -57,6 +59,12 @@ public class Harpymodloader implements ModInitializer {
         registerCommands();
         HMLModifiers.init();
         MODDED_GAMEMODE = SREGameModes.MURDER;
+        RoundCleanup.register(ResourceLocation.fromNamespaceAndPath(MOD_ID, "modifiers"), (world, stage) -> {
+            if (stage != RoundCleanup.Stage.FINISH_WORLD) return;
+            var modifiers = WorldModifierComponent.KEY.get(world);
+            modifiers.modifiers.clear();
+            modifiers.sync();
+        });
         ServerLifecycleEvents.SERVER_STARTED.register((minecraftServer -> {
             refreshRoles();
         }));

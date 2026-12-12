@@ -94,17 +94,20 @@ public final class AdventurerPlayerComponent implements RoleComponent, ServerTic
         return true;
     }
     public void useWaypointAbility() {
-        if (!(player instanceof ServerPlayer sp)) return;
+        tryUseWaypointAbility();
+    }
+    public boolean tryUseWaypointAbility() {
+        if (!(player instanceof ServerPlayer sp)) return false;
         SREGameWorldComponent gameWorld = SREGameWorldComponent.KEY.get(sp.level());
         if (gameWorld == null || !gameWorld.isRunning()
                 || !gameWorld.isRole(sp, ModRoles.ADVENTURER)
                 || !GameUtils.isPlayerAliveAndSurvival(sp)) {
-            return;
+            return false;
         }
         if (waypointCooldown > 0) {
             sp.displayClientMessage(Component.translatable("message.noellesroles.adventurer.waypoint_cooldown",
                             (waypointCooldown + 19) / 20).withStyle(ChatFormatting.RED), true);
-            return;
+            return false;
         }
         waypointCooldown = WAYPOINT_COOLDOWN_TICKS;
         boolean currentlyVisible = WaypointVisibilityManager.get(sp.serverLevel()).getWaypointsVisibility();
@@ -115,6 +118,7 @@ public final class AdventurerPlayerComponent implements RoleComponent, ServerTic
                             .withStyle(ChatFormatting.GOLD), true);
         } else { waypointOff(true); }
         sync();
+        return true;
     }
     private void waypointOff(boolean notify) {
         waypointTimer = 0;

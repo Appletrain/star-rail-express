@@ -754,14 +754,14 @@ public class ModPacketsReciever {
         player.displayClientMessage(Component.translatable("message.tip.skill_disabled").withStyle(ChatFormatting.RED), true);
         return;
       }
-      if (!RoleSkill.beforeUse(player, ModRoles.INSANE_KILLER))
+      if (!RoleSkill.beforeUse(player, ModRoles.INSANE_KILLER)
+          || SREGameWorldComponent.KEY.get(player.level()) != gameWorldComponent
+          || !ServerPacketPreconditions.canUseRoleSkill(player, ModRoles.INSANE_KILLER, true, true))
         return;
       InsaneKillerPlayerComponent component = InsaneKillerPlayerComponent.KEY.get(player);
       if (component.cooldown > 0 && !component.isActive)
         return;
-      component.toggleAbility();
-      component.sync();
-      RoleSkill.afterUse(player, ModRoles.INSANE_KILLER);
+      if (component.tryToggleAbility()) RoleSkill.afterUse(player, ModRoles.INSANE_KILLER);
     });
     ServerPlayNetworking.registerGlobalReceiver(RecorderC2SPacket.TYPE, RecorderC2SPacket::handle);
     ServerPlayNetworking.registerGlobalReceiver(MercenaryContractSignC2SPacket.TYPE, MercenaryContractSignC2SPacket::handle);

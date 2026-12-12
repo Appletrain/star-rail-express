@@ -2,6 +2,8 @@
 package io.wifi.starrailexpress.register;
 import io.wifi.starrailexpress.SRE;
 import io.wifi.starrailexpress.SREConfig;
+import io.wifi.starrailexpress.api.SREGameModes;
+import io.wifi.starrailexpress.api.replay.EmptyGameReplayManager;
 import io.wifi.starrailexpress.api.replay.GameReplayData;
 import io.wifi.starrailexpress.api.replay.GameReplayManager;
 import io.wifi.starrailexpress.api.replay.board.ReplayBoardService;
@@ -59,16 +61,36 @@ public class SREEventRegister {
         GameUtils.registerEventForServerTickForDoingResetTasks();
         ServerLifecycleEvents.SERVER_STOPPED.register(server -> {
             SRE.SERVER = null;
+            SRE.GAME = null;
+            SRE.isLobby = false;
+            SRE.REPLAY_MANAGER = new EmptyGameReplayManager();
+            GameReplayManager.playerNames.clear();
+            ReplayBoardService.clearAnimations();
+            GameUtils.resetServerState();
+            SREGameWorldComponent.perPlayerDarknessTime.clear();
+            VoteManager.resetServerState();
+            ServerMapConfig.reset();
+            net.exmo.sre.client.chat.ChatDialogueManager.reset();
             ServerPacketPreconditions.clearAllRuntimeSessions();
             io.wifi.starrailexpress.game.ChunkSectionPaletteResetEngine.invalidateAll();
             io.wifi.starrailexpress.content.block_entity.EntityInteractionBlockEntity.clearTeleportRegistry();
             io.wifi.starrailexpress.content.block.SecurityMonitorBlock.clearServerSessions();
             org.agmas.noellesroles.game.roles.killer.manipulator.RandomMoveData.randomMoveData.clear();
             org.agmas.noellesroles.content.item.ZeroOneFiveGunItem.clearRuntimeState();
+            SREGameModes.GAME_MODES.values().forEach(mode -> mode.resetServerState());
         });
         VoteManager.registerEvents();
+        net.fabricmc.fabric.api.event.lifecycle.v1.ServerWorldEvents.LOAD.register((server, world) -> {
+            var game = SREGameWorldComponent.KEY.get(world);
+            if (game.interruptedSave() || !game.getRoles().isEmpty()) {
+                game.clearRoleMap(false);
+                io.wifi.starrailexpress.cca.SREGameRoundEndComponent.KEY.get(world).resetForNewGame();
+                io.wifi.starrailexpress.cca.SREGameTimeComponent.KEY.get(world).reset();
+            }
+        });
         ServerLifecycleEvents.SERVER_STARTED.register(server -> {
             SRE.SERVER = server;
+            SRE.isLobby = SREConfig.instance().isLobby;
             VoteManager.init(server);
             RoleShopHandler.shopRegister();
             SRE.initConstants();
@@ -103,6 +125,7 @@ public class SREEventRegister {
             io.wifi.starrailexpress.shop.ShopPriceSyncServer.syncTo(handler.player);
         });
         ServerPlayConnectionEvents.DISCONNECT.register((handler, server) -> {
+            io.wifi.starrailexpress.api.RoleVisibilityService.get(handler.player.serverLevel()).disconnect(handler.player.getUUID());
             ServerPacketPreconditions.clearPlayerSessions(handler.player.getUUID());
             io.wifi.starrailexpress.content.block.SecurityMonitorBlock.clearServerSession(handler.player.getUUID());
             org.agmas.noellesroles.game.roles.killer.manipulator.RandomMoveData.randomMoveData.remove(handler.player.getUUID());

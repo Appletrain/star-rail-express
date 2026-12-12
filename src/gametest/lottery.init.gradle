@@ -1,0 +1,16 @@
+gradle.beforeProject { project ->
+    project.pluginManager.withPlugin('java') {
+        if (project != gradle.rootProject || !project.hasProperty('lifecycleGameTest')) return
+        def lottery = project.file('../habitrain-lottery')
+        def properties = new Properties()
+        new File(lottery, 'gradle.properties').withInputStream { properties.load(it) }
+        def jar = new File(lottery, "build/devlibs/${properties.archives_base_name}-${properties.mod_version}-dev.jar")
+        if (!jar.isFile()) throw new GradleException('Lottery development jar missing')
+        project.dependencies.add('runtimeOnly', project.files(jar))
+        project.afterEvaluate {
+            project.loom.runs.server.runDir('build/lifecycle-lottery-world')
+            project.loom.runs.server.vmArg('-Dsre.testLotteryRecords=true')
+            project.loom.runs.server.vmArg('-Dfabric-api.gametest.report-file=reports/lottery-lifecycle.xml')
+        }
+    }
+}

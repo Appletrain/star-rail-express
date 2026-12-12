@@ -1,12 +1,18 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package io.wifi.starrailexpress.cca;
 import io.wifi.starrailexpress.SRE;
+import io.wifi.starrailexpress.api.RoleVisibilityService;
 import io.wifi.starrailexpress.api.SRERole;
 import io.wifi.starrailexpress.api.TMMRoles;
 import io.wifi.starrailexpress.util.CollisionRuntimeCache;
 import io.wifi.starrailexpress.util.SRETrackedMaps;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.ListTag;
+import net.minecraft.nbt.NbtUtils;
+import net.minecraft.nbt.Tag;
+import net.minecraft.network.RegistryFriendlyByteBuf;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.Level;
@@ -23,14 +29,35 @@ public class SRERoleWorldComponent implements AutoSyncedComponent {
     private final Level world;
     HashMap<String, SRERole> pathToRole = new HashMap<>();
     private final HashMap<UUID, SRERole> roles = new SRETrackedMaps.TrackedRoleMap<>();
-    public SRERoleWorldComponent(Level world) { this.world = world; }
+    public static final int VIEW_VERSION = 2;
+    private final RoleVisibilityService visibility;
+    private final Set<UUID> teammates = new HashSet<>();
+    private final Set<UUID> inspected = new HashSet<>();
+    private boolean incompatibleView;
+    private long viewRevision;
+    private static java.util.function.Consumer<Map<UUID, SRERole>> clientResult = ignored -> {};
+
+    public static void onClientResult(java.util.function.Consumer<Map<UUID, SRERole>> listener) {
+        clientResult = Objects.requireNonNull(listener);
+    }
+
+    public SRERoleWorldComponent(Level world) {
+        this.world = world;
+        this.visibility = world instanceof ServerLevel level ? new RoleVisibilityService(level) : null;
+    }
+
+    public RoleVisibilityService visibility() { return Objects.requireNonNull(visibility, "Server roles only"); }
+    public boolean isVisibleTeammate(UUID target) { return teammates.contains(target); }
+    public boolean isInspected(UUID target) { return inspected.contains(target); }
+    public boolean incompatibleView() { return incompatibleView; }
+    public long viewRevision() { return viewRevision; }
     public void addRole(Player player, SRERole role) {
         if (player == null) { return; }
         this.addRole(player.getUUID(), role);
     }
     public void addRole(UUID player, SRERole role, boolean sync) {
         if (player == null) { return; }
-        this.roles.put(player, role);
+        if (this.roles.put(player, role) != role && visibility != null) visibility.invalidate(player);
         if (sync)
             this.sync();
     }
@@ -40,12 +67,17 @@ public class SRERoleWorldComponent implements AutoSyncedComponent {
     public void removeRole(UUID player, boolean sync) {
         if (player == null) return;
         roles.remove(player);
+        if (visibility != null) visibility.invalidate(player);
         if (sync)
             this.sync();
     }
     public void resetRole(SRERole role) { this.resetRole(role, true); }
     public void resetRole(SRERole role, boolean sync) {
-        if (roles.entrySet().removeIf(entry -> entry.getValue() == role)) {
+        if (roles.entrySet().removeIf(entry -> {
+            if (entry.getValue() != role) return false;
+            if (visibility != null) visibility.invalidate(entry.getKey());
+            return true;
+        })) {
             CollisionRuntimeCache.bumpEpoch();
         }
         if (sync)
@@ -117,14 +149,68 @@ public class SRERoleWorldComponent implements AutoSyncedComponent {
     }
     public void clearRoleMap(boolean sync) {
         this.roles.clear();
+        teammates.clear();
+        inspected.clear();
+        if (visibility != null) visibility.reset();
         if (sync)
             this.sync();
     }
-    public void clearRoleMap() {
-        this.roles.clear();
-        this.sync();
+    public void clearRoleMap() { clearRoleMap(true); }
+    @Override public boolean shouldSyncWith(ServerPlayer sp) { return sp.level() == world; }
+
+    @Override public void writeSyncPacket(RegistryFriendlyByteBuf buf, ServerPlayer recipient) {
+        var view = visibility().snapshot(recipient);
+        CompoundTag tag = new CompoundTag();
+        tag.putInt("roleViewVersion", VIEW_VERSION);
+        if (view.active()) tag.putBoolean("active", true);
+        if (view.finalRoles()) tag.putBoolean("finalRoles", true);
+        writeRoles(tag, view.roles());
+        writeIds(tag, "teammates", view.teammates());
+        writeIds(tag, "inspected", view.inspected());
+        buf.writeNbt(tag);
+        visibility.recordSync(recipient);
     }
-    @Override public boolean shouldSyncWith(ServerPlayer sp) { return true; }
+
+    @Override public void applySyncPacket(RegistryFriendlyByteBuf buf) {
+        applyView(buf.readNbt());
+    }
+
+    void applyView(@Nullable CompoundTag tag) {
+        clearRoleMap(false);
+        viewRevision++;
+        CollisionRuntimeCache.bumpEpoch();
+        incompatibleView = tag == null || tag.getInt("roleViewVersion") != VIEW_VERSION;
+        if (incompatibleView) {
+            clientResult.accept(Map.of());
+            return;
+        }
+        readRoles(tag, false);
+        readIds(tag, "teammates", teammates);
+        readIds(tag, "inspected", inspected);
+        inspected.retainAll(roles.keySet());
+        if (tag.getBoolean("active")) {
+            clientResult.accept(tag.getBoolean("finalRoles") ? Map.copyOf(roles) : Map.of());
+        }
+        if (world != null && world.isClientSide) {
+            for (Player player : world.players()) {
+                var data = SRERoleDataPlayerComponent.KEY.getNullable(player);
+                if (data != null && data.playerRole != null && data.playerRole != getRole(player)) data.clearRoleDataOnly();
+            }
+        }
+    }
+
+    private static void writeIds(CompoundTag tag, String key, Set<UUID> ids) {
+        if (ids.isEmpty()) return;
+        ListTag list = new ListTag();
+        for (UUID id : ids) list.add(NbtUtils.createUUID(id));
+        tag.put(key, list);
+    }
+
+    private static void readIds(CompoundTag tag, String key, Set<UUID> ids) {
+        for (Tag element : tag.getList(key, Tag.TAG_INT_ARRAY)) {
+            if (((net.minecraft.nbt.IntArrayTag) element).size() == 4) ids.add(NbtUtils.loadUUID(element));
+        }
+    }
     public void reloadPathToRole() {
         pathToRole.clear();
         for (var r : TMMRoles.ROLES.entrySet()) {
@@ -155,7 +241,10 @@ public class SRERoleWorldComponent implements AutoSyncedComponent {
         return role != null && role.isKillerTeam();
     }
     @Override public void readFromNbt(@NotNull CompoundTag nbtCompound, HolderLookup.Provider wrapperLookup) {
-        this.roles.clear();
+        clearRoleMap(false);
+        readRoles(nbtCompound, true);
+    }
+    private void readRoles(CompoundTag nbtCompound, boolean legacyPaths) {
         if (nbtCompound.contains("roles", CompoundTag.TAG_COMPOUND)) {
             var roleInfoCompund = nbtCompound.getCompound("roles");
             Set<String> keys = roleInfoCompund.getAllKeys();
@@ -174,7 +263,7 @@ public class SRERoleWorldComponent implements AutoSyncedComponent {
                         net.minecraft.resources.ResourceLocation rl = net.minecraft.resources.ResourceLocation.tryParse(rolePath);
                         if (rl != null) role = TMMRoles.ROLES.get(rl);
                     }
-                    if (role == null) {
+                    if (role == null && legacyPaths) {
                         int colon = rolePath.indexOf(':');
                         role = getRoleFromPath(colon >= 0 ? rolePath.substring(colon + 1) : rolePath);
                     }
@@ -184,7 +273,10 @@ public class SRERoleWorldComponent implements AutoSyncedComponent {
         }
     }
     @Override public void writeToNbt(@NotNull CompoundTag nbtCompound, HolderLookup.Provider wrapperLookup) {
-        if (this.roles.isEmpty())
+        writeRoles(nbtCompound, roles);
+    }
+    private static void writeRoles(CompoundTag nbtCompound, Map<UUID, SRERole> roles) {
+        if (roles.isEmpty())
             return;
         var roleInfoCompund = new CompoundTag();
         for (Entry<UUID, SRERole> info : roles.entrySet()) {

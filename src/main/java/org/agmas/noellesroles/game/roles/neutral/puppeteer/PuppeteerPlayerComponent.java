@@ -4,7 +4,6 @@ import io.wifi.starrailexpress.api.RoleComponent;
 import io.wifi.starrailexpress.api.SRERole;
 import io.wifi.starrailexpress.api.TMMRoles;
 import io.wifi.starrailexpress.cca.AreasWorldComponent;
-import io.wifi.starrailexpress.cca.SREAbilityPlayerComponent;
 import io.wifi.starrailexpress.cca.SREGameWorldComponent;
 import io.wifi.starrailexpress.cca.SREPlayerPsychoComponent;
 import io.wifi.starrailexpress.cca.SREPlayerShopComponent;
@@ -283,6 +282,15 @@ public class PuppeteerPlayerComponent implements RoleComponent, ServerTickingCom
                     role.identifier(), targetPlayer.getScoreboardName(), e);
         }
     }
+    private void prepareReturn(ServerPlayer serverPlayer) {
+        if (puppetRole != null && (!puppetRole.isAutoReset()
+                || SREGameWorldComponent.KEY.get(serverPlayer.level()).getRole(serverPlayer) != puppetRole)) {
+            cleanupPuppetRoleComponent(puppetRole, serverPlayer);
+        }
+        var psycho = SREPlayerPsychoComponent.KEY.get(serverPlayer);
+        if (psycho.getPsychoTicks() > 0) psycho.stopPsychoAndSync();
+        psycho.clear();
+    }
     private void saveInventory(NonNullList<ItemStack> storage) {
         for (int i = 0; i < Math.min(storage.size(), player.getInventory().getContainerSize()); i++) {
             storage.set(i, player.getInventory().getItem(i).copy());
@@ -309,14 +317,7 @@ public class PuppeteerPlayerComponent implements RoleComponent, ServerTickingCom
             return;
         if (!(player instanceof ServerPlayer serverPlayer))
             return;
-        SRERole activePuppetRole = this.puppetRole;
-        cleanupPuppetRoleComponent(activePuppetRole, serverPlayer);
-        SREAbilityPlayerComponent.KEY.maybeGet(serverPlayer).ifPresent(a -> a.init(true));
-        SREPlayerPsychoComponent psycho = SREPlayerPsychoComponent.KEY.get(serverPlayer);
-        if (psycho.getPsychoTicks() > 0) {
-            psycho.stopPsychoAndSync();
-        }
-        psycho.clear();
+        prepareReturn(serverPlayer);
         removeBodyMarker();
         clearInventoryStorage(puppetInventory);
         loadInventory(originalInventory);
@@ -354,14 +355,7 @@ public class PuppeteerPlayerComponent implements RoleComponent, ServerTickingCom
             return;
         if (!(player instanceof ServerPlayer serverPlayer))
             return;
-        SRERole activePuppetRole = this.puppetRole;
-        cleanupPuppetRoleComponent(activePuppetRole, serverPlayer);
-        SREAbilityPlayerComponent.KEY.maybeGet(serverPlayer).ifPresent(a -> a.init(true));
-        SREPlayerPsychoComponent ppc = SREPlayerPsychoComponent.KEY.get(serverPlayer);
-        if (ppc.getPsychoTicks() > 0) {
-            ppc.stopPsychoAndSync();
-        }
-        ppc.clear();
+        prepareReturn(serverPlayer);
         SREItemUtils.clearItem(serverPlayer, TMMItems.BAT);
         clearInventoryStorage(puppetInventory);
         removeBodyMarker();

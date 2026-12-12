@@ -204,8 +204,7 @@ public class InstinctManager {
         if (self == null || target == null)
             return TrueFalseAndCustomResult.pass();
         if (!(target instanceof Player target_player)) { return TrueFalseAndCustomResult.pass(); }
-        if (self_role == null || target_role == null)
-            return TrueFalseAndCustomResult.pass();
+        if (self_role == null) return TrueFalseAndCustomResult.pass();
         if (SREClient.gameComponent.isRole(self, ModRoles.MA_CHEN_XU)) {
             MaChenXuPlayerComponent macComp = MaChenXuPlayerComponent.KEY.getNullable(self);
             if (macComp != null && macComp.otherworldActive) { return TrueFalseAndCustomResult.disallow(); }
@@ -218,6 +217,10 @@ public class InstinctManager {
             } else {
                 if (target_player.distanceTo(self) >= 10) { return TrueFalseAndCustomResult.disallow(); }
             }
+        }
+        if (target_role == null) {
+            return TrueFalseAndCustomResult.custom(SREClient.gameComponent.isVisibleTeammate(target_player.getUUID())
+                    ? Color.RED.getRGB() : TMMRoles.CIVILIAN.color());
         }
         if (SREClient.gameComponent.isRole(target_player, ModRoles.MAGICIAN)
                 || SREClient.gameComponent.isRole(target_player, THLostForestRoles.KAGUYA)) {

@@ -1,0 +1,25 @@
+gradle.beforeProject { project ->
+    if (project != gradle.rootProject || !project.hasProperty('lifecycleClientTest')) return
+    project.ext.lifecycleClientDir = 'lifecycle-pair'
+    project.ext.lifecycleClientReport = 'pair.txt'
+    project.pluginManager.withPlugin('fabric-loom') {
+        def animator = project.fileTree('../habitrain-core/.gradle/loom-cache/remapped_mods') {
+            include '**/player-animation-lib-fabric-*-2.0.4+1.21.1.jar'
+        }.singleFile
+        def addons = project.files(animator, '../habitrain-core/build/devlibs/habitrain_core-2.1.2-dev.jar',
+                '../habitrain-lottery/build/devlibs/habitrain_lottery-1.2.1-dev.jar',
+                '../tulpa-addon/build/devlibs/TulpaAddon-1.0.0-dev.jar', '../xiaoyu/build/devlibs/xiaoyu-1.1.0-dev.jar')
+        def remapped = project.files('../xiaoyu/libs/geckolib-fabric-1.21.1-4.9.2.jar')
+        (addons + remapped).each { if (!it.isFile()) throw new GradleException("Missing test dependency ${it.name}") }
+        project.dependencies.add('runtimeOnly', addons)
+        project.dependencies.add('modImplementation', remapped)
+        project.afterEvaluate {
+            def pair = project.sourceSets.clienttest
+            pair.java.setSrcDirs(['src/multiplayer/java'])
+            pair.resources.setSrcDirs(['src/multiplayer/resources'])
+            pair.compileClasspath += addons
+            project.loom.runs.client.vmArg('-Dmax.bg.threads=1')
+            project.loom.runs.client.vmArg('-Xmx2800m')
+        }
+    }
+}

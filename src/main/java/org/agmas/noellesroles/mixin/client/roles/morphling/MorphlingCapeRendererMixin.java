@@ -1,7 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package org.agmas.noellesroles.mixin.client.roles.morphling;
 import com.mojang.blaze3d.vertex.PoseStack;
+import io.wifi.starrailexpress.SRE;
 import io.wifi.starrailexpress.client.SREClient;
+import io.wifi.starrailexpress.client.mirror.MirrorPlayerCopy;
 import io.wifi.starrailexpress.client.util.ClientSkinCache;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.AbstractClientPlayer;
@@ -13,6 +15,7 @@ import org.agmas.harpymodloader.component.WorldModifierComponent;
 import org.agmas.noellesroles.ConfigWorldComponent;
 import org.agmas.noellesroles.client.NoellesrolesClient;
 import org.agmas.noellesroles.game.roles.killer.morphling.MorphlingPlayerComponent;
+import org.agmas.noellesroles.init.ModEffects;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.Unique;
@@ -41,19 +44,35 @@ public abstract class MorphlingCapeRendererMixin {
     @Unique
     private static final ThreadLocal<Boolean> isInMorphingCall = ThreadLocal.withInitial(() -> false);
     @Unique
+    private static UUID effectivePlayerUuid(AbstractClientPlayer player) {
+        return player instanceof MirrorPlayerCopy mirror ? mirror.getSourceId() : player.getUUID();
+    }
+    @Unique
+    private static boolean hasActiveJeb(AbstractClientPlayer player) {
+        if (player == null || SRE.isLobby || SREClient.isInLobby || player.hasEffect(ModEffects.DISGUISE)) {
+            return false;
+        }
+        final var level = player.level();
+        if (level == null) { return false; }
+        var worldModifiers = WorldModifierComponent.KEY.getNullable(level);
+        return worldModifiers != null && worldModifiers.isModifier(effectivePlayerUuid(player), SEModifiers.JEB_);
+    }
+    @Unique
     private static UUID getShuffledTarget(AbstractClientPlayer player) {
-        if (player == null) { return null; }
+        if (player == null || SRE.isLobby || SREClient.isInLobby) { return null; }
         final var level = player.level();
         if (level == null) { return null; }
+        UUID effectiveUuid = effectivePlayerUuid(player);
         var worldModifiers = WorldModifierComponent.KEY.getNullable(level);
-        if (worldModifiers != null && worldModifiers.isModifier(player, SEModifiers.JEB_)) {
-            return NoellesrolesClient.JEB_SHUFFLED_PLAYER_ENTRIES_CACHE.get(player.getUUID());
+        if (worldModifiers != null && worldModifiers.isModifier(effectiveUuid, SEModifiers.JEB_)) {
+            UUID target = NoellesrolesClient.JEB_SHUFFLED_PLAYER_ENTRIES_CACHE.get(effectiveUuid);
+            return target != null && !target.equals(effectiveUuid) ? target : null;
         }
         if (SREClient.moodComponent == null) { return null; }
-        if (!NoellesrolesClient.SHUFFLED_PLAYER_ENTRIES_CACHE.containsKey(player.getUUID())) { return null; }
+        if (!NoellesrolesClient.SHUFFLED_PLAYER_ENTRIES_CACHE.containsKey(effectiveUuid)) { return null; }
         var configWorld = ConfigWorldComponent.KEY.getNullable(level);
         if (configWorld != null && configWorld.insaneSeesMorphs && SREClient.moodComponent.isLowerThanDepressed()) {
-            return NoellesrolesClient.SHUFFLED_PLAYER_ENTRIES_CACHE.get(player.getUUID());
+            return NoellesrolesClient.SHUFFLED_PLAYER_ENTRIES_CACHE.get(effectiveUuid);
         }
         return null;
     }
@@ -62,6 +81,16 @@ public abstract class MorphlingCapeRendererMixin {
         if (abstractClientPlayerEntity == null || isInMorphingCall.get()) { return instance.capeTexture(); }
         try {
             isInMorphingCall.set(true);
+            if (hasActiveJeb(abstractClientPlayerEntity)) {
+                final var jebTarget = getShuffledTarget(abstractClientPlayerEntity);
+                if (jebTarget != null) {
+                    final var playerInfo = ClientSkinCache.getCachedPlayerInfo(jebTarget);
+                    if (playerInfo != null && playerInfo.getSkin() != null) {
+                        return playerInfo.getSkin().capeTexture();
+                    }
+                }
+                return null;
+            }
             final var shuffledTarget = getShuffledTarget(abstractClientPlayerEntity);
             if (shuffledTarget != null) {
                 final var playerInfo = ClientSkinCache.getCachedPlayerInfo(shuffledTarget);

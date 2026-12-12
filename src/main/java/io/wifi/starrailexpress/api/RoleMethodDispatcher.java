@@ -1,10 +1,12 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package io.wifi.starrailexpress.api;
 import io.wifi.starrailexpress.SREConfig;
+import io.wifi.starrailexpress.cca.SREAbilityPlayerComponent;
 import io.wifi.starrailexpress.cca.SREGameWorldComponent;
 import io.wifi.starrailexpress.cca.SREPlayerShopComponent;
 import io.wifi.starrailexpress.cca.SRERoleDataPlayerComponent;
 import io.wifi.starrailexpress.game.GameConstants;
+import io.wifi.starrailexpress.game.GameLifecycleManager;
 import io.wifi.starrailexpress.index.tag.TMMItemTags;
 import io.wifi.starrailexpress.progression.ProgressionDataManager;
 import io.wifi.starrailexpress.util.SREItemUtils;
@@ -115,16 +117,19 @@ public class RoleMethodDispatcher {
         }
     }
     public static void onInit(SRERole role, MinecraftServer minecraftServer, ServerPlayer player) {
+        var current = GameLifecycleManager.assignmentGuard(player.level());
         role.onInit(minecraftServer, player);
+        if (!current.getAsBoolean()) return;
         SRERoleDataPlayerComponent.KEY.get(player).init();
-        if (role.isAutoReset()) {
+        if (current.getAsBoolean() && role.isAutoReset()) {
             SparseRoleSlotKey<?> slotKey = role.getSparseSlotKey();
             if (slotKey != null) {
                 Object comp = slotKey.get(player);
                 if (comp instanceof RoleComponent rc) rc.init();
+                if (!current.getAsBoolean()) return;
             }
             ComponentKey<? extends RoleComponent> componentKey = role.getComponentKey();
-            if (componentKey != null) {
+            if (componentKey != null && componentKey != SREAbilityPlayerComponent.KEY) {
                 RoleComponent component = componentKey.getNullable(player);
                 if (component != null) component.init();
             }
@@ -148,8 +153,11 @@ public class RoleMethodDispatcher {
         return role != null ? role.onItemUse(player, world, hand) : InteractionResultHolder.pass(ItemStack.EMPTY);
     }
     public static boolean callOnAbilityUse(ServerPlayer player) {
+        return callOnAbilityUseResult(player).succeeded();
+    }
+    static SkillExecutionService.Result callOnAbilityUseResult(ServerPlayer player) {
         SRERole role = getCurrentRole(player);
-        return role != null && role.onAbilityUse(player);
+        return role == null ? SkillExecutionService.Result.BLOCKED : role.onAbilityUseResult(player);
     }
     public static InteractionResult callOnUseBlock(Player player, Level world, InteractionHand hand, BlockHitResult hitResult) {
         SRERole role = getCurrentRole(player);

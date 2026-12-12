@@ -171,20 +171,17 @@ public class MapManager {
                 SRE.LOGGER.warn("Map configuration file does not exist: " + mapConfigFile.getAbsolutePath());
                 return false;
             }
-            AreasWorldComponent areas = AreasWorldComponent.KEY.get(serverWorld);
-            FileReader reader = new FileReader(mapConfigFile);
-            JsonObject jsonObject = JsonParser.parseReader(reader).getAsJsonObject();
-            reader.close();
+            JsonObject jsonObject;
+            try (FileReader reader = new FileReader(mapConfigFile, StandardCharsets.UTF_8)) {
+                jsonObject = JsonParser.parseReader(reader).getAsJsonObject();
+            }
+            AreasWorldComponent current = AreasWorldComponent.KEY.get(serverWorld);
+            AreasWorldComponent areas = new AreasWorldComponent(serverWorld);
+            areas.copyMapFrom(current);
             areas.mapName = normalizedMapName(mapName);
             areas.mapDisplayName = getVoteMapName(serverWorld, mapName);
-            if (jsonObject.has("settings")) {
-                try {
-                    areas.areasSettings = gson.fromJson(jsonObject.get("settings"), AreasSettings.class);
-                } catch (Exception e) {
-                    areas.areasSettings = new AreasSettings();
-                    SRE.LOGGER.error("Error while loading map config 'settings'", e);
-                }
-            } else { areas.areasSettings = new AreasSettings(); }
+            areas.areasSettings = jsonObject.has("settings") && !jsonObject.get("settings").isJsonNull()
+                    ? gson.fromJson(jsonObject.get("settings"), AreasSettings.class) : new AreasSettings();
             if (jsonObject.has("noReset")) { areas.areasSettings.noReset = jsonObject.get("noReset").getAsBoolean(); }
             if (jsonObject.has("mustCopy")) { areas.areasSettings.mustCopy = jsonObject.get("mustCopy").getAsBoolean(); }
             if (jsonObject.has("haveOutsideSound")) {
@@ -390,6 +387,7 @@ public class MapManager {
                 var jsonArr = jsonObject.get("disabledRoles").getAsJsonArray();
                 for (JsonElement data : jsonArr.asList()) { areas.disabledRoles.add(data.getAsString()); }
             }
+            areas.disabledModifiers.clear();
             if (jsonObject.has("disabledModifiers")) {
                 var jsonArr = jsonObject.get("disabledModifiers").getAsJsonArray();
                 for (JsonElement data : jsonArr.asList()) { areas.disabledModifiers.add(data.getAsString()); }
@@ -427,8 +425,9 @@ public class MapManager {
                     } catch (NumberFormatException e) { SRE.LOGGER.warn("Invalid room number in map config: " + key); }
                 }
             } else { SRE.LOGGER.warn("Missing room positions data in map config: " + mapName); }
-            areas.sync();
-                                    last_start_map = mapName;
+            current.copyMapFrom(areas);
+            current.sync();
+            last_start_map = mapName;
             SRE.LOGGER.info("Successfully loaded map: " + mapName);
             return true;
         } catch (Exception e) {

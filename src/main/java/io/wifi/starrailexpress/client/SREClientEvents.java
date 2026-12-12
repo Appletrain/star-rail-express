@@ -53,14 +53,23 @@ public class SREClientEvents {
                 Component.literal(playerInfo.getProfile().getName()));
         return mutableComponent;
     }
+    private static boolean hasActiveJebModifier(Player player) {
+        if (player == null || player.level() == null || SRE.isLobby || SREClient.isInLobby) {
+            return false;
+        }
+        var worldModifiers = WorldModifierComponent.KEY.getNullable(player.level());
+        return worldModifiers != null && worldModifiers.isModifier(player, SEModifiers.JEB_);
+    }
     private static UUID getShuffledTarget(Player player) {
-        var worldModifiers = WorldModifierComponent.KEY.get(player.level());
+        if (player == null || player.level() == null || SRE.isLobby || SREClient.isInLobby) { return null; }
+        var worldModifiers = WorldModifierComponent.KEY.getNullable(player.level());
         if (worldModifiers != null && worldModifiers.isModifier(player, SEModifiers.JEB_)) {
             return NoellesrolesClient.JEB_SHUFFLED_PLAYER_ENTRIES_CACHE.get(player.getUUID());
         }
         if (SREClient.moodComponent == null) { return null; }
         if (!NoellesrolesClient.SHUFFLED_PLAYER_ENTRIES_CACHE.containsKey(player.getUUID())) { return null; }
-        if ((ConfigWorldComponent.KEY.get(player.level())).insaneSeesMorphs && SREClient.moodComponent.isLowerThanDepressed()) {
+        var configWorld = ConfigWorldComponent.KEY.getNullable(player.level());
+        if (configWorld != null && configWorld.insaneSeesMorphs && SREClient.moodComponent.isLowerThanDepressed()) {
             return NoellesrolesClient.SHUFFLED_PLAYER_ENTRIES_CACHE.get(player.getUUID());
         }
         return null;
@@ -182,6 +191,12 @@ public class SREClientEvents {
             }
         });
         OnRenderRoleName.RENDER_PLAYER_NAME.register((___player, target, ctx, delta, font) -> {
+            if (hasActiveJebModifier(target)) {
+                return TrueFalseAndCustomResult.custom(Component.literal("??!?!").withStyle(ChatFormatting.OBFUSCATED));
+            }
+            return TrueFalseAndCustomResult.pass();
+        });
+        OnRenderRoleName.RENDER_PLAYER_NAME.register((___player, target, ctx, delta, font) -> {
             UUID disguiseTarget = ClientAmonState.disguiseTargetFor(target.getUUID());
             if (disguiseTarget != null) {
                 PlayerInfo targetInfo = ClientSkinCache.getCachedPlayerInfo(disguiseTarget);
@@ -206,7 +221,7 @@ public class SREClientEvents {
             return TrueFalseAndCustomResult.pass();
         });
         OnRenderRoleName.RENDER_PLAYER_NAME.register((___player, target, ctx, delta, font) -> {
-            if (getShuffledTarget(target) != null) {
+            if (hasActiveJebModifier(target) || getShuffledTarget(target) != null) {
                 return TrueFalseAndCustomResult.custom(Component.literal("??!?!").withStyle(ChatFormatting.OBFUSCATED));
             }
             UUID embalmerTarget = ClientEmbalmerState.replacement(target.getUUID());

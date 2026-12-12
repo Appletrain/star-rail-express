@@ -90,31 +90,34 @@ public class NRInteractionEvents {
             return InteractionResult.PASS;
         });
         UseEntityCallback.EVENT.register((player, level, interactionHand, entity, entityHitResult) -> {
-            if (level.isClientSide || interactionHand != InteractionHand.MAIN_HAND)
+            if (interactionHand != InteractionHand.MAIN_HAND)
                 return InteractionResult.PASS;
             if (player.isSpectator())
                 return InteractionResult.PASS;
-            var gameC = SREGameWorldComponent.KEY.get(level);
-            var playerRole = gameC.getRole(player);
+            var gameC = SREGameWorldComponent.KEY.getNullable(level);
+            var playerRole = gameC == null ? null : gameC.getRole(player);
             if (playerRole == null || !playerRole.isVigilanteTeam())
                 return InteractionResult.PASS;
             if (HandCuffsItem.hasHandCuff(player))
                 return InteractionResult.PASS;
-            if (entity instanceof Player target) {
-                if (HandCuffsItem.hasHandCuff(target)) {
-                    if (!player.getMainHandItem().isEmpty())
-                        return InteractionResult.PASS;
-                    var fkit = HandCuffsItem.putOffHandCuff(target);
-                    if (fkit == null)
-                        return InteractionResult.FAIL;
-                    RoleUtils.insertStackInFreeSlot(player, fkit.copy());
-                    player.displayClientMessage(Component.translatable("item.noellesroles.handcuffs.put_off", target.getName())
-                                    .withStyle(ChatFormatting.GREEN), true);
-                    target.displayClientMessage(Component
-                            .translatable("item.noellesroles.handcuffs.reciever_put_off", player.getName())
-                            .withStyle(ChatFormatting.GREEN), true);
+            if (entity instanceof Player target && HandCuffsItem.hasHandCuff(target)) {
+                if (!player.getMainHandItem().isEmpty())
+                    return InteractionResult.PASS;
+                if (level.isClientSide)
                     return InteractionResult.SUCCESS;
+                var fkit = HandCuffsItem.putOffHandCuff(target);
+                if (fkit == null || fkit.isEmpty())
+                    return InteractionResult.FAIL;
+                RoleUtils.insertStackInFreeSlot(player, fkit.copy());
+                if (!player.isCreative()) {
+                    player.getCooldowns().addCooldown(ModItems.HANDCUFFS, 20);
                 }
+                player.displayClientMessage(Component.translatable("item.noellesroles.handcuffs.put_off", target.getName())
+                                .withStyle(ChatFormatting.GREEN), true);
+                target.displayClientMessage(Component
+                        .translatable("item.noellesroles.handcuffs.reciever_put_off", player.getName())
+                        .withStyle(ChatFormatting.GREEN), true);
+                return InteractionResult.SUCCESS;
             }
             return InteractionResult.PASS;
         });

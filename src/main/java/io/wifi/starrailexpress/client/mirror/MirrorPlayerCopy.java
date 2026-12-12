@@ -17,6 +17,7 @@ public class MirrorPlayerCopy extends RemotePlayer {
         this.setNoGravity(true);
         this.setSilent(true);
     }
+    public UUID getSourceId() { return this.sourceId; }
     @Override public @Nullable PlayerInfo getPlayerInfo() {
         ClientPacketListener connection = Minecraft.getInstance().getConnection();
         return connection == null ? null : connection.getPlayerInfo(this.sourceId);

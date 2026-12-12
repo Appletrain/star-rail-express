@@ -134,13 +134,12 @@ public class RoleNameRenderer {
                     }
                     if (shouldRender) { nametag = nametag.copy().append(modifierText); }
                 }
-                if (component.canUseKillerFeatures(target)) {
+                if (component.isVisibleTeammate(target.getUUID()) || component.canUseKillerFeatures(target)) {
                     targetRoleType = TrainRole.KILLER;
                 } else if (component.isNeutralForKiller(target)) {
                     targetRoleType = TrainRole.KILLER;
                 } else { targetRoleType = TrainRole.BYSTANDER; }
-                var role = component.getRole(target);
-                if (role != null) { targetRole = role; }
+                targetRole = component.getVisibleRole(target.getUUID());
                 ctx.pose().pushPose();
                 ctx.pose().translate(ctx.guiWidth() / 2f, ctx.guiHeight() / 2f + 6, 0);
                 ctx.pose().scale(SREClient.playerHUDScale, SREClient.playerHUDScale, 1f);
@@ -172,7 +171,8 @@ public class RoleNameRenderer {
                             } else if (result.isCustom()) {
                                 roleText1 = result.getContent().orElse(Component.empty());
                             } else {
-                                allowRenderRole = targetRoleType.equals(TrainRole.KILLER) && selfRoleType.equals(TrainRole.KILLER)
+                                allowRenderRole = component.isInspected(target.getUUID())
+                                        || targetRoleType.equals(TrainRole.KILLER) && selfRoleType.equals(TrainRole.KILLER)
                                         && component.canSeeKillerTeammate(self) && SREClient.isPlayerAliveAndInSurvival();
                                 roleText1 = RoleUtils.getRoleName(targetRole.identifier());
                             }
@@ -197,7 +197,7 @@ public class RoleNameRenderer {
                             } else if (result.isCustom()) {
                                 cohortText = result.getContent().orElse(cohortText);
                             } else {
-                                allowRenderCohort = selfRoleType == TrainRole.KILLER
+                                allowRenderCohort = component.isVisibleTeammate(target.getUUID()) || selfRoleType == TrainRole.KILLER
                                         && targetRoleType == TrainRole.KILLER && component.canSeeKillerTeammate(self)
                                         && SREClient.isPlayerAliveAndInSurvival();
                             }
@@ -209,10 +209,8 @@ public class RoleNameRenderer {
                         }
                     }
                     {
-                        if (SREClient.isPlayerSpectatingOrCreative()) {
+                        if (SREClient.isPlayerSpectatingOrCreative() && targetRole != null) {
                             ctx.pose().translate(0, 12, 0);
-                            SRERole targetRole = SREClient.gameComponent.getRole(target);
-                            if (targetRole == null) { targetRole = TMMRoles.DISCOVERY_CIVILIAN; }
                             MutableComponent name = RoleUtils.getRoleName(targetRole);
                             int di_color = targetRole.color();
                             ctx.drawString(font, name, -font.width(name) / 2, 0, di_color | (int) (1 * 255.0F) << 24);
@@ -254,10 +252,11 @@ public class RoleNameRenderer {
                 TrueFalseResult result = OnRenderRoleName.RENDER_NOTE.invoker().allowRender(self, notee, ctx, tickCounter, font);
                 if (result.isFalse()) { return; }
             }
-            note[0] = Component.literal(notee.getLines()[0]);
-            note[1] = Component.literal(notee.getLines()[1]);
-            note[2] = Component.literal(notee.getLines()[2]);
-            note[3] = Component.literal(notee.getLines()[3]);
+            String[] lines = notee.getLines();
+            note[0] = io.wifi.starrailexpress.content.entity.NoteLineCodec.resolveLineComponent(lines[0]);
+            note[1] = io.wifi.starrailexpress.content.entity.NoteLineCodec.resolveLineComponent(lines[1]);
+            note[2] = io.wifi.starrailexpress.content.entity.NoteLineCodec.resolveLineComponent(lines[2]);
+            note[3] = io.wifi.starrailexpress.content.entity.NoteLineCodec.resolveLineComponent(lines[3]);
             ctx.pose().pushPose();
             ctx.pose().translate(ctx.guiWidth() / 2f, ctx.guiHeight() / 2f + 6, 0);
             ctx.pose().scale(SREClient.playerHUDScale, SREClient.playerHUDScale, 1f);

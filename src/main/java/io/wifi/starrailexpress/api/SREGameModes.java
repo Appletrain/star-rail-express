@@ -10,6 +10,7 @@ import io.wifi.starrailexpress.game.modes.SRETntTagGameMode;
 import net.minecraft.resources.ResourceLocation;
 import java.util.LinkedHashMap;
 import java.util.HashMap;
+import java.util.function.Function;
 public class SREGameModes {
     public static final HashMap<ResourceLocation, GameMode> GAME_MODES = new LinkedHashMap<>();
     public static final ResourceLocation MURDER_ID = ResourceLocation.fromNamespaceAndPath("sre", "murder");
@@ -20,13 +21,20 @@ public class SREGameModes {
     public static final ResourceLocation GAMBLER_ID = ResourceLocation.fromNamespaceAndPath("sre", "gambler");
     public static final ResourceLocation ROLE_PICK_ID = ResourceLocation.fromNamespaceAndPath("sre", "role_pick");
 
-    public static final GameMode MURDER = registerGameMode(new SREMurderGameMode(MURDER_ID));
-    public static final GameMode ROLE_ROTATION = registerGameMode(new SRERoleRotationGameMode(ROLE_ROTATION_ID));
-    public static final GameMode TNT_TAG = registerGameMode(new SRETntTagGameMode(TNT_TAG_ID));
-    public static final GameMode EVIL_WAR = registerGameMode(new SREEvilWarGameMode(EVIL_WAR_ID));
-    public static final GameMode SUPER_LOOSE_END = registerGameMode(new SRESuperLooseEndGameMode(SUPER_LOOSE_END_ID));
-    public static final GameMode GAMBLER = registerGameMode(new SREGamblerGameMode(GAMBLER_ID));
-    public static final GameMode ROLE_PICK = registerGameMode(new SRERolePickGameMode(ROLE_PICK_ID));
+    public static final GameMode MURDER = registerGameMode(MURDER_ID, SREMurderGameMode::new);
+    public static final GameMode ROLE_ROTATION = registerGameMode(ROLE_ROTATION_ID, SRERoleRotationGameMode::new);
+    public static final GameMode TNT_TAG = registerGameMode(TNT_TAG_ID, SRETntTagGameMode::new);
+    public static final GameMode EVIL_WAR = registerGameMode(EVIL_WAR_ID, SREEvilWarGameMode::new);
+    public static final GameMode SUPER_LOOSE_END = registerGameMode(SUPER_LOOSE_END_ID, SRESuperLooseEndGameMode::new);
+    public static final GameMode GAMBLER = registerGameMode(GAMBLER_ID, SREGamblerGameMode::new);
+    public static final GameMode ROLE_PICK = registerGameMode(ROLE_PICK_ID, SRERolePickGameMode::new);
+
+    public static GameMode registerGameMode(ResourceLocation id, Function<ResourceLocation, ? extends GameMode> factory) {
+        GameMode registered = factory.apply(id);
+        if (!id.equals(registered.identifier)) throw new IllegalArgumentException("Unexpected mode id: " + registered.identifier);
+        registered.definition = new GameModeDefinition(registered, () -> factory.apply(id));
+        return registerGameMode(registered);
+    }
 
     public static GameMode registerGameMode(GameMode gameMode) {
         GAME_MODES.put(gameMode.identifier, gameMode);

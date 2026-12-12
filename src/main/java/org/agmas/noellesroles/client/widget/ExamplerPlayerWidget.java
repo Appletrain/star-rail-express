@@ -38,9 +38,7 @@ public class ExamplerPlayerWidget extends Button {
         if (target.getGameMode() != GameType.ADVENTURE) {
             setDisplayText(Component.translatable("hud.general.dead").withStyle(ChatFormatting.DARK_RED));
         } else {
-            if (SREClient.gameComponent != null && SREClient.gameComponent.getRole(target.getProfile().getId()) != null
-                    && org.agmas.noellesroles.role.ModRoles.isVisibleKillerTeammate(
-                            SREClient.gameComponent.getRole(target.getProfile().getId()))) {
+            if (SREClient.gameComponent != null && SREClient.gameComponent.isVisibleTeammate(target.getProfile().getId())) {
                 setDisplayText(Component.translatable("hud.general.killer_friend").withStyle(ChatFormatting.GOLD));
             }
         }

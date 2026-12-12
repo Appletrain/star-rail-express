@@ -69,7 +69,7 @@ public record ZeroOneFiveShootPayload(int target, boolean isAutoSecondShot) impl
             player.level().playSound(null, player.getX(), player.getEyeY(), player.getZ(),
                     TMMSounds.ITEM_REVOLVER_CLICK, SoundSource.PLAYERS, 0.5f, 1f + player.getRandom().nextFloat() * .1f - .05f);
             player.level().playSound(null, player.getX(), player.getEyeY(), player.getZ(),
-                    TMMSounds.ITEM_REVOLVER_SHOOT, SoundSource.PLAYERS, 5f, 1f + player.getRandom().nextFloat() * .1f - .05f);
+                    TMMSounds.ITEM_REVOLVER_SHOOT, SoundSource.PLAYERS, 2.2f, 1f + player.getRandom().nextFloat() * .1f - .05f);
             org.agmas.noellesroles.gunfx.GunTracers.broadcast(player, validTarget, 30.0D);
             for (ServerPlayer tracking : PlayerLookup.tracking(player)) {
                 PacketTracker.sendToClient(tracking, new ShootMuzzleS2CPayload(player.getId()));

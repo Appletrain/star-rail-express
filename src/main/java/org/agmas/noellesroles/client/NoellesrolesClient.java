@@ -159,30 +159,88 @@ public class NoellesrolesClient implements ClientModInitializer {
     public static Map<UUID, AbstractClientPlayer> lastTimeStopRenderPlayer = new HashMap<>();
     public static long lastClientTickTime = 0;
     public static final long CLIENT_TICK_INTERVAL_MS = 50;
+    private static List<UUID> collectOnlineJebCandidates() {
+        java.util.LinkedHashSet<UUID> candidates = new java.util.LinkedHashSet<>(ClientSkinCache.PLAYER_ENTRIES_CACHE.keySet());
+        Minecraft client = Minecraft.getInstance();
+        if (client != null && client.getConnection() != null) {
+            for (var info : client.getConnection().getOnlinePlayers()) {
+                if (info != null && info.getProfile() != null && info.getProfile().getId() != null) {
+                    UUID id = info.getProfile().getId();
+                    candidates.add(id);
+                    ClientSkinCache.PLAYER_ENTRIES_CACHE.putIfAbsent(id, info);
+                }
+            }
+        }
+        return new ArrayList<>(candidates);
+    }
+
+    private static void assignJebEntry(UUID playerId, List<UUID> allCandidates, net.minecraft.util.RandomSource random) {
+        JebBuiltInSkins.rotate(playerId, random);
+        List<UUID> others = new ArrayList<>(allCandidates.size());
+        for (UUID candidate : allCandidates) {
+            if (candidate != null && !candidate.equals(playerId)) {
+                others.add(candidate);
+            }
+        }
+        if (others.isEmpty()) {
+            JEB_SHUFFLED_PLAYER_ENTRIES_CACHE.remove(playerId);
+            return;
+        }
+        UUID target = others.get(random.nextInt(others.size()));
+        JEB_SHUFFLED_PLAYER_ENTRIES_CACHE.put(playerId, target);
+    }
+
     private static void refreshJebShuffledCache(LocalPlayer localPlayer) {
-        if (localPlayer == null || localPlayer.level() == null) {
+        if (localPlayer == null || localPlayer.level() == null || SRE.isLobby || SREClient.isInLobby) {
             JEB_SHUFFLED_PLAYER_ENTRIES_CACHE.clear();
+            JebBuiltInSkins.clear();
             return;
         }
         var worldModifiers = WorldModifierComponent.KEY.getNullable(localPlayer.level());
         if (worldModifiers == null) {
             JEB_SHUFFLED_PLAYER_ENTRIES_CACHE.clear();
+            JebBuiltInSkins.clear();
             return;
         }
-        List<UUID> candidates = new ArrayList<>(ClientSkinCache.PLAYER_ENTRIES_CACHE.keySet());
-        if (candidates.isEmpty()) {
-            JEB_SHUFFLED_PLAYER_ENTRIES_CACHE.clear();
-            return;
-        }
+        List<UUID> candidates = collectOnlineJebCandidates();
         Set<UUID> activeJebPlayers = new HashSet<>();
         for (var player : localPlayer.level().players()) {
             if (!worldModifiers.isModifier(player, SEModifiers.JEB_)) { continue; }
             UUID playerId = player.getUUID();
             activeJebPlayers.add(playerId);
-            UUID target = candidates.get(localPlayer.getRandom().nextInt(candidates.size()));
-            JEB_SHUFFLED_PLAYER_ENTRIES_CACHE.put(playerId, target);
+            assignJebEntry(playerId, candidates, localPlayer.getRandom());
         }
         JEB_SHUFFLED_PLAYER_ENTRIES_CACHE.keySet().removeIf(id -> !activeJebPlayers.contains(id));
+        JebBuiltInSkins.retainOnly(activeJebPlayers);
+    }
+
+    private static void syncImmediateJebEntries(LocalPlayer localPlayer) {
+        if (localPlayer == null || localPlayer.level() == null || SRE.isLobby || SREClient.isInLobby) {
+            if (!JEB_SHUFFLED_PLAYER_ENTRIES_CACHE.isEmpty()) {
+                JEB_SHUFFLED_PLAYER_ENTRIES_CACHE.clear();
+            }
+            JebBuiltInSkins.clear();
+            return;
+        }
+        var worldModifiers = WorldModifierComponent.KEY.getNullable(localPlayer.level());
+        if (worldModifiers == null) {
+            return;
+        }
+        Set<UUID> activeJebPlayers = new HashSet<>();
+        List<UUID> candidates = null;
+        for (var player : localPlayer.level().players()) {
+            if (!worldModifiers.isModifier(player, SEModifiers.JEB_)) { continue; }
+            UUID playerId = player.getUUID();
+            activeJebPlayers.add(playerId);
+            if (!JebBuiltInSkins.hasEntry(playerId)) {
+                if (candidates == null) {
+                    candidates = collectOnlineJebCandidates();
+                }
+                assignJebEntry(playerId, candidates, localPlayer.getRandom());
+            }
+        }
+        JEB_SHUFFLED_PLAYER_ENTRIES_CACHE.keySet().removeIf(id -> !activeJebPlayers.contains(id));
+        JebBuiltInSkins.retainOnly(activeJebPlayers);
     }
     public static HashMap<BlockPos, Integer> taskBlocks = new HashMap<>();
     public static int scanTaskPointsCountDown = -1;
@@ -828,10 +886,8 @@ public class NoellesrolesClient implements ClientModInitializer {
                 });
         AgentListenStepHandler.registerEvents();
         InvisbleHandItem.register();
-        ClientPlayConnectionEvents.JOIN.register((a, b, c) -> {
-            ClientSessionCleanup.resetAll();
-            ClientVoteCache.clear();
-        });
+        ClientPlayConnectionEvents.JOIN.register((handler, sender, client) -> ClientSessionCleanup.onPlayJoin());
+        ClientTickEvents.START_CLIENT_TICK.register(ClientSessionCleanup::checkVoteConnection);
         ClientPlayConnectionEvents.DISCONNECT.register((a, client) -> {
             ClientSessionCleanup.onDisconnect();
         });
@@ -935,9 +991,11 @@ public class NoellesrolesClient implements ClientModInitializer {
             }
             if (showHelpDisplay.consumeClick()) { showHelpDisplayClicked(client); }
             jebShuffleTime++;
-            if (jebShuffleTime >= JEB_SHUFFLE_INTERVAL_TICKS || JEB_SHUFFLED_PLAYER_ENTRIES_CACHE.isEmpty()) {
+            if (jebShuffleTime >= JEB_SHUFFLE_INTERVAL_TICKS) {
                 jebShuffleTime = 0;
                 refreshJebShuffledCache(client.player);
+            } else {
+                syncImmediateJebEntries(client.player);
             }
             if (roleGuessNoteClientBind.consumeClick()) {
                 client.execute(() -> {
@@ -1294,6 +1352,7 @@ public class NoellesrolesClient implements ClientModInitializer {
         targetPlayer = null;
         targetBody = null;
         JEB_SHUFFLED_PLAYER_ENTRIES_CACHE.clear();
+        JebBuiltInSkins.clear();
         SHUFFLED_PLAYER_ENTRIES_CACHE.clear();
         enabledTaskMarkerPositions.clear();
         isTaskInstinctEnabled = false;

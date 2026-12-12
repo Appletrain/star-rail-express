@@ -17,38 +17,36 @@ public class ClientVoteCache {
     private static int maxSelectCount = 1;
     private static String typeId = "";
     public static void updateFromPacket(VoteSyncS2CPacket packet) {
-        active = packet.active();
-        if (packet.active()) {
-            title = packet.title();
-            if (packet.hasOptions()) { options = new ArrayList<>(packet.options()); }
-            endTick = packet.endTick();
-            showResults = packet.showResults();
-            results = packet.results();
-            totalVotes = packet.totalVotes();
-            allowReVote = packet.allowReVote();
-            maxSelectCount = packet.maxSelectCount();
-            typeId = packet.typeId();
-        } else {
-            active = false;
-            typeId = "";
-        }
         if (!packet.active()) {
-            hasVoted = false;
-            selectedIndices.clear();
+            clear();
+            return;
         }
+        active = true;
+        title = packet.title();
+        if (packet.hasOptions()) { options = new ArrayList<>(packet.options()); }
+        endTick = packet.endTick();
+        showResults = packet.showResults();
+        results = packet.results();
+        totalVotes = packet.totalVotes();
+        allowReVote = packet.allowReVote();
+        maxSelectCount = packet.maxSelectCount();
+        typeId = packet.typeId();
     }
     public static void clientTick() {
         if (active) {
-            if (Minecraft.getInstance().level == null) {
-                active = false;
+            Minecraft client = Minecraft.getInstance();
+            if (client.level == null) {
+                clear();
                 return;
             }
             if (endTick == -1) {
                 active = false;
                 return;
             }
-            long currentTick = Minecraft.getInstance().level.getGameTime();
-            if (currentTick > endTick + 30) { clear(); }
+            if (client.level.getGameTime() > endTick + 30) {
+                clear();
+                if (client.screen instanceof VoteScreen screen) screen.onClose();
+            }
         }
     }
     public static boolean isActive() { return active; }
@@ -82,7 +80,16 @@ public class ClientVoteCache {
     }
     public static void clear() {
         active = false;
+        title = Component.empty();
+        options = new ArrayList<>();
+        endTick = 0;
+        showResults = false;
+        results = Map.of();
+        totalVotes = 0;
+        allowReVote = false;
+        maxSelectCount = 1;
         typeId = "";
+        hasVoted = false;
         selectedIndices.clear();
     }
 }

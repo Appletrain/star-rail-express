@@ -37,6 +37,7 @@ import io.wifi.starrailexpress.cca.SREAbilityPlayerComponent;
 import io.wifi.starrailexpress.cca.SREGameWorldComponent;
 import io.wifi.starrailexpress.cca.SREPlayerMoodComponent;
 import io.wifi.starrailexpress.cca.SREPlayerPsychoComponent;
+import io.wifi.starrailexpress.cca.SRERoleWorldComponent;
 import io.wifi.starrailexpress.cca.SRETrainWorldComponent;
 import io.wifi.starrailexpress.client.commandmacro.CommandMacroExecutor;
 import io.wifi.starrailexpress.client.data.ClientPlayerDataCache;
@@ -193,6 +194,7 @@ public class SREClient implements ClientModInitializer {
     private static boolean cachedRenderVanillaHud;
     private static boolean cachedLooseEndPenalty = false;
     private static SRERole cachedPlayerRole;
+    private static long roleViewRevision = -1;
     public static boolean hideLocalMainHandItemInLayer = false;
     public static boolean hideLocalOffHandItemInLayer = false;
     public static final Map<UUID, Boolean> PLAYER_PSYCHO_CACHE = new ConcurrentHashMap<>();
@@ -349,8 +351,24 @@ public class SREClient implements ClientModInitializer {
                 (player) -> gameComponent != null && GameUtils.isPlayerAliveAndSurvivalIgnoreShitSplit(player)
                         && gameComponent.isOutsideSoundsAvailable() && isTrainMoving() && !SRE.isSkyVisible(player)
                         && gameComponent.getSceneOutsideSoundType().equals("indoor_music"), 0.25f, 20, 10));
+        SRERoleWorldComponent.onClientResult(result -> {
+            RoundTextRenderer.lastRole.clear();
+            RoundTextRenderer.lastRole.putAll(result);
+        });
         ClientTickEvents.START_WORLD_TICK.register(clientWorld -> {
+            var view = SRERoleWorldComponent.KEY.get(clientWorld);
+            if (view.incompatibleView()) {
+                var connection = Minecraft.getInstance().getConnection();
+                if (connection != null) connection.getConnection().disconnect(
+                        Component.translatable("sre.disconnect.role_view_version", SRERoleWorldComponent.VIEW_VERSION));
+                return;
+            }
+            if (gameComponent != SREGameWorldComponent.KEY.get(clientWorld)) roleViewRevision = -1;
             gameComponent = SREGameWorldComponent.KEY.get(clientWorld);
+            if (roleViewRevision != view.viewRevision()) {
+                roleViewRevision = view.viewRevision();
+                cachedHighLightMap.clear();
+            }
             modifierComponent = WorldModifierComponent.KEY.get(clientWorld);
             areaComponent = AreasWorldComponent.KEY.get(clientWorld);
             trainComponent = SRETrainWorldComponent.KEY.get(clientWorld);
@@ -364,6 +382,8 @@ public class SREClient implements ClientModInitializer {
             moodComponent = null;
             cached_player = null;
             cachedPlayerRole = null;
+            roleViewRevision = -1;
+            RoundTextRenderer.lastRole.clear();
             if (particleMap != null) particleMap.clear();
             cachedHighLightMap.clear();
             PLAYER_PSYCHO_CACHE.clear();
@@ -614,8 +634,6 @@ public class SREClient implements ClientModInitializer {
         });
         ClientPlayNetworking.registerGlobalReceiver(AnnounceEndingPayload.ID, (payload, context) -> {
             RoundTextRenderer.startEnd();
-            final var gameComponent = SREClient.gameComponent;
-            if (gameComponent != null) { RoundTextRenderer.lastRole.putAll(gameComponent.getRoles()); }
         });
         ClientPlayNetworking.registerGlobalReceiver(TaskCompletePayload.ID, new TaskCompletePayload.Receiver());
         ClientPlayNetworking.registerGlobalReceiver(PlayerStatsSyncPayload.ID, (payload, context) -> context.client()

@@ -3,7 +3,11 @@ package io.wifi.starrailexpress.network;
 import io.wifi.starrailexpress.cca.NetworkStatsComponent;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents;
 import net.minecraft.network.protocol.PacketFlow;
+import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.server.level.ServerPlayer;
+import org.ladysnake.cca.api.v3.component.ComponentRegistry;
+import org.ladysnake.cca.internal.base.ComponentUpdatePayload;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import java.util.Comparator;
@@ -30,6 +34,15 @@ public class NetworkStatistics {
         LOGGER.info("Network Statistics initialized");
     }
     private void registerPacketListeners() {
+    }
+    public static boolean isComponentUpdate(CustomPacketPayload payload) {
+        return payload instanceof ComponentUpdatePayload<?>;
+    }
+    public void recordComponentSend(CustomPacketPayload payload, ServerPlayer recipient) {
+        if (!(payload instanceof ComponentUpdatePayload<?> update)) return;
+        var key = ComponentRegistry.get(update.componentKeyId());
+        String id = "CCA_" + update.type().id() + (key != null ? key : update.componentKeyId());
+        recordPacketSend(id, update.buf().readableBytes(), PacketFlow.CLIENTBOUND, recipient.getScoreboardName());
     }
     public void recordPacketSend(ResourceLocation packetId, long size, PacketFlow flow) {
         recordPacketSend(packetId.toString(), size, flow, null);

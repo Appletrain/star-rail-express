@@ -38,9 +38,7 @@ public class MorphlingPlayerWidget extends Button {
         if (disguiseTarget.getGameMode() != GameType.ADVENTURE) {
             setDisplayText(Component.translatable("hud.general.dead").withStyle(ChatFormatting.DARK_RED));
         } else {
-            if (SREClient.gameComponent != null && SREClient.gameComponent.getRole(disguiseTarget.getProfile().getId()) != null
-                    && org.agmas.noellesroles.role.ModRoles.isVisibleKillerTeammate(
-                        SREClient.gameComponent.getRole(disguiseTarget.getProfile().getId()))) {
+            if (SREClient.gameComponent != null && SREClient.gameComponent.isVisibleTeammate(disguiseTarget.getProfile().getId())) {
                 setDisplayText(Component.translatable("hud.general.killer_friend").withStyle(ChatFormatting.GOLD));
             }
         }

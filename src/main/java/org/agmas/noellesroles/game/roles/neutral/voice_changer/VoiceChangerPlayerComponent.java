@@ -157,11 +157,12 @@ public class VoiceChangerPlayerComponent implements RoleComponent, ServerTicking
                 true);
         return true;
     }
-    public void switchVoiceType() {
+    public void switchVoiceType() { trySwitchVoiceType(); }
+    public boolean trySwitchVoiceType() {
         SREGameWorldComponent gameWorld = SREGameWorldComponent.KEY.get(player.level());
         if (!gameWorld.isRunning() || !gameWorld.isRole(player, ModRoles.VOICE_CHANGER)
                 || !GameUtils.isPlayerAliveAndSurvival(player)) {
-            return;
+            return false;
         }
         currentVoiceType = (currentVoiceType + 1) % VOICE_EFFECTS.size();
         if (player instanceof ServerPlayer serverPlayer) {
@@ -170,12 +171,14 @@ public class VoiceChangerPlayerComponent implements RoleComponent, ServerTicking
                             Component.translatable(effect.value().getDescriptionId())).withStyle(ChatFormatting.AQUA), true);
         }
         this.sync();
+        return true;
     }
-    public void switchVoiceLevel() {
+    public void switchVoiceLevel() { trySwitchVoiceLevel(); }
+    public boolean trySwitchVoiceLevel() {
         SREGameWorldComponent gameWorld = SREGameWorldComponent.KEY.get(player.level());
         if (!gameWorld.isRunning() || !gameWorld.isRole(player, ModRoles.VOICE_CHANGER)
                 || !GameUtils.isPlayerAliveAndSurvival(player)) {
-            return;
+            return false;
         }
         currentVoiceLevel = (currentVoiceLevel + 1) % 5;
         if (player instanceof ServerPlayer serverPlayer) {
@@ -183,6 +186,7 @@ public class VoiceChangerPlayerComponent implements RoleComponent, ServerTicking
                             currentVoiceLevel + 1).withStyle(ChatFormatting.AQUA), true);
         }
         this.sync();
+        return true;
     }
     private boolean isInCrosshair(Player observer, Player target) {
         Vec3 eyePos = observer.getEyePosition();

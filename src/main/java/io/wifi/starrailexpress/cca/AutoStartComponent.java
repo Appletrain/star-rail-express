@@ -26,7 +26,8 @@ public class AutoStartComponent implements AutoSyncedComponent, CommonTickingCom
     public void reset() { this.setTime(this.startTime); }
     @Override public void tick() {
         SREGameWorldComponent gameWorldComponent = SREGameWorldComponent.KEY.get(this.world);
-        if (gameWorldComponent.isRunning())
+        if (gameWorldComponent.getGameStatus() != SREGameWorldComponent.GameStatus.INACTIVE
+                || (this.world instanceof ServerLevel && GameUtils.isStartingGame))
             return;
         if (this.startTime <= 0 && this.time <= 0)
             return;
@@ -35,6 +36,7 @@ public class AutoStartComponent implements AutoSyncedComponent, CommonTickingCom
                 if (gameWorldComponent.getGameStatus() == SREGameWorldComponent.GameStatus.INACTIVE) {
                     GameMode gameMode = SREGameModes.MURDER;
                     GameUtils.startGame(serverWorld, gameMode, GameConstants.getInTicks(gameMode.defaultStartTime, 0));
+                    if (!GameUtils.isStartingGame) reset();
                     return;
                 }
             }

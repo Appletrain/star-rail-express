@@ -24,7 +24,17 @@ public class VoteManager {
     private static long lastSyncTick = 0;
     private static boolean optionsSent = false;
     private static final List<Consumer<VoteSession>> endCallbacks = new ArrayList<>();
-    public static void init(MinecraftServer server) { VoteManager.server = server; }
+    public static void init(MinecraftServer server) {
+        if (VoteManager.server != server) resetServerState();
+        VoteManager.server = server;
+    }
+    public static void resetServerState() {
+        currentSession = null;
+        server = null;
+        lastSyncTick = 0;
+        optionsSent = false;
+        endCallbacks.clear();
+    }
     public static void addEndCallback(Consumer<VoteSession> callback) { endCallbacks.add(callback); }
     public static void registerEvents() {
         ServerPlayConnectionEvents.JOIN.register((handler, sender, joinedServer) -> {

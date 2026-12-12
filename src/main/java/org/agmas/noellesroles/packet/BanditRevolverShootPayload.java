@@ -101,7 +101,7 @@ public record BanditRevolverShootPayload(int target) implements CustomPacketPayl
                     }
                 }
                 player.level().playSound((Player) null, player.getX(), player.getEyeY(), player.getZ(),
-                        TMMSounds.ITEM_REVOLVER_SHOOT, SoundSource.PLAYERS, 5.0F,
+                        TMMSounds.ITEM_REVOLVER_SHOOT, SoundSource.PLAYERS, 2.2F,
                         1.0F + player.getRandom().nextFloat() * 0.1F - 0.05F);
                 if (!player.isCreative()) {
                     if (ShootingFrenzyPlayerComponent.isInFrenzy(player)) {

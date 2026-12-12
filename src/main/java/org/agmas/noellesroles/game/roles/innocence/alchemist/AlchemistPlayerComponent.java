@@ -105,14 +105,15 @@ public class AlchemistPlayerComponent implements RoleComponent, ServerTickingCom
         serverPlayer.level().playSound(null, serverPlayer.getX(), serverPlayer.getY(), serverPlayer.getZ(),
                 SoundEvents.BREWING_STAND_BREW, SoundSource.PLAYERS, 0.8F, 1.0F);
     }
-    public void switchPotion() {
+    public void switchPotion() { trySwitchPotion(); }
+    public boolean trySwitchPotion() {
         if (!(player instanceof ServerPlayer serverPlayer))
-            return;
+            return false;
         SREGameWorldComponent gameWorldComponent = SREGameWorldComponent.KEY.get(serverPlayer.level());
         if (gameWorldComponent == null || !gameWorldComponent.isRunning()
                 || !gameWorldComponent.isRole(serverPlayer, ModRoles.ALCHEMIST)
                 || !GameUtils.isPlayerAliveAndSurvival(serverPlayer)) {
-            return;
+            return false;
         }
         currentPotionIndex = (Math.floorMod(currentPotionIndex, POTION_COUNT) + 1) % POTION_COUNT;
         Component potionName = getPotionName(currentPotionIndex);
@@ -120,15 +121,17 @@ public class AlchemistPlayerComponent implements RoleComponent, ServerTickingCom
                 Component.translatable("message.noellesroles.alchemist.potion_selected", potionName)
                         .withStyle(ChatFormatting.LIGHT_PURPLE), true);
         sync();
+        return true;
     }
-    public void craftPotion() {
+    public void craftPotion() { tryCraftPotion(); }
+    public boolean tryCraftPotion() {
         if (!(player instanceof ServerPlayer serverPlayer))
-            return;
+            return false;
         SREGameWorldComponent gameWorldComponent = SREGameWorldComponent.KEY.get(serverPlayer.level());
         if (gameWorldComponent == null || !gameWorldComponent.isRunning()
                 || !gameWorldComponent.isRole(serverPlayer, ModRoles.ALCHEMIST)
                 || !GameUtils.isPlayerAliveAndSurvival(serverPlayer)) {
-            return;
+            return false;
         }
         if (currentPotionIndex < 0 || currentPotionIndex >= POTION_COUNT) {
             currentPotionIndex = POTION_ADRENALINE;
@@ -136,14 +139,14 @@ public class AlchemistPlayerComponent implements RoleComponent, ServerTickingCom
         if (potionCraftCounts[currentPotionIndex] >= MAX_CRAFT_COUNT) {
             serverPlayer.displayClientMessage(Component.translatable("message.noellesroles.alchemist.max_craft_reached")
                             .withStyle(ChatFormatting.RED), true);
-            return;
+            return false;
         }
         int materialCount = countMaterials();
         if (materialCount < MATERIALS_TO_CRAFT) {
             serverPlayer.displayClientMessage(
                     Component.translatable("message.noellesroles.alchemist.insufficient_materials", MATERIALS_TO_CRAFT)
                             .withStyle(ChatFormatting.RED), true);
-            return;
+            return false;
         }
         int goldCost = getPotionCost(currentPotionIndex);
         SREPlayerShopComponent shopComponent = SREPlayerShopComponent.KEY.get(player);
@@ -151,11 +154,11 @@ public class AlchemistPlayerComponent implements RoleComponent, ServerTickingCom
             serverPlayer.displayClientMessage(
                     Component.translatable("message.noellesroles.alchemist.insufficient_gold", goldCost)
                             .withStyle(ChatFormatting.RED), true);
-            return;
+            return false;
         }
         ItemStack potion = getPotionItemStack(currentPotionIndex);
         if (potion.isEmpty()) {
-            return;
+            return false;
         }
         removeMaterials(MATERIALS_TO_CRAFT);
         shopComponent.balance -= goldCost;
@@ -168,6 +171,7 @@ public class AlchemistPlayerComponent implements RoleComponent, ServerTickingCom
         serverPlayer.level().playSound(null, serverPlayer.getX(), serverPlayer.getY(), serverPlayer.getZ(),
                 SoundEvents.BREWING_STAND_BREW, SoundSource.PLAYERS, 1.2F, 1.0F);
         sync();
+        return true;
     }
     public int getCurrentPotionIndex() { return currentPotionIndex; }
     public int getMaterialGatherRemainingSeconds() { return (materialGatherTimer + 19) / 20; }
