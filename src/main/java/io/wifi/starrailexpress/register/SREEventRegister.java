@@ -33,7 +33,29 @@ public class SREEventRegister {
         EntityInteractionHandler.register();
         AFKEventHandler.register();
         PlayerMountainHandler.register();
-        OnGameEnd.EVENT.register((serverLevel, __cca) -> RefugeeComponent.KEY.get(serverLevel).clear());
+        OnGameEnd.EVENT.register((serverLevel, __cca) -> {
+            RefugeeComponent.KEY.get(serverLevel).clear();
+            if (!SREGameWorldComponent.perPlayerDarknessTime.isEmpty()) {
+                for (ServerPlayer sp : serverLevel.players()) {
+                    SREGameWorldComponent.perPlayerDarknessTime.remove(sp.getUUID());
+                }
+            }
+        });
+        net.fabricmc.fabric.api.event.player.PlayerBlockBreakEvents.AFTER.register((world, player, pos, state, blockEntity) -> {
+            if (world instanceof net.minecraft.server.level.ServerLevel serverLevel) {
+                io.wifi.starrailexpress.game.MapContentVersion.markAreaBlockEdited(serverLevel, pos);
+            }
+        });
+        net.fabricmc.fabric.api.event.player.UseBlockCallback.EVENT.register((player, world, hand, hitResult) -> {
+            if (world instanceof net.minecraft.server.level.ServerLevel serverLevel
+                    && player != null && player.isCreative() && !player.isSpectator() && hitResult != null) {
+                if (!io.wifi.starrailexpress.game.MapContentVersion.markAreaBlockEdited(serverLevel, hitResult.getBlockPos())) {
+                    io.wifi.starrailexpress.game.MapContentVersion.markAreaBlockEdited(
+                            serverLevel, hitResult.getBlockPos().relative(hitResult.getDirection()));
+                }
+            }
+            return InteractionResult.PASS;
+        });
         OnGameStarted.EVENT.register(serverLevel -> {
             RefugeeComponent.KEY.get(serverLevel).clear();
             for (ServerPlayer player : serverLevel.players()) {
@@ -59,7 +81,15 @@ public class SREEventRegister {
         EntitySleepEvents.ALLOW_SLEEP_TIME.register((player, pos, isNight) ->
                 SREGameWorldComponent.KEY.get(player.level()).isRunning() ? InteractionResult.SUCCESS : InteractionResult.PASS);
         GameUtils.registerEventForServerTickForDoingResetTasks();
+        ServerLifecycleEvents.SERVER_STOPPING.register(server -> {
+            if (SRE.REPLAY_MANAGER != null) {
+                SRE.REPLAY_MANAGER.flushPendingSaves();
+            }
+        });
         ServerLifecycleEvents.SERVER_STOPPED.register(server -> {
+            if (SRE.REPLAY_MANAGER != null) {
+                SRE.REPLAY_MANAGER.flushPendingSaves();
+            }
             SRE.SERVER = null;
             SRE.GAME = null;
             SRE.isLobby = false;
@@ -68,6 +98,7 @@ public class SREEventRegister {
             ReplayBoardService.clearAnimations();
             GameUtils.resetServerState();
             SREGameWorldComponent.perPlayerDarknessTime.clear();
+            org.agmas.noellesroles.scene.SceneTaskManager.clearAll();
             VoteManager.resetServerState();
             ServerMapConfig.reset();
             net.exmo.sre.client.chat.ChatDialogueManager.reset();
@@ -129,6 +160,8 @@ public class SREEventRegister {
             ServerPacketPreconditions.clearPlayerSessions(handler.player.getUUID());
             io.wifi.starrailexpress.content.block.SecurityMonitorBlock.clearServerSession(handler.player.getUUID());
             org.agmas.noellesroles.game.roles.killer.manipulator.RandomMoveData.randomMoveData.remove(handler.player.getUUID());
+            org.agmas.noellesroles.scene.SceneTaskManager.clear(handler.player.getUUID());
+            SREGameWorldComponent.perPlayerDarknessTime.remove(handler.player.getUUID());
             SREGameWorldComponent gameWorldComponent = SREGameWorldComponent.KEY.get(handler.player.level());
             var psychocca = SREPlayerPsychoComponent.KEY.get(handler.player);
             if (psychocca.psychoTicks > 0) {

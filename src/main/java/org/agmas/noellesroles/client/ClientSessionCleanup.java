@@ -134,6 +134,8 @@ public final class ClientSessionCleanup {
             return;
         }
         resetAll();
+        NoellesrolesClient.bloodMain.onDisconnect();
+        io.wifi.starrailexpress.client.mirror.MirrorReflectionManager.resetSession();
         RoleManageConfigUI.RoleEnableStatus.clear();
         RoleManageConfigUI.ModifierEnableStatus.clear();
         ClientRoleRosterCache.clear();

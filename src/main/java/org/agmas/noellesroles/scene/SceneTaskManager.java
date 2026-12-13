@@ -49,6 +49,11 @@ public final class SceneTaskManager {
         ACTIVE.put(player.getUUID(), s);
     }
     public static void clear(Player player) { ACTIVE.remove(player.getUUID()); }
+    public static void clear(UUID playerId) {
+        if (playerId != null) { ACTIVE.remove(playerId); }
+    }
+    public static void clearAll() { ACTIVE.clear(); }
+    public static int activeCountForTest() { return ACTIVE.size(); }
     public static void clear(Player player, Type type) {
         State s = ACTIVE.get(player.getUUID());
         if (s != null && s.type == type) { ACTIVE.remove(player.getUUID()); }
@@ -136,8 +141,9 @@ public final class SceneTaskManager {
     }
     private static void tickStove(ServerLevel level, ServerPlayer player, State s, Iterator<Map.Entry<UUID, State>> it) {
         if (s.anchor == null) { return; }
-        boolean lit = level.getBlockState(s.anchor).getBlock() instanceof org.agmas.noellesroles.content.block.scene.StoveBlock
-                && level.getBlockState(s.anchor).getValue(org.agmas.noellesroles.content.block.scene.StoveBlock.LIT);
+        var state = level.getBlockState(s.anchor);
+        boolean lit = state.getBlock() instanceof org.agmas.noellesroles.content.block.scene.StoveBlock
+                && state.getValue(org.agmas.noellesroles.content.block.scene.StoveBlock.LIT);
         if (lit && player.distanceToSqr(s.anchor.getX() + 0.5, s.anchor.getY() + 0.5,
                 s.anchor.getZ() + 0.5) <= STOVE_RADIUS * STOVE_RADIUS) {
             if (++s.timer >= STOVE_TICKS) {
@@ -158,9 +164,23 @@ public final class SceneTaskManager {
         } else { s.timer = 0; }
     }
     private static void tickAlone(ServerLevel level, ServerPlayer player, State s, Iterator<Map.Entry<UUID, State>> it) {
-        AABB box = player.getBoundingBox().inflate(ALONE_RADIUS);
-        boolean someoneNear = level.getEntitiesOfClass(Player.class, box,
-                other -> other != player && other.isAlive() && !other.isSpectator()).size() > 0;
+        AABB selfBox = player.getBoundingBox();
+        double minX = selfBox.minX - ALONE_RADIUS;
+        double minY = selfBox.minY - ALONE_RADIUS;
+        double minZ = selfBox.minZ - ALONE_RADIUS;
+        double maxX = selfBox.maxX + ALONE_RADIUS;
+        double maxY = selfBox.maxY + ALONE_RADIUS;
+        double maxZ = selfBox.maxZ + ALONE_RADIUS;
+        boolean someoneNear = false;
+        List<ServerPlayer> players = level.players();
+        for (int i = 0, n = players.size(); i < n; i++) {
+            ServerPlayer other = players.get(i);
+            if (other != player && other.isAlive() && !other.isSpectator()
+                    && other.getBoundingBox().intersects(minX, minY, minZ, maxX, maxY, maxZ)) {
+                someoneNear = true;
+                break;
+            }
+        }
         if (!someoneNear) {
             if (++s.timer >= ALONE_TICKS) {
                 it.remove();

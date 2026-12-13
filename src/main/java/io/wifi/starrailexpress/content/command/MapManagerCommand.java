@@ -446,6 +446,9 @@ public class MapManagerCommand {
                           BlockPos min = BlockPosArgument.getBlockPos(ctx, "min");
                           BlockPos max = BlockPosArgument.getBlockPos(ctx, "max");
                           setAABBFull(areas, setter, min, max, src, name);
+                          if ("resetTemplateArea".equals(name) || "resetPasteArea".equals(name)) {
+                            io.wifi.starrailexpress.game.MapContentVersion.markMapEdited(src.getLevel(), areas.mapName);
+                          }
                           return 1;
                         })))));
   }

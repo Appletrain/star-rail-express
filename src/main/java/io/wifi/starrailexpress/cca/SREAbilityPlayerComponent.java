@@ -215,7 +215,8 @@ public class SREAbilityPlayerComponent
             this.duration--;
             if (this.duration % 400 == 0 || this.duration == 0) { shouldSync = true; }
         }
-        var gameWorldComponent = SREGameWorldComponent.KEY.get(player.level());
+        var gameWorldComponent = io.wifi.starrailexpress.util.CollisionRuntimeCache.getGameWorld(player);
+        if (gameWorldComponent == null) { gameWorldComponent = SREGameWorldComponent.KEY.get(player.level()); }
         var role = gameWorldComponent.getRole(player);
         if (!skillStates.isEmpty()) {
             boolean hasZeroCooldown = false;
@@ -232,9 +233,12 @@ public class SREAbilityPlayerComponent
         }
         if (player instanceof ServerPlayer serverPlayer && gameWorldComponent.isRunning()) {
             RoleMethodDispatcher.callServerTick(serverPlayer, gameWorldComponent);
-            var worldModifierComponent = WorldModifierComponent.KEY.get(player.level());
-            var modifiers = worldModifierComponent.getModifiers(player);
-            for (SREModifier mo : modifiers) { mo.serverGameTickEvent(serverPlayer); }
+            var worldModifierComponent = io.wifi.starrailexpress.util.CollisionRuntimeCache.getWorldModifiers(player);
+            if (worldModifierComponent == null) { worldModifierComponent = WorldModifierComponent.KEY.get(player.level()); }
+            var modifiers = worldModifierComponent.getModifiers().get(player.getUUID());
+            if (modifiers != null && !modifiers.isEmpty()) {
+                for (SREModifier mo : modifiers) { mo.serverGameTickEvent(serverPlayer); }
+            }
             RolePassive.tick(serverPlayer, role);
         }
         if (shouldSync) { sync(); }
@@ -246,14 +250,19 @@ public class SREAbilityPlayerComponent
         for (SkillState state : skillStates.values()) {
             if (state.cooldown > 1) { state.cooldown--; }
         }
-        var gameWorldComponent = SREGameWorldComponent.KEY.get(this.player.level());
+        var gameWorldComponent = io.wifi.starrailexpress.util.CollisionRuntimeCache.getGameWorld(this.player);
+        if (gameWorldComponent == null) { gameWorldComponent = SREGameWorldComponent.KEY.get(this.player.level()); }
         var role = gameWorldComponent.getRole(player);
         List<RoleSkill.Definition> definitions = RoleSkill.getSelectableDefinitions(role);
         if (!definitions.isEmpty()) { mirrorSelectedSkill(definitions); }
         if (gameWorldComponent.isRunning()) {
             io.wifi.starrailexpress.api.RoleMethodDispatcher.callClientTick(this.player);
-            var modifiers = WorldModifierComponent.KEY.get(this.player.level()).getModifiers(this.player);
-            for (var mo : modifiers) { mo.clientGameTickEvent(player); }
+            var worldModifierComponent = io.wifi.starrailexpress.util.CollisionRuntimeCache.getWorldModifiers(this.player);
+            if (worldModifierComponent == null) { worldModifierComponent = WorldModifierComponent.KEY.get(this.player.level()); }
+            var modifiers = worldModifierComponent.getModifiers().get(this.player.getUUID());
+            if (modifiers != null && !modifiers.isEmpty()) {
+                for (var mo : modifiers) { mo.clientGameTickEvent(player); }
+            }
         }
     }
     @Override public void writeToNbt(CompoundTag tag, HolderLookup.Provider registryLookup) {

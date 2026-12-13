@@ -32,15 +32,20 @@ public final class PlayerStats {
     private int totalSheriffKills;
     private int totalSheriffDeaths;
     private final Map<ResourceLocation, RoleStats> roleStats = new HashMap<>();
+    private transient long contentVersion;
     private transient Runnable dirtyListener = () -> {
     };
     public PlayerStats(UUID playerUuid) { this.playerUuid = playerUuid; }
     public UUID getPlayerUuid() { return playerUuid; }
+    public long getContentVersion() { return contentVersion; }
     void setDirtyListener(Runnable dirtyListener) {
         this.dirtyListener = dirtyListener == null ? () -> {
         } : dirtyListener;
     }
-    private void markDirty() { dirtyListener.run(); }
+    private void markDirty() {
+        contentVersion++;
+        dirtyListener.run();
+    }
     public void replaceWith(PlayerStatsData data) {
         if (data == null) { return; }
         totalPlayTime = data.getTotalPlayTime();
@@ -69,7 +74,10 @@ public final class PlayerStats {
         totalSheriffDeaths = data.getTotalSheriffDeaths();
         roleStats.clear();
         Map<String, PlayerStatsData.RoleStatsData> serializedRoles = data.getRoleStats();
-        if (serializedRoles == null) { return; }
+        if (serializedRoles == null) {
+            contentVersion++;
+            return;
+        }
         serializedRoles.forEach((roleId, roleData) -> {
             ResourceLocation id = ResourceLocation.tryParse(roleId);
             if (id == null || roleData == null) { return; }
@@ -82,6 +90,7 @@ public final class PlayerStats {
             stats.teamKillsAsRole = roleData.getTeamKillsAsRole();
             roleStats.put(id, stats);
         });
+        contentVersion++;
     }
     public long getTotalPlayTime() { return totalPlayTime; }
     public void setTotalPlayTime(long value) {
@@ -237,7 +246,10 @@ public final class PlayerStats {
     }
     public Map<ResourceLocation, RoleStats> getRoleStats() { return roleStats; }
     public RoleStats getOrCreateRoleStats(ResourceLocation roleId) {
-        return roleStats.computeIfAbsent(roleId, ignored -> new RoleStats());
+        return roleStats.computeIfAbsent(roleId, ignored -> {
+            contentVersion++;
+            return new RoleStats();
+        });
     }
     public final class RoleStats {
         private int timesPlayed;

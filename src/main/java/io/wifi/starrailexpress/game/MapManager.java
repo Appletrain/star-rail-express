@@ -31,7 +31,11 @@ public class MapManager {
             throws Exception {
         Path mapConfigPath = resolveMapConfigPath(serverWorld, mapName);
         if (!Files.isRegularFile(mapConfigPath)) { return false; }
-        return Files.deleteIfExists(mapConfigPath);
+        boolean deleted = Files.deleteIfExists(mapConfigPath);
+        if (deleted) {
+            MapContentVersion.markMapEdited(serverWorld, mapName);
+        }
+        return deleted;
     }
     public static boolean saveCurrentMapWithoutTry(ServerLevel serverWorld, String mapName, boolean overwriteFile)
             throws Exception {
@@ -142,6 +146,7 @@ public class MapManager {
         Files.writeString(temp, prettyGson.toJson(jsonObject), StandardCharsets.UTF_8);
         atomicMove(temp, mapConfigPath);
         areas.mapName = normalizedMapName(mapName);
+        MapContentVersion.markMapEdited(serverWorld, areas.mapName);
         areas.sync();
         SRE.LOGGER.info("Successfully saved map: " + mapName);
         return true;
@@ -489,6 +494,7 @@ public class MapManager {
             Files.writeString(temp, prettyGson.toJson(parsed), StandardCharsets.UTF_8);
             atomicMove(temp, target);
             String normalizedName = normalizedMapName(mapName);
+            MapContentVersion.markMapEdited(serverWorld, normalizedName);
             boolean loaded = loadMap(serverWorld, normalizedName);
             return new ImportResult(true, loaded, loaded
                     ? "已导入并载入地图 " + normalizedName

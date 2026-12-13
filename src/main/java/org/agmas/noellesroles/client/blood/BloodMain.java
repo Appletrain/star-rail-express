@@ -5,7 +5,9 @@ import io.wifi.starrailexpress.content.entity.PlayerBodyEntity;
 import io.wifi.starrailexpress.index.TMMItems;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
+import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientEntityEvents;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
+import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents;
 import net.fabricmc.fabric.api.client.particle.v1.ParticleFactoryRegistry;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.util.RandomSource;
@@ -23,6 +25,8 @@ public class BloodMain {
     private boolean grenadeThisTick = false;
     public volatile boolean enabled = false;
     private SequencedSet<Boolean> hasGrenade = new LinkedHashSet<>();
+    private final BloodEntityIndex<PlayerBodyEntity, GrenadeEntity> entityIndex =
+            new BloodEntityIndex<>(PlayerBodyEntity.class, GrenadeEntity.class, e -> ((Entity) e).getId());
     public void init() {
         ParticleFactoryRegistry.getInstance().register(ModParticles.BLOOD_PARTICLE, BloodParticle.Factory::new);
         BloodItems.addItem(TMMItems.REVOLVER, 3.0, 1.0, 5, 7, new Vec3(0.5, 0.5, 0.5));
@@ -31,48 +35,91 @@ public class BloodMain {
         BloodItems.addItem(TMMItems.DERRINGER, 3.0, 1.0, 5, 7, new Vec3(0.5, 0.5, 0.5));
         BloodItems.addItem(TMMItems.BAT, 0.5, 0.7, 5, 7, new Vec3(0.8, 0.8, 0.8));
         BloodItems.addItem(TMMItems.KNIFE, 1.0, 0.3, 5, 7, new Vec3(0.3, 0.3, 0.3));
+        ClientEntityEvents.ENTITY_LOAD.register((entity, world) -> {
+            if (this.enabled) {
+                this.entityIndex.onEntityLoad(world, entity);
+            }
+        });
+        ClientEntityEvents.ENTITY_UNLOAD.register((entity, world) -> this.entityIndex.onEntityUnload(world, entity.getId()));
+        ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> {
+            if (client.isSameThread()) {
+                this.onDisconnect();
+            } else {
+                client.execute(this::onDisconnect);
+            }
+        });
         ClientTickEvents.END_CLIENT_TICK.register((client) -> {
-            if (client.level != null) {
-                if (this.enabled)
-                    this.detectBloodSpawn(client.level);
+            if (client.level == null) {
+                if (this.entityIndex.isBound()) {
+                    this.resetSession();
+                }
+                return;
+            }
+            if (this.enabled) {
+                this.detectBloodSpawn(client.level);
             }
         });
     }
-    private void detectBloodSpawn(ClientLevel world) {
-        boolean isThereBodys = false;
+    public void onDisconnect() {
+        this.enabled = false;
+        this.resetSession();
+    }
+
+    public void resetSession() {
+        this.entityIndex.reset();
         this.grenadeThisTick = false;
-        var var3 = world.entitiesForRendering().iterator();
-        while (true) {
-            Entity entity;
-            do {
-                do {
-                    if (!var3.hasNext()) {
-                        if (this.grenadeThisTick) {
-                            this.hasGrenade.add(true);
-                        } else { this.hasGrenade.add(false); }
-                        if (this.hasGrenade.size() > 2) { this.hasGrenade.removeLast(); }
-                        if (!isThereBodys) { BloodParticle.clearParticles(); }
-                        return;
+        this.hasGrenade.clear();
+        BloodParticle.clearParticles();
+    }
+    public long getTotalEntitiesChecked() { return this.entityIndex.getTotalEntitiesChecked(); }
+    public int getLastTickEntitiesChecked() { return this.entityIndex.getLastTickEntitiesChecked(); }
+    public long getSeedScanCount() { return this.entityIndex.getSeedScanCount(); }
+    public int getTrackedBodyCount() { return this.entityIndex.getTrackedBodyCount(); }
+    public int getTrackedGrenadeCount() { return this.entityIndex.getTrackedGrenadeCount(); }
+    public void resetMetrics() { this.entityIndex.resetMetrics(); }
+    private void detectBloodSpawn(ClientLevel world) {
+        if (!this.entityIndex.isBoundTo(world)) {
+            this.hasGrenade.clear();
+        }
+        this.entityIndex.ensureSeeded(world, world.entitiesForRendering());
+        this.grenadeThisTick = false;
+        BloodEntityIndex.TickSummary summary = this.entityIndex.tickTracked(
+                world,
+                body -> !body.isRemoved() && body.level() == world,
+                grenade -> !grenade.isRemoved() && grenade.level() == world,
+                body -> {
+                    if (body.tickCount == 1) {
+                        handleFreshBodySpawn(world, body);
                     }
-                    entity = (Entity) var3.next();
-                    if (entity instanceof GrenadeEntity) { this.grenadeThisTick = true; }
-                } while (!(entity instanceof PlayerBodyEntity));
-                isThereBodys = true;
-            } while (entity.tickCount != 1);
-            double closest = Double.MIN_VALUE;
-            Player closestPlayer = null;
-            var var8 = world.players().iterator();
-            while (var8.hasNext()) {
-                Player potentialKiller = (Player) var8.next();
-                if (BloodItems.getItems().contains(potentialKiller.getInventory().getSelected().getItem())
-                        && (double) potentialKiller.distanceTo(entity) > closest) { closestPlayer = potentialKiller; }
+                }
+        );
+        this.grenadeThisTick = summary.hasGrenades();
+        if (this.grenadeThisTick) {
+            this.hasGrenade.add(true);
+        } else {
+            this.hasGrenade.add(false);
+        }
+        if (this.hasGrenade.size() > 2) {
+            this.hasGrenade.removeLast();
+        }
+        if (!summary.hasBodies() && BloodParticle.hasParticles()) {
+            BloodParticle.clearParticles();
+        }
+    }
+    private void handleFreshBodySpawn(ClientLevel world, PlayerBodyEntity body) {
+        double closest = Double.MIN_VALUE;
+        Player closestPlayer = null;
+        for (Player potentialKiller : world.players()) {
+            if (BloodItems.getItems().contains(potentialKiller.getInventory().getSelected().getItem())
+                    && (double) potentialKiller.distanceTo(body) > closest) {
+                closestPlayer = potentialKiller;
             }
-            if (closestPlayer != null) {
-                this.OnBloodSpawn(world, (PlayerBodyEntity) entity, closestPlayer,
-                        closestPlayer.getInventory().getSelected().getItem());
-            } else {
-                this.OnBloodSpawn(world, (PlayerBodyEntity) entity, world.getNearestPlayer(entity, 1000.0), TMMItems.GRENADE);
-            }
+        }
+        if (closestPlayer != null) {
+            this.OnBloodSpawn(world, body, closestPlayer,
+                    closestPlayer.getInventory().getSelected().getItem());
+        } else {
+            this.OnBloodSpawn(world, body, world.getNearestPlayer(body, 1000.0), TMMItems.GRENADE);
         }
     }
     private void OnBloodSpawn(ClientLevel world, PlayerBodyEntity victim, Player killer, Item weapon) {

@@ -138,4 +138,15 @@ class RoundLifecycleContractTest {
         assertFalse(abort.contains("GameMode.recordWinStats"));
         assertFalse(abort.contains("GameReplayManager.finalizeReplay"));
     }
+
+    @Test
+    void enteringActiveDoesNotRedundantlySyncWorldComponentAfterSetGameStatus() throws IOException {
+        var init = calls("game/GameUtils", "initializeGame");
+        assertEquals(1, Collections.frequency(init, "SREGameWorldComponent.setGameStatus"),
+                "initializeGame should call setGameStatus(ACTIVE) once");
+        assertEquals(0, Collections.frequency(init, "SREGameWorldComponent.sync"),
+                "setGameStatus already syncs SREGameWorldComponent; initializeGame must not call sync() again");
+        var setStatus = calls("cca/SREGameWorldComponent", "setGameStatus");
+        inOrder(setStatus, "SRERoleWorldComponent.sync", "SREGameWorldComponent.sync");
+    }
 }

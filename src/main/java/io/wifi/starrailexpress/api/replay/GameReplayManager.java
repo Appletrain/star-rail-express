@@ -620,20 +620,32 @@ public class GameReplayManager implements IGameReplayRecorder {
   public List<UUID> getAllPlayerUuids() { return currentReplayData.getPlayerRoles().keySet().stream().toList(); }
   public Optional<String> getPlayerNameOptional(UUID playerUuid) { return Optional.ofNullable(playerNames.get(playerUuid)); }
   public void saveReplay() {
-    try {
-      storage.save(currentReplayData, getTimelineEvents(true));
-    } catch (IOException e) { SRE.LOGGER.error("Failed to save game replay", e); }
+    if (storage == null || currentReplayData == null) { return; }
+    storage.saveAsync(currentReplayData, getTimelineEvents(true));
+  }
+  public void flushPendingSaves() {
+    if (storage != null) {
+      storage.flushAndShutdown(8, java.util.concurrent.TimeUnit.SECONDS);
+    }
+  }
+  public @Nullable ReplayStorage.Metrics getStorageMetrics() {
+    return storage == null ? null : storage.metrics();
   }
   public GameReplayData loadReplay() {
-    File replayFile = new File(getInstance().getGameDir().toFile(), REPLAY_FILE_NAME);
-    if (!replayFile.exists()) {
+    if (storage != null) {
+      storage.flushPending(8, java.util.concurrent.TimeUnit.SECONDS);
+    }
+    java.nio.file.Path replayPath = storage != null
+        ? storage.replayPath()
+        : getInstance().getGameDir().toAbsolutePath().normalize().resolve(REPLAY_FILE_NAME);
+    if (!java.nio.file.Files.exists(replayPath)) {
       SRE.LOGGER.warn("No previous game replay found.");
       return null;
     }
-    try (FileReader reader = new FileReader(replayFile)) {
+    try (java.io.BufferedReader reader = java.nio.file.Files.newBufferedReader(replayPath, java.nio.charset.StandardCharsets.UTF_8)) {
       try {
         GameReplayData loadedData = GSON.fromJson(reader, GameReplayData.class);
-        SRE.LOGGER.info("Game replay loaded from {}", replayFile.getAbsolutePath());
+        SRE.LOGGER.info("Game replay loaded from {}", replayPath);
         return loadedData;
       } catch (Exception e) { e.printStackTrace(); }
       return new GameReplayData();

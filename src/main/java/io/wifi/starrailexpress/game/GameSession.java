@@ -80,6 +80,7 @@ final class GameSession {
         tasks.cancel();
         if (task != null) {
             task.cancelled = true;
+            task.onCleanup();
             GameUtils.serverTaskQueue.remove(task);
             task = null;
         }
@@ -93,6 +94,7 @@ final class GameSession {
     private boolean cancelNewTask(ServerTaskInfo candidate) {
         if (existingTasks.contains(candidate)) return false;
         candidate.cancelled = true;
+        candidate.onCleanup();
         return true;
     }
 
@@ -121,6 +123,7 @@ final class GameSession {
         private boolean cancelOwned(ServerTaskInfo task) {
             if (task.owner != this) return false;
             task.cancelled = true;
+            task.onCleanup();
             return true;
         }
 

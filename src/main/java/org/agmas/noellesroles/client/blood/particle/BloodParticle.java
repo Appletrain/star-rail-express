@@ -36,7 +36,13 @@ public class BloodParticle extends TextureSheetParticle {
         this.state = 0;
         ALL_PARTICLES.add(this);
     }
+    public static boolean hasParticles() {
+        return !ALL_PARTICLES.isEmpty();
+    }
     public static void clearParticles() {
+        if (ALL_PARTICLES.isEmpty()) {
+            return;
+        }
         var var_114514 = ALL_PARTICLES.iterator();
         while (var_114514.hasNext()) {
             BloodParticle particle = (BloodParticle) var_114514.next();

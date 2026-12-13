@@ -24,6 +24,19 @@ public record MirrorPlane(Direction facing, int boundary) {
             case Z -> new BlockPos(pos.getX(), pos.getY(), reflectBlockCoord(pos.getZ()));
         };
     }
+    public void reflectInto(int x, int y, int z, BlockPos.MutableBlockPos out) {
+        switch (axis()) {
+            case X -> out.set(reflectBlockCoord(x), y, z);
+            case Y -> out.set(x, reflectBlockCoord(y), z);
+            case Z -> out.set(x, y, reflectBlockCoord(z));
+        }
+    }
+    public void reflectInto(BlockPos pos, BlockPos.MutableBlockPos out) {
+        reflectInto(pos.getX(), pos.getY(), pos.getZ(), out);
+    }
+    public double reflectX(double x) { return axis() == Direction.Axis.X ? reflectEntityCoord(x) : x; }
+    public double reflectY(double y) { return axis() == Direction.Axis.Y ? reflectEntityCoord(y) : y; }
+    public double reflectZ(double z) { return axis() == Direction.Axis.Z ? reflectEntityCoord(z) : z; }
     public Vec3 reflect(Vec3 v) {
         return switch (axis()) {
             case X -> new Vec3(reflectEntityCoord(v.x), v.y, v.z);
@@ -33,8 +46,11 @@ public record MirrorPlane(Direction facing, int boundary) {
     }
     public Mirror blockMirror() { return axis() == Direction.Axis.X ? Mirror.FRONT_BACK : Mirror.LEFT_RIGHT; }
     public float reflectYaw(float yaw) { return axis() == Direction.Axis.X ? -yaw : 180.0F - yaw; }
-    public boolean inFront(Vec3 point) {
-        double c = axis().choose(point.x, point.y, point.z);
+    public boolean inFront(double x, double y, double z) {
+        double c = axis().choose(x, y, z);
         return positive() ? c >= boundary : c <= boundary;
+    }
+    public boolean inFront(Vec3 point) {
+        return inFront(point.x, point.y, point.z);
     }
 }

@@ -14,6 +14,7 @@ import io.wifi.starrailexpress.network.packet.CustomNarratorPacket;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.HolderLookup;
+import net.minecraft.core.SectionPos;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
 import net.minecraft.network.chat.Component;
@@ -38,8 +39,65 @@ import org.agmas.noellesroles.utils.RoleUtils;
 import org.jetbrains.annotations.Nullable;
 import java.util.*;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.atomic.AtomicLong;
 public class EntityInteractionBlockEntity extends BlockEntity {
     public static final double MAX_RANGE = 100.0;
+    private static final EnumSet<ActionType> PLAYER_ACTION_TYPES = EnumSet.of(
+            ActionType.POISON, ActionType.CURE_POISON, ActionType.SET_SHIELD, ActionType.DAMAGE_DEATH, ActionType.FORCE_KILL,
+            ActionType.MOOD_CHANGE, ActionType.CHANGE_ROLE, ActionType.CHANGE_TASK, ActionType.PSYCHO_MODE,
+            ActionType.COIN_CHANGE, ActionType.GIVE_EFFECT, ActionType.SHOW_TITLE, ActionType.ITEM_COOLDOWN,
+            ActionType.SET_MOOD, ActionType.CURE_PSYCHO, ActionType.CLEAR_TASKS, ActionType.COMPLETE_TASK,
+            ActionType.ADD_CUSTOM_TASK, ActionType.ADD_EXTRA_TASK, ActionType.COMPLETE_CUSTOM_TASK,
+            ActionType.NARRATOR, ActionType.INFECT, ActionType.ADD_MODIFIER, ActionType.REMOVE_MODIFIER,
+            ActionType.SEND_WELCOME, ActionType.SET_TIMED_SHIELD, ActionType.SET_WEAK_SHIELD, ActionType.TRIGGER_FAKE_POISON);
+    private static final Comparator<ServerPlayer> SECTION_ORDER_COMPARATOR = (a, b) -> {
+        int sx = Integer.compare(SectionPos.blockToSectionCoord(a.getBlockX()), SectionPos.blockToSectionCoord(b.getBlockX()));
+        if (sx != 0) return sx;
+        int sz = Integer.compare(SectionPos.blockToSectionCoord(a.getBlockZ()), SectionPos.blockToSectionCoord(b.getBlockZ()));
+        if (sz != 0) return sz;
+        return Integer.compare(SectionPos.blockToSectionCoord(a.getBlockY()), SectionPos.blockToSectionCoord(b.getBlockY()));
+    };
+    private static final AtomicLong STAT_TICK_EVALUATIONS = new AtomicLong();
+    private static final AtomicLong STAT_SKIPPED_PRECHECK = new AtomicLong();
+    private static final AtomicLong STAT_NARROWED_SEARCHES = new AtomicLong();
+    private static final AtomicLong STAT_FULL_RANGE_SEARCHES = new AtomicLong();
+    private static final AtomicLong STAT_CANDIDATE_CHECKS = new AtomicLong();
+    private static final AtomicLong STAT_ENTITY_COUNT_QUERIES = new AtomicLong();
+    private static final AtomicLong STAT_REUSED_GLOBAL_CHECKS = new AtomicLong();
+    private static final AtomicLong STAT_MID_TICK_EXPANSIONS = new AtomicLong();
+
+    public record DiagnosticsSnapshot(
+            long tickEvaluations,
+            long skippedPrecheckCount,
+            long narrowedSearchCount,
+            long fullRangeSearchCount,
+            long candidateChecks,
+            long entityCountQueries,
+            long reusedGlobalCheckCount,
+            long midTickExpansions) {}
+
+    public static DiagnosticsSnapshot getDiagnosticsSnapshot() {
+        return new DiagnosticsSnapshot(
+                STAT_TICK_EVALUATIONS.get(),
+                STAT_SKIPPED_PRECHECK.get(),
+                STAT_NARROWED_SEARCHES.get(),
+                STAT_FULL_RANGE_SEARCHES.get(),
+                STAT_CANDIDATE_CHECKS.get(),
+                STAT_ENTITY_COUNT_QUERIES.get(),
+                STAT_REUSED_GLOBAL_CHECKS.get(),
+                STAT_MID_TICK_EXPANSIONS.get());
+    }
+
+    public static void resetDiagnostics() {
+        STAT_TICK_EVALUATIONS.set(0L);
+        STAT_SKIPPED_PRECHECK.set(0L);
+        STAT_NARROWED_SEARCHES.set(0L);
+        STAT_FULL_RANGE_SEARCHES.set(0L);
+        STAT_CANDIDATE_CHECKS.set(0L);
+        STAT_ENTITY_COUNT_QUERIES.set(0L);
+        STAT_REUSED_GLOBAL_CHECKS.set(0L);
+        STAT_MID_TICK_EXPANSIONS.set(0L);
+    }
     private static final java.util.concurrent.ConcurrentHashMap<String, java.util.concurrent.atomic.AtomicInteger> mapBlockCount = new java.util.concurrent.ConcurrentHashMap<>();
     private static final java.util.concurrent.ConcurrentHashMap<String, java.util.Set<BlockPos>> mapInstances = new java.util.concurrent.ConcurrentHashMap<>();
     private boolean tracked = false;
@@ -169,8 +227,8 @@ public class EntityInteractionBlockEntity extends BlockEntity {
     }
     private boolean checkPlayerClickCondition(ServerPlayer player, boolean requireLeftClick) {
         UUID playerId = player.getUUID();
-        if (!playerClicks.containsKey(playerId)) { return false; }
         Pair<Boolean, Long> clickData = playerClicks.get(playerId);
+        if (clickData == null) { return false; }
         boolean clickedLeft = clickData.getFirst();
         long clickTime = clickData.getSecond();
         long currentTime = player.level().getGameTime();
@@ -179,6 +237,26 @@ public class EntityInteractionBlockEntity extends BlockEntity {
             return false;
         }
         return clickedLeft == requireLeftClick;
+    }
+    boolean hasAnyValidRightClick(long currentWorldGameTime, boolean triggerOnce) {
+        if (playerClicks.isEmpty()) { return false; }
+        boolean found = false;
+        Iterator<Map.Entry<UUID, Pair<Boolean, Long>>> it = playerClicks.entrySet().iterator();
+        while (it.hasNext()) {
+            Map.Entry<UUID, Pair<Boolean, Long>> entry = it.next();
+            Pair<Boolean, Long> clickData = entry.getValue();
+            long clickTime = clickData.getSecond();
+            if (currentWorldGameTime - clickTime > 200) {
+                it.remove();
+                continue;
+            }
+            if (!clickData.getFirst()) {
+                if (!triggerOnce || !triggeredClicks.contains(entry.getKey().toString() + ":" + clickTime)) {
+                    found = true;
+                }
+            }
+        }
+        return found;
     }
     private boolean checkTeamMatch(ServerPlayer player, ServerLevel world, TeamType targetTeamType) {
         if (targetTeamType == TeamType.ALL) { return true; }
@@ -307,6 +385,112 @@ public class EntityInteractionBlockEntity extends BlockEntity {
             default -> null;
         };
     }
+    private static final class TickEvalCache implements EntityInteractionQueryPlanner.WorldSnapshot {
+        private final ServerLevel world;
+        private final EntityInteractionBlockEntity entity;
+        private final long worldGameTime;
+        private final byte[] conditionResults;
+        private int alivePlayers = -1;
+        private SREGameWorldComponent gameWorld;
+        private SREWorldBlackoutComponent blackout;
+        private SREMonitorWorldComponent monitor;
+
+        TickEvalCache(ServerLevel world, EntityInteractionBlockEntity entity, int conditionCount) {
+            this.world = world;
+            this.entity = entity;
+            this.worldGameTime = world.getGameTime();
+            this.conditionResults = conditionCount > 0 ? new byte[conditionCount] : null;
+        }
+
+        void invalidateMutableWorldState(List<TriggerCondition> conditions) {
+            alivePlayers = -1;
+            if (conditionResults == null) { return; }
+            for (int i = 0, n = Math.min(conditionResults.length, conditions.size()); i < n; i++) {
+                ConditionType type = conditions.get(i).type;
+                if (type != ConditionType.TIMER && type != ConditionType.TIME_ANCHOR && type != ConditionType.ELAPSED_TIME) {
+                    conditionResults[i] = 0;
+                }
+            }
+        }
+
+        byte getCachedResult(int index) {
+            return conditionResults != null && index >= 0 && index < conditionResults.length ? conditionResults[index] : 0;
+        }
+
+        void setCachedResult(int index, boolean value) {
+            if (conditionResults != null && index >= 0 && index < conditionResults.length) {
+                conditionResults[index] = value ? (byte) 2 : (byte) 1;
+            }
+        }
+
+        @Override public boolean isGameRunning() {
+            if (gameWorld == null) { gameWorld = SREGameWorldComponent.KEY.get(world); }
+            return gameWorld.isRunning();
+        }
+
+        @Override public int getPsychosActive() {
+            if (gameWorld == null) { gameWorld = SREGameWorldComponent.KEY.get(world); }
+            return gameWorld.getPsychosActive();
+        }
+
+        @Override public boolean isBlackoutActive() {
+            if (blackout == null) { blackout = SREWorldBlackoutComponent.KEY.get(world); }
+            return blackout.isBlackoutActive();
+        }
+
+        @Override public boolean isMonitorBroken() {
+            if (monitor == null) { monitor = SREMonitorWorldComponent.KEY.get(world); }
+            return monitor.isBroken();
+        }
+
+        @Override public long getDayTime() { return world.getDayTime(); }
+
+        @Override public int getPlayerCount() { return world.players().size(); }
+
+        @Override public int getAlivePlayerCount() {
+            if (alivePlayers < 0) {
+                List<ServerPlayer> players = world.players();
+                int count = 0;
+                for (int i = 0, n = players.size(); i < n; i++) {
+                    if (!players.get(i).isSpectator()) { count++; }
+                }
+                alivePlayers = count;
+            }
+            return alivePlayers;
+        }
+
+        @Override public boolean hasAnyValidRightClick(boolean triggerOnce) {
+            return entity.hasAnyValidRightClick(worldGameTime, triggerOnce);
+        }
+
+        @Override public boolean isReceivedRedstoneSignal() {
+            return entity.receivedRedstoneSignal;
+        }
+    }
+
+    private static List<ServerPlayer> collectPlayersInBox(List<ServerPlayer> worldPlayers, AABB box) {
+        ServerPlayer first = null;
+        ArrayList<ServerPlayer> multiple = null;
+        for (int i = 0, n = worldPlayers.size(); i < n; i++) {
+            ServerPlayer candidate = worldPlayers.get(i);
+            if (!candidate.isAlive() || !box.intersects(candidate.getBoundingBox())) { continue; }
+            if (first == null) {
+                first = candidate;
+            } else {
+                if (multiple == null) {
+                    multiple = new ArrayList<>(Math.min(n, 8));
+                    multiple.add(first);
+                }
+                multiple.add(candidate);
+            }
+        }
+        if (multiple != null) {
+            multiple.sort(SECTION_ORDER_COMPARATOR);
+            return multiple;
+        }
+        return first != null ? List.of(first) : List.of();
+    }
+
     public static void tick(Level world, BlockPos pos, BlockState state, EntityInteractionBlockEntity entity) {
         if (world.isClientSide)
             return;
@@ -324,18 +508,54 @@ public class EntityInteractionBlockEntity extends BlockEntity {
         entity.isOutputtingRedstone = false;
         if (entity.isInCooldown(elapsedGameTime)) { return; }
         entity.timerTick++;
-        AABB rangeBox = new AABB(pos).inflate(MAX_RANGE);
-        List<ServerPlayer> playersInRange = serverWorld.getEntitiesOfClass(ServerPlayer.class, rangeBox);
+        STAT_TICK_EVALUATIONS.incrementAndGet();
+        List<ServerPlayer> worldPlayers = serverWorld.players();
+        if (entity.conditions.isEmpty() || worldPlayers.isEmpty()) {
+            STAT_SKIPPED_PRECHECK.incrementAndGet();
+            return;
+        }
+        TickEvalCache tickCache = new TickEvalCache(serverWorld, entity, entity.conditions.size());
+        EntityInteractionQueryPlanner.Plan plan = EntityInteractionQueryPlanner.planTick(
+                entity.conditions, elapsedGameTime, remainingTime, entity.timerTick, MAX_RANGE, tickCache,
+                tickCache.conditionResults);
+        if (!plan.canTriggerAnyPlayer()) {
+            STAT_SKIPPED_PRECHECK.incrementAndGet();
+            return;
+        }
+        boolean narrowed = plan.isNarrowed(MAX_RANGE);
+        if (narrowed) {
+            STAT_NARROWED_SEARCHES.incrementAndGet();
+        } else {
+            STAT_FULL_RANGE_SEARCHES.incrementAndGet();
+        }
+        AABB searchBox = new AABB(pos).inflate(plan.trueRange());
+        List<ServerPlayer> playersInRange = collectPlayersInBox(worldPlayers, searchBox);
+        if (playersInRange.isEmpty()) { return; }
+        boolean mayNeedMidTickExpansion = narrowed
+                && EntityInteractionQueryPlanner.actionsRequireMidTickExpansion(
+                        entity.actions, plan.hasMutableWorldCondition());
+        boolean expandedToFullRange = false;
         boolean anyPlayerTriggered = false;
-        for (ServerPlayer player : playersInRange) {
-            if (entity.checkConditions(player, serverWorld, pos, elapsedGameTime, remainingTime, entity.timerTick)) {
+        for (int idx = 0; idx < playersInRange.size(); idx++) {
+            ServerPlayer player = playersInRange.get(idx);
+            STAT_CANDIDATE_CHECKS.incrementAndGet();
+            if (entity.checkConditions(player, serverWorld, pos, elapsedGameTime, remainingTime, entity.timerTick, tickCache)) {
                 long lastTrigger = entity.lastTriggerTime.getOrDefault(player.getUUID(), 0L);
                 if (elapsedGameTime - lastTrigger >= entity.cooldownTicks) {
+                    if (mayNeedMidTickExpansion && !expandedToFullRange && worldPlayers.size() > playersInRange.size()) {
+                        List<ServerPlayer> fullCandidates = collectPlayersInBox(worldPlayers, new AABB(pos).inflate(MAX_RANGE));
+                        int fullIdx = fullCandidates.indexOf(player);
+                        if (fullIdx >= 0) {
+                            playersInRange = fullCandidates;
+                            idx = fullIdx;
+                            expandedToFullRange = true;
+                            STAT_MID_TICK_EXPANSIONS.incrementAndGet();
+                        }
+                    }
                     anyPlayerTriggered = true;
-                    boolean hasClickBlockCondition = entity.conditions.stream()
-                            .anyMatch(c -> c.type == ConditionType.CLICK_BLOCK && c.triggerOnce);
-                    if (hasClickBlockCondition) { entity.markClickAsTriggered(player); }
+                    if (plan.hasClickBlockTriggerOnce()) { entity.markClickAsTriggered(player); }
                     entity.executeActions(player, serverWorld, pos, elapsedGameTime);
+                    tickCache.invalidateMutableWorldState(entity.conditions);
                     entity.lastTriggerTime.put(player.getUUID(), elapsedGameTime);
                 }
             }
@@ -422,19 +642,19 @@ public class EntityInteractionBlockEntity extends BlockEntity {
         return checkSingleCondition(condition, player, world, pos, elapsedGameTime, remainingGameTime, timerTick);
     }
     private boolean checkConditions(ServerPlayer player, ServerLevel world, BlockPos pos, long elapsedGameTime,
-            long remainingGameTime, int timerTick) {
+            long remainingGameTime, int timerTick, @Nullable TickEvalCache tickCache) {
         if (conditions.isEmpty())
             return false;
         if (conditions.size() == 1) {
-            return checkSingleCondition(conditions.get(0), player, world, pos, elapsedGameTime, remainingGameTime, timerTick);
+            return checkSingleCondition(conditions.get(0), 0, player, world, pos, elapsedGameTime, remainingGameTime, timerTick, tickCache);
         }
-        boolean result = checkSingleCondition(conditions.get(0), player, world, pos, elapsedGameTime, remainingGameTime,
-                timerTick);
+        boolean result = checkSingleCondition(conditions.get(0), 0, player, world, pos, elapsedGameTime, remainingGameTime,
+                timerTick, tickCache);
         for (int i = 1; i < conditions.size(); i++) {
             TriggerCondition currentCondition = conditions.get(i);
             TriggerCondition previousCondition = conditions.get(i - 1);
-            boolean currentResult = checkSingleCondition(currentCondition, player, world, pos, elapsedGameTime,
-                    remainingGameTime, timerTick);
+            boolean currentResult = checkSingleCondition(currentCondition, i, player, world, pos, elapsedGameTime,
+                    remainingGameTime, timerTick, tickCache);
             LogicOperator operator = previousCondition.logicOperator != null ? previousCondition.logicOperator
                     : LogicOperator.AND;
             result = switch (operator) {
@@ -448,15 +668,27 @@ public class EntityInteractionBlockEntity extends BlockEntity {
     }
     private void markClickAsTriggered(ServerPlayer player) {
         UUID playerId = player.getUUID();
-        if (playerClicks.containsKey(playerId)) {
-            long clickTime = playerClicks.get(playerId).getSecond();
+        Pair<Boolean, Long> clickData = playerClicks.get(playerId);
+        if (clickData != null) {
+            long clickTime = clickData.getSecond();
             String clickKey = playerId.toString() + ":" + clickTime;
             triggeredClicks.add(clickKey);
         }
     }
     private boolean checkSingleCondition(TriggerCondition condition, ServerPlayer player, ServerLevel world,
             BlockPos pos, long elapsedGameTime, long remainingGameTime, int timerTick) {
-        return switch (condition.type) {
+        return checkSingleCondition(condition, -1, player, world, pos, elapsedGameTime, remainingGameTime, timerTick, null);
+    }
+    private boolean checkSingleCondition(TriggerCondition condition, int conditionIndex, ServerPlayer player, ServerLevel world,
+            BlockPos pos, long elapsedGameTime, long remainingGameTime, int timerTick, @Nullable TickEvalCache tickCache) {
+        if (tickCache != null && conditionIndex >= 0 && EntityInteractionQueryPlanner.isCacheableWorldCondition(condition.type)) {
+            byte cached = tickCache.getCachedResult(conditionIndex);
+            if (cached != 0) {
+                STAT_REUSED_GLOBAL_CHECKS.incrementAndGet();
+                return cached == 2;
+            }
+        }
+        boolean evaluated = switch (condition.type) {
             case PASS_THROUGH -> {
                 AABB blockBox = new AABB(pos);
                 yield blockBox.intersects(player.getBoundingBox());
@@ -468,24 +700,12 @@ public class EntityInteractionBlockEntity extends BlockEntity {
             case TIME_ANCHOR -> {
                 long remainingSeconds = remainingGameTime / 20;
                 long targetSeconds = (long) (condition.value * 60);
-                yield switch (condition.comparison) {
-                    case EQUALS -> remainingSeconds == targetSeconds;
-                    case GREATER -> remainingSeconds > targetSeconds;
-                    case LESS -> remainingSeconds < targetSeconds;
-                    case GREATER_EQUAL -> remainingSeconds >= targetSeconds;
-                    case LESS_EQUAL -> remainingSeconds <= targetSeconds;
-                };
+                yield EntityInteractionQueryPlanner.compareLongValue(remainingSeconds, targetSeconds, condition.comparison);
             }
             case ELAPSED_TIME -> {
                 long elapsedSeconds = elapsedGameTime / 20;
                 long targetSeconds = (long) (condition.value * 60);
-                yield switch (condition.comparison) {
-                    case EQUALS -> elapsedSeconds == targetSeconds;
-                    case GREATER -> elapsedSeconds > targetSeconds;
-                    case LESS -> elapsedSeconds < targetSeconds;
-                    case GREATER_EQUAL -> elapsedSeconds >= targetSeconds;
-                    case LESS_EQUAL -> elapsedSeconds <= targetSeconds;
-                };
+                yield EntityInteractionQueryPlanner.compareLongValue(elapsedSeconds, targetSeconds, condition.comparison);
             }
             case PROXIMITY_SPHERE -> {
                 double distance = player.distanceToSqr(Vec3.atCenterOf(pos));
@@ -516,8 +736,18 @@ public class EntityInteractionBlockEntity extends BlockEntity {
             }
             case HAS_ITEM -> {
                 String itemId = condition.stringValue;
-                yield player.getInventory().items.stream().anyMatch(stack -> !stack.isEmpty() &&
-                                stack.getItem().builtInRegistryHolder().key().location().toString().equals(itemId));
+                if (itemId == null) { yield false; }
+                boolean matched = false;
+                var items = player.getInventory().items;
+                for (int i = 0, n = items.size(); i < n; i++) {
+                    var stack = items.get(i);
+                    if (!stack.isEmpty()
+                            && stack.getItem().builtInRegistryHolder().key().location().toString().equals(itemId)) {
+                        matched = true;
+                        break;
+                    }
+                }
+                yield matched;
             }
             case CLICK_BLOCK -> {
                 AABB blockBox = new AABB(pos).inflate(2);
@@ -588,31 +818,40 @@ public class EntityInteractionBlockEntity extends BlockEntity {
                 yield compareValue(playerCount, condition.value, condition.comparison);
             }
             case ALIVE_PLAYERS -> {
-                long aliveCount = world.players().stream().filter(p -> !p.isSpectator()).count();
-                yield compareValue((int) aliveCount, condition.value, condition.comparison);
+                int aliveCount;
+                if (tickCache != null) {
+                    aliveCount = tickCache.getAlivePlayerCount();
+                } else {
+                    int count = 0;
+                    List<ServerPlayer> players = world.players();
+                    for (int i = 0, n = players.size(); i < n; i++) {
+                        if (!players.get(i).isSpectator()) { count++; }
+                    }
+                    aliveCount = count;
+                }
+                yield compareValue(aliveCount, condition.value, condition.comparison);
             }
             case IS_SNEAKING -> player.isCrouching();
             case IS_SPRINTING -> player.isSprinting();
             case HAS_EFFECT -> {
                 String effectId = condition.stringValue;
-                yield player.getActiveEffects().stream()
-                        .anyMatch(effect -> effect.getEffect().getRegisteredName().equals(effectId));
+                if (effectId == null) { yield false; }
+                boolean matched = false;
+                for (var effect : player.getActiveEffects()) {
+                    if (effect.getEffect().getRegisteredName().equals(effectId)) {
+                        matched = true;
+                        break;
+                    }
+                }
+                yield matched;
             }
             case PROBABILITY -> {
                 double probability = condition.value / 100.0;
                 yield world.getRandom().nextDouble() < probability;
             }
-            case WORLD_TIME -> {
-                long time = world.getDayTime() % 24000;
-                yield switch (condition.worldTimeType) {
-                    case DAY -> time >= 0 && time < 12000;
-                    case NOON -> time >= 5000 && time < 7000;
-                    case SUNSET -> time >= 12000 && time < 13000;
-                    case NIGHT -> time >= 13000 || time < 0;
-                    case MIDNIGHT -> time >= 17000 && time < 19000;
-                };
-            }
+            case WORLD_TIME -> EntityInteractionQueryPlanner.matchWorldTime(world.getDayTime(), condition.worldTimeType);
             case ENTITY_COUNT -> {
+                STAT_ENTITY_COUNT_QUERIES.incrementAndGet();
                 double radius = condition.value;
                 String entityId = condition.stringValue;
                 int requiredCount = condition.entityCount;
@@ -692,16 +931,28 @@ public class EntityInteractionBlockEntity extends BlockEntity {
                 SREPlayerTaskComponent taskComponent = SREPlayerTaskComponent.KEY.get(player);
                 String requiredTaskType = condition.stringValue;
                 if (requiredTaskType == null || requiredTaskType.isEmpty()) { yield false; }
-                yield taskComponent.tasks.values().stream().anyMatch(task -> {
+                boolean matched = false;
+                for (var task : taskComponent.tasks.values()) {
                     String taskType = task.getType().name().toLowerCase();
-                    return requiredTaskType.equals(taskType) || ("random".equals(requiredTaskType) && taskType != null);
-                });
+                    if (requiredTaskType.equals(taskType) || ("random".equals(requiredTaskType) && taskType != null)) {
+                        matched = true;
+                        break;
+                    }
+                }
+                yield matched;
             }
             case NEED_CUSTOM_TASK -> {
                 SREPlayerTaskComponent taskComponent = SREPlayerTaskComponent.KEY.get(player);
                 String requiredTaskId = condition.stringValue;
                 if (requiredTaskId == null || requiredTaskId.isEmpty()) { yield false; }
-                yield taskComponent.tasks.values().stream().anyMatch(task -> requiredTaskId.equals(task.getCustomTaskId()));
+                boolean matched = false;
+                for (var task : taskComponent.tasks.values()) {
+                    if (requiredTaskId.equals(task.getCustomTaskId())) {
+                        matched = true;
+                        break;
+                    }
+                }
+                yield matched;
             }
             case PLAYER_DAMAGED_BY_PLAYER -> {
                 double radius = condition.value;
@@ -721,8 +972,15 @@ public class EntityInteractionBlockEntity extends BlockEntity {
                 if (modifierId == null || modifierId.isEmpty()) { yield false; }
                 WorldModifierComponent modifierComponent = WorldModifierComponent.KEY.get(world);
                 ResourceLocation modifierRl = ResourceLocation.parse(modifierId);
-                SREModifier targetModifier = org.agmas.harpymodloader.modifiers.HMLModifiers.MODIFIERS.stream()
-                        .filter(m -> m.identifier().equals(modifierRl)).findFirst().orElse(null);
+                SREModifier targetModifier = null;
+                var allModifiers = org.agmas.harpymodloader.modifiers.HMLModifiers.MODIFIERS;
+                for (int i = 0, n = allModifiers.size(); i < n; i++) {
+                    SREModifier m = allModifiers.get(i);
+                    if (m.identifier().equals(modifierRl)) {
+                        targetModifier = m;
+                        break;
+                    }
+                }
                 if (targetModifier == null) { yield false; }
                 yield modifierComponent.isModifier(player.getUUID(), targetModifier);
             }
@@ -735,6 +993,10 @@ public class EntityInteractionBlockEntity extends BlockEntity {
                 yield weakArmor.getWeakArmor() > 0;
             }
         };
+        if (tickCache != null && conditionIndex >= 0 && EntityInteractionQueryPlanner.isCacheableWorldCondition(condition.type)) {
+            tickCache.setCachedResult(conditionIndex, evaluated);
+        }
+        return evaluated;
     }
     private static boolean compareFloatValue(float actual, double target, ComparisonType comparison) {
         float targetFloat = (float) target;
@@ -761,29 +1023,21 @@ public class EntityInteractionBlockEntity extends BlockEntity {
     }
     private void executeSingleAction(TriggerAction action, ServerPlayer player, ServerLevel world, BlockPos pos,
             long currentGameTime) {
-        Set<ActionType> playerActions = Set.of(
-                ActionType.POISON, ActionType.CURE_POISON, ActionType.SET_SHIELD, ActionType.DAMAGE_DEATH, ActionType.FORCE_KILL,
-                ActionType.MOOD_CHANGE, ActionType.CHANGE_ROLE, ActionType.CHANGE_TASK, ActionType.PSYCHO_MODE,
-                ActionType.COIN_CHANGE,
-                ActionType.GIVE_EFFECT, ActionType.SHOW_TITLE, ActionType.ITEM_COOLDOWN, ActionType.SET_MOOD,
-                ActionType.CURE_PSYCHO,
-                ActionType.CLEAR_TASKS, ActionType.COMPLETE_TASK, ActionType.ADD_CUSTOM_TASK, ActionType.ADD_EXTRA_TASK,
-                ActionType.COMPLETE_CUSTOM_TASK, ActionType.NARRATOR, ActionType.INFECT,
-                ActionType.ADD_MODIFIER, ActionType.REMOVE_MODIFIER,
-                ActionType.SEND_WELCOME, ActionType.SET_TIMED_SHIELD, ActionType.SET_WEAK_SHIELD, ActionType.TRIGGER_FAKE_POISON);
-        Set<ActionType> specialActions = Set.of(
-                ActionType.TELEPORT, ActionType.RESURRECT, ActionType.BROADCAST_MESSAGE, ActionType.CLEAR_ENTITIES,
-                ActionType.ROLE_CUSTOM_WIN, ActionType.TRIGGER_SABOTAGE);
-        if (playerActions.contains(action.type)) {
-            List<ServerPlayer> eligiblePlayers;
+        if (action.type != null && PLAYER_ACTION_TYPES.contains(action.type)) {
             if (action.targetTeamType == TeamType.ALL) {
-                eligiblePlayers = List.of(player);
+                executePlayerAction(action, player, world, pos, currentGameTime);
             } else {
-                eligiblePlayers = world.players().stream().filter(p -> !p.isSpectator())
-                        .filter(p -> checkTeamMatch(p, world, action.targetTeamType)).toList();
-            }
-            for (ServerPlayer targetPlayer : eligiblePlayers) {
-                executePlayerAction(action, targetPlayer, world, pos, currentGameTime);
+                List<ServerPlayer> allPlayers = world.players();
+                List<ServerPlayer> eligiblePlayers = new ArrayList<>();
+                for (int i = 0, n = allPlayers.size(); i < n; i++) {
+                    ServerPlayer p = allPlayers.get(i);
+                    if (!p.isSpectator() && checkTeamMatch(p, world, action.targetTeamType)) {
+                        eligiblePlayers.add(p);
+                    }
+                }
+                for (int i = 0, n = eligiblePlayers.size(); i < n; i++) {
+                    executePlayerAction(action, eligiblePlayers.get(i), world, pos, currentGameTime);
+                }
             }
             return;
         }

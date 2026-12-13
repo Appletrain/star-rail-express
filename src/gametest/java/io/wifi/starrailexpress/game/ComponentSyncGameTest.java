@@ -4,8 +4,11 @@ import io.netty.buffer.ByteBufUtil;
 import io.netty.channel.ChannelHandlerContext;
 import io.netty.channel.ChannelOutboundHandlerAdapter;
 import io.netty.channel.ChannelPromise;
+import io.wifi.starrailexpress.api.GameMode;
+import io.wifi.starrailexpress.api.TMMRoles;
 import io.wifi.starrailexpress.cca.NetworkStatsComponent;
 import io.wifi.starrailexpress.cca.SREGameWorldComponent;
+import io.wifi.starrailexpress.cca.SRERoleWorldComponent;
 import io.wifi.starrailexpress.content.command.NetworkStatsCommand;
 import io.wifi.starrailexpress.game.LifecycleGameTest.TestPlayer;
 import io.wifi.starrailexpress.network.NetworkStatistics;
@@ -13,12 +16,15 @@ import net.fabricmc.fabric.api.gametest.v1.FabricGameTest;
 import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.protocol.common.ClientboundCustomPayloadPacket;
 import net.minecraft.network.protocol.common.ClientboundDisconnectPacket;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.level.GameType;
 import org.agmas.harpymodloader.component.WorldModifierComponent;
 import org.ladysnake.cca.api.v3.component.ComponentContainer;
 import org.ladysnake.cca.api.v3.component.ComponentKey;
@@ -202,5 +208,107 @@ public final class ComponentSyncGameTest implements FabricGameTest {
             }
             helper.succeed();
         });
+    }
+
+    @GameTest(template = EMPTY_STRUCTURE)
+    public void enteringActiveBroadcastsWorldStateOnceAndPreservesRoleVisibility(GameTestHelper helper) {
+        var world = helper.getLevel();
+        var game = SREGameWorldComponent.KEY.get(world);
+        var previousMode = game.gameMode;
+        var activeWorldSyncs = new ArrayList<String>();
+        var aliveRoleView = new SRERoleWorldComponent(null);
+        var observerRoleView = new SRERoleWorldComponent(null);
+        try (var alive = new TestPlayer(world, "s104_alive");
+             var killer = new TestPlayer(world, "s104_killer");
+             var observer = new TestPlayer(world, "s104_observer")) {
+            alive.setGameMode(GameType.ADVENTURE);
+            killer.setGameMode(GameType.ADVENTURE);
+            observer.setGameMode(GameType.SPECTATOR);
+            var mode = new GameMode(ResourceLocation.fromNamespaceAndPath("sre", "s104_active_sync_probe"), 600, 2) {
+                @Override
+                public void initializeGame(ServerLevel level, SREGameWorldComponent component, List<ServerPlayer> players) {
+                    component.addRole(alive, TMMRoles.CIVILIAN, false);
+                    component.addRole(killer, TMMRoles.KILLER, false);
+                }
+
+                @Override
+                public boolean canHaveMeeting() { return false; }
+
+                @Override
+                public boolean shouldRecordPlayerStats() { return false; }
+            };
+            alive.channel.pipeline().addLast(new ChannelOutboundHandlerAdapter() {
+                @Override
+                public void write(ChannelHandlerContext ctx, Object msg, ChannelPromise promise) throws Exception {
+                    if (msg instanceof ClientboundCustomPayloadPacket custom
+                            && custom.payload() instanceof ComponentUpdatePayload<?> update) {
+                        var buf = new RegistryFriendlyByteBuf(update.buf().duplicate(), alive.registryAccess());
+                        if (update.componentKeyId().equals(SREGameWorldComponent.KEY.getId())) {
+                            CompoundTag tag = buf.readNbt();
+                            if (tag != null && "ACTIVE".equals(tag.getString("GameStatus"))) {
+                                activeWorldSyncs.add("ACTIVE");
+                            }
+                        } else if (update.componentKeyId().equals(SRERoleWorldComponent.KEY.getId())) {
+                            aliveRoleView.applySyncPacket(buf);
+                        }
+                    }
+                    super.write(ctx, msg, promise);
+                }
+            });
+            observer.channel.pipeline().addLast(new ChannelOutboundHandlerAdapter() {
+                @Override
+                public void write(ChannelHandlerContext ctx, Object msg, ChannelPromise promise) throws Exception {
+                    if (msg instanceof ClientboundCustomPayloadPacket custom
+                            && custom.payload() instanceof ComponentUpdatePayload<?> update
+                            && update.componentKeyId().equals(SRERoleWorldComponent.KEY.getId())) {
+                        var buf = new RegistryFriendlyByteBuf(update.buf().duplicate(), observer.registryAccess());
+                        observerRoleView.applySyncPacket(buf);
+                    }
+                    super.write(ctx, msg, promise);
+                }
+            });
+            GameUtils.setForcedReadyPlayers(List.of(alive.getUUID(), killer.getUUID()));
+            GameUtils.trueStartGame(world, mode, 120);
+            activeWorldSyncs.clear();
+            GameUtils.initializeGame(world);
+            alive.channel.runPendingTasks();
+            observer.channel.runPendingTasks();
+            helper.assertTrue(activeWorldSyncs.size() == 1,
+                    "Expected exactly 1 ACTIVE SREGameWorldComponent sync on initializeGame, got " + activeWorldSyncs.size());
+            helper.assertTrue(aliveRoleView.getRole(alive) == TMMRoles.CIVILIAN && aliveRoleView.getRole(killer) == null,
+                    "Alive civilian visibility mismatch: " + aliveRoleView.getRoles());
+            helper.assertTrue(observerRoleView.getRole(alive) == TMMRoles.CIVILIAN
+                    && observerRoleView.getRole(killer) == TMMRoles.KILLER,
+                    "Spectator visibility mismatch: " + observerRoleView.getRoles());
+            // Mid-game joiner gets consistent spectator visibility without leaking to alive players
+            var lateRoleView = new SRERoleWorldComponent(null);
+            try (var lateJoiner = new TestPlayer(world, "s104_late")) {
+                lateJoiner.setGameMode(GameType.SPECTATOR);
+                lateJoiner.channel.pipeline().addLast(new ChannelOutboundHandlerAdapter() {
+                    @Override
+                    public void write(ChannelHandlerContext ctx, Object msg, ChannelPromise promise) throws Exception {
+                        if (msg instanceof ClientboundCustomPayloadPacket custom
+                                && custom.payload() instanceof ComponentUpdatePayload<?> update
+                                && update.componentKeyId().equals(SRERoleWorldComponent.KEY.getId())) {
+                            var buf = new RegistryFriendlyByteBuf(update.buf().duplicate(), lateJoiner.registryAccess());
+                            lateRoleView.applySyncPacket(buf);
+                        }
+                        super.write(ctx, msg, promise);
+                    }
+                });
+                SRERoleWorldComponent.KEY.get(world).syncWith(lateJoiner);
+                lateJoiner.channel.runPendingTasks();
+                helper.assertTrue(lateRoleView.getRole(alive) == TMMRoles.CIVILIAN
+                        && lateRoleView.getRole(killer) == TMMRoles.KILLER,
+                        "Mid-game spectator visibility mismatch: " + lateRoleView.getRoles());
+            }
+        } finally {
+            GameUtils.finalizeGame(world);
+            game.gameMode = previousMode;
+            game.clearRoleMap(false);
+            game.setGameStatus(SREGameWorldComponent.GameStatus.INACTIVE);
+            GameUtils.resetServerState();
+        }
+        helper.succeed();
     }
 }

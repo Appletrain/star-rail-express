@@ -35,6 +35,33 @@ public class GameReplayData {
         this.timeline = new ArrayList<>();
         this.playerRoles = new HashMap<>();
     }
+    private GameReplayData(GameReplayData source) {
+        this.playerCount = source.playerCount;
+        this.civilianPlayers = copyList(source.civilianPlayers);
+        this.killerPlayers = copyList(source.killerPlayers);
+        this.vigilantePlayers = copyList(source.vigilantePlayers);
+        this.looseEndPlayers = copyList(source.looseEndPlayers);
+        this.winningPlayer = source.winningPlayer;
+        this.winningTeam = source.winningTeam;
+        this.timeline = copyList(source.timeline);
+        this.playerRoles = copyMap(source.playerRoles);
+        this.playerResults = copyMap(source.playerResults);
+        this.winningTitle = source.winningTitle == null ? null : source.winningTitle.copy();
+    }
+    /** Returns an immutable defensive snapshot safe for off-thread JSON serialization. */
+    public GameReplayData snapshot() {
+        return new GameReplayData(this);
+    }
+    private static <T> List<T> copyList(List<T> source) {
+        if (source == null) { return null; }
+        if (source.isEmpty()) { return List.of(); }
+        return Collections.unmodifiableList(new ArrayList<>(source));
+    }
+    private static <K, V> Map<K, V> copyMap(Map<K, V> source) {
+        if (source == null) { return null; }
+        if (source.isEmpty()) { return Map.of(); }
+        return Collections.unmodifiableMap(new LinkedHashMap<>(source));
+    }
     public void setPlayerCount(int playerCount) { this.playerCount = playerCount; }
     public void setCivilianPlayers(List<UUID> civilianPlayers) { this.civilianPlayers = civilianPlayers; }
     public void setKillerPlayers(List<UUID> killerPlayers) { this.killerPlayers = killerPlayers; }
@@ -63,14 +90,23 @@ public class GameReplayData {
     public void setPlayerRoles(Map<UUID, String> playerRoles) { this.playerRoles = playerRoles; }
     public static final Map<ResourceLocation, Item> DEATH_REASON_TO_ITEM = new HashMap<>();
     static {
-        DEATH_REASON_TO_ITEM.put(GameConstants.DeathReasons.BAT, TMMItems.BAT);
-        DEATH_REASON_TO_ITEM.put(GameConstants.DeathReasons.REVOLVER, TMMItems.REVOLVER);
-        DEATH_REASON_TO_ITEM.put(GameConstants.DeathReasons.DERRINGER, TMMItems.DERRINGER);
-        DEATH_REASON_TO_ITEM.put(GameConstants.DeathReasons.KNIFE, TMMItems.KNIFE);
-        DEATH_REASON_TO_ITEM.put(GameConstants.DeathReasons.GRENADE, TMMItems.GRENADE);
-        DEATH_REASON_TO_ITEM.put(GameConstants.DeathReasons.POISON, TMMItems.POISON_VIAL);
-        DEATH_REASON_TO_ITEM.put(GameConstants.DeathReasons.ARROW, Items.ARROW);
-        DEATH_REASON_TO_ITEM.put(GameConstants.DeathReasons.TRIDENT, Items.TRIDENT);
+        if (hasFabricGameDir()) {
+            DEATH_REASON_TO_ITEM.put(GameConstants.DeathReasons.BAT, TMMItems.BAT);
+            DEATH_REASON_TO_ITEM.put(GameConstants.DeathReasons.REVOLVER, TMMItems.REVOLVER);
+            DEATH_REASON_TO_ITEM.put(GameConstants.DeathReasons.DERRINGER, TMMItems.DERRINGER);
+            DEATH_REASON_TO_ITEM.put(GameConstants.DeathReasons.KNIFE, TMMItems.KNIFE);
+            DEATH_REASON_TO_ITEM.put(GameConstants.DeathReasons.GRENADE, TMMItems.GRENADE);
+            DEATH_REASON_TO_ITEM.put(GameConstants.DeathReasons.POISON, TMMItems.POISON_VIAL);
+            DEATH_REASON_TO_ITEM.put(GameConstants.DeathReasons.ARROW, Items.ARROW);
+            DEATH_REASON_TO_ITEM.put(GameConstants.DeathReasons.TRIDENT, Items.TRIDENT);
+        }
+    }
+    private static boolean hasFabricGameDir() {
+        try {
+            return net.fabricmc.loader.api.FabricLoader.getInstance().getGameDir() != null;
+        } catch (RuntimeException ignored) {
+            return false;
+        }
     }
     public Component toText(GameReplayManager manager, GameReplayData replayData,
             io.wifi.starrailexpress.api.replay.ReplayEvent event) {

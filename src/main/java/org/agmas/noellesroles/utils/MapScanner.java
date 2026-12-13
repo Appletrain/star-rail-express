@@ -41,9 +41,7 @@ public class MapScanner {
         OnTrainAreaHaveReseted.EVENT.register(serverLevel -> {
             var areas = AreasWorldComponent.KEY.get(serverLevel);
             MapScannerManager.loadOrScanAndSaveScannerArea(serverLevel, areas);
-            if (GameUtils.taskBlocks == null || GameUtils.taskBlocks.isEmpty()) {
-                MapScannerManager.scanAndSaveScannerArea(serverLevel, areas);
-            }
+            if (GameUtils.taskBlocks == null) GameUtils.taskBlocks = new HashMap<>();
             ScanAllTaskPointsPayload payload = new ScanAllTaskPointsPayload(GameUtils.taskBlocks);
             for (var player : serverLevel.players()) { ServerPlayNetworking.send(player, payload); }
         });

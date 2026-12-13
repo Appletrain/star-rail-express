@@ -360,10 +360,22 @@ public class GameUtils {
         releaseStart();
         GameLifecycleManager.clearPostRoundTasks();
         isGameStarted = false;
+        for (ServerTaskInfo pending : serverTaskQueue) {
+            pending.cancelled = true;
+            pending.onCleanup();
+        }
         serverTaskQueue.clear();
+        for (ServerTaskInfo asyncTask : serverAsynTaskLists) {
+            asyncTask.cancelled = true;
+            asyncTask.onCleanup();
+        }
         serverAsynTaskLists.clear();
         serverCacheKillState.clear();
         taskBlocks.clear();
+        org.agmas.noellesroles.utils.MapScannerManager.clearMemoryCache();
+        MapContentVersion.clearServerCaches();
+        ChunkSectionPaletteResetEngine.invalidateAll();
+        ChunkSectionPaletteResetEngine.resetStats();
         resetPoints.clear();
         roomToPlayer.clear();
         startTime = 0;
@@ -409,41 +421,66 @@ public class GameUtils {
         ServerTickEvents.START_SERVER_TICK.register(GameUtils::tickServerTasks);
     }
     static void tickServerTasks(MinecraftServer server) {
-        tickResetQueue(server);
-        if (serverAsynTaskLists.isEmpty()) return;
-        for (var task : List.copyOf(serverAsynTaskLists)) {
-            if (!task.finished && task.canRun() && task.onTick(server)) {
-                task.finished = true;
-                if (task.canRun()) task.onFinished();
+        ResetTickBudget.beginTick();
+        try {
+            tickResetQueue(server);
+            if (serverAsynTaskLists.isEmpty()) return;
+            for (var task : List.copyOf(serverAsynTaskLists)) {
+                if (!task.finished && task.canRun() && task.onTick(server)) {
+                    task.finished = true;
+                    if (task.canRun()) task.onFinished();
+                }
             }
+            serverAsynTaskLists.removeIf(task -> {
+                if (task.finished || !task.canRun()) {
+                    task.onCleanup();
+                    return true;
+                }
+                return false;
+            });
+        } finally {
+            ResetTickBudget.endTick();
         }
-        serverAsynTaskLists.removeIf(task -> task.finished || !task.canRun());
     }
     static void tickResetQueue(MinecraftServer server) {
-        GameSession session = current();
-        if (session != null && session.task != null) {
-            ServerTaskInfo task = session.task;
-            if (task.cancelled || task.finished || !serverTaskQueue.contains(task)) cancelPendingStart();
-        }
-        if (serverTaskQueue.isEmpty()) return;
-        ServerTaskInfo task = serverTaskQueue.getFirst();
-        GameSession owner = current() != null && current().task == task ? current() : null;
+        ResetTickBudget.beginTick();
         try {
-            if (!task.finished && task.canRun() && task.onTick(server)) {
-                task.finished = true;
-                if (task.canRun()) task.onFinished();
+            GameSession session = current();
+            if (session != null && session.task != null) {
+                ServerTaskInfo task = session.task;
+                if (task.cancelled || task.finished || !serverTaskQueue.contains(task)) cancelPendingStart();
             }
-        } catch (RuntimeException | Error failure) {
-            if (owner != null && current() == owner) {
-                task.cancelled = true;
-                cancelPendingStart();
+            if (serverTaskQueue.isEmpty()) return;
+            ServerTaskInfo task = serverTaskQueue.getFirst();
+            GameSession owner = current() != null && current().task == task ? current() : null;
+            try {
+                if (!task.finished && task.canRun() && task.onTick(server)) {
+                    task.finished = true;
+                    if (task.canRun()) task.onFinished();
+                }
+            } catch (RuntimeException | Error failure) {
+                if (owner != null && current() == owner) {
+                    task.cancelled = true;
+                    task.onCleanup();
+                    cancelPendingStart();
+                } else {
+                    task.onCleanup();
+                }
+                throw failure;
+            } finally {
+                serverTaskQueue.removeIf(entry -> {
+                    if (entry.finished || !entry.canRun()) {
+                        entry.onCleanup();
+                        return true;
+                    }
+                    return false;
+                });
+                if (owner != null && current() == owner && owner.task == task && !serverTaskQueue.contains(task)) {
+                    cancelPendingStart();
+                }
             }
-            throw failure;
         } finally {
-            serverTaskQueue.removeIf(entry -> entry.finished || !entry.canRun());
-            if (owner != null && current() == owner && owner.task == task && !serverTaskQueue.contains(task)) {
-                cancelPendingStart();
-            }
+            ResetTickBudget.endTick();
         }
     }
     public static void trueStartGame(ServerLevel world, GameMode gameMode, int time) {
@@ -571,7 +608,6 @@ public class GameUtils {
             runtime.afterInitializeGame(serverWorld, gameComponent, readyPlayerList);
             if (current() != start) return;
             gameComponent.setGameStatus(SREGameWorldComponent.GameStatus.ACTIVE);
-            gameComponent.sync();
             isStartingGame = false;
             runtime.recordPlayerStats(serverWorld, gameComponent, readyPlayerList);
             if (current() != start) return;

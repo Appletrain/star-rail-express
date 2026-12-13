@@ -462,23 +462,37 @@ public class SREMurderGameMode extends GameMode {
         boolean civilianAlive = false;
         boolean killerAlive = false;
         boolean anyAlive = false;
-        for (ServerPlayer player : serverWorld.players()) {
-            if (gameWorldComponent.canAutoAddMoney(player)) {
-                Integer balanceToAdd = GameConstants.getPassiveMoneyTicker().apply(serverWorld.getGameTime());
-                if (balanceToAdd > 0)
-                    SREPlayerShopComponent.KEY.get(player).addToBalance(balanceToAdd);
+        long gameTime = serverWorld.getGameTime();
+        Integer passiveIncome = GameConstants.getPassiveMoneyTicker().apply(gameTime);
+        int passiveBalanceToAdd = passiveIncome != null ? passiveIncome : 0;
+        boolean vigilantePayTick = gameTime % VIGILANTE_PASSIVE_MONEY_INTERVAL_TICKS == 0;
+        boolean payTick = passiveBalanceToAdd > 0 || vigilantePayTick;
+        var worldModifiers = org.agmas.harpymodloader.component.WorldModifierComponent.KEY.get(serverWorld);
+        List<ServerPlayer> levelPlayers = serverWorld.players();
+        for (int i = 0, n = levelPlayers.size(); i < n; i++) {
+            ServerPlayer player = levelPlayers.get(i);
+            SRERole role = gameWorldComponent.getRole(player);
+            if (passiveBalanceToAdd > 0 && role != null && role.canAutoAddMoney()) {
+                SREPlayerShopComponent.KEY.get(player).addToBalance(passiveBalanceToAdd);
             }
-            if (gameWorldComponent.isRole(player, TMMRoles.VIGILANTE) && !GameUtils.isPlayerEliminated(player)
-                    && serverWorld.getGameTime() % VIGILANTE_PASSIVE_MONEY_INTERVAL_TICKS == 0) {
+            boolean splitAlive = GameUtils.isPlayerSplitPersonalityAndSurvive(player, worldModifiers) == GameUtils.SPAliveResult.ALIVE;
+            boolean survivalOrSplit = splitAlive || (!player.isSpectator() && !player.isCreative());
+            boolean notEliminated = splitAlive || (player.isAlive() && !player.isCreative() && !player.isSpectator());
+            if (vigilantePayTick && role == TMMRoles.VIGILANTE && notEliminated) {
                 SREPlayerShopComponent.KEY.get(player).addToBalance(VIGILANTE_PASSIVE_MONEY_AMOUNT);
             }
-            if (gameWorldComponent.canIncreaseSurvivingInnocents(player) && !GameUtils.isPlayerEliminated(player)) {
+            if (!civilianAlive && role != null && role.canIncreaseSurvivingInnocents() && notEliminated) {
                 civilianAlive = true;
             }
-            if (gameWorldComponent.canIncreaseSurvivingKillers(player) && !GameUtils.isPlayerEliminated(player)) {
+            if (!killerAlive && role != null && role.canIncreaseSurvivingKillers() && notEliminated) {
                 killerAlive = true;
             }
-            if (GameUtils.isPlayerAliveAndSurvival(player)) { anyAlive = true; }
+            if (!anyAlive && survivalOrSplit) {
+                anyAlive = true;
+            }
+            if (!payTick && civilianAlive && killerAlive && anyAlive) {
+                break;
+            }
         }
         if (!anyAlive) {
             winStatus = GameUtils.WinStatus.NO_PLAYER;

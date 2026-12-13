@@ -13,6 +13,7 @@ import io.wifi.starrailexpress.index.tag.TMMBlockTags;
 import io.wifi.starrailexpress.network.original.TaskCompletePayload;
 import io.wifi.starrailexpress.util.BlockTypeChecker;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
+import net.minecraft.core.BlockPos;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
@@ -190,43 +191,59 @@ public class SREPlayerTaskComponent implements RoleComponent, ServerTickingCompo
                 }
             }
         }
-        ArrayList<TrainTask> removals = new ArrayList<>();
-        for (TrainTask task : this.tasks.values()) {
-            task.tick(this.player);
-            if (task.isFulfilled(this.player)) {
-                removals.add(task);
-                float moodGain = GameConstants.MOOD_GAIN;
-                if (this.parallelTaskGenerated) { moodGain += GameConstants.PARALLEL_TASK_COMPLETION_BONUS; }
-                this.playerMoodComponent.addMood(moodGain);
-                if (this.player instanceof ServerPlayer tempPlayer)
-                    ServerPlayNetworking.send(tempPlayer, new TaskCompletePayload());
-                shouldSync = true;
-            }
-        }
-        ArrayList<TrainTask> dismissed = new ArrayList<>();
-        if (!removals.isEmpty() && this.parallelTaskGenerated) {
+        List<TrainTask> removals = null;
+        if (!this.tasks.isEmpty()) {
             for (TrainTask task : this.tasks.values()) {
-                if (!removals.contains(task)) { dismissed.add(task); }
+                task.tick(this.player);
+                if (task.isFulfilled(this.player)) {
+                    if (removals == null) {
+                        removals = new ArrayList<>(2);
+                    }
+                    removals.add(task);
+                    float moodGain = GameConstants.MOOD_GAIN;
+                    if (this.parallelTaskGenerated) { moodGain += GameConstants.PARALLEL_TASK_COMPLETION_BONUS; }
+                    this.playerMoodComponent.addMood(moodGain);
+                    if (this.player instanceof ServerPlayer tempPlayer)
+                        ServerPlayNetworking.send(tempPlayer, new TaskCompletePayload());
+                    shouldSync = true;
+                }
             }
         }
-        for (TrainTask task : removals) {
-            this.tasks.remove(task.getType());
-            this.parallelTaskTypes.remove(task.getType());
-            if (this.player instanceof ServerPlayer) {
-                io.wifi.starrailexpress.api.RoleMethodDispatcher.callOnFinishQuest(this.player, task.getName(),
-                        this.taskStreak, false);
+        if (removals != null) {
+            List<TrainTask> dismissed = null;
+            if (this.parallelTaskGenerated && this.tasks.size() > removals.size()) {
+                for (TrainTask task : this.tasks.values()) {
+                    if (!removals.contains(task)) {
+                        if (dismissed == null) {
+                            dismissed = new ArrayList<>(2);
+                        }
+                        dismissed.add(task);
+                    }
+                }
             }
-            this.taskStreak++;
-            if (task.getType() == Task.EAT && this.player instanceof ServerPlayer sp) {
-                ModifierEffects.onBigEaterTaskComplete(sp);
+            for (int i = 0, n = removals.size(); i < n; i++) {
+                TrainTask task = removals.get(i);
+                this.tasks.remove(task.getType());
+                this.parallelTaskTypes.remove(task.getType());
+                if (this.player instanceof ServerPlayer) {
+                    io.wifi.starrailexpress.api.RoleMethodDispatcher.callOnFinishQuest(this.player, task.getName(),
+                            this.taskStreak, false);
+                }
+                this.taskStreak++;
+                if (task.getType() == Task.EAT && this.player instanceof ServerPlayer sp) {
+                    ModifierEffects.onBigEaterTaskComplete(sp);
+                }
+                if (this.player instanceof ServerPlayer sp) { notifyNearbyTaskComplete(sp); }
             }
-            if (this.player instanceof ServerPlayer sp) { notifyNearbyTaskComplete(sp); }
-        }
-        for (TrainTask task : dismissed) {
-            this.tasks.remove(task.getType());
-            this.parallelTaskTypes.remove(task.getType());
-            clearSceneTask(task.getType());
-            shouldSync = true;
+            if (dismissed != null) {
+                for (int i = 0, n = dismissed.size(); i < n; i++) {
+                    TrainTask task = dismissed.get(i);
+                    this.tasks.remove(task.getType());
+                    this.parallelTaskTypes.remove(task.getType());
+                    clearSceneTask(task.getType());
+                    shouldSync = true;
+                }
+            }
         }
         if (this.tasks.isEmpty()) {
             this.currentTaskAge = 0;
@@ -263,7 +280,7 @@ public class SREPlayerTaskComponent implements RoleComponent, ServerTickingCompo
         var worldModifiers = WorldModifierComponent.KEY.get(completingPlayer.level());
         if (worldModifiers != null) {
             for (Player nearby : completingPlayer.level().players()) {
-                if (nearby != completingPlayer && nearby.distanceTo(completingPlayer) <= 11.0
+                if (nearby != completingPlayer && nearby.distanceToSqr(completingPlayer) <= 121.0
                         && nearby instanceof ServerPlayer nearbySp && GameUtils.isPlayerAliveAndSurvival(nearbySp)
                         && worldModifiers.isModifier(nearbySp.getUUID(), TraitorAndModifiers.MANIC)) {
                     ModifierEffects.onNearbyTaskComplete(nearbySp, completingPlayer);
@@ -512,13 +529,19 @@ public class SREPlayerTaskComponent implements RoleComponent, ServerTickingCompo
         @Override public void tick(@NotNull Player player) {
             if (this.timer > 0) {
                 double radius = 4.0;
-                net.minecraft.world.phys.AABB box = player.getBoundingBox().inflate(radius, 3.0, radius);
+                net.minecraft.world.phys.AABB selfBox = player.getBoundingBox();
+                double minX = selfBox.minX - radius;
+                double minY = selfBox.minY - 3.0;
+                double minZ = selfBox.minZ - radius;
+                double maxX = selfBox.maxX + radius;
+                double maxY = selfBox.maxY + 3.0;
+                double maxZ = selfBox.maxZ + radius;
                 List<? extends Player> players = player.level().players();
                 boolean someoneNear = false;
                 for (int i = 0, n = players.size(); i < n; i++) {
                     Player other = players.get(i);
                     if (other != player && !other.isSpectator() && other.isAlive()
-                            && other.getBoundingBox().intersects(box)) {
+                            && other.getBoundingBox().intersects(minX, minY, minZ, maxX, maxY, maxZ)) {
                         someoneNear = true;
                         break;
                     }
@@ -594,10 +617,17 @@ public class SREPlayerTaskComponent implements RoleComponent, ServerTickingCompo
     }
     public static class ExerciseTask implements TrainTask {
         public int timer;
+        private final BlockPos.MutableBlockPos posCursor = new BlockPos.MutableBlockPos();
         public ExerciseTask(int time) { this.timer = time; }
         @Override public void tick(@NotNull Player player) {
-            if (player.level().getBlockState(player.blockPosition().offset(0, -1, 0))
-                    .getBlock() == Blocks.BLACK_CONCRETE && this.timer > 0) { this.timer--; }
+            if (this.timer <= 0) {
+                return;
+            }
+            BlockPos base = player.blockPosition();
+            this.posCursor.set(base.getX(), base.getY() - 1, base.getZ());
+            if (player.level().getBlockState(this.posCursor).getBlock() == Blocks.BLACK_CONCRETE) {
+                this.timer--;
+            }
         }
         @Override public boolean isFulfilled(@NotNull Player player) { return this.timer <= 0; }
         @Override public String getName() { return "exercise"; }
@@ -695,14 +725,22 @@ public class SREPlayerTaskComponent implements RoleComponent, ServerTickingCompo
     }
     public static class BatheTask implements TrainTask {
         private int timer;
+        private final BlockPos.MutableBlockPos posCursor = new BlockPos.MutableBlockPos();
         public BatheTask(int time) { this.timer = time; }
         @Override public void tick(@NotNull Player player) {
-            if (player.isInWater() && this.timer > 0) {
+            if (this.timer <= 0) {
+                return;
+            }
+            if (player.isInWater()) {
                 this.timer--;
             } else {
+                BlockPos base = player.blockPosition();
+                int x = base.getX();
+                int y0 = base.getY();
+                int z = base.getZ();
                 for (int y = 0; y < 4; y++) {
-                    if (player.level().getBlockState(player.blockPosition().above(y)).is(TMMBlockTags.SPRINKLERS)
-                            && this.timer > 0) {
+                    this.posCursor.set(x, y0 + y, z);
+                    if (player.level().getBlockState(this.posCursor).is(TMMBlockTags.SPRINKLERS)) {
                         this.timer--;
                         break;
                     }
@@ -737,18 +775,20 @@ public class SREPlayerTaskComponent implements RoleComponent, ServerTickingCompo
     }
     public static class SceneTriggeredTask implements TrainTask {
         private final String name;
+        private final Task taskType;
         private boolean fulfilled;
         public SceneTriggeredTask(String name) {
             this.name = name;
+            this.taskType = Task.valueOf(name.toUpperCase(Locale.ROOT));
             this.fulfilled = false;
         }
         public void setFulfilled(boolean fulfilled) { this.fulfilled = fulfilled; }
         @Override public boolean isFulfilled(@NotNull Player player) { return this.fulfilled; }
         @Override public String getName() { return name; }
-        @Override public Task getType() { return Task.valueOf(name.toUpperCase()); }
+        @Override public Task getType() { return this.taskType; }
         @Override public CompoundTag toNbt() {
             CompoundTag nbt = new CompoundTag();
-            nbt.putInt("type", Task.valueOf(name.toUpperCase()).ordinal());
+            nbt.putInt("type", this.taskType.ordinal());
             nbt.putString("name", name);
             nbt.putBoolean("fulfilled", fulfilled);
             return nbt;

@@ -8,16 +8,22 @@ import net.minecraft.network.protocol.Packet;
 import net.minecraft.network.protocol.game.ClientGamePacketListener;
 import net.minecraft.network.protocol.game.ClientboundBlockEntityDataPacket;
 import net.minecraft.util.Mth;
+import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import org.jetbrains.annotations.Nullable;
+import java.util.function.BiConsumer;
 public class MirrorBlockEntity extends BlockEntity {
     public static final int DEFAULT_DEPTH = 20;
     public static final int DEFAULT_LATERAL_MARGIN = 5;
     private static final int MAX_DEPTH = 48;
     private static final int MAX_LATERAL_MARGIN = 16;
+    private static volatile @Nullable BiConsumer<Level, BlockPos> clientUpdateHook;
     private int depth = DEFAULT_DEPTH;
     private int lateralMargin = DEFAULT_LATERAL_MARGIN;
+    public static void setClientUpdateHook(@Nullable BiConsumer<Level, BlockPos> hook) {
+        clientUpdateHook = hook;
+    }
     public MirrorBlockEntity(BlockPos pos, BlockState state) { super(TMMBlockEntities.MIRROR, pos, state); }
     public int getDepth() { return this.depth; }
     public int getLateralMargin() { return this.lateralMargin; }
@@ -46,6 +52,10 @@ public class MirrorBlockEntity extends BlockEntity {
         if (tag.contains("Depth")) { this.depth = Mth.clamp(tag.getInt("Depth"), 2, MAX_DEPTH); }
         if (tag.contains("LateralMargin")) {
             this.lateralMargin = Mth.clamp(tag.getInt("LateralMargin"), 0, MAX_LATERAL_MARGIN);
+        }
+        BiConsumer<Level, BlockPos> hook = clientUpdateHook;
+        if (hook != null && this.level != null && this.level.isClientSide()) {
+            hook.accept(this.level, this.worldPosition);
         }
     }
     @Override public CompoundTag getUpdateTag(HolderLookup.Provider registries) { return saveWithoutMetadata(registries); }

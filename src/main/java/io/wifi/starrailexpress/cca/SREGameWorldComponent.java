@@ -527,7 +527,7 @@ public class SREGameWorldComponent implements AutoSyncedComponent, ServerTicking
     @Override public void serverTick() {
         tickCommon();
         if (!(this.world instanceof ServerLevel serverWorld)) { return; }
-        if (isRunning()) SRERoleWorldComponent.KEY.get(world).visibility().tick();
+        if (isRunning()) this.roleWorldComponent.visibility().tick();
         AreasWorldComponent areas = AreasWorldComponent.KEY.get(serverWorld);
         {
             if (this.gameStatus == GameStatus.ACTIVE || this.gameStatus == GameStatus.INITIATING) {
@@ -536,13 +536,16 @@ public class SREGameWorldComponent implements AutoSyncedComponent, ServerTicking
                     return;
                 }
                 List<ServerPlayer> levelPlayers = serverWorld.players();
-                int strictAliveCount = 0;
+                boolean anyStrictAlive = false;
                 for (int i = 0, n = levelPlayers.size(); i < n; i++) {
                     ServerPlayer p = levelPlayers.get(i);
                     if (!io.wifi.starrailexpress.api.PlayerParticipationFilter.isExcluded(p)
-                            && GameUtils.isPlayerAliveAndSurvivalIgnoreShitSplit(p)) { strictAliveCount++; }
+                            && GameUtils.isPlayerAliveAndSurvivalIgnoreShitSplit(p)) {
+                        anyStrictAlive = true;
+                        break;
+                    }
                 }
-                if (strictAliveCount <= 0) {
+                if (!anyStrictAlive) {
                     SREGameRoundEndComponent.KEY.get(serverWorld).setRoundEndData(new ArrayList<>(levelPlayers), WinStatus.NO_PLAYER);
                     GameUtils.stopGame(serverWorld);
                     return;
@@ -552,6 +555,11 @@ public class SREGameWorldComponent implements AutoSyncedComponent, ServerTicking
                 GameMode runtime = getModeRuntime();
                 boolean reqRole = runtime.requiresAssignedRole();
                 boolean envDetect = runtime.enableEnvironmentDetection();
+                boolean playAreaDetect = envDetect && this.getGameMode().enablePlayAreaDetections();
+                boolean checkDarkness = envDetect && areas.areasSettings.deadInDarknessTime > 0;
+                boolean blackoutActive = checkDarkness && SREWorldBlackoutComponent.KEY.get(serverWorld).isBlackoutActive();
+                boolean evenTick = (serverWorld.getGameTime() & 1L) == 0L;
+                var bannedMap = (envDetect && evenTick) ? this.resolveBannedMap(areas) : null;
                 for (int i = 0, n = levelPlayers.size(); i < n; i++) {
                     ServerPlayer player = levelPlayers.get(i);
                     if (io.wifi.starrailexpress.api.PlayerParticipationFilter.isExcluded(player)) continue;
@@ -560,12 +568,17 @@ public class SREGameWorldComponent implements AutoSyncedComponent, ServerTicking
                         if (boundNow && !player.isCreative()) { runtime.limitSpectatorPlayer(player, this, areas); }
                         continue;
                     }
-                    if (reqRole && this.getRole(player) == null) {
+                    SRERole role = this.getRole(player);
+                    if (reqRole && role == null) {
                         player.setGameMode(net.minecraft.world.level.GameType.SPECTATOR);
                         continue;
                     }
-                    if (envDetect) { playerEnvironmentDetection(player, areas, this); }
-                    if (GameUtils.isPlayerAliveAndSurvival(player, worldModifierComponent)) {
+                    boolean envMutated = false;
+                    if (envDetect) {
+                        envMutated = playerEnvironmentDetectionInternal(
+                                player, areas, this, role, playAreaDetect, checkDarkness, blackoutActive, evenTick, bannedMap);
+                    }
+                    if (!envMutated || GameUtils.isPlayerAliveAndSurvival(player, worldModifierComponent)) {
                         io.wifi.starrailexpress.stats.PlayerStatsManager.get(player).addPlayTime(1);
                     }
                 }
@@ -578,13 +591,35 @@ public class SREGameWorldComponent implements AutoSyncedComponent, ServerTicking
         if (player.isSpectator() || player.isCreative()
                 || io.wifi.starrailexpress.api.PlayerParticipationFilter.isExcluded(player))
             return;
-        if (GroselleJourneyManager.isBanished(player.getUUID())) { return; }
+        boolean playAreaDetect = gameCCA.getGameMode().enablePlayAreaDetections();
+        boolean checkDarkness = areas.areasSettings.deadInDarknessTime > 0;
+        boolean blackoutActive = checkDarkness && SREWorldBlackoutComponent.KEY.get(player.level()).isBlackoutActive();
+        boolean evenTick = (player.level().getGameTime() & 1L) == 0L;
+        var bannedMap = evenTick ? gameCCA.resolveBannedMap(areas) : null;
+        playerEnvironmentDetectionInternal(
+                player, areas, gameCCA, gameCCA.getRole(player), playAreaDetect, checkDarkness, blackoutActive, evenTick, bannedMap);
+    }
+    private static boolean playerEnvironmentDetectionInternal(
+            ServerPlayer player,
+            AreasWorldComponent areas,
+            SREGameWorldComponent gameCCA,
+            @Nullable SRERole role,
+            boolean playAreaDetect,
+            boolean checkDarkness,
+            boolean blackoutActive,
+            boolean evenTick,
+            @Nullable it.unimi.dsi.fastutil.objects.Reference2ObjectOpenHashMap<net.minecraft.world.level.block.Block, BannedBlockRule> bannedMap) {
+        if (player.isSpectator() || player.isCreative())
+            return false;
+        if (GroselleJourneyManager.isBanished(player.getUUID())) { return false; }
+        boolean mutated = false;
         if (!(player.getZ() >= 19000)) {
-            if (gameCCA.getGameMode().enablePlayAreaDetections()) {
+            if (playAreaDetect) {
                 if (checkPlayerIsOutOfAreas(player, areas)) {
                     if (org.agmas.noellesroles.game.roles.killer.manipulator.InControlCCA.bounceBackIfControlled(player)) {
-                        return;
+                        return false;
                     }
+                    mutated = true;
                     GameUtils.killPlayer(player, false,
                             player.getLastAttacker() instanceof Player killerPlayer ? killerPlayer : null,
                             GameConstants.DeathReasons.FELL_OUT_OF_TRAIN);
@@ -595,57 +630,70 @@ public class SREGameWorldComponent implements AutoSyncedComponent, ServerTicking
                     }
                 }
             }
-            checkPlayerBannedBlocks(player, areas, gameCCA);
-            checkPlayerDarkness(player, areas, gameCCA);
-            if (!areas.areasSettings.canUnderWater) {
-                if (checkPlayerUnderwater(player)) {
-                    if (InControlCCA.bounceBackIfControlled(player)) { return; }
-                    GameUtils.killPlayer(player, false,
-                            player.getLastAttacker() instanceof Player killerPlayer ? killerPlayer : null,
-                            GameConstants.DeathReasons.CANNOT_SWIM);
-                    if (GameUtils.isPlayerAliveAndSurvivalIgnoreShitSplit(player) && player.isUnderWater()) {
-                        GameUtils.forceKillPlayer(player, false,
-                                player.getLastAttacker() instanceof Player killerPlayer ? killerPlayer : null,
-                                GameConstants.DeathReasons.CANNOT_SWIM);
-                    }
+            if (checkPlayerBannedBlocksInternal(player, gameCCA, role, evenTick, bannedMap)) {
+                mutated = true;
+            }
+            boolean hasSafeTime = player.hasEffect(ModEffects.SAFE_TIME);
+            if (checkDarkness && !hasSafeTime) {
+                if (checkPlayerDarknessInternal(player, areas, role, blackoutActive, gameCCA.envPosCursor)) {
+                    mutated = true;
                 }
             }
-            if (!areas.areasSettings.allowInDeepWater) {
-                if (checkPlayerIsInDeepWater(player, areas)) {
-                    if (InControlCCA.bounceBackIfControlled(player)) { return; }
-                    GameUtils.killPlayer(player, false,
-                            player.getLastAttacker() instanceof Player killerPlayer ? killerPlayer : null,
-                            GameConstants.DeathReasons.CANNOT_SWIM);
-                    if (GameUtils.isPlayerAliveAndSurvivalIgnoreShitSplit(player) && checkPlayerIsInDeepWater(player, areas)) {
-                        GameUtils.forceKillPlayer(player, false,
+            if (!hasSafeTime) {
+                if (!areas.areasSettings.canUnderWater) {
+                    if (player.isUnderWater()) {
+                        if (InControlCCA.bounceBackIfControlled(player)) { return mutated; }
+                        mutated = true;
+                        GameUtils.killPlayer(player, false,
                                 player.getLastAttacker() instanceof Player killerPlayer ? killerPlayer : null,
                                 GameConstants.DeathReasons.CANNOT_SWIM);
+                        if (GameUtils.isPlayerAliveAndSurvivalIgnoreShitSplit(player) && player.isUnderWater()) {
+                            GameUtils.forceKillPlayer(player, false,
+                                    player.getLastAttacker() instanceof Player killerPlayer ? killerPlayer : null,
+                                    GameConstants.DeathReasons.CANNOT_SWIM);
+                        }
                     }
                 }
-            }
-            if (!areas.areasSettings.canSimpleSwim) {
-                if (checkPlayerIsSwiming(player, areas)) {
-                    if (InControlCCA.bounceBackIfControlled(player)) { return; }
-                    GameUtils.killPlayer(player, false,
-                            player.getLastAttacker() instanceof Player killerPlayer ? killerPlayer : null,
-                            GameConstants.DeathReasons.CANNOT_SWIM);
-                    if (GameUtils.isPlayerAliveAndSurvivalIgnoreShitSplit(player) && checkPlayerIsSwiming(player, areas)) {
-                        GameUtils.forceKillPlayer(player, false,
+                if (!areas.areasSettings.allowInDeepWater) {
+                    if (checkPlayerIsInDeepWaterNoSafeTime(player, gameCCA.envPosCursor)) {
+                        if (InControlCCA.bounceBackIfControlled(player)) { return mutated; }
+                        mutated = true;
+                        GameUtils.killPlayer(player, false,
                                 player.getLastAttacker() instanceof Player killerPlayer ? killerPlayer : null,
                                 GameConstants.DeathReasons.CANNOT_SWIM);
+                        if (GameUtils.isPlayerAliveAndSurvivalIgnoreShitSplit(player) && checkPlayerIsInDeepWaterNoSafeTime(player, gameCCA.envPosCursor)) {
+                            GameUtils.forceKillPlayer(player, false,
+                                    player.getLastAttacker() instanceof Player killerPlayer ? killerPlayer : null,
+                                    GameConstants.DeathReasons.CANNOT_SWIM);
+                        }
                     }
                 }
-            }
-            if (!areas.areasSettings.canInLava) {
-                if (checkPlayerIsInLava(player, areas)) {
-                    if (InControlCCA.bounceBackIfControlled(player)) { return; }
-                    GameUtils.killPlayer(player, false,
-                            player.getLastAttacker() instanceof Player killerPlayer ? killerPlayer : null,
-                            GameConstants.DeathReasons.LAVA);
-                    if (GameUtils.isPlayerAliveAndSurvivalIgnoreShitSplit(player) && checkPlayerIsInLava(player, areas)) {
-                        GameUtils.forceKillPlayer(player, false,
+                if (!areas.areasSettings.canSimpleSwim) {
+                    if (checkPlayerIsSwimingNoSafeTime(player, gameCCA.envPosCursor)) {
+                        if (InControlCCA.bounceBackIfControlled(player)) { return mutated; }
+                        mutated = true;
+                        GameUtils.killPlayer(player, false,
+                                player.getLastAttacker() instanceof Player killerPlayer ? killerPlayer : null,
+                                GameConstants.DeathReasons.CANNOT_SWIM);
+                        if (GameUtils.isPlayerAliveAndSurvivalIgnoreShitSplit(player) && checkPlayerIsSwimingNoSafeTime(player, gameCCA.envPosCursor)) {
+                            GameUtils.forceKillPlayer(player, false,
+                                    player.getLastAttacker() instanceof Player killerPlayer ? killerPlayer : null,
+                                    GameConstants.DeathReasons.CANNOT_SWIM);
+                        }
+                    }
+                }
+                if (!areas.areasSettings.canInLava) {
+                    if (checkPlayerIsInLavaNoSafeTime(player)) {
+                        if (InControlCCA.bounceBackIfControlled(player)) { return mutated; }
+                        mutated = true;
+                        GameUtils.killPlayer(player, false,
                                 player.getLastAttacker() instanceof Player killerPlayer ? killerPlayer : null,
                                 GameConstants.DeathReasons.LAVA);
+                        if (GameUtils.isPlayerAliveAndSurvivalIgnoreShitSplit(player) && checkPlayerIsInLavaNoSafeTime(player)) {
+                            GameUtils.forceKillPlayer(player, false,
+                                    player.getLastAttacker() instanceof Player killerPlayer ? killerPlayer : null,
+                                    GameConstants.DeathReasons.LAVA);
+                        }
                     }
                 }
             }
@@ -653,6 +701,7 @@ public class SREGameWorldComponent implements AutoSyncedComponent, ServerTicking
             gameCCA.playerBannedBlockTime.remove(player.getUUID());
             perPlayerDarknessTime.remove(player.getUUID());
             if (!io.wifi.starrailexpress.event.AllowOobImmunity.EVENT.invoker().allowOobImmunity(player)) {
+                mutated = true;
                 GameUtils.killPlayer(player, false, player.getLastAttacker() instanceof Player killerPlayer ? killerPlayer : null,
                         GameConstants.DeathReasons.FELL_OUT_OF_TRAIN);
                 if (!GameUtils.isPlayerEliminated(player) && (player.getZ() >= 19000)) {
@@ -662,50 +711,57 @@ public class SREGameWorldComponent implements AutoSyncedComponent, ServerTicking
                 }
             }
         }
+        return mutated;
     }
-    private static void checkPlayerDarkness(ServerPlayer player, AreasWorldComponent areas, SREGameWorldComponent gameCCA) {
+    private static boolean checkPlayerDarknessInternal(
+            ServerPlayer player,
+            AreasWorldComponent areas,
+            @Nullable SRERole role,
+            boolean blackoutActive,
+            BlockPos.MutableBlockPos cursor) {
         if (player.isSpectator() || player.isCreative())
-            return;
-        if (player.hasEffect(ModEffects.SAFE_TIME)) { return; }
-        if (areas.areasSettings.deadInDarknessTime > 0) {
-            final var level = player.level();
-            if (SREWorldBlackoutComponent.KEY.get(level).isBlackoutActive()) {
-                int time = perPlayerDarknessTime.getOrDefault(player.getUUID(), 0);
-                if (time > 0 && level.getGameTime() % 20 == 1) {
-                    player.displayClientMessage(Component.translatable("message.starrailexpress.darkness_warn.warning.blackout",
+            return false;
+        final var level = player.level();
+        if (blackoutActive) {
+            int time = perPlayerDarknessTime.getOrDefault(player.getUUID(), 0);
+            if (time > 0 && level.getGameTime() % 20 == 1) {
+                player.displayClientMessage(Component.translatable("message.starrailexpress.darkness_warn.warning.blackout",
+                                (areas.areasSettings.deadInDarknessTime - time) / 20), true);
+            }
+            return false;
+        }
+        if (role == null || role.isKillerTeam()) {
+            if (!perPlayerDarknessTime.isEmpty())
+                perPlayerDarknessTime.remove(player.getUUID());
+            return false;
+        }
+        cursor.set(Mth.floor(player.getX()), Mth.floor(player.getEyeY()), Mth.floor(player.getZ()));
+        if (level.getBrightness(LightLayer.BLOCK, cursor) < 3
+                && (level.getBrightness(LightLayer.SKY, cursor) < 10
+                        || (level.getDayTime() % 24000L) > 13000L)) {
+            int time = perPlayerDarknessTime.getOrDefault(player.getUUID(), 0);
+            if (time > areas.areasSettings.deadInDarknessTime) {
+                boolean killed = false;
+                if (!role.isDarknessImmune()) {
+                    GameUtils.killPlayer(player, true, null, GameConstants.DeathReasons.DEATH_IN_DARKNESS);
+                    killed = true;
+                }
+                perPlayerDarknessTime.remove(player.getUUID());
+                return killed;
+            } else {
+                perPlayerDarknessTime.put(player.getUUID(), time + 1);
+                if (time % 20 == 1) {
+                    player.displayClientMessage(Component.translatable("message.starrailexpress.darkness_warn.warning",
                                     (areas.areasSettings.deadInDarknessTime - time) / 20), true);
                 }
-                return;
             }
-            var role = RoleUtils.getPlayerRole(player);
-            if (role == null || role.isKillerTeam()) {
-                if (perPlayerDarknessTime.containsKey(player.getUUID()))
-                    perPlayerDarknessTime.remove(player.getUUID());
-                return;
-            }
-            if (level.getBrightness(LightLayer.BLOCK, BlockPos.containing(player.getEyePosition())) < 3
-                    && (level.getBrightness(LightLayer.SKY, BlockPos.containing(player.getEyePosition())) < 10
-                            || (level.getDayTime() % 24000L) > 13000L)) {
-                int time = perPlayerDarknessTime.getOrDefault(player.getUUID(), 0);
-                if (time > areas.areasSettings.deadInDarknessTime) {
-                    if (role == null || !role.isDarknessImmune()) {
-                        GameUtils.killPlayer(player, true, null, GameConstants.DeathReasons.DEATH_IN_DARKNESS);
-                    }
-                    perPlayerDarknessTime.remove(player.getUUID());
-                } else {
-                    perPlayerDarknessTime.put(player.getUUID(), time + 1);
-                    if (time % 20 == 1) {
-                        player.displayClientMessage(Component.translatable("message.starrailexpress.darkness_warn.warning",
-                                        (areas.areasSettings.deadInDarknessTime - time) / 20), true);
-                    }
-                }
-            } else {
-                if (perPlayerDarknessTime.containsKey(player.getUUID()))
-                    perPlayerDarknessTime.remove(player.getUUID());
-            }
+        } else if (!perPlayerDarknessTime.isEmpty()) {
+            perPlayerDarknessTime.remove(player.getUUID());
         }
+        return false;
     }
     private record BannedBlockRule(String blockId, int deathTimeKillers, int deathTimeInnocent) {}
+    private transient final BlockPos.MutableBlockPos envPosCursor = new BlockPos.MutableBlockPos();
     private transient long cachedBannedCheckTick = Long.MIN_VALUE;
     private transient ArrayList<AreasSettings.MapBlockedBlockSetting> cachedBannedListRef;
     private transient int cachedBannedListSize = -1;
@@ -741,46 +797,51 @@ public class SREGameWorldComponent implements AutoSyncedComponent, ServerTicking
         cachedBannedBlocks = map;
         return map;
     }
-    private static void checkPlayerBannedBlocks(ServerPlayer player, AreasWorldComponent areas, SREGameWorldComponent gameCCA) {
-        final var level = player.level();
-        if ((level.getGameTime() & 1L) != 0L) return;
+    private static boolean checkPlayerBannedBlocksInternal(
+            ServerPlayer player,
+            SREGameWorldComponent gameCCA,
+            @Nullable SRERole role,
+            boolean evenTick,
+            @Nullable it.unimi.dsi.fastutil.objects.Reference2ObjectOpenHashMap<net.minecraft.world.level.block.Block, BannedBlockRule> bannedMap) {
+        if (!evenTick) return false;
         if (player.isSpectator()) {
-            gameCCA.playerBannedBlockTime.remove(player.getUUID());
-            return;
+            if (!gameCCA.playerBannedBlockTime.isEmpty()) { gameCCA.playerBannedBlockTime.remove(player.getUUID()); }
+            return false;
         }
-        var role = RoleUtils.getPlayerRole(player);
         if (role == null) {
-            gameCCA.playerBannedBlockTime.remove(player.getUUID());
-            return;
+            if (!gameCCA.playerBannedBlockTime.isEmpty()) { gameCCA.playerBannedBlockTime.remove(player.getUUID()); }
+            return false;
         }
-        var bannedMap = gameCCA.resolveBannedMap(areas);
-        if (bannedMap.isEmpty()) {
-            gameCCA.playerBannedBlockTime.remove(player.getUUID());
-            return;
+        if (bannedMap == null || bannedMap.isEmpty()) {
+            if (!gameCCA.playerBannedBlockTime.isEmpty()) { gameCCA.playerBannedBlockTime.remove(player.getUUID()); }
+            return false;
         }
-        final var pos1 = findNearestSupportBelow(player, 3);
-        if (pos1 == null) return;
-        BannedBlockRule rule = bannedMap.get(level.getBlockState(pos1).getBlock());
+        final var level = player.level();
+        final BlockPos.MutableBlockPos cursor = gameCCA.envPosCursor;
+        if (!findNearestSupportBelowInto(player, 3, cursor)) return false;
+        BannedBlockRule rule = bannedMap.get(level.getBlockState(cursor).getBlock());
         if (rule != null) {
             boolean killerSide = isKillerTeamRoleStatic(role);
             int limitTicks = killerSide ? rule.deathTimeKillers() : rule.deathTimeInnocent();
             if (limitTicks >= 0) {
-                if (InControlCCA.bounceBackIfControlled(player)) return;
+                if (InControlCCA.bounceBackIfControlled(player)) return false;
                 PlayerBannedBlockTimeInfo nowInfo = gameCCA.playerBannedBlockTime.get(player.getUUID());
                 long now = level.getGameTime();
                 if (nowInfo == null || nowInfo.standonTick <= 0 || !rule.blockId().equalsIgnoreCase(nowInfo.blockId)) {
                     gameCCA.playerBannedBlockTime.put(player.getUUID(), new PlayerBannedBlockTimeInfo(rule.blockId(), now));
                 } else if (now - nowInfo.standonTick > limitTicks) {
-                    if (InControlCCA.bounceBackIfControlled(player)) return;
+                    if (InControlCCA.bounceBackIfControlled(player)) return false;
                     if (killerSide) {
                         GameUtils.killPlayer(player, true, null, GameConstants.DeathReasons.TOUCH_INCORRECT);
                     } else { GameUtils.forceKillPlayer(player, true, null, GameConstants.DeathReasons.TOUCH_INCORRECT); }
                     gameCCA.playerBannedBlockTime.remove(player.getUUID());
+                    return true;
                 }
-                return;
+                return false;
             }
         }
-        gameCCA.playerBannedBlockTime.remove(player.getUUID());
+        if (!gameCCA.playerBannedBlockTime.isEmpty()) { gameCCA.playerBannedBlockTime.remove(player.getUUID()); }
+        return false;
     }
     public static String getBlockId(BlockState state) {
         if (state == null || state.getBlock() == null)
@@ -790,56 +851,42 @@ public class SREGameWorldComponent implements AutoSyncedComponent, ServerTicking
             return "";
         return res.toString();
     }
-    private static boolean checkPlayerIsInLava(ServerPlayer player, AreasWorldComponent areas) {
-        if (player.hasEffect(ModEffects.SAFE_TIME))
-            return false;
+    private static boolean checkPlayerIsInLavaNoSafeTime(ServerPlayer player) {
         if (player.isInLava()) { return true; }
-        if (player.getVehicle() != null) {
-            if (player.getVehicle().isInLava())
-                return true;
-        }
-        return false;
+        var vehicle = player.getVehicle();
+        return vehicle != null && vehicle.isInLava();
     }
     private static boolean checkPlayerIsOutOfAreas(ServerPlayer player, AreasWorldComponent areas) {
-        if (player.getY() < areas.playArea.minY || player.getY() > areas.playArea.maxY) { return true; }
-        return false;
+        return player.getY() < areas.playArea.minY || player.getY() > areas.playArea.maxY;
     }
-    private static boolean checkPlayerUnderwater(ServerPlayer player) {
-        if (player.hasEffect(ModEffects.SAFE_TIME)) { return false; }
-        return player.isUnderWater();
-    }
-    private static boolean checkPlayerIsInDeepWater(ServerPlayer player, AreasWorldComponent areas) {
-        if (player.hasEffect(ModEffects.SAFE_TIME))
-            return false;
+    private static boolean checkPlayerIsInDeepWaterNoSafeTime(ServerPlayer player, BlockPos.MutableBlockPos cursor) {
         if (player.isUnderWater()) { return true; }
-        if (player.getVehicle() != null) {
-            if (player.getVehicle().isUnderWater())
-                return true;
-        }
-        final var block = player.level()
-                .getBlockState(BlockPos.containing(player.getX(), player.getY(), player.getZ())).getBlock();
-        final var block1 = player.level()
-                .getBlockState(BlockPos.containing(player.getX(), player.getY() - 1.0, player.getZ())).getBlock();
-        if (block == Blocks.WATER && block1 == Blocks.WATER) { return true; }
-        return false;
+        var vehicle = player.getVehicle();
+        if (vehicle != null && vehicle.isUnderWater()) { return true; }
+        final var level = player.level();
+        int px = Mth.floor(player.getX());
+        int py = Mth.floor(player.getY());
+        int pz = Mth.floor(player.getZ());
+        cursor.set(px, py, pz);
+        if (level.getBlockState(cursor).getBlock() != Blocks.WATER) { return false; }
+        cursor.set(px, py - 1, pz);
+        return level.getBlockState(cursor).getBlock() == Blocks.WATER;
     }
-    private static boolean checkPlayerIsSwiming(ServerPlayer player, AreasWorldComponent areas) {
-        if (player.hasEffect(ModEffects.SAFE_TIME))
-            return false;
+    private static boolean checkPlayerIsSwimingNoSafeTime(ServerPlayer player, BlockPos.MutableBlockPos cursor) {
         if (!player.isUnderWater()) {
-            if (player.getVehicle() != null) {
-                if (!player.getVehicle().isUnderWater())
-                    return false;
-            } else { return false; }
+            var vehicle = player.getVehicle();
+            if (vehicle == null || !vehicle.isUnderWater()) { return false; }
         }
-        final var block = player.level()
-                .getBlockState(BlockPos.containing(player.getX(), player.getY(), player.getZ())).getBlock();
-        final var block1 = player.level()
-                .getBlockState(BlockPos.containing(player.getX(), player.getY() + 1.0, player.getZ())).getBlock();
-        final var block2 = player.level()
-                .getBlockState(BlockPos.containing(player.getX(), player.getY() + 2.0, player.getZ())).getBlock();
-        if ((block == Blocks.WATER && block1 == Blocks.WATER && block2 == Blocks.WATER)) { return true; }
-        return false;
+        final var level = player.level();
+        int px = Mth.floor(player.getX());
+        int py = Mth.floor(player.getY());
+        int pz = Mth.floor(player.getZ());
+        cursor.set(px, py, pz);
+        if (level.getBlockState(cursor).getBlock() != Blocks.WATER) { return false; }
+        cursor.set(px, py + 1, pz);
+        if (level.getBlockState(cursor).getBlock() != Blocks.WATER) { return false; }
+        cursor.set(px, py + 2, pz);
+        return level.getBlockState(cursor).getBlock() == Blocks.WATER;
     }
     private void tickCommon() {
         if (roleWorldComponent == null) { roleWorldComponent = SRERoleWorldComponent.KEY.get(world); }
@@ -965,19 +1012,26 @@ public class SREGameWorldComponent implements AutoSyncedComponent, ServerTicking
         return role.isInnocent();
     }
     public static BlockPos findNearestSupportBelow(Player player, int maxDistance) {
-        Level level = player.level();
         BlockPos.MutableBlockPos mutablePos = new BlockPos.MutableBlockPos();
+        return findNearestSupportBelowInto(player, maxDistance, mutablePos) ? mutablePos.immutable() : null;
+    }
+    private static boolean findNearestSupportBelowInto(Player player, int maxDistance, BlockPos.MutableBlockPos mutablePos) {
+        Level level = player.level();
         double feetY = player.getY();
+        BlockPos base = player.blockPosition();
+        int bx = base.getX();
+        int by = base.getY();
+        int bz = base.getZ();
         for (int i = 0; i < maxDistance; i++) {
-            mutablePos.set(player.blockPosition().getX(), player.blockPosition().getY() - i, player.blockPosition().getZ());
+            mutablePos.set(bx, by - i, bz);
             BlockState state = level.getBlockState(mutablePos);
             if (state.isAir()) { continue; }
             VoxelShape shape = state.getCollisionShape(level, mutablePos, CollisionContext.of(player));
             if (shape.isEmpty()) { continue; }
             double topY = mutablePos.getY() + shape.max(Direction.Axis.Y);
-            if (topY <= feetY && (feetY - topY) < 1.2) { return mutablePos.immutable(); }
+            if (topY <= feetY && (feetY - topY) < 1.2) { return true; }
         }
-        return null;
+        return false;
     }
     public boolean canIncreaseSurvivingInnocents(Player player) {
         var role = getRole(player);

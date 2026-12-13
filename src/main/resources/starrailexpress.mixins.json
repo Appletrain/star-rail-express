@@ -67,6 +67,7 @@
     "client.LayeredDrawMixin",
     "client.LivingEntityRendererMixin",
     "client.MinecraftClientMixin",
+    "client.MirrorClientLevelMixin",
     "client.MixinGameRenderer",
     "client.PlayerEntityRendererMixin",
     "client.PlayerSkinManagerMixin",
