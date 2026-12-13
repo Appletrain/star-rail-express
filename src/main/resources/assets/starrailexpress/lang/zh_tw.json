@@ -743,7 +743,7 @@
   "container.cabinet": "櫃子",
   "container.cargo_box": "貨物箱",
   "container.starrailexpress.player_body": "玩家屍體",
-  "credits.starrailexpress.thank_you": "感謝您遊玩《哈比快車謀殺案》DLC版！\n 殘月團隊花了很多時間為這個模組增加了更多的功能與遊戲內容。\n我們還添加了許多可供遊玩的地圖與新職業。 \n如果您喜歡並想製作視頻或直播，請務必注明我的頻道、視頻和模組頁面！\n 原作者 - RAT / doctor4t \nDLC版作者 - 殘月團隊 \n本DLC完全開源且免費",
+  "credits.starrailexpress.thank_you": "原作者 - RAT / doctor4t",
   "commands.sre.addshield": "給 %s 添加了 %s 層護盾",
   "commands.sre.addshield.multiple": "給 %s 個玩家添加了 %s 層護盾",
   "commands.sre.setshield": "給 %s 設置了 %s 層護盾",

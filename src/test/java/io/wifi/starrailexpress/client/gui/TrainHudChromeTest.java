@@ -89,7 +89,7 @@ class TrainHudChromeTest {
     }
 
     @Test
-    void topRightUnifiedStatusStripUsesLowContrastTokensAndDefaultsCollapsed() throws Exception {
+    void topRightUnifiedStatusStripUsesLowContrastTokensAndDefaultsExpanded() throws Exception {
         int topAlpha = (TrainHudChrome.STATUS_STRIP_TOP >>> 24) & 0xFF;
         int botAlpha = (TrainHudChrome.STATUS_STRIP_BOTTOM >>> 24) & 0xFF;
         int borderAlpha = (TrainHudChrome.STATUS_STRIP_BORDER >>> 24) & 0xFF;
@@ -99,7 +99,8 @@ class TrainHudChromeTest {
         assertTrue(borderAlpha <= 0x80, "Top-right status strip border must stay subtle 1px antique bronze");
         assertEquals(0x8A6A35, TrainHudChrome.STATUS_STRIP_BORDER & 0x00FFFFFF);
 
-        assertNoellesrolesHelpDefaultsCollapsedInBytecode();
+        assertNoellesrolesHelpDefaultsExpandedAndOmitsDeathVtInBytecode();
+        assertCommonHudRendersCollapsedHelpHintInBytecode();
         assertNoWatermarkLiteralsInHudBytecode();
         assertInGameHudFramelessCoinOnlyAndInventoryFramedWithModeInBytecode();
         assertTopCenterTimeRendererFramelessInBytecode();
@@ -210,33 +211,68 @@ class TrainHudChromeTest {
         }
     }
 
-    private static void assertNoellesrolesHelpDefaultsCollapsedInBytecode() throws Exception {
+    private static void assertNoellesrolesHelpDefaultsExpandedAndOmitsDeathVtInBytecode() throws Exception {
         try (var in = TrainHudChromeTest.class.getClassLoader()
                 .getResourceAsStream("org/agmas/noellesroles/client/NoellesrolesClient.class")) {
             org.junit.jupiter.api.Assertions.assertNotNull(in, "NoellesrolesClient.class must exist on classpath");
             org.objectweb.asm.tree.ClassNode cn = new org.objectweb.asm.tree.ClassNode();
             new org.objectweb.asm.ClassReader(in).accept(cn, 0);
-            boolean foundCollapsedInit = false;
+            boolean foundExpandedInit = false;
             for (org.objectweb.asm.tree.MethodNode mn : cn.methods) {
-                if (!"<clinit>".equals(mn.name)) {
+                if ("<clinit>".equals(mn.name)) {
+                    for (var insn = mn.instructions.getFirst(); insn != null; insn = insn.getNext()) {
+                        if (insn instanceof org.objectweb.asm.tree.FieldInsnNode fin
+                                && fin.getOpcode() == org.objectweb.asm.Opcodes.PUTSTATIC
+                                && "isShowHelpDisplay".equals(fin.name)) {
+                            var prev = fin.getPrevious();
+                            while (prev != null && prev.getOpcode() < 0) {
+                                prev = prev.getPrevious();
+                            }
+                            org.junit.jupiter.api.Assertions.assertNotNull(prev);
+                            assertEquals(org.objectweb.asm.Opcodes.ICONST_1, prev.getOpcode(),
+                                    "NoellesrolesClient.isShowHelpDisplay must initialize to true (ICONST_1)");
+                            foundExpandedInit = true;
+                        }
+                    }
+                }
+                for (var insn = mn.instructions.getFirst(); insn != null; insn = insn.getNext()) {
+                    if (insn instanceof org.objectweb.asm.tree.LdcInsnNode ldc && ldc.cst instanceof String s) {
+                        org.junit.jupiter.api.Assertions.assertNotEquals(
+                                "message.tip.for_death_vt",
+                                s,
+                                "Top-right HUD must not emit /vt_mode death voice tip");
+                    }
+                }
+            }
+            assertTrue(foundExpandedInit, "NoellesrolesClient.<clinit> must initialize isShowHelpDisplay");
+        }
+    }
+
+    private static void assertCommonHudRendersCollapsedHelpHintInBytecode() throws Exception {
+        try (var in = TrainHudChromeTest.class.getClassLoader()
+                .getResourceAsStream("org/agmas/noellesroles/client/hud/CommonClientHudRenderer.class")) {
+            org.junit.jupiter.api.Assertions.assertNotNull(in, "CommonClientHudRenderer.class must exist on classpath");
+            org.objectweb.asm.tree.ClassNode cn = new org.objectweb.asm.tree.ClassNode();
+            new org.objectweb.asm.ClassReader(in).accept(cn, 0);
+            boolean readsFoldTip = false;
+            boolean readsShowTip = false;
+            for (org.objectweb.asm.tree.MethodNode mn : cn.methods) {
+                if (!"renderMessagesBelowMoney".equals(mn.name)) {
                     continue;
                 }
                 for (var insn = mn.instructions.getFirst(); insn != null; insn = insn.getNext()) {
                     if (insn instanceof org.objectweb.asm.tree.FieldInsnNode fin
-                            && fin.getOpcode() == org.objectweb.asm.Opcodes.PUTSTATIC
-                            && "isShowHelpDisplay".equals(fin.name)) {
-                        var prev = fin.getPrevious();
-                        while (prev != null && prev.getOpcode() < 0) {
-                            prev = prev.getPrevious();
+                            && fin.getOpcode() == org.objectweb.asm.Opcodes.GETSTATIC) {
+                        if ("foldHelpDisplayTip".equals(fin.name)) {
+                            readsFoldTip = true;
+                        } else if ("showHelpDisplayTip".equals(fin.name)) {
+                            readsShowTip = true;
                         }
-                        org.junit.jupiter.api.Assertions.assertNotNull(prev);
-                        assertEquals(org.objectweb.asm.Opcodes.ICONST_0, prev.getOpcode(),
-                                "NoellesrolesClient.isShowHelpDisplay must initialize to false (ICONST_0)");
-                        foundCollapsedInit = true;
                     }
                 }
             }
-            assertTrue(foundCollapsedInit, "NoellesrolesClient.<clinit> must initialize isShowHelpDisplay");
+            assertTrue(readsFoldTip, "CommonClientHudRenderer.renderMessagesBelowMoney must emit foldHelpDisplayTip when expanded");
+            assertTrue(readsShowTip, "CommonClientHudRenderer.renderMessagesBelowMoney must emit showHelpDisplayTip when collapsed");
         }
     }
 

@@ -9,6 +9,7 @@ import com.mojang.blaze3d.vertex.MeshData;
 import com.mojang.blaze3d.vertex.Tesselator;
 import com.mojang.blaze3d.vertex.VertexFormat;
 import io.wifi.starrailexpress.api.SRERole;
+import io.wifi.starrailexpress.client.util.ClientKeyEdgeGuard;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
 import net.minecraft.Util;
@@ -145,7 +146,9 @@ public final class SleeperModalChrome {
 
     public static boolean handleGlobalHotkeys(int keyCode) {
         if (keyCode == GLFW.GLFW_KEY_F6 && lowMotionToggleHandler != null) {
-            lowMotionToggleHandler.run();
+            if (!ClientKeyEdgeGuard.isRepeatEvent()) {
+                lowMotionToggleHandler.run();
+            }
             return true;
         }
         return false;

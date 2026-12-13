@@ -4,18 +4,59 @@ import dev.doctor4t.ratatouille.util.TextUtils;
 import io.wifi.starrailexpress.cca.AutoStartComponent;
 import io.wifi.starrailexpress.cca.ParticipationComponent;
 import io.wifi.starrailexpress.cca.SREGameWorldComponent;
-import io.wifi.starrailexpress.client.InputHandler;
 import io.wifi.starrailexpress.client.SREClient;
 import io.wifi.starrailexpress.game.GameUtils;
 import io.wifi.utils.client.betterrender.FakeGuiGraphics;
+import net.fabricmc.fabric.api.client.screen.v1.ScreenEvents;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.gui.Font;
+import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.screens.PauseScreen;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.world.level.Level;
 import org.jetbrains.annotations.NotNull;
+import java.util.List;
 public class LobbyPlayersRenderer {
+    static final String CREDITS_FALLBACK = "Original Author - RAT / doctor4t";
+    static final int CREDITS_BODY_COLOR = 0xB8FFFFFF;
+    private static boolean pauseScreenCreditsRegistered = false;
+
+    public record CreditsLayout(
+            int leftMargin,
+            int bottomMargin,
+            float headerScale,
+            float bodyScale,
+            int headerLineStep,
+            int bodyLineStep,
+            int sectionGap,
+            int headerTopY,
+            int bodyTopY,
+            int bottomY) {
+    }
+
+    public static void registerPauseScreenCredits() {
+        if (pauseScreenCreditsRegistered) {
+            return;
+        }
+        pauseScreenCreditsRegistered = true;
+        ScreenEvents.AFTER_INIT.register((client, screen, scaledWidth, scaledHeight) -> {
+            if (screen instanceof PauseScreen pauseScreen && pauseScreen.showsPauseMenu()) {
+                ScreenEvents.afterRender(screen).register((renderedScreen, guiGraphics, mouseX, mouseY, tickDelta) -> {
+                    if (!(renderedScreen instanceof PauseScreen activePause) || !activePause.showsPauseMenu()) {
+                        return;
+                    }
+                    Font font = client.font;
+                    if (font == null) {
+                        return;
+                    }
+                    renderPauseScreenCredits(guiGraphics, font, renderedScreen.width, renderedScreen.height);
+                });
+            }
+        });
+    }
+
     public static void renderHud(Font font, @NotNull LocalPlayer player, @NotNull FakeGuiGraphics guiGraphics) {
         if (SREClient.isInLobby())return;
         SREGameWorldComponent game = SREGameWorldComponent.KEY.get(player.level());
@@ -29,7 +70,6 @@ public class LobbyPlayersRenderer {
             drawParticipationStatus(guiGraphics, font, participating);
             drawAutoStartInfo(guiGraphics, font, world, game);
             drawVotingInfo(guiGraphics, font, world);
-            if (!SREClient.isInLobby()) { drawCreditsText(guiGraphics, font); }
         }
     }
     private static void drawPlayerCountInfo(FakeGuiGraphics guiGraphics, Font font, int readyPlayerCount,
@@ -82,33 +122,77 @@ public class LobbyPlayersRenderer {
         }
     }
     private static void drawVotingInfo(FakeGuiGraphics guiGraphics, Font font, Level world) {}
-    private static void drawCreditsText(FakeGuiGraphics context, Font font) {
+
+    public static CreditsLayout computeCreditsLayout(int screenWidth, int screenHeight, int fontLineHeight, int bodyLineCount) {
+        int safeLineHeight = Math.max(1, fontLineHeight);
+        int safeBodyLines = Math.max(0, bodyLineCount);
+        boolean compact = screenHeight < 320 || screenWidth < 520;
+        int leftMargin = compact ? 8 : 10;
+        int bottomMargin = compact ? 6 : 8;
+        float headerScale = compact ? 0.75f : 1.0f;
+        float bodyScale = safeBodyLines <= 2
+                ? headerScale
+                : (compact ? 0.55f : 0.75f);
+        int headerLineStep = safeLineHeight + 2;
+        int bodyLineStep = safeLineHeight + 1;
+        int sectionGap = compact ? 3 : 4;
+
+        int headerHeightPx = (int) Math.ceil((headerLineStep + safeLineHeight) * headerScale);
+        int bodyHeightPx = safeBodyLines > 0
+                ? (int) Math.ceil(((safeBodyLines - 1) * bodyLineStep + safeLineHeight) * bodyScale)
+                : 0;
+        int effectiveGap = safeBodyLines > 0 ? sectionGap : 0;
+        int totalHeightPx = headerHeightPx + effectiveGap + bodyHeightPx;
+
+        int headerTopY = Math.max(4, screenHeight - bottomMargin - totalHeightPx);
+        int bodyTopY = headerTopY + headerHeightPx + effectiveGap;
+        int bottomY = bodyTopY + bodyHeightPx;
+
+        return new CreditsLayout(
+                leftMargin,
+                bottomMargin,
+                headerScale,
+                bodyScale,
+                headerLineStep,
+                bodyLineStep,
+                sectionGap,
+                headerTopY,
+                bodyTopY,
+                bottomY);
+    }
+
+    static MutableComponent resolveCreditsThankYouComponent() {
+        MutableComponent thanksText = Component.translatable("credits.starrailexpress.thank_you");
+        if (!thanksText.getString().contains(" - RAT / doctor4t")) {
+            thanksText = Component.literal(CREDITS_FALLBACK);
+        }
+        return thanksText;
+    }
+
+    public static void renderPauseScreenCredits(@NotNull GuiGraphics guiGraphics, @NotNull Font font,
+            int screenWidth, int screenHeight) {
         Component infoLine4 = Component.translatable("hud.lobby.hint.line4").withStyle(ChatFormatting.WHITE);
         Component infoLine3 = Component.translatable("hud.lobby.hint.line3").withStyle(ChatFormatting.GRAY);
-        int screenWidth = context.guiWidth();
-        int screenHeight = context.guiHeight();
-        int color = 0xFFFFFFFF;
-        int rightPadding = 10;
-        int bottomPadding = 30;
-        int lineHeight = (font.lineHeight + 4);
-        int infoWidth3 = font.width(infoLine3);
-        context.drawString(font, infoLine3, screenWidth - infoWidth3 - rightPadding,
-                screenHeight - bottomPadding - lineHeight * 1, color);
-        int infoWidth4 = font.width(infoLine4);
-        context.drawString(font, infoLine4, screenWidth - infoWidth4 - rightPadding,
-                screenHeight - bottomPadding - lineHeight * 2, color);
-        float scale = 0.75f;
-        context.pose().pushPose();
-        context.pose().translate(0, context.guiHeight(), 0);
-        context.pose().scale(scale, scale, 1f);
-        int i = 0;
-        MutableComponent thanksText = Component.translatable("credits.starrailexpress.thank_you");
-        String fallback = "Thank you for playing The Last Voyage of the Harpy Express!\nMe and my team spent a lot of time working\non this mod and we hope you enjoy it.\nIf you do and wish to make a video or stream\nplease make sure to credit my channel,\nvideo and the mod page!\n - RAT / doctor4t";
-        if (!thanksText.getString().contains(" - RAT / doctor4t")) { thanksText = Component.literal(fallback); }
-        for (Component text : TextUtils.getWithLineBreaks(thanksText)) {
-            i++;
-            context.drawString(font, text, 10, -90 + 10 * i, 0x80FFFFFF);
+        MutableComponent thanksText = resolveCreditsThankYouComponent();
+        List<? extends Component> bodyLines = TextUtils.getWithLineBreaks(thanksText);
+
+        CreditsLayout layout = computeCreditsLayout(screenWidth, screenHeight, font.lineHeight, bodyLines.size());
+
+        guiGraphics.pose().pushPose();
+        guiGraphics.pose().translate(layout.leftMargin(), layout.headerTopY(), 0.0f);
+        guiGraphics.pose().scale(layout.headerScale(), layout.headerScale(), 1.0f);
+        guiGraphics.drawString(font, infoLine4, 0, 0, 0xFFFFFFFF, true);
+        guiGraphics.drawString(font, infoLine3, 0, layout.headerLineStep(), 0xFFFFFFFF, true);
+        guiGraphics.pose().popPose();
+
+        if (!bodyLines.isEmpty()) {
+            guiGraphics.pose().pushPose();
+            guiGraphics.pose().translate(layout.leftMargin(), layout.bodyTopY(), 0.0f);
+            guiGraphics.pose().scale(layout.bodyScale(), layout.bodyScale(), 1.0f);
+            for (int i = 0; i < bodyLines.size(); i++) {
+                guiGraphics.drawString(font, bodyLines.get(i), 0, i * layout.bodyLineStep(), CREDITS_BODY_COLOR, true);
+            }
+            guiGraphics.pose().popPose();
         }
-        context.pose().popPose();
     }
 }

@@ -8,6 +8,7 @@ import io.wifi.starrailexpress.api.TMMRoles;
 import io.wifi.starrailexpress.client.SREClient;
 import io.wifi.starrailexpress.client.StatusInit;
 import io.wifi.starrailexpress.client.StatusInit.StatusBar;
+import io.wifi.starrailexpress.client.util.ClientKeyEdgeGuard;
 import io.wifi.starrailexpress.event.AllowOtherCameraType;
 import io.wifi.starrailexpress.event.OnGettingPlayerSkin;
 import io.wifi.starrailexpress.game.roles.SpecialGameModeRoles;
@@ -58,6 +59,7 @@ public class StupidExpressClient implements ClientModInitializer {
     private static final float WEAVING_SHADER_FADE_OUT_SPEED = 0.025f;
     private static boolean weavingActiveLastTick = false;
     private static float weavingShaderStrength = 0.0f;
+    private static final ClientKeyEdgeGuard.KeyLatch SWITCH_PERSONALITY_KEY_LATCH = new ClientKeyEdgeGuard.KeyLatch();
     public static float getWeavingShaderStrength() { return weavingShaderStrength; }
     @Override public void onInitializeClient() {
         AmbienceUtil.registerBackgroundAmbience(new BackgroundAmbience(StupidExpress.SOUND_REGUGEE, player -> {
@@ -202,10 +204,10 @@ public class StupidExpressClient implements ClientModInitializer {
             if (instance == null)
                 return;
             var player = instance.player;
-            if (player == null)
+            if (player == null || SREClient.gameComponent == null) {
+                SWITCH_PERSONALITY_KEY_LATCH.reset();
                 return;
-            if (SREClient.gameComponent == null)
-                return;
+            }
             if (LOOSE_END_BARs.size() == 0) {
                 String loose_end_bar_name = Component.translatable("gui.stupid_express.refugee.loose_end_time").getString();
                 LOOSE_END_BARs.add(StatusInit.statusBars.put("loose_end", new StatusInit.StatusBar("loose_end",
@@ -219,7 +221,7 @@ public class StupidExpressClient implements ClientModInitializer {
                                     } else { return 0f; }
                                 })));
             }
-            if (SplitPersonalityKeybinds.SWITCH_PERSONALITY_KEY.consumeClick()) {
+            if (SWITCH_PERSONALITY_KEY_LATCH.consumeRisingEdge(instance, SplitPersonalityKeybinds.SWITCH_PERSONALITY_KEY)) {
                 SplitPersonalityKeybinds.handleSwitchPersonalityKey(player);
             }
         });
@@ -232,6 +234,7 @@ public class StupidExpressClient implements ClientModInitializer {
             weavingShaderStrength = 0.0f;
             isSplitPerson = false;
             isUsedRefugee = false;
+            SWITCH_PERSONALITY_KEY_LATCH.reset();
         });
     }
     private static void registerInventoryEvents() {

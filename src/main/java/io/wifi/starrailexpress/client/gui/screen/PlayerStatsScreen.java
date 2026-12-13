@@ -3,6 +3,7 @@ package io.wifi.starrailexpress.client.gui.screen;
 import io.wifi.starrailexpress.SRE;
 import io.wifi.starrailexpress.client.SREClient;
 import io.wifi.starrailexpress.client.stats.ClientPlayerStatsCache;
+import io.wifi.starrailexpress.client.util.ClientKeyEdgeGuard;
 import io.wifi.starrailexpress.stats.PlayerStats;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
@@ -153,8 +154,14 @@ public class PlayerStatsScreen extends Screen {
         for (GuiEventListener child : children)
             if (child.keyPressed(keyCode, scanCode, modifiers))
                 return true;
-        if (Minecraft.getInstance().options.keyInventory.matches(keyCode, scanCode)
-                || SREClient.statsKeybind.matches(keyCode, scanCode)) {
+        if (SREClient.statsKeybind.matches(keyCode, scanCode)) {
+            if (!ClientKeyEdgeGuard.isRepeatEvent()) {
+                SREClient.suppressStatsKeyUntilRelease();
+                onClose();
+            }
+            return true;
+        }
+        if (Minecraft.getInstance().options.keyInventory.matches(keyCode, scanCode)) {
             onClose();
             return true;
         }

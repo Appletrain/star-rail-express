@@ -874,10 +874,10 @@ public final class TrainHudChrome {
     }
 
     /**
-     * 对局游玩过程中（{@code client.screen == null}）在右上角 {@code (guiWidth - 8, 6)} 绘制无装饰底框的纯净金币 HUD：
+     * 对局游玩过程中（{@code client.screen == null}）在右上角 {@code (guiWidth - 8, 6)} 绘制无装饰底框的纯净金币与按键提示 HUD：
      * <ul>
      *   <li>仅显示金币（及大于 0 的小游戏代币），不显示对局模式/地图名称，也不绘制任何切角装饰底框；</li>
-     *   <li>高优警示或按 {@code H} 展开的快捷键提示同样以无底框右对齐阴影文字排布于金币下方。</li>
+     *   <li>高优警示与默认展开的快捷键提示（按 {@code H} 折叠后展示 {@code foldKeyHint} 展开提示）均以无底框右对齐阴影文字排布于金币下方。</li>
      * </ul>
      *
      * @return 区域底部 {@code Y + 4}（供 {@code StatusEffectRenderer} 紧随其下渲染；若无内容返回 {@code 0}）
@@ -894,11 +894,13 @@ public final class TrainHudChrome {
         boolean hasAlerts = alertRows != null && !alertRows.isEmpty();
         boolean hasGameplay = expanded && gameplayRows != null && !gameplayRows.isEmpty();
         boolean hasMeta = expanded && metaRows != null && !metaRows.isEmpty();
+        boolean hasCollapsedHint = !expanded && foldKeyHint != null && !foldKeyHint.isBlank();
 
         boolean hasTopRow = showCoin || showTokens;
         int subRowCount = (hasAlerts ? alertRows.size() : 0)
                 + (hasGameplay ? gameplayRows.size() : 0)
-                + (hasMeta ? metaRows.size() : 0);
+                + (hasMeta ? metaRows.size() : 0)
+                + (hasCollapsedHint ? 1 : 0);
 
         if (!hasTopRow && subRowCount == 0) {
             topRightMoneyBottomY = topY;
@@ -975,6 +977,13 @@ public final class TrainHudChrome {
                 drawSafeString(g, font, meta, rightEdge - w, curY, TEXT_MUTED, true);
                 curY += rowH;
             }
+        }
+
+        // 5) H 折叠态：展开提示行（如「按下 H 展开帮助信息」，无装饰底框，右对齐带阴影文字）
+        if (hasCollapsedHint) {
+            int w = font.width(foldKeyHint);
+            drawSafeString(g, font, foldKeyHint, rightEdge - w, curY, TEXT_MUTED, true);
+            curY += rowH;
         }
 
         int nextEffectStartY = curY + 4;

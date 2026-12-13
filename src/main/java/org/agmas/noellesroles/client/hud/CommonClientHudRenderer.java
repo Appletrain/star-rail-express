@@ -153,10 +153,13 @@ public class CommonClientHudRenderer {
           headerText, alertRows, gameplayRows, metaRows,
           expanded, foldKeyHint);
     }
+    String collapsedHelpHint = (gameRunning && !expanded)
+        ? TrainHudChrome.cleanPlainText(showHelpDisplayTip.mutableComponent())
+        : null;
     return TrainHudChrome.renderUnifiedTopRightStatusStrip(
         guiGraphics, client.font, 6,
         null, alertRows, gameplayRows, metaRows,
-        expanded, null);
+        expanded, collapsedHelpHint);
   }
   public static void registerFather() {
     FakeHudRenderCallback.EVENT.register((guiGraphics, trueDeltaTracker) -> {
@@ -224,7 +227,7 @@ public class CommonClientHudRenderer {
         });
       }
       SRERole role = SREClient.getCachedPlayerRole();
-      if (role == null)
+      if (role == null || client.screen != null)
         return;
       if (role != lastRenderRole) {
         roleRenderConsumers = RoleHudRenderCallback.EVENT.getConsumer(role.identifier());

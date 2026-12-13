@@ -25,13 +25,15 @@ import org.agmas.noellesroles.client.NoellesrolesClient;
 import org.agmas.noellesroles.init.ModEffects;
 import org.lwjgl.glfw.GLFW;
 import io.wifi.starrailexpress.client.SREClient;
+import io.wifi.starrailexpress.client.util.ClientKeyEdgeGuard;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
 @Environment(EnvType.CLIENT)
 public final class MeetingClientHandler {
     public static final KeyMapping speakKey = KeyBindingHelper.registerKeyBinding(new KeyMapping(
-            "key.starrailexpress.meeting_report_and_speak", GLFW.GLFW_KEY_SEMICOLON, "category.starrailexpress.general"));;
+            "key.starrailexpress.meeting_report_and_speak", GLFW.GLFW_KEY_SEMICOLON, "category.starrailexpress.general"));
+    private static final ClientKeyEdgeGuard.KeyLatch SPEAK_KEY_LATCH = new ClientKeyEdgeGuard.KeyLatch();
     public static int phase = MeetingManager.PHASE_NONE;
     public static Vec3 center = Vec3.ZERO;
     public static long phaseEndGameTime;
@@ -138,28 +140,28 @@ public final class MeetingClientHandler {
     private static void tick(Minecraft client) {
         LocalPlayer player = client.player;
         if (player == null || client.level == null) {
+            SPEAK_KEY_LATCH.reset();
             stopOverride();
             return;
         }
         if (phase == MeetingManager.PHASE_NONE) { stopOverride(); }
         boolean participant = participants.contains(player.getUUID());
-        while (speakKey.consumeClick()) {
+        if (SPEAK_KEY_LATCH.consumeRisingEdge(client, speakKey)) {
             if (phase == MeetingManager.PHASE_NONE) {
                 var body = MeetingReportClientHandler.targetedBody(client);
                 if (body != null && MeetingReportClientHandler.canPrompt(client)
                         && MeetingReportClientHandler.cooldownRemainingTicks(client) <= 0) {
                     ClientPlayNetworking.send(new net.exmo.sre.meeting.network.MeetingReportC2SPayload(body.getId()));
                 }
-                break;
-            }
-            if (!participant) { break; }
-            if (phase == MeetingManager.PHASE_DISCUSS) {
-                speakingToggled = !speakingToggled;
-                ClientPlayNetworking.send(new MeetingSpeakC2SPayload(speakingToggled));
-            }
-            if (phase == MeetingManager.PHASE_INTRO || phase == MeetingManager.PHASE_DISCUSS) {
-                skipVoted = !skipVoted;
-                ClientPlayNetworking.send(new MeetingSkipC2SPayload(skipVoted));
+            } else if (participant) {
+                if (phase == MeetingManager.PHASE_DISCUSS) {
+                    speakingToggled = !speakingToggled;
+                    ClientPlayNetworking.send(new MeetingSpeakC2SPayload(speakingToggled));
+                }
+                if (phase == MeetingManager.PHASE_INTRO || phase == MeetingManager.PHASE_DISCUSS) {
+                    skipVoted = !skipVoted;
+                    ClientPlayNetworking.send(new MeetingSkipC2SPayload(skipVoted));
+                }
             }
         }
         if (!participant) {

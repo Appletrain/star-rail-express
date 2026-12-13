@@ -3,6 +3,8 @@ package io.wifi.starrailexpress.mixin.client.ui;
 import com.llamalad7.mixinextras.injector.wrapmethod.WrapMethod;
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import io.wifi.starrailexpress.client.SREClient;
+import io.wifi.starrailexpress.client.gui.screen.ingame.LimitedInventoryScreen;
+import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.screens.inventory.tooltip.TooltipRenderUtil;
 import org.spongepowered.asm.mixin.Mixin;
@@ -30,7 +32,8 @@ public abstract class TooltipBackgroundRendererMixin {
     private static final int END_Y_BORDER_COLOR = 0xFF815A15;
     @WrapMethod(method = "renderTooltipBackground")
     private static void render(GuiGraphics context, int x, int y, int width, int height, int z, Operation<Void> original) {
-        if (SREClient.isPlayerAliveAndInSurvival()) {
+        if (SREClient.isPlayerAliveAndInSurvival()
+                || Minecraft.getInstance().screen instanceof LimitedInventoryScreen) {
             int i = x - 3;
             int j = y - 3;
             int k = width + 3 + 3;

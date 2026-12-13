@@ -17,6 +17,7 @@ import io.wifi.starrailexpress.client.data.ClientRoleRosterCache;
 import io.wifi.starrailexpress.client.gui.RoleNameRenderer;
 import io.wifi.starrailexpress.client.gui.screen.NewspaperScreen;
 import io.wifi.starrailexpress.client.gui.screen.ingame.LimitedInventoryScreen;
+import io.wifi.starrailexpress.client.util.ClientKeyEdgeGuard;
 import io.wifi.starrailexpress.client.util.ClientSkinCache;
 import io.wifi.starrailexpress.client.util.TMMItemTooltips;
 import io.wifi.starrailexpress.client.util.TaskInstinctManager;
@@ -143,9 +144,18 @@ public class NoellesrolesClient implements ClientModInitializer {
                     InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_H, "category.starrailexpress.keybinds"));
     public static KeyMapping foolPrayerBind = KeyBindingHelper.registerKeyBinding(new KeyMapping("key.noellesroles.fool_prayer",
                     InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_K, "category.starrailexpress.keybinds"));
+    private static final ClientKeyEdgeGuard.KeyLatch ROLE_INTRO_KEY_LATCH = new ClientKeyEdgeGuard.KeyLatch();
+    private static final ClientKeyEdgeGuard.KeyLatch MAP_INTRO_KEY_LATCH = new ClientKeyEdgeGuard.KeyLatch();
+    private static final ClientKeyEdgeGuard.KeyLatch ROLE_GUESS_NOTE_KEY_LATCH = new ClientKeyEdgeGuard.KeyLatch();
+    private static final ClientKeyEdgeGuard.KeyLatch ABILITY_KEY_LATCH = new ClientKeyEdgeGuard.KeyLatch();
+    private static final ClientKeyEdgeGuard.KeyLatch TASK_INSTINCT_OPTION_KEY_LATCH = new ClientKeyEdgeGuard.KeyLatch();
+    private static final ClientKeyEdgeGuard.KeyLatch NEXT_ABILITY_KEY_LATCH = new ClientKeyEdgeGuard.KeyLatch();
+    private static final ClientKeyEdgeGuard.KeyLatch TASK_INSTINCT_KEY_LATCH = new ClientKeyEdgeGuard.KeyLatch();
+    private static final ClientKeyEdgeGuard.KeyLatch SHOW_HELP_KEY_LATCH = new ClientKeyEdgeGuard.KeyLatch();
+    private static final ClientKeyEdgeGuard.KeyLatch FOOL_PRAYER_KEY_LATCH = new ClientKeyEdgeGuard.KeyLatch();
     public static boolean isTaskInstinctEnabled = false;
     public static Set<BlockPos> enabledTaskMarkerPositions = new HashSet<>();
-    public static boolean isShowHelpDisplay = false;
+    public static boolean isShowHelpDisplay = true;
     /** Set by downstream UI mods (e.g. habitrain_core) to replace the legacy inventory role/modifier black boxes. */
     public static volatile boolean suppressDefaultInventoryIntroOverlay = false;
     private static boolean foolMeetingPauseHandled = false;
@@ -972,14 +982,16 @@ public class NoellesrolesClient implements ClientModInitializer {
             }
         });
         ClientTickEvents.END_CLIENT_TICK.register(client -> {
-            if (client == null || client.player == null)
+            if (client == null || client.player == null) {
+                resetKeyLatches();
                 return;
-            if (taskInstinctOptionBind.consumeClick()) {
+            }
+            if (TASK_INSTINCT_OPTION_KEY_LATCH.consumeRisingEdge(client, taskInstinctOptionBind)) {
                 client.execute(() -> {
                     TaskInstinctManager.showTaskInstinctChoices(null);
                 });
             }
-            if (taskInstinctBind.consumeClick()) {
+            if (TASK_INSTINCT_KEY_LATCH.consumeRisingEdge(client, taskInstinctBind)) {
                 isTaskInstinctEnabled = !isTaskInstinctEnabled;
                 if (isTaskInstinctEnabled) {
                     client.player.displayClientMessage(Component.translatable("message.tip.taskpoint_instinct_enable")
@@ -989,7 +1001,7 @@ public class NoellesrolesClient implements ClientModInitializer {
                             .withStyle(ChatFormatting.RED), true);
                 }
             }
-            if (showHelpDisplay.consumeClick()) { showHelpDisplayClicked(client); }
+            if (SHOW_HELP_KEY_LATCH.consumeRisingEdge(client, showHelpDisplay)) { showHelpDisplayClicked(client); }
             jebShuffleTime++;
             if (jebShuffleTime >= JEB_SHUFFLE_INTERVAL_TICKS) {
                 jebShuffleTime = 0;
@@ -997,19 +1009,19 @@ public class NoellesrolesClient implements ClientModInitializer {
             } else {
                 syncImmediateJebEntries(client.player);
             }
-            if (roleGuessNoteClientBind.consumeClick()) {
+            if (ROLE_GUESS_NOTE_KEY_LATCH.consumeRisingEdge(client, roleGuessNoteClientBind)) {
                 client.execute(() -> {
                     client.setScreen(new GuessRoleScreen());
                 });
             }
-            if (roleIntroClientBind.consumeClick()) {
+            if (ROLE_INTRO_KEY_LATCH.consumeRisingEdge(client, roleIntroClientBind)) {
                 client.execute(() -> {
                     if (client.player != null) {
                         RoleIntroScreenRegistry.openForPlayer(client, client.player);
                     }
                 });
             }
-            if (mapIntroClientBind.consumeClick()) {
+            if (MAP_INTRO_KEY_LATCH.consumeRisingEdge(client, mapIntroClientBind)) {
                 client.execute(() -> {
                     io.wifi.starrailexpress.client.gui.screen.MapIntroduceScreen screen = new io.wifi.starrailexpress.client.gui.screen.MapIntroduceScreen(
                             (Screen) null);
@@ -1017,11 +1029,12 @@ public class NoellesrolesClient implements ClientModInitializer {
                     ClientPlayNetworking.send(new io.wifi.starrailexpress.network.MapIntroRequestPayload());
                 });
             }
-            boolean abilityPressed = abilityBind.consumeClick();
-            if (nextAbilityBind.consumeClick()) { ClientAbilityHandler.selectNextSkill(client); }
+            boolean abilityPressed = ABILITY_KEY_LATCH.consumeRisingEdge(client, abilityBind);
+            boolean foolPrayerPressed = FOOL_PRAYER_KEY_LATCH.consumeRisingEdge(client, foolPrayerBind);
+            if (NEXT_ABILITY_KEY_LATCH.consumeRisingEdge(client, nextAbilityBind)) { ClientAbilityHandler.selectNextSkill(client); }
             ClientAbilityHandler.tickContinuousInput(client);
             if (client.player.isCreative()) {
-                if (foolPrayerBind.consumeClick()) {
+                if (foolPrayerPressed) {
                     ClientPlayNetworking.send(new org.agmas.noellesroles.game.roles.innocence.fool.FoolPrayerC2SPacket());
                 }
                 if (abilityPressed) {
@@ -1032,7 +1045,7 @@ public class NoellesrolesClient implements ClientModInitializer {
                 return;
             }
             boolean inTarotAssembly = client.player.hasEffect(ModEffects.TAROT_ASSEMBLY);
-            if (foolPrayerBind.consumeClick()) {
+            if (foolPrayerPressed) {
                 ClientPlayNetworking.send(new org.agmas.noellesroles.game.roles.innocence.fool.FoolPrayerC2SPacket());
             }
             if (abilityPressed) { ClientAbilityHandler.handler(client); }
@@ -1245,7 +1258,7 @@ public class NoellesrolesClient implements ClientModInitializer {
                 if (SREClient.gameComponent.isRunning()) {
                     var role = SREClient.gameComponent.getRole(minecraft.player);
                     if (role != null) {
-                        if (role.canUseKiller()) {
+                        if (role.canUseKiller() || role.canUseInstinct()) {
                             return new MutableComponentResult(Component.translatable("message.tip.for_killer",
                                                     Component.keybind("key." + SRE.MOD_ID + ".instinct"))
                                             .withStyle(ChatFormatting.WHITE));
@@ -1293,23 +1306,27 @@ public class NoellesrolesClient implements ClientModInitializer {
             }
             return null;
         });
-        OnMessageBelowMoneyRenderer.EVENT.register((minecraft, guiGraphics, deltaTracker) -> {
-            if (SREClient.gameComponent != null) {
-                if (SREClient.gameComponent.isRunning()) {
-                    if (!SREClient.isPlayerAliveAndInSurvival()) {
-                        return new MutableComponentResult(Component.translatable("message.tip.for_death_vt",
-                                                Component.literal("/vt_mode").withStyle(ChatFormatting.GREEN))
-                                        .withStyle(ChatFormatting.WHITE));
-                    }
-                }
-            }
-            return null;
-        });
         registerEntityRenderers();
         registerScreens();
         bloodMain.init();
         registerCommands();
     }
+    public static void suppressShowHelpUntilRelease() {
+        SHOW_HELP_KEY_LATCH.suppressUntilRelease(showHelpDisplay);
+    }
+
+    private static void resetKeyLatches() {
+        ROLE_INTRO_KEY_LATCH.reset();
+        MAP_INTRO_KEY_LATCH.reset();
+        ROLE_GUESS_NOTE_KEY_LATCH.reset();
+        ABILITY_KEY_LATCH.reset();
+        TASK_INSTINCT_OPTION_KEY_LATCH.reset();
+        NEXT_ABILITY_KEY_LATCH.reset();
+        TASK_INSTINCT_KEY_LATCH.reset();
+        SHOW_HELP_KEY_LATCH.reset();
+        FOOL_PRAYER_KEY_LATCH.reset();
+    }
+
     public static void showHelpDisplayClicked(Minecraft client) {
         if (client == null || client.player == null)
             return;
@@ -1365,6 +1382,7 @@ public class NoellesrolesClient implements ClientModInitializer {
         prevHasEerieDomain = false;
         prevLocalPelicanStashed = false;
         prevPelicanStashedSignature = 0L;
+        resetKeyLatches();
     }
     static void resetConnectionState() {
         taskBlocks.clear();

@@ -42,6 +42,7 @@ import io.wifi.starrailexpress.cca.SRETrainWorldComponent;
 import io.wifi.starrailexpress.client.commandmacro.CommandMacroExecutor;
 import io.wifi.starrailexpress.client.data.ClientPlayerDataCache;
 import io.wifi.starrailexpress.client.gui.HudStoreRenderer;
+import io.wifi.starrailexpress.client.gui.LobbyPlayersRenderer;
 import io.wifi.starrailexpress.client.gui.MapDetailsRenderer;
 import io.wifi.starrailexpress.client.gui.RoleAnnouncementTexts;
 import io.wifi.starrailexpress.client.gui.RoundTextRenderer;
@@ -64,6 +65,7 @@ import io.wifi.starrailexpress.client.render.entity.HornBlockEntityRenderer;
 import io.wifi.starrailexpress.client.render.entity.NoteEntityRenderer;
 import io.wifi.starrailexpress.client.stats.ClientPlayerStatsCache;
 import io.wifi.starrailexpress.client.util.ClientScheduler;
+import io.wifi.starrailexpress.client.util.ClientKeyEdgeGuard;
 import io.wifi.starrailexpress.client.util.ClientSkinCache;
 import io.wifi.starrailexpress.client.util.MyBackgroundAmbience;
 import io.wifi.starrailexpress.client.util.TMMItemTooltips;
@@ -207,6 +209,10 @@ public class SREClient implements ClientModInitializer {
     public static KeyMapping skinsKeybind;
     public static KeyMapping manageWaypointsKeybind;
     public static KeyMapping deleteLookedWaypointKeybind;
+    private static final ClientKeyEdgeGuard.KeyLatch STATS_KEY_LATCH = new ClientKeyEdgeGuard.KeyLatch();
+    private static final ClientKeyEdgeGuard.KeyLatch ROLE_DRAFT_KEY_LATCH = new ClientKeyEdgeGuard.KeyLatch();
+    private static final ClientKeyEdgeGuard.KeyLatch MANAGE_WAYPOINTS_KEY_LATCH = new ClientKeyEdgeGuard.KeyLatch();
+    private static final ClientKeyEdgeGuard.KeyLatch DELETE_WAYPOINT_KEY_LATCH = new ClientKeyEdgeGuard.KeyLatch();
     public static boolean isInstinctToggleEnabled = false;
     public static boolean prevInstinctKeyDown = false;
     public static float prevInstinctLightLevel = -.04f;
@@ -754,6 +760,7 @@ public class SREClient implements ClientModInitializer {
             io.wifi.starrailexpress.client.hud.TimedGrenadeHUD.render(guiGraphics, deltaTick.getRealtimeDeltaTicks());
             org.agmas.noellesroles.client.hud.MapStatusBarHudRenderer.render(guiGraphics);
         });
+        LobbyPlayersRenderer.registerPauseScreenCredits();
         ClientPlayNetworking.registerGlobalReceiver(SyncWaypointsPacket.ID, SyncWaypointsPacket::handle);
         ClientPlayNetworking.registerGlobalReceiver(SyncWaypointVisibilityPacket.ID, SyncWaypointVisibilityPacket::handle);
         ClientPlayNetworking.registerGlobalReceiver(SyncSpecificWaypointVisibilityPacket.ID,
@@ -769,32 +776,44 @@ public class SREClient implements ClientModInitializer {
             SREClientWarningTickEvents.tick(world);
         });
         ClientTickEvents.END_CLIENT_TICK.register(client -> {
-            if (gameComponent == null || client.level == null)
+            if (gameComponent == null || client.level == null) {
+                resetKeyLatches();
                 return;
+            }
             net.exmo.sre.camera.client.AdvancedCameraDirector.tick(client);
-            if (SREClient.gameComponent == null)
+            if (SREClient.gameComponent == null) {
+                resetKeyLatches();
                 return;
+            }
             if (!SREClient.gameComponent.isRunning()) {
                 io.wifi.starrailexpress.client.gui.screen.gamemode.ClientRoleDraftState.clear();
             }
-            while (skinsKeybind.consumeClick()) {
-                io.wifi.starrailexpress.client.gui.screen.gamemode.ClientRoleDraftState.tryReopenScreen(client);
+            if (io.wifi.starrailexpress.client.gui.screen.gamemode.ClientRoleDraftState.isDraftActive()) {
+                if (ROLE_DRAFT_KEY_LATCH.consumeRisingEdge(client, skinsKeybind)) {
+                    io.wifi.starrailexpress.client.gui.screen.gamemode.ClientRoleDraftState.tryReopenScreen(client);
+                }
+            } else {
+                ROLE_DRAFT_KEY_LATCH.reset();
             }
-            if (statsKeybind.consumeClick()) {
+            if (STATS_KEY_LATCH.consumeRisingEdge(client, statsKeybind)) {
                 if (SREClient.gameComponent.fade <= 0) {
                     if (client.screen instanceof PlayerStatsScreen) {
+                        STATS_KEY_LATCH.suppressUntilRelease(statsKeybind);
                         client.setScreen(null);
-                    } else { client.setScreen(new PlayerStatsScreen(client.player.getUUID())); }
+                    } else if (client.player != null) {
+                        STATS_KEY_LATCH.suppressUntilRelease(statsKeybind);
+                        client.setScreen(new PlayerStatsScreen(client.player.getUUID()));
+                    }
                 }
             }
-            while (manageWaypointsKeybind.consumeClick()) {
+            if (MANAGE_WAYPOINTS_KEY_LATCH.consumeRisingEdge(client, manageWaypointsKeybind)) {
                 if (client.screen instanceof io.wifi.starrailexpress.client.gui.screen.WaypointManageScreen) {
                     client.setScreen(null);
                 } else if (client.screen == null) {
                     client.setScreen(new io.wifi.starrailexpress.client.gui.screen.WaypointManageScreen());
                 }
             }
-            while (deleteLookedWaypointKeybind.consumeClick()) {
+            if (DELETE_WAYPOINT_KEY_LATCH.consumeRisingEdge(client, deleteLookedWaypointKeybind)) {
                 io.wifi.starrailexpress.client.gui.screen.WaypointHUD.WaypointMarker marker = io.wifi.starrailexpress.client.gui.screen.WaypointHUD
                         .getLookedAtWaypoint();
                 if (marker != null && client.player != null) {
@@ -807,6 +826,15 @@ public class SREClient implements ClientModInitializer {
             }
         });
         SREClientEvents.registerClientEvents();
+    }
+    public static void suppressStatsKeyUntilRelease() {
+        STATS_KEY_LATCH.suppressUntilRelease(statsKeybind);
+    }
+    private static void resetKeyLatches() {
+        STATS_KEY_LATCH.reset();
+        ROLE_DRAFT_KEY_LATCH.reset();
+        MANAGE_WAYPOINTS_KEY_LATCH.reset();
+        DELETE_WAYPOINT_KEY_LATCH.reset();
     }
     public static boolean hasInstinctNightVision() {
         if (cachedPlayerSpectatingOrCreative) { return true; }

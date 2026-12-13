@@ -4,6 +4,7 @@ import com.google.common.collect.Sets;
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.datafixers.util.Pair;
 import io.wifi.starrailexpress.client.SREClient;
+import io.wifi.starrailexpress.client.util.ClientKeyEdgeGuard;
 import net.minecraft.ChatFormatting;
 import net.minecraft.Util;
 import net.minecraft.client.gui.GuiGraphics;
@@ -96,8 +97,7 @@ public abstract class LimitedHandledScreen<T extends AbstractContainerMenu> exte
                         this.focusedSlot = slot;
                         if (this.focusedSlot.isHighlightable()) {
                             int slotSize = Math.round(16 * slotScale);
-                            context.fillGradient(RenderType.guiOverlay(), slotX, slotY, slotX + slotSize,
-                                    slotY + slotSize, -2130706433, -2130706433, 0);
+                            this.renderSlotHighlightOverlay(context, slot, slotX, slotY, slotSize);
                         }
                     }
                 }
@@ -138,6 +138,10 @@ public abstract class LimitedHandledScreen<T extends AbstractContainerMenu> exte
     @Override public void renderBackground(GuiGraphics context, int mouseX, int mouseY, float delta) {
         this.renderTransparentBackground(context);
         this.drawBackground(context, delta, mouseX, mouseY);
+    }
+    protected void renderSlotHighlightOverlay(@NotNull GuiGraphics context, @NotNull Slot slot, int slotX, int slotY, int slotSize) {
+        context.fillGradient(RenderType.guiOverlay(), slotX, slotY, slotX + slotSize,
+                slotY + slotSize, -2130706433, -2130706433, 0);
     }
     public static void drawSlotHighlight(@NotNull GuiGraphics context, int x, int y, int z) {
         context.fillGradient(RenderType.guiOverlay(), x, y, x + 16, y + 16, -2130706433, -2130706433, z);
@@ -469,7 +473,10 @@ public abstract class LimitedHandledScreen<T extends AbstractContainerMenu> exte
     }
     @Override public boolean keyPressed(int keyCode, int scanCode, int modifiers) {
         if (NoellesrolesClient.showHelpDisplay.matches(keyCode, scanCode)) {
-            NoellesrolesClient.showHelpDisplayClicked(this.minecraft);
+            if (!ClientKeyEdgeGuard.isRepeatEvent()) {
+                NoellesrolesClient.suppressShowHelpUntilRelease();
+                NoellesrolesClient.showHelpDisplayClicked(this.minecraft);
+            }
             return true;
         } else if (super.keyPressed(keyCode, scanCode, modifiers)) {
             return true;

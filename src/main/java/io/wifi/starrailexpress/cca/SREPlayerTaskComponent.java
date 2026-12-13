@@ -3,7 +3,6 @@ package io.wifi.starrailexpress.cca;
 import io.wifi.starrailexpress.SRE;
 import io.wifi.starrailexpress.SREConfig;
 import io.wifi.starrailexpress.api.RoleComponent;
-import io.wifi.starrailexpress.api.SRERole;
 import io.wifi.starrailexpress.client.SREClient;
 import io.wifi.starrailexpress.content.block.ToiletBlock;
 import io.wifi.starrailexpress.content.block.entity.SeatEntity;
@@ -18,7 +17,6 @@ import net.minecraft.core.HolderLookup;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
 import net.minecraft.nbt.Tag;
-import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.player.Player;
@@ -138,14 +136,8 @@ public class SREPlayerTaskComponent implements RoleComponent, ServerTickingCompo
                     this.moodWhenTaskAssigned = (playerMoodComponent != null) ? playerMoodComponent.getMood() : 1f;
                     this.currentTaskAge = 0;
                     this.parallelTaskGenerated = false;
-                    if (this.player instanceof ServerPlayer sp) {
-                        SRERole role = gameWorldComponent.getRole(sp);
-                        if (role != null && role.getMoodType() != SRERole.MoodType.NONE) {
-                            Component taskTitle = Component.translatable("task." + task.getName());
-                            Component taskSub = Component.translatable("subtitle.task.new");
-                            net.exmo.sre.subtitle.SubtitleCommand.sendToPlayerTop(sp, taskTitle, taskSub, 75, false);
-                        }
-                        if (minigameComponent != null) { minigameComponent.onNormalTaskGenerated(sp); }
+                    if (this.player instanceof ServerPlayer sp && minigameComponent != null) {
+                        minigameComponent.onNormalTaskGenerated(sp);
                     }
                 }
             }
@@ -178,14 +170,6 @@ public class SREPlayerTaskComponent implements RoleComponent, ServerTickingCompo
                         this.timesGotten.putIfAbsent(parallelTask.getType(), 1);
                         this.timesGotten.put(parallelTask.getType(), this.timesGotten.get(parallelTask.getType()) + 1);
                         this.parallelTaskGenerated = true;
-                        if (this.player instanceof ServerPlayer sp) {
-                            SRERole role = gameWorldComponent.getRole(sp);
-                            if (role != null && role.getMoodType() != SRERole.MoodType.NONE) {
-                                Component taskTitle = Component.translatable("task." + parallelTask.getName());
-                                Component taskSub = Component.translatable("subtitle.task.parallel");
-                                net.exmo.sre.subtitle.SubtitleCommand.sendToPlayerTop(sp, taskTitle, taskSub, 75, false);
-                            }
-                        }
                         shouldSync = true;
                     }
                 }

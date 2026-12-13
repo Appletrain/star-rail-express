@@ -144,13 +144,20 @@ class SleeperModalChromeTest {
         }
         assertEquals(100.0f, sc.offset(), 0.6f);
 
-        // Low-motion F6 mode snaps instantaneously
+        // Low-motion F6 mode snaps instantaneously and ignores GLFW_REPEAT
         AtomicBoolean toggled = new AtomicBoolean(false);
         SleeperModalChrome.setLowMotionSupplier(() -> true);
-        SleeperModalChrome.setLowMotionToggleHandler(() -> toggled.set(true));
+        SleeperModalChrome.setLowMotionToggleHandler(() -> toggled.set(!toggled.get()));
         assertTrue(SleeperModalChrome.isLowMotion());
         assertTrue(SleeperModalChrome.handleGlobalHotkeys(GLFW.GLFW_KEY_F6));
         assertTrue(toggled.get());
+        int prevAction = io.wifi.starrailexpress.client.util.ClientKeyEdgeGuard.pushKeyEventAction(GLFW.GLFW_REPEAT);
+        try {
+            assertTrue(SleeperModalChrome.handleGlobalHotkeys(GLFW.GLFW_KEY_F6));
+            assertTrue(toggled.get(), "GLFW_REPEAT must not flip F6 low-motion mode back");
+        } finally {
+            io.wifi.starrailexpress.client.util.ClientKeyEdgeGuard.popKeyEventAction(prevAction);
+        }
 
         sc.scrollBy(-1.0, 100.0f, 300.0f, 2000L);
         sc.update(2016L, 300.0f, true, 50.0f);
