@@ -13,6 +13,7 @@
       "io.wifi.starrailexpress.game.RoleRecoveryGameTest",
       "io.wifi.starrailexpress.game.BuiltinSkillGameTest",
       "io.wifi.starrailexpress.game.MapResetPerformanceGameTest",
+      "io.wifi.starrailexpress.game.MapEditRegressionGameTest",
       "io.wifi.starrailexpress.game.S3GameplayAndNetworkGameTest",
       "io.wifi.starrailexpress.game.S6MultiRoundRetentionGameTest",
       "io.wifi.starrailexpress.api.SkillExecutionGameTest"

@@ -149,25 +149,25 @@ public final class MapContentVersion {
     }
 
     public static boolean markAreaBlockEdited(@Nullable ServerLevel level, @Nullable BlockPos pos) {
-        if (level == null || pos == null) return false;
+        return level != null && pos != null && markAreaEdited(level, new BoundingBox(pos));
+    }
+
+    /** Invalidate once per successful command, even for a fill spanning many sections. */
+    public static boolean markAreaEdited(@Nullable ServerLevel level, BoundingBox changed) {
+        if (level == null) return false;
         AreasWorldComponent areas = AreasWorldComponent.KEY.get(level);
         if (areas == null) return false;
-        boolean insideTemplate = isInsideArea(areas.getResetTemplateArea(), pos);
         boolean trackPaste = areas.areasSettings.noReset
                 || !SREGameWorldComponent.KEY.get(level).isRunning();
-        boolean insidePaste = trackPaste && isInsideArea(areas.getResetPasteArea(), pos);
-        if (!insideTemplate && !insidePaste) {
-            return false;
-        }
+        if (!intersects(areas.getResetTemplateArea(), changed)
+                && !(trackPaste && intersects(areas.getResetPasteArea(), changed))) return false;
         markMapEdited(level, areas.mapName);
         return true;
     }
 
-    private static boolean isInsideArea(@Nullable AABB area, BlockPos pos) {
-        if (area == null) return false;
-        BlockPos min = BlockPos.containing(area.getMinPosition());
-        BlockPos max = BlockPos.containing(area.getMaxPosition());
-        return BoundingBox.fromCorners(min, max).isInside(pos);
+    private static boolean intersects(@Nullable AABB area, BoundingBox changed) {
+        return area != null && BoundingBox.fromCorners(BlockPos.containing(area.getMinPosition()),
+                BlockPos.containing(area.getMaxPosition())).intersects(changed);
     }
 
     private static long getEditGeneration(Path worldRoot, String storeKey) {

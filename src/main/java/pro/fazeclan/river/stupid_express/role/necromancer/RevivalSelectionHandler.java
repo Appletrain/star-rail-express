@@ -67,10 +67,14 @@ public class RevivalSelectionHandler {
                     .withStyle(ChatFormatting.RED), true);
             return InteractionResult.PASS;
         }
-        if (!(serverLevel.getPlayerByUUID(body.getPlayerUuid()) instanceof ServerPlayer revived)) {
+        Player targetPlayer = serverLevel.getPlayerByUUID(body.getPlayerUuid());
+        if (!(targetPlayer instanceof ServerPlayer) && serverLevel.getServer() != null) {
+            targetPlayer = serverLevel.getServer().getPlayerList().getPlayer(body.getPlayerUuid());
+        }
+        if (!(targetPlayer instanceof ServerPlayer revived)) {
             return InteractionResult.PASS;
         }
-        if (!revived.isSpectator()) { return InteractionResult.PASS; }
+        if (!GameUtils.isPlayerSpectator(revived)) { return InteractionResult.PASS; }
         NecromancerComponent nc = NecromancerComponent.KEY.getNullable(serverLevel);
         if (nc == null || nc.getAvailableRevives() < 1) { return InteractionResult.PASS; }
         SREAbilityPlayerComponent cooldown = SREAbilityPlayerComponent.KEY.getNullable(interacting);

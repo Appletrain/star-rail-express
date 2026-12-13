@@ -1,0 +1,13 @@
+// Same opt-in source set for a baseline export and the current build. Never touches a player save.
+gradle.beforeProject { project ->
+    project.pluginManager.withPlugin('java') {
+        if (project != gradle.rootProject || !project.hasProperty('lifecycleGameTest')) return
+        def base = project.file(project.findProperty('interactionBenchDir') ?: 'src/gametest/benchmark')
+        project.afterEvaluate {
+            project.sourceSets.gametest.java.srcDir(new File(base, 'java'))
+            project.sourceSets.gametest.resources.setSrcDirs([new File(base, 'resources')])
+            project.loom.runs.server.runDir('build/interaction-benchmark')
+            project.loom.runs.server.vmArg('-Dfabric-api.gametest.report-file=reports/interaction.xml')
+        }
+    }
+}

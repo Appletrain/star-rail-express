@@ -354,6 +354,11 @@ public class GameUtilsCommand {
                       var world = context.getSource().getLevel();
                       MapResetManager.loadArea(world);
                       var areas = AreasWorldComponent.KEY.get(world);
+                      // An explicit simple reset must not silently do nothing after an edit.
+                      if (GameUtils.resetPoints.isEmpty() && !areas.areasSettings.noReset) {
+                          MapResetManager.scanArea(world, areas);
+                          MapResetManager.saveArea(world);
+                      }
                       ServerTaskInfoClasses.OnlySomeBlockResetTask task = new ServerTaskInfoClasses.OnlySomeBlockResetTask(
                           GameUtils.resetPoints, world, null, 0, areas);
                       task.shouldStartGame = false;
@@ -376,12 +381,12 @@ public class GameUtilsCommand {
                             .withStyle(ChatFormatting.RED));
                     return 0;
                   }
+                  MapScannerManager.scanAndSaveScannerArea(level, areas);
                   MapResetManager.scanArea(level, areas);
                   MapResetManager.saveArea(level);
                   context.getSource().sendSuccess(
                       () -> Component.translatable("Scanned and saved reset points for map %s ! Total %s blocks!",
                           Component.nullToEmpty(areas.mapName), GameUtils.resetPoints.size()), true);
-                  MapScannerManager.scanAndSaveScannerArea(level, areas);
                   HashMap<Integer, Boolean> map = new HashMap<>();
                   for (Entry<BlockPos, Integer> entry : GameUtils.taskBlocks.entrySet()) {
                     map.putIfAbsent(entry.getValue(), true);

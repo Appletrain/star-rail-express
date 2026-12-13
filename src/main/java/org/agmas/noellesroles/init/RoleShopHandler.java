@@ -1542,7 +1542,7 @@ public class RoleShopHandler {
                     var itemStack = ModItems.NEWSPAPER.getDefaultInstance();
                     var players = new ArrayList<Player>(player.level().players());
                     var gameWorldComponent = SREGameWorldComponent.KEY.get(player.level());
-                    players.removeIf((p) -> gameWorldComponent.getRole(p) == null || p.isSpectator()
+                    players.removeIf((p) -> gameWorldComponent.getRole(p) == null || GameUtils.isPlayerEliminated(p)
                             || p.getUUID().equals(player.getUUID()));
                     SREAbilityPlayerComponent koakumaAbilityToClear = null;
                     var koakumaOptional = players.stream().filter((p) -> gameWorldComponent.isRole(p, RedHouseRoles.KOAKUMA))

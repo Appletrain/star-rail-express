@@ -14,6 +14,7 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.chunk.LevelChunk;
 import net.minecraft.world.level.levelgen.structure.BoundingBox;
+import net.minecraft.world.phys.AABB;
 import org.agmas.noellesroles.utils.MapScannerManager;
 
 import java.util.ArrayList;
@@ -21,6 +22,7 @@ import java.util.Comparator;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
+import java.util.Objects;
 import java.util.Set;
 
 public class ServerTaskInfoClasses {
@@ -33,6 +35,61 @@ public class ServerTaskInfoClasses {
         public void onFinished() {}
         /** Idempotent resource cleanup hook called on completion, cancellation, failure, or server reset. */
         public void onCleanup() {}
+    }
+
+    /** A lease protects memory, not the validity of its contents after an edit. */
+    private static final class ResetGuard {
+        private final ServerLevel world;
+        private final AreasWorldComponent areas;
+        private final String name;
+        private final String version;
+        private final AABB template;
+        private final AABB paste;
+        private final boolean noReset;
+        private long epoch;
+
+        ResetGuard(ServerLevel world, AreasWorldComponent areas) {
+            this.world = world;
+            this.areas = areas;
+            name = areas.mapName;
+            version = MapContentVersion.resolveVersion(world, name);
+            template = areas.getResetTemplateArea();
+            paste = areas.getResetPasteArea();
+            noReset = areas.areasSettings.noReset;
+            epoch = ChunkSectionPaletteResetEngine.currentInvalidationEpoch();
+        }
+
+        private boolean sameMap() {
+            return Objects.equals(name, areas.mapName) && noReset == areas.areasSettings.noReset
+                    && template.equals(areas.getResetTemplateArea()) && paste.equals(areas.getResetPasteArea());
+        }
+
+        boolean current(boolean publishing) {
+            if (!sameMap()) return false;
+            // All in-world edits bump the epoch. Avoid filesystem stats in the tick loop.
+            long now = ChunkSectionPaletteResetEngine.currentInvalidationEpoch();
+            if (!publishing && epoch == now) return true;
+            if (!version.equals(MapContentVersion.resolveVersion(world, name))) return false;
+            epoch = now;
+            return true;
+        }
+
+        boolean canPublish(ServerTaskInfo task, boolean start, GameMode mode, int time) {
+            if (!task.canRun() || (start && !GameUtils.ownsStartTask(task))) return false;
+            if (current(true)) return true;
+            // A different map/region belongs to a different request. Let the queue cancel
+            // this start. An edit to the same map can safely retry under the existing owner.
+            if (sameMap() && GameUtils.serverTaskQueue.contains(task)) {
+                if (start) {
+                    GameUtils.queueResetTask(task, new FullTrainResetTask(areas, world, mode, time));
+                } else if (task instanceof FullTrainResetTask) {
+                    // Run before a following scan/switch command. A manual partial reset
+                    // never grants permission to overwrite the entire paste area.
+                    GameUtils.serverTaskQueue.addFirst(new FullTrainResetTask(areas, world, mode, time, false));
+                }
+            }
+            return false;
+        }
     }
 
     public static class FullTrainResetTask extends ServerTaskInfo {
@@ -65,6 +122,7 @@ public class ServerTaskInfoClasses {
         int totalProgress = 0;
         BlockPos offsetBlockPos;
 
+        private final ResetGuard guard;
         private final ResetChunkLoadWindow chunkWindow;
         private final Set<BlockPos> collectedResetPoints = new LinkedHashSet<>();
         private final Set<ChunkPos> scratchRequiredChunks = new LinkedHashSet<>();
@@ -113,6 +171,7 @@ public class ServerTaskInfoClasses {
             this.serverWorld = world;
             this.gameMode = gameMode;
             this.time = gameStartTime;
+            this.guard = new ResetGuard(world, areas);
             this.chunkWindow = new ResetChunkLoadWindow(world);
 
             if (areas.areasSettings.noReset) {
@@ -187,7 +246,7 @@ public class ServerTaskInfoClasses {
         public void resetBlock() {
             ResetTickBudget.beginTick();
             try {
-                stepBudgeted();
+                if (guard.current(false)) stepBudgeted();
             } finally {
                 ResetTickBudget.endTick();
             }
@@ -265,7 +324,7 @@ public class ServerTaskInfoClasses {
                 }
             }
 
-            if (this.bakeIndex >= this.totalSections) {
+            if (this.bakeIndex >= this.totalSections && guard.current(false)) {
                 chunkWindow.releaseAll();
                 this.templateLease = ChunkSectionPaletteResetEngine.publishAndPinTemplate(
                         this.templateKey, this.bakingSnapshots, this.bakeEpoch, this.serverWorld);
@@ -372,6 +431,7 @@ public class ServerTaskInfoClasses {
                 onCleanup();
                 return true;
             }
+            if (!guard.current(false)) return true;
             count++;
             if (area.areasSettings.noReset || this.phase == Phase.DONE || this.progress >= this.totalProgress) {
                 return true;
@@ -388,7 +448,7 @@ public class ServerTaskInfoClasses {
         @Override
         public void onFinished() {
             try {
-                if (shouldStartGame && !GameUtils.ownsStartTask(this)) return;
+                if (!guard.canPublish(this, shouldStartGame, gameMode, time)) return;
                 GameUtils.resetPoints = new ArrayList<>(collectedResetPoints);
                 Component doneMsg = Component.translatable("message.sre.reseting", "100").withStyle(ChatFormatting.YELLOW);
                 for (var p : this.serverWorld.players()) p.displayClientMessage(doneMsg, true);
@@ -442,6 +502,8 @@ public class ServerTaskInfoClasses {
         int totalProgress = 0;
         int count = 0;
         private final ServerLevel world;
+        private final GameMode gameMode;
+        private final int time;
         public boolean shouldStartGame = true;
         BlockPos backupMinPos;
         BlockPos backupMaxPos;
@@ -451,6 +513,7 @@ public class ServerTaskInfoClasses {
         BoundingBox trainBox;
         BlockPos offsetBlockPos;
 
+        private final ResetGuard guard;
         private final ResetChunkLoadWindow chunkWindow;
         private final List<ChunkPos> pendingEntityClearChunks = new ArrayList<>();
         private final Set<ChunkPos> trackedEntityClearChunks = new LinkedHashSet<>();
@@ -466,6 +529,9 @@ public class ServerTaskInfoClasses {
                 this.blocks.sort(Comparator.comparingLong(pos -> ChunkPos.asLong(pos.getX() >> 4, pos.getZ() >> 4)));
             }
             this.world = world;
+            this.gameMode = gameMode;
+            this.time = gameStartTime;
+            this.guard = new ResetGuard(world, areas);
             this.chunkWindow = new ResetChunkLoadWindow(world);
             this.backupMinPos = BlockPos.containing(areas.getResetTemplateArea().getMinPosition());
             this.backupMaxPos = BlockPos.containing(areas.getResetTemplateArea().getMaxPosition());
@@ -497,7 +563,7 @@ public class ServerTaskInfoClasses {
         public void resetBlock() {
             ResetTickBudget.beginTick();
             try {
-                stepBudgeted();
+                if (guard.current(false)) stepBudgeted();
             } finally {
                 ResetTickBudget.endTick();
             }
@@ -636,6 +702,7 @@ public class ServerTaskInfoClasses {
                 onCleanup();
                 return true;
             }
+            if (!guard.current(false)) return true;
             count++;
             if (this.progress >= this.totalProgress) {
                 return true;
@@ -652,7 +719,7 @@ public class ServerTaskInfoClasses {
         @Override
         public void onFinished() {
             try {
-                if (shouldStartGame && !GameUtils.ownsStartTask(this)) return;
+                if (!guard.canPublish(this, shouldStartGame, gameMode, time)) return;
                 GameUtils.chunksToClearEntities.clear();
                 if (!trackedEntityClearChunks.isEmpty()) {
                     GameUtils.chunksToClearEntities.addAll(trackedEntityClearChunks);
@@ -676,7 +743,7 @@ public class ServerTaskInfoClasses {
         @Override
         public void onCleanup() {
             chunkWindow.releaseAll();
-            if (!finished && !trackedEntityClearChunks.isEmpty()) {
+            if ((!finished || !guard.current(false)) && !trackedEntityClearChunks.isEmpty()) {
                 GameUtils.chunksToClearEntities.removeAll(trackedEntityClearChunks);
                 trackedEntityClearChunks.clear();
             }

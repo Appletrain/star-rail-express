@@ -26,11 +26,13 @@ import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.network.protocol.game.ClientboundRemoveMobEffectPacket;
 import net.minecraft.network.protocol.game.ClientboundUpdateMobEffectPacket;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.effect.MobEffect;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.phys.AABB;
 import org.agmas.noellesroles.init.ModEffects;
 import org.agmas.noellesroles.init.SyncedEffectTracker;
 import org.agmas.noellesroles.init.SyncedPlayerEffectService;
@@ -40,6 +42,95 @@ import java.util.List;
 import java.util.concurrent.atomic.AtomicReference;
 
 public final class S3GameplayAndNetworkGameTest implements FabricGameTest {
+
+    @GameTest(template = EMPTY_STRUCTURE, batch = "s3_spectator")
+    public void spectatorCannotTriggerPassThrough(GameTestHelper helper) {
+        ServerLevel world = helper.getLevel();
+        BlockPos pos = helper.absolutePos(new BlockPos(2, 2, 2));
+        BlockState original = world.getBlockState(pos);
+        var clock = SREGameTimeComponent.KEY.get(world);
+        int reset = clock.getResetTime(), remaining = clock.getTime();
+        try (var player = new TestPlayer(world, "s3_spec")) {
+            clock.setResetTime(2000);
+            clock.setTime(1500);
+            player.setGameMode(GameType.SPECTATOR);
+            player.teleportTo(pos.getX() + 0.5, pos.getY(), pos.getZ() + 0.5);
+            var state = TMMBlocks.ENTITY_INTERACTION_BLOCK.defaultBlockState();
+            world.setBlock(pos, state, 3);
+            var block = (EntityInteractionBlockEntity) world.getBlockEntity(pos);
+            var through = new TriggerCondition();
+            through.type = ConditionType.PASS_THROUGH;
+            var signal = new TriggerAction();
+            signal.type = ActionType.OUTPUT_REDSTONE;
+            signal.value = 15;
+            block.updateFromServer(List.of(through), List.of(signal), 1);
+            helper.assertTrue(player.isAlive() && player.isSpectator(), "Expected a live spectator");
+            EntityInteractionBlockEntity.tick(world, pos, state, block);
+            helper.assertFalse(block.isOutputtingRedstone(), "Spectator must not power redstone");
+            player.setGameMode(GameType.ADVENTURE);
+            EntityInteractionBlockEntity.tick(world, pos, state, block);
+            helper.assertTrue(block.isOutputtingRedstone(), "The same player must trigger in adventure mode");
+        } finally {
+            world.setBlock(pos, original, 3);
+            clock.setResetTime(reset);
+            clock.setTime(remaining);
+        }
+        helper.succeed();
+    }
+
+    @GameTest(template = EMPTY_STRUCTURE, batch = "s3_order")
+    public void firstRewardFollowsVanillaSectionReentryOrder(GameTestHelper helper) {
+        ServerLevel world = helper.getLevel();
+        BlockPos pos = helper.absolutePos(new BlockPos(2, 2, 2));
+        BlockState original = world.getBlockState(pos);
+        var monitor = SREMonitorWorldComponent.KEY.get(world);
+        var clock = SREGameTimeComponent.KEY.get(world);
+        int reset = clock.getResetTime(), remaining = clock.getTime();
+        try (var p = new TestPlayer(world, "s3_first"); var q = new TestPlayer(world, "s3_second")) {
+            clock.setResetTime(2000);
+            clock.setTime(1500);
+            monitor.reset();
+            var state = TMMBlocks.ENTITY_INTERACTION_BLOCK.defaultBlockState();
+            world.setBlock(pos, state, 3);
+            var block = (EntityInteractionBlockEntity) world.getBlockEntity(pos);
+            for (var player : List.of(p, q)) {
+                player.setGameMode(GameType.ADVENTURE);
+                player.teleportTo(pos.getX() + 0.5, pos.getY(), pos.getZ() + 0.5);
+            }
+            p.teleportTo(pos.getX() + 32.5, pos.getY(), pos.getZ() + 0.5);
+            p.teleportTo(pos.getX() + 0.5, pos.getY(), pos.getZ() + 0.5);
+            var order = world.getEntitiesOfClass(ServerPlayer.class, new AABB(pos).inflate(100)).stream()
+                    .filter(player -> player == p || player == q).toList();
+            helper.assertTrue(order.equals(List.of(q, p)), "Reentry must reverse vanilla encounter order");
+
+            // (monitor broken NOR death) AND pass-through. The first action disables the second.
+            var broken = new TriggerCondition();
+            broken.type = ConditionType.IS_MONITOR_BROKEN;
+            broken.logicOperator = LogicOperator.NOR;
+            var death = new TriggerCondition();
+            death.type = ConditionType.DEATH;
+            death.logicOperator = LogicOperator.AND;
+            var through = new TriggerCondition();
+            through.type = ConditionType.PASS_THROUGH;
+            var disable = new TriggerAction();
+            disable.type = ActionType.MONITOR_BROKEN;
+            var reward = new TriggerAction();
+            reward.type = ActionType.COIN_CHANGE;
+            reward.value = 10;
+            block.updateFromServer(List.of(broken, death, through), List.of(disable, reward), 1);
+            int pBefore = SREPlayerShopComponent.KEY.get(p).balance;
+            int qBefore = SREPlayerShopComponent.KEY.get(q).balance;
+            EntityInteractionBlockEntity.tick(world, pos, state, block);
+            helper.assertTrue(SREPlayerShopComponent.KEY.get(q).balance == qBefore + 10
+                    && SREPlayerShopComponent.KEY.get(p).balance == pBefore, "Only the vanilla first player should earn coins");
+        } finally {
+            world.setBlock(pos, original, 3);
+            clock.setResetTime(reset);
+            clock.setTime(remaining);
+            monitor.reset();
+        }
+        helper.succeed();
+    }
 
     @GameTest(template = EMPTY_STRUCTURE, batch = "s3_gameplay_network")
     public void interactionBlockSkipsEmptyNarrowsSpatialAndHandlesMidTickExpansion(GameTestHelper helper) {
@@ -115,6 +206,17 @@ public final class S3GameplayAndNetworkGameTest implements FabricGameTest {
                     "p1 must receive +10 coins");
             helper.assertTrue(SREPlayerShopComponent.KEY.get(p2).balance == p2Before + 10,
                     "p2 in higher section must see post-MONITOR_BROKEN environment and receive +10 coins on same tick");
+
+            // Even p2 outside PASS_THROUGH consumes a roll in the original eager AND evaluation.
+            var probability = new TriggerCondition();
+            probability.type = ConditionType.PROBABILITY;
+            probability.value = 50;
+            cPass.logicOperator = LogicOperator.AND;
+            be.updateFromServer(List.of(cPass, probability), List.of(), 1);
+            EntityInteractionBlockEntity.resetDiagnostics();
+            EntityInteractionBlockEntity.tick(world, pos, blockState, be);
+            helper.assertTrue(EntityInteractionBlockEntity.getDiagnosticsSnapshot().candidateChecks() == 2,
+                    "Spatial narrowing must not skip random rolls");
 
             // 3) CLICK_BLOCK (triggerOnce=true): skips without click, triggers once after click, skips thereafter
             monitor.reset();

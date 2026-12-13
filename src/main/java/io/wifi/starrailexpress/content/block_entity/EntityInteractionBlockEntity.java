@@ -14,7 +14,6 @@ import io.wifi.starrailexpress.network.packet.CustomNarratorPacket;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.HolderLookup;
-import net.minecraft.core.SectionPos;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
 import net.minecraft.network.chat.Component;
@@ -24,6 +23,7 @@ import net.minecraft.network.protocol.game.ClientboundBlockEntityDataPacket;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.entity.EntitySelector;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
@@ -50,13 +50,6 @@ public class EntityInteractionBlockEntity extends BlockEntity {
             ActionType.ADD_CUSTOM_TASK, ActionType.ADD_EXTRA_TASK, ActionType.COMPLETE_CUSTOM_TASK,
             ActionType.NARRATOR, ActionType.INFECT, ActionType.ADD_MODIFIER, ActionType.REMOVE_MODIFIER,
             ActionType.SEND_WELCOME, ActionType.SET_TIMED_SHIELD, ActionType.SET_WEAK_SHIELD, ActionType.TRIGGER_FAKE_POISON);
-    private static final Comparator<ServerPlayer> SECTION_ORDER_COMPARATOR = (a, b) -> {
-        int sx = Integer.compare(SectionPos.blockToSectionCoord(a.getBlockX()), SectionPos.blockToSectionCoord(b.getBlockX()));
-        if (sx != 0) return sx;
-        int sz = Integer.compare(SectionPos.blockToSectionCoord(a.getBlockZ()), SectionPos.blockToSectionCoord(b.getBlockZ()));
-        if (sz != 0) return sz;
-        return Integer.compare(SectionPos.blockToSectionCoord(a.getBlockY()), SectionPos.blockToSectionCoord(b.getBlockY()));
-    };
     private static final AtomicLong STAT_TICK_EVALUATIONS = new AtomicLong();
     private static final AtomicLong STAT_SKIPPED_PRECHECK = new AtomicLong();
     private static final AtomicLong STAT_NARROWED_SEARCHES = new AtomicLong();
@@ -452,7 +445,7 @@ public class EntityInteractionBlockEntity extends BlockEntity {
                 List<ServerPlayer> players = world.players();
                 int count = 0;
                 for (int i = 0, n = players.size(); i < n; i++) {
-                    if (!players.get(i).isSpectator()) { count++; }
+                    if (GameUtils.isPlayerAliveAndSurvival(players.get(i))) { count++; }
                 }
                 alivePlayers = count;
             }
@@ -468,25 +461,23 @@ public class EntityInteractionBlockEntity extends BlockEntity {
         }
     }
 
-    private static List<ServerPlayer> collectPlayersInBox(List<ServerPlayer> worldPlayers, AABB box) {
-        ServerPlayer first = null;
-        ArrayList<ServerPlayer> multiple = null;
-        for (int i = 0, n = worldPlayers.size(); i < n; i++) {
-            ServerPlayer candidate = worldPlayers.get(i);
-            if (!candidate.isAlive() || !box.intersects(candidate.getBoundingBox())) { continue; }
-            if (first == null) {
-                first = candidate;
-            } else {
-                if (multiple == null) {
-                    multiple = new ArrayList<>(Math.min(n, 8));
-                    multiple.add(first);
-                }
-                multiple.add(candidate);
-            }
+    private boolean hasProbabilityCondition() {
+        for (int i = 0; i < conditions.size(); i++) {
+            if (conditions.get(i).type == ConditionType.PROBABILITY) return true;
         }
-        if (multiple != null) {
-            multiple.sort(SECTION_ORDER_COMPARATOR);
-            return multiple;
+        return false;
+    }
+
+    private static List<ServerPlayer> collectPlayersInBox(ServerLevel world, AABB box) {
+        // Empty and single-player hits need no section walk. For multiple candidates only
+        // the entity index knows the encounter order after players leave/re-enter a section.
+        ServerPlayer first = null;
+        List<ServerPlayer> players = world.players();
+        for (int i = 0, n = players.size(); i < n; i++) {
+            ServerPlayer candidate = players.get(i);
+            if (!box.intersects(candidate.getBoundingBox()) || !EntitySelector.NO_SPECTATORS.test(candidate)) continue;
+            if (first != null) return world.getEntitiesOfClass(ServerPlayer.class, box);
+            first = candidate;
         }
         return first != null ? List.of(first) : List.of();
     }
@@ -518,18 +509,21 @@ public class EntityInteractionBlockEntity extends BlockEntity {
         EntityInteractionQueryPlanner.Plan plan = EntityInteractionQueryPlanner.planTick(
                 entity.conditions, elapsedGameTime, remainingTime, entity.timerTick, MAX_RANGE, tickCache,
                 tickCache.conditionResults);
-        if (!plan.canTriggerAnyPlayer()) {
+        // checkConditions evaluates every operand. Skipping even a non-matching player
+        // would assign its random roll to the next player (or to a different block).
+        boolean preserveRolls = plan.trueRange() < MAX_RANGE && entity.hasProbabilityCondition();
+        if (!preserveRolls && !plan.canTriggerAnyPlayer()) {
             STAT_SKIPPED_PRECHECK.incrementAndGet();
             return;
         }
-        boolean narrowed = plan.isNarrowed(MAX_RANGE);
+        boolean narrowed = !preserveRolls && plan.isNarrowed(MAX_RANGE);
         if (narrowed) {
             STAT_NARROWED_SEARCHES.incrementAndGet();
         } else {
             STAT_FULL_RANGE_SEARCHES.incrementAndGet();
         }
-        AABB searchBox = new AABB(pos).inflate(plan.trueRange());
-        List<ServerPlayer> playersInRange = collectPlayersInBox(worldPlayers, searchBox);
+        AABB searchBox = new AABB(pos).inflate(narrowed ? plan.trueRange() : MAX_RANGE);
+        List<ServerPlayer> playersInRange = collectPlayersInBox(serverWorld, searchBox);
         if (playersInRange.isEmpty()) { return; }
         boolean mayNeedMidTickExpansion = narrowed
                 && EntityInteractionQueryPlanner.actionsRequireMidTickExpansion(
@@ -543,7 +537,7 @@ public class EntityInteractionBlockEntity extends BlockEntity {
                 long lastTrigger = entity.lastTriggerTime.getOrDefault(player.getUUID(), 0L);
                 if (elapsedGameTime - lastTrigger >= entity.cooldownTicks) {
                     if (mayNeedMidTickExpansion && !expandedToFullRange && worldPlayers.size() > playersInRange.size()) {
-                        List<ServerPlayer> fullCandidates = collectPlayersInBox(worldPlayers, new AABB(pos).inflate(MAX_RANGE));
+                        List<ServerPlayer> fullCandidates = collectPlayersInBox(serverWorld, new AABB(pos).inflate(MAX_RANGE));
                         int fullIdx = fullCandidates.indexOf(player);
                         if (fullIdx >= 0) {
                             playersInRange = fullCandidates;
@@ -825,7 +819,7 @@ public class EntityInteractionBlockEntity extends BlockEntity {
                     int count = 0;
                     List<ServerPlayer> players = world.players();
                     for (int i = 0, n = players.size(); i < n; i++) {
-                        if (!players.get(i).isSpectator()) { count++; }
+                        if (GameUtils.isPlayerAliveAndSurvival(players.get(i))) { count++; }
                     }
                     aliveCount = count;
                 }
@@ -1031,7 +1025,7 @@ public class EntityInteractionBlockEntity extends BlockEntity {
                 List<ServerPlayer> eligiblePlayers = new ArrayList<>();
                 for (int i = 0, n = allPlayers.size(); i < n; i++) {
                     ServerPlayer p = allPlayers.get(i);
-                    if (!p.isSpectator() && checkTeamMatch(p, world, action.targetTeamType)) {
+                    if (GameUtils.isPlayerAliveAndSurvival(p) && checkTeamMatch(p, world, action.targetTeamType)) {
                         eligiblePlayers.add(p);
                     }
                 }
@@ -1406,7 +1400,7 @@ public class EntityInteractionBlockEntity extends BlockEntity {
                         }
                     }
                     case 1 -> {
-                        List<ServerPlayer> eligiblePlayers = world.players().stream().filter(p -> !p.isSpectator())
+                        List<ServerPlayer> eligiblePlayers = world.players().stream().filter(GameUtils::isPlayerAliveAndSurvival)
                                 .filter(p -> action.targetTeamType == TeamType.ALL
                                         || checkTeamMatch(p, world, action.targetTeamType)).toList();
                         if (!eligiblePlayers.isEmpty()) {
@@ -1416,7 +1410,7 @@ public class EntityInteractionBlockEntity extends BlockEntity {
                     }
                     case 2 -> {
                         for (ServerPlayer p : world.players()) {
-                            if (!p.isSpectator() && (action.targetTeamType == TeamType.ALL
+                            if (GameUtils.isPlayerAliveAndSurvival(p) && (action.targetTeamType == TeamType.ALL
                                     || checkTeamMatch(p, world, action.targetTeamType))) {
                                 p.teleportTo(targetPos.getX() + 0.5, targetPos.getY(), targetPos.getZ() + 0.5);
                             }
@@ -1429,14 +1423,17 @@ public class EntityInteractionBlockEntity extends BlockEntity {
                 AABB box = new AABB(pos).inflate(radius);
                 List<PlayerBodyEntity> bodies = world.getEntitiesOfClass(PlayerBodyEntity.class, box);
                 for (PlayerBodyEntity body : bodies) {
-                    ServerPlayer deadPlayer = (ServerPlayer) world.getPlayerByUUID(body.getPlayerUuid());
-                    if (deadPlayer == null || !deadPlayer.isSpectator())
+                    ServerPlayer localDead = (ServerPlayer) world.getPlayerByUUID(body.getPlayerUuid());
+                    ServerPlayer deadPlayer = (localDead != null || world.getServer() == null)
+                            ? localDead
+                            : world.getServer().getPlayerList().getPlayer(body.getPlayerUuid());
+                    if (deadPlayer == null || !GameUtils.isPlayerSpectator(deadPlayer))
                         continue;
                     if (action.targetTeamType != TeamType.ALL && !checkTeamMatch(deadPlayer, world, action.targetTeamType)) {
                         continue;
                     }
                     deadPlayer.getInventory().clearContent();
-                    deadPlayer.teleportTo(body.getX(), body.getY(), body.getZ());
+                    deadPlayer.teleportTo(world, body.getX(), body.getY(), body.getZ(), deadPlayer.getYRot(), deadPlayer.getXRot());
                     deadPlayer.setGameMode(net.minecraft.world.level.GameType.ADVENTURE);
                     body.remove(net.minecraft.world.entity.Entity.RemovalReason.DISCARDED);
                     SREPlayerShopComponent shop = SREPlayerShopComponent.KEY.get(deadPlayer);

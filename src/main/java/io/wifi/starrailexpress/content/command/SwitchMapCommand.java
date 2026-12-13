@@ -85,12 +85,12 @@ public class SwitchMapCommand {
             GameUtils.serverTaskQueue.addFirst(new ServerTaskInfoClasses.SchedulerTask(20, () -> {
                   playerList.broadcastSystemMessage(Component.translatable("Scanning points...")
                           .withStyle(ChatFormatting.YELLOW), false);
+                  MapScannerManager.scanAndSaveScannerArea(serverWorld, areas);
                   MapResetManager.scanArea(serverWorld, areas);
                   MapResetManager.saveArea(serverWorld);
                   playerList.broadcastSystemMessage(Component.translatable(
                               "Scanned and saved reset points for map %s ! Total %s blocks!", Component.nullToEmpty(
                                   areas.mapName), GameUtils.resetPoints.size()).withStyle(ChatFormatting.GRAY), false);
-                  MapScannerManager.scanAndSaveScannerArea(serverWorld, areas);
                   HashMap<Integer, Boolean> map = new HashMap<>();
                   for (Map.Entry<BlockPos, Integer> entry : GameUtils.taskBlocks.entrySet()) {
                     map.putIfAbsent(entry.getValue(), true);
@@ -141,12 +141,12 @@ public class SwitchMapCommand {
             GameUtils.serverTaskQueue.addFirst(new ServerTaskInfoClasses.SchedulerTask(20, () -> {
                   playerList.broadcastSystemMessage(Component.translatable("Scanning points...")
                           .withStyle(ChatFormatting.YELLOW), false);
+                  MapScannerManager.scanAndSaveScannerArea(serverWorld, areas);
                   MapResetManager.scanArea(serverWorld, areas);
                   MapResetManager.saveArea(serverWorld);
                   playerList.broadcastSystemMessage(Component.translatable(
                               "Scanned and saved reset points for map %s ! Total %s blocks!", Component.nullToEmpty(
                                   areas.mapName), GameUtils.resetPoints.size()).withStyle(ChatFormatting.GRAY), false);
-                  MapScannerManager.scanAndSaveScannerArea(serverWorld, areas);
                   HashMap<Integer, Boolean> map = new HashMap<>();
                   for (Map.Entry<BlockPos, Integer> entry : GameUtils.taskBlocks.entrySet()) {
                     map.putIfAbsent(entry.getValue(), true);

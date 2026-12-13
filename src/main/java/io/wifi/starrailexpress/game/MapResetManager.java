@@ -13,6 +13,7 @@ import net.minecraft.world.level.chunk.LevelChunk;
 import net.minecraft.world.level.chunk.LevelChunkSection;
 import net.minecraft.world.level.levelgen.structure.BoundingBox;
 import net.minecraft.world.level.storage.LevelResource;
+import org.agmas.noellesroles.utils.MapScannerManager;
 import org.jetbrains.annotations.Nullable;
 import java.io.Reader;
 import java.io.Writer;
@@ -32,6 +33,8 @@ public class MapResetManager {
         public BlockPos getBlockPos() { return new BlockPos(this.x, this.y, this.z); }
     }
     public static class MapResetInfos {
+        // Same world, dimension, map, template, effective paste bounds and version as task scans.
+        private MapScannerManager.ScanContext context;
         public ArrayList<CachedBlockPos> blocks;
         public MapResetInfos(ArrayList<BlockPos> inputBlocks) {
             blocks = new ArrayList<>(inputBlocks.size());
@@ -99,7 +102,9 @@ public class MapResetManager {
             Files.createDirectories(target.getParent());
             Path tmp = target.resolveSibling(target.getFileName() + ".tmp");
             try (Writer writer = Files.newBufferedWriter(tmp, StandardCharsets.UTF_8)) {
-                gson.toJson(new MapResetInfos(GameUtils.resetPoints), writer);
+                MapResetInfos infos = new MapResetInfos(GameUtils.resetPoints);
+                infos.context = MapScannerManager.buildContext(world, areaC);
+                gson.toJson(infos, writer);
             }
             Files.move(tmp, target, StandardCopyOption.REPLACE_EXISTING);
         } catch (Exception e) {
@@ -114,7 +119,10 @@ public class MapResetManager {
         try (Reader reader = Files.newBufferedReader(target, StandardCharsets.UTF_8)) {
             JsonObject obj = JsonParser.parseReader(reader).getAsJsonObject();
             MapResetInfos infos = gson.fromJson(obj, MapResetInfos.class);
-            if (infos != null) GameUtils.resetPoints = infos.getAllBlockPos();
+            // Legacy name-only files intentionally miss once and are rebuilt by a full reset.
+            if (infos != null && infos.context != null && infos.context.equals(MapScannerManager.buildContext(world, areaC))) {
+                GameUtils.resetPoints = infos.getAllBlockPos();
+            }
         } catch (Exception e) {
             SRE.LOGGER.warn("Failed loading reset cache for map {}", areaC.mapName, e);
         }

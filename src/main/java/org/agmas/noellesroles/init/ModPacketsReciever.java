@@ -1090,7 +1090,7 @@ public class ModPacketsReciever {
         return;
       }
       java.util.List<ServerPlayer> players = player.serverLevel().getPlayers(
-          p2 -> !p2.isSpectator() && !WorldModifierComponent.KEY.get(p2.level()).isModifier(p2, SEModifiers.JEB_));
+          p2 -> GameUtils.isPlayerAliveAndSurvival(p2) && !WorldModifierComponent.KEY.get(p2.level()).isModifier(p2, SEModifiers.JEB_));
       if (players.size() < 2) {
         player.displayClientMessage(
             Component.translatable("message.noellesroles.embalmer.need_at_least_2_players")

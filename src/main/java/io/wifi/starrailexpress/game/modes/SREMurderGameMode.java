@@ -475,19 +475,14 @@ public class SREMurderGameMode extends GameMode {
             if (passiveBalanceToAdd > 0 && role != null && role.canAutoAddMoney()) {
                 SREPlayerShopComponent.KEY.get(player).addToBalance(passiveBalanceToAdd);
             }
-            boolean splitAlive = GameUtils.isPlayerSplitPersonalityAndSurvive(player, worldModifiers) == GameUtils.SPAliveResult.ALIVE;
-            boolean survivalOrSplit = splitAlive || (!player.isSpectator() && !player.isCreative());
-            boolean notEliminated = splitAlive || (player.isAlive() && !player.isCreative() && !player.isSpectator());
-            if (vigilantePayTick && role == TMMRoles.VIGILANTE && notEliminated) {
-                SREPlayerShopComponent.KEY.get(player).addToBalance(VIGILANTE_PASSIVE_MONEY_AMOUNT);
+            // Core can keep eliminated players in adventure mode in the same dimension (/rest).
+            boolean payVigilante = vigilantePayTick && role == TMMRoles.VIGILANTE;
+            if (role != null && (!civilianAlive || !killerAlive || payVigilante) && !GameUtils.isPlayerEliminated(player)) {
+                if (payVigilante) SREPlayerShopComponent.KEY.get(player).addToBalance(VIGILANTE_PASSIVE_MONEY_AMOUNT);
+                if (!civilianAlive) civilianAlive = role.canIncreaseSurvivingInnocents();
+                if (!killerAlive) killerAlive = role.canIncreaseSurvivingKillers();
             }
-            if (!civilianAlive && role != null && role.canIncreaseSurvivingInnocents() && notEliminated) {
-                civilianAlive = true;
-            }
-            if (!killerAlive && role != null && role.canIncreaseSurvivingKillers() && notEliminated) {
-                killerAlive = true;
-            }
-            if (!anyAlive && survivalOrSplit) {
+            if (!anyAlive && GameUtils.isPlayerAliveAndSurvival(player, worldModifiers)) {
                 anyAlive = true;
             }
             if (!payTick && civilianAlive && killerAlive && anyAlive) {
