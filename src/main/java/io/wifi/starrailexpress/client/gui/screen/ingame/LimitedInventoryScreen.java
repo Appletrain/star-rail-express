@@ -527,7 +527,11 @@ public class LimitedInventoryScreen extends LimitedHandledScreen<InventoryMenu>
                     float cdPct = shopComp.getShopCooldownPercent(liveEntry, delta);
                     if (cdPct > 0.001f) {
                         int cdH = Math.max(1, Math.round(16.0f * cdPct));
-                        context.fill(this.getX(), this.getY() + (16 - cdH), this.getX() + 16, this.getY() + 16, 0x99000000);
+                        context.pose().pushPose();
+                        context.pose().translate(0.0F, 0.0F, 200.0F);
+                        context.fill(RenderType.guiOverlay(), this.getX(), this.getY() + (16 - cdH),
+                                this.getX() + 16, this.getY() + 16, 0x99000000);
+                        context.flush();
                         int cdSec = shopComp.getShopCooldownRemainingSeconds(liveEntry);
                         if (cdSec > 0) {
                             String secText = cdSec + "s";
@@ -535,6 +539,7 @@ public class LimitedInventoryScreen extends LimitedHandledScreen<InventoryMenu>
                             context.drawString(this.screen.font, secText,
                                     this.getX() + (16 - tw) / 2, this.getY() + 4, 0xFFFFFFFF, true);
                         }
+                        context.pose().popPose();
                     }
                 }
             }

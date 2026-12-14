@@ -51,34 +51,40 @@ class InstinctNightVisionRegressionTest {
     }
 
     @Test
-    void instinctRequiresHoldingKeyRatherThanBeingAlwaysOn() {
-        assertFalse(InstinctPolicy.isEnabled(false, true, true, false),
-                "Killer must not have instinct or night vision when the instinct key is not held");
-        assertTrue(InstinctPolicy.isEnabled(true, true, true, false),
-                "Killer must have instinct and night vision while holding the instinct key");
-        assertFalse(InstinctPolicy.isEnabled(true, false, true, false),
-                "Civilian must not gain instinct when holding the instinct key");
-        assertFalse(InstinctPolicy.isEnabled(false, false, false, true),
-                "Spectator/Creative must not have instinct enabled unless holding the instinct key");
-        assertTrue(InstinctPolicy.isEnabled(true, false, false, true),
-                "Spectator/Creative may use instinct while holding the instinct key");
+    void instinctSupportsToggleAndSpecialItemAutoActivation() {
+        assertFalse(InstinctPolicy.isEnabled(false, false, true, true, false),
+                "Killer without toggle or special weapon should not have instinct enabled");
+        assertTrue(InstinctPolicy.isEnabled(true, false, true, true, false),
+                "Killer with toggle enabled should have instinct enabled");
+        assertTrue(InstinctPolicy.isEnabled(false, true, true, true, false),
+                "Killer holding a special weapon (e.g. knife) should auto-enable instinct");
+        assertFalse(InstinctPolicy.isEnabled(true, false, false, true, false),
+                "Civilian must not gain instinct when toggling the instinct key");
+        assertFalse(InstinctPolicy.isEnabled(false, true, false, true, false),
+                "Civilian holding a special weapon must not gain instinct");
+        assertFalse(InstinctPolicy.isEnabled(false, false, false, false, true),
+                "Spectator/Creative must not have instinct enabled while toggled off");
+        assertTrue(InstinctPolicy.isEnabled(true, false, false, false, true),
+                "Spectator/Creative may toggle instinct on");
     }
 
     @Test
-    void isNightVisionMixinAndClientUseHoldToActivateInstinct() throws IOException {
+    void isNightVisionMixinPreservesSmoothFadeInWithoutIrisAndClientRestoresToggleAndWeaponTrigger() throws IOException {
         Path mixinPath = Path.of("src/main/java/net/exmo/mixin/client/IsNightVisionMixin.java");
         String mixinSource = Files.readString(mixinPath);
-        assertFalse(mixinSource.contains("isIrisShaderPackInUse"),
-                "IsNightVisionMixin must grant night vision both with and without Iris shader packs");
+        assertTrue(mixinSource.contains("!IrisHelper.isIrisShaderPackInUse()"),
+                "IsNightVisionMixin must only inject NIGHT_VISION under Iris shader packs so vanilla/Sodium keeps smooth instinctLightLevel fade-in");
         assertTrue(mixinSource.contains("@At(\"RETURN\")"),
                 "IsNightVisionMixin should inject at RETURN to avoid overriding real NIGHT_VISION effects");
         assertTrue(mixinSource.contains("SREClient.isInstinctEnabled() && SREClient.hasInstinctNightVision()"));
 
         Path clientPath = Path.of("src/main/java/io/wifi/starrailexpress/client/SREClient.java");
         String clientSource = Files.readString(clientPath);
-        assertFalse(clientSource.contains("isInstinctToggleEnabled = !isInstinctToggleEnabled"),
-                "Instinct key must be hold-to-use rather than persistent toggle");
-        assertFalse(clientSource.contains("isHoldSpecialItem"),
-                "Holding killer weapons must not grant permanent instinct/night vision without holding the instinct key");
+        assertTrue(clientSource.contains("isInstinctToggleEnabled = !isInstinctToggleEnabled"),
+                "Instinct key must toggle instinct on tap");
+        assertTrue(clientSource.contains("isHoldSpecialItem"),
+                "Holding killer weapons (KnifeItem/GrenadeItem/YinYangSwordItem) must auto-activate instinct");
+        assertTrue(clientSource.contains("instanceof KnifeItem"));
+        assertTrue(clientSource.contains("instinctLightLevel += .2f"));
     }
 }

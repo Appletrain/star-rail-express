@@ -17,6 +17,7 @@ import org.agmas.noellesroles.client.hud.MapStatusBarClientState;
 import org.agmas.noellesroles.client.utils.InstinctManager;
 import org.agmas.noellesroles.component.DeathPenaltyComponent;
 import org.agmas.noellesroles.content.entity.PuppeteerBodyEntity;
+import org.agmas.noellesroles.game.roles.neutral.monokuma.YinYangSwordItem;
 import org.agmas.noellesroles.init.SREFumoBlocks;
 import org.lwjgl.glfw.GLFW;
 import org.slf4j.LoggerFactory;
@@ -73,6 +74,8 @@ import io.wifi.starrailexpress.content.block.SecurityMonitorBlock;
 import io.wifi.starrailexpress.content.entity.FirecrackerEntity;
 import io.wifi.starrailexpress.content.entity.NoteEntity;
 import io.wifi.starrailexpress.content.entity.PlayerBodyEntity;
+import io.wifi.starrailexpress.content.item.GrenadeItem;
+import io.wifi.starrailexpress.content.item.KnifeItem;
 import io.wifi.starrailexpress.content.vote.client.VoteClientReceiver;
 import io.wifi.starrailexpress.event.AllowItemShowInHand;
 import io.wifi.starrailexpress.event.AllowOtherCameraType;
@@ -210,8 +213,10 @@ public class SREClient implements ClientModInitializer {
     private static final ClientKeyEdgeGuard.KeyLatch ROLE_DRAFT_KEY_LATCH = new ClientKeyEdgeGuard.KeyLatch();
     private static final ClientKeyEdgeGuard.KeyLatch MANAGE_WAYPOINTS_KEY_LATCH = new ClientKeyEdgeGuard.KeyLatch();
     private static final ClientKeyEdgeGuard.KeyLatch DELETE_WAYPOINT_KEY_LATCH = new ClientKeyEdgeGuard.KeyLatch();
+    private static final ClientKeyEdgeGuard.KeyLatch INSTINCT_KEY_LATCH = new ClientKeyEdgeGuard.KeyLatch();
     public static boolean isInstinctToggleEnabled = false;
     public static boolean prevInstinctKeyDown = false;
+    private static boolean prevInstinctEnabled = false;
     public static float prevInstinctLightLevel = -.04f;
     public static float instinctLightLevel = -.04f;
     public static boolean canSeeBarrier() {
@@ -449,12 +454,17 @@ public class SREClient implements ClientModInitializer {
             }
             prevInstinctLightLevel = instinctLightLevel;
             boolean isKeyDown = instinctKeybind != null && instinctKeybind.isDown();
-            isInstinctToggleEnabled = isKeyDown;
-            if (isKeyDown != prevInstinctKeyDown) {
-                updateInstinctCache(client);
+            boolean toggled = INSTINCT_KEY_LATCH.consumeRisingEdge(client, instinctKeybind);
+            if (toggled) {
+                isInstinctToggleEnabled = !isInstinctToggleEnabled;
             }
             prevInstinctKeyDown = isKeyDown;
-            if (SREClient.isInstinctEnabled() && SREClient.hasInstinctNightVision()) {
+            boolean instinctEnabledNow = SREClient.isInstinctEnabled();
+            if (toggled || instinctEnabledNow != prevInstinctEnabled) {
+                updateInstinctCache(client);
+            }
+            prevInstinctEnabled = instinctEnabledNow;
+            if (instinctEnabledNow && SREClient.hasInstinctNightVision()) {
                 instinctLightLevel += .2f;
             } else { instinctLightLevel -= .2f; }
             float maxLightLevel = 0.75f;
@@ -833,6 +843,8 @@ public class SREClient implements ClientModInitializer {
     private static void resetInstinctState() {
         isInstinctToggleEnabled = false;
         prevInstinctKeyDown = false;
+        prevInstinctEnabled = false;
+        INSTINCT_KEY_LATCH.reset();
         prevInstinctLightLevel = -.04f;
         instinctLightLevel = -.04f;
     }
@@ -841,6 +853,7 @@ public class SREClient implements ClientModInitializer {
         ROLE_DRAFT_KEY_LATCH.reset();
         MANAGE_WAYPOINTS_KEY_LATCH.reset();
         DELETE_WAYPOINT_KEY_LATCH.reset();
+        INSTINCT_KEY_LATCH.reset();
     }
     public static boolean hasInstinctNightVision() {
         if (cachedPlayerSpectatingOrCreative) { return true; }
@@ -853,6 +866,7 @@ public class SREClient implements ClientModInitializer {
         return false;
     }
     private static void updateInstinctCache(Minecraft client) {
+        if (client == null || client.level == null) { return; }
         HashSet<UUID> toRemove = new HashSet<>();
         for (var entry : cachedHighLightMap.entrySet()) {
             Entity entity = client.level.getEntities().get(entry.getKey());
@@ -940,6 +954,17 @@ public class SREClient implements ClientModInitializer {
         return 0;
     }
     public static OptionalInt getInstinctHighlight(Entity target) { return InstinctManager.getInstinctHighlight(target); }
+    static Predicate<Player> isHoldSpecialItem = (player) -> {
+        if (player == null)
+            return false;
+        if (player.getMainHandItem().getItem() instanceof KnifeItem)
+            return true;
+        if (player.getMainHandItem().getItem() instanceof GrenadeItem)
+            return true;
+        if (player.getMainHandItem().getItem() instanceof YinYangSwordItem)
+            return true;
+        return false;
+    };
     private static boolean cachedPlayerAliveAndInSurvivalIgnoreShitSplit = false;
     public static boolean cachedCanSeeTime = false;
     public static float playerHUDScale = 0.6f;
@@ -953,8 +978,12 @@ public class SREClient implements ClientModInitializer {
             var role = SREClient.gameComponent.getRole(player);
             if (role != null) { canUseInstinct = role.canUseInstinct(); }
         }
-        boolean keyHeld = instinctKeybind != null && instinctKeybind.isDown();
-        return InstinctPolicy.isEnabled(keyHeld, canUseInstinct, isPlayerAliveAndInSurvival(), isPlayerSpectatingOrCreative());
+        boolean holdingSpecialItem = isHoldSpecialItem.test(player);
+        if (player.isSpectator() || player.isCreative()) {
+            holdingSpecialItem = false;
+        }
+        return InstinctPolicy.isEnabled(isInstinctToggleEnabled, holdingSpecialItem, canUseInstinct,
+                isPlayerAliveAndInSurvival(), isPlayerSpectatingOrCreative());
     }
     public static Object getLockedRenderDistance(boolean ultraPerfMode) { return null; }
     private static boolean isHandHiddenByEvent(LocalPlayer player, ItemStack stack, boolean isMainHand) {

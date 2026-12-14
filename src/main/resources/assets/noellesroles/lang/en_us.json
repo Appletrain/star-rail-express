@@ -1319,7 +1319,7 @@
   "message.bartender.armor_broke_self": "Your shield was broken",
   "message.bartender.weak_armor_broke_self": "Your weak shield was broken!",
   "hud.bartender.has_armor": "You currently have %s shield(s)",
-  "message.tip.for_killer": "Hold %s to use Killer Instinct",
+  "message.tip.for_killer": "Press %s to toggle Killer Instinct",
   "message.tip.death_penalty_inf": "You are currently under death penalty",
   "message.tip.death_penalty_with_timeout": "You are currently under death penalty, %ss remaining",
   "message.tip.skill_disabled": "Skills of some classes and modifiers are currently disabled",

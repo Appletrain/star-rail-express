@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package net.exmo.mixin.client;
 import io.wifi.starrailexpress.client.SREClient;
+import io.wifi.starrailexpress.compat.IrisHelper;
 import net.exmo.sre.EXSREClient;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.LocalPlayer;
@@ -20,7 +21,7 @@ public class IsNightVisionMixin {
     private static boolean starRailExpress$isCheckingInstinct;
     @Inject(at = @At("RETURN"), method = "hasEffect", cancellable = true)
     public void hasEffect$sre$inject(Holder<MobEffect> holder, CallbackInfoReturnable<Boolean> cir) {
-        if (Boolean.TRUE.equals(cir.getReturnValue()) || holder != MobEffects.NIGHT_VISION)
+        if (Boolean.TRUE.equals(cir.getReturnValue()) || holder != MobEffects.NIGHT_VISION || !IrisHelper.isIrisShaderPackInUse())
             return;
         if (starRailExpress$shouldGrantInstinctNightVision((LivingEntity) (Object) this)) {
             cir.setReturnValue(true);
@@ -28,7 +29,7 @@ public class IsNightVisionMixin {
     }
     @Inject(at = @At("RETURN"), method = "getEffect", cancellable = true)
     public void getEffect$sre$inject(Holder<MobEffect> holder, CallbackInfoReturnable<MobEffectInstance> cir) {
-        if (cir.getReturnValue() != null || holder != MobEffects.NIGHT_VISION)
+        if (cir.getReturnValue() != null || holder != MobEffects.NIGHT_VISION || !IrisHelper.isIrisShaderPackInUse())
             return;
         if (starRailExpress$shouldGrantInstinctNightVision((LivingEntity) (Object) this)) {
             cir.setReturnValue(EXSREClient.night_vision_cache_);

@@ -5,8 +5,9 @@ final class InstinctPolicy {
     private InstinctPolicy() {
     }
 
-    static boolean isEnabled(boolean keyHeld, boolean canUseInstinct, boolean aliveInSurvival,
-            boolean spectatingOrCreative) {
-        return keyHeld && ((canUseInstinct && aliveInSurvival) || spectatingOrCreative);
+    static boolean isEnabled(boolean toggleEnabled, boolean holdingSpecialItem, boolean canUseInstinct,
+            boolean aliveInSurvival, boolean spectatingOrCreative) {
+        return (toggleEnabled && ((canUseInstinct && aliveInSurvival) || spectatingOrCreative))
+                || (canUseInstinct && holdingSpecialItem);
     }
 }

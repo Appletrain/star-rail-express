@@ -115,62 +115,34 @@ class ShopPurchaseCooldownTest {
     }
 
     @Test
-    void durationResolutionFollowsPrecedenceAndDefaultConfig() throws Exception {
+    void durationResolutionFollowsPrecedenceWithoutGlobalFallback() throws Exception {
         boolean[] hasDefaultShopCooldownField = {false};
-        int[] defaultShopCooldownInitValue = {-1};
         try (InputStream in = getClass().getClassLoader().getResourceAsStream("io/wifi/starrailexpress/SREConfig.class")) {
             assertNotNull(in, "SREConfig.class must exist on test classpath");
             new ClassReader(in).accept(new ClassVisitor(Opcodes.ASM9) {
                 @Override
                 public FieldVisitor visitField(int access, String name, String descriptor, String signature, Object value) {
-                    if ("defaultShopPurchaseCooldown".equals(name) && "I".equals(descriptor)) {
+                    if ("defaultShopPurchaseCooldown".equals(name)) {
                         hasDefaultShopCooldownField[0] = true;
                     }
                     return null;
                 }
-
-                @Override
-                public MethodVisitor visitMethod(int access, String name, String descriptor,
-                                                 String signature, String[] exceptions) {
-                    if (!"<init>".equals(name)) {
-                        return null;
-                    }
-                    return new MethodVisitor(Opcodes.ASM9) {
-                        private int lastInt = -1;
-
-                        @Override
-                        public void visitIntInsn(int opcode, int operand) {
-                            if (opcode == Opcodes.BIPUSH || opcode == Opcodes.SIPUSH) {
-                                lastInt = operand;
-                            }
-                        }
-
-                        @Override
-                        public void visitFieldInsn(int opcode, String owner, String fName, String fDesc) {
-                            if (opcode == Opcodes.PUTFIELD && "defaultShopPurchaseCooldown".equals(fName)) {
-                                defaultShopCooldownInitValue[0] = lastInt;
-                            }
-                        }
-                    };
-                }
             }, 0);
         }
-        assertTrue(hasDefaultShopCooldownField[0], "SREConfig must declare int defaultShopPurchaseCooldown");
-        assertEquals(30, defaultShopCooldownInitValue[0], "SREConfig.defaultShopPurchaseCooldown must default to 30 seconds");
+        assertFalse(hasDefaultShopCooldownField[0], "SREConfig must not declare global fallback defaultShopPurchaseCooldown");
 
         // 1. Explicit entry override wins (including 0 to disable)
-        assertEquals(0, ShopPurchaseCooldownTracker.resolveDurationTicks(0, 600, 3600, 30));
-        assertEquals(2400, ShopPurchaseCooldownTracker.resolveDurationTicks(2400, 600, 3600, 30));
+        assertEquals(0, ShopPurchaseCooldownTracker.resolveDurationTicks(0, 600, 3600));
+        assertEquals(2400, ShopPurchaseCooldownTracker.resolveDurationTicks(2400, 600, 3600));
 
         // 2. Dedicated item config (e.g., grenadePurchaseCooldown = 30s) overrides table (grenadeCooldown = 300s)
-        assertEquals(600, ShopPurchaseCooldownTracker.resolveDurationTicks(-1, 600, 6000, 30));
+        assertEquals(600, ShopPurchaseCooldownTracker.resolveDurationTicks(-1, 600, 6000));
 
         // 3. Item cooldown table applies when no override/dedicated config
-        assertEquals(3600, ShopPurchaseCooldownTracker.resolveDurationTicks(-1, -1, 3600, 30));
+        assertEquals(3600, ShopPurchaseCooldownTracker.resolveDurationTicks(-1, -1, 3600));
 
-        // 4. Default shop purchase cooldown fallback (30s = 600 ticks, 0 disables)
-        assertEquals(600, ShopPurchaseCooldownTracker.resolveDurationTicks(-1, -1, 0, 30));
-        assertEquals(0, ShopPurchaseCooldownTracker.resolveDurationTicks(-1, -1, 0, 0));
+        // 4. Without explicit override, dedicated config, or item table entry, no purchase cooldown applies
+        assertEquals(0, ShopPurchaseCooldownTracker.resolveDurationTicks(-1, -1, 0));
     }
 
     @Test

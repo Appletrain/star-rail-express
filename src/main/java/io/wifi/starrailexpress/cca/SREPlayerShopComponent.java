@@ -213,8 +213,7 @@ public class SREPlayerShopComponent implements RoleComponent, ServerTickingCompo
             }
         }
         return ShopPurchaseCooldownTracker.resolveDurationTicks(
-                entry.getPurchaseCooldownTicks(), dedicatedTicks, tableTicks,
-                SREConfig.instance().defaultShopPurchaseCooldown);
+                entry.getPurchaseCooldownTicks(), dedicatedTicks, tableTicks);
     }
     private void applyPurchaseCooldownOnBuy(@NotNull ShopEntry entry) {
         if (entry.stack().isEmpty()) { return; }

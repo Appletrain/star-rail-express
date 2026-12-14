@@ -177,10 +177,10 @@ public final class ShopPurchaseCooldownTracker {
 
     /**
      * Resolves the purchase cooldown ticks for a shop entry according to precedence:
-     * explicit entry override -> dedicated item config -> item cooldown table -> configurable default seconds.
+     * explicit entry override -> dedicated item config -> item cooldown table -> 0 (no global fallback).
      */
     public static int resolveDurationTicks(int entryOverrideTicks, int dedicatedItemTicks,
-                                           int itemCooldownTableTicks, int defaultShopCooldownSeconds) {
+                                           int itemCooldownTableTicks) {
         if (entryOverrideTicks >= 0) {
             return Math.min(entryOverrideTicks, MAX_COOLDOWN_TICKS);
         }
@@ -190,10 +190,7 @@ public final class ShopPurchaseCooldownTracker {
         if (itemCooldownTableTicks > 0) {
             return Math.min(itemCooldownTableTicks, MAX_COOLDOWN_TICKS);
         }
-        if (defaultShopCooldownSeconds <= 0) {
-            return 0;
-        }
-        return (int) Math.min((long) MAX_COOLDOWN_TICKS, (long) defaultShopCooldownSeconds * 20L);
+        return 0;
     }
 
     private void pruneExpired() {
