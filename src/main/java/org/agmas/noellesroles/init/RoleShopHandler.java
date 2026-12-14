@@ -265,12 +265,10 @@ public class RoleShopHandler {
                                 .withStyle(style -> style.withItalic(false).withColor(ChatFormatting.GRAY))));
                 柜子区切换目标.set(DataComponents.LORE, lore);
                 柜子区的商店.add(new ShopEntry(柜子区切换目标, 200, ShopEntry.Type.WEAPON) {
+                    @Override public int getPurchaseCooldownTicks() { return 20; }
                     @Override public boolean onBuy(@NotNull Player player) {
-                        boolean success = false;
                         var cca = ExecutionerPlayerComponent.KEY.get(player);
-                        success = cca.assignRandomTarget(true);
-                        if (success) { player.getCooldowns().addCooldown(Items.PAPER, 20); }
-                        return success;
+                        return cca.assignRandomTarget(true);
                     }
                 });
             }
@@ -622,18 +620,7 @@ public class RoleShopHandler {
             GANGSTERS_SHOP.add(new ShopEntry(ModItems.SHORT_SHOTGUN.getDefaultInstance(), 185, ShopEntry.Type.WEAPON));
             GANGSTERS_SHOP.add(new ShopEntry(ModItems.C4.getDefaultInstance(), 280, ShopEntry.Type.TOOL) {
                 public static int BUY_COOLDOWN = 30 * 20;
-                @Override public boolean onBuy(Player player) {
-                    if (player.getCooldowns().isOnCooldown(ModItems.C4)) {
-                        setFailedMessage(Component.translatable("message.tip.purchase_failed.cooldown_time",
-                                (int) (100 - player.getCooldowns().getCooldownPercent(ModItems.C4, 0) * 100f)));
-                        return false;
-                    }
-                    if (super.onBuy(player)) {
-                        player.getCooldowns().addCooldown(ModItems.C4, BUY_COOLDOWN);
-                        return true;
-                    }
-                    return false;
-                }
+                @Override public int getPurchaseCooldownTicks() { return BUY_COOLDOWN; }
             });
             GANGSTERS_SHOP.add(new ShopEntry(TMMItems.CROWBAR.getDefaultInstance(), 25, ShopEntry.Type.TOOL));
             GANGSTERS_SHOP.add(new ShopEntry(TMMItems.LOCKPICK.getDefaultInstance(), 80, ShopEntry.Type.TOOL));
@@ -891,6 +878,7 @@ public class RoleShopHandler {
                 ItemStack s = new ItemStack(Items.NOTE_BLOCK);
                 s.set(DataComponents.ITEM_NAME, Component.translatable("item.noellesroles.musician_phantom.knife_sound"));
                 PHANTOM_MUSICIAN_SHOP.add(new ShopEntry(s, 50, ShopEntry.Type.TOOL) {
+                    @Override public int getPurchaseCooldownTicks() { return 0; }
                     @Override public boolean onBuy(@NotNull Player p) {
                         var c = org.agmas.noellesroles.game.roles.neutral.musician_phantom.PhantomMusicianPlayerComponent.KEY
                                 .get(p);
@@ -907,6 +895,7 @@ public class RoleShopHandler {
                 ItemStack s = new ItemStack(Items.NOTE_BLOCK);
                 s.set(DataComponents.ITEM_NAME, Component.translatable("item.noellesroles.musician_phantom.revolver_sound"));
                 PHANTOM_MUSICIAN_SHOP.add(new ShopEntry(s, 75, ShopEntry.Type.TOOL) {
+                    @Override public int getPurchaseCooldownTicks() { return 0; }
                     @Override public boolean onBuy(@NotNull Player p) {
                         var c = org.agmas.noellesroles.game.roles.neutral.musician_phantom.PhantomMusicianPlayerComponent.KEY
                                 .get(p);
@@ -923,6 +912,7 @@ public class RoleShopHandler {
                 ItemStack s = new ItemStack(Items.NOTE_BLOCK);
                 s.set(DataComponents.ITEM_NAME, Component.translatable("item.noellesroles.musician_phantom.stalker_sound"));
                 PHANTOM_MUSICIAN_SHOP.add(new ShopEntry(s, 100, ShopEntry.Type.TOOL) {
+                    @Override public int getPurchaseCooldownTicks() { return 0; }
                     @Override public boolean onBuy(@NotNull Player p) {
                         var c = org.agmas.noellesroles.game.roles.neutral.musician_phantom.PhantomMusicianPlayerComponent.KEY
                                 .get(p);
@@ -962,6 +952,7 @@ public class RoleShopHandler {
                 ItemStack s = new ItemStack(Items.NOTE_BLOCK);
                 s.set(DataComponents.ITEM_NAME, Component.translatable("item.noellesroles.musician_phantom.crowbar_sound"));
                 PHANTOM_MUSICIAN_SHOP.add(new ShopEntry(s, 25, ShopEntry.Type.TOOL) {
+                    @Override public int getPurchaseCooldownTicks() { return 0; }
                     @Override public boolean onBuy(@NotNull Player p) {
                         var c = org.agmas.noellesroles.game.roles.neutral.musician_phantom.PhantomMusicianPlayerComponent.KEY
                                 .get(p);
@@ -978,6 +969,7 @@ public class RoleShopHandler {
                 ItemStack s = new ItemStack(Items.MUSIC_DISC_RELIC);
                 s.set(DataComponents.ITEM_NAME, Component.translatable("item.noellesroles.musician_phantom.random_sound"));
                 PHANTOM_MUSICIAN_SHOP.add(new ShopEntry(s, 50, ShopEntry.Type.TOOL) {
+                    @Override public int getPurchaseCooldownTicks() { return 0; }
                     private final java.util.List<Object> allSounds = java.util.List.of(
                             TMMSounds.ITEM_KNIFE_STAB, TMMSounds.ITEM_KNIFE_PREPARE,
                             TMMSounds.ITEM_REVOLVER_SHOOT, TMMSounds.ITEM_REVOLVER_CLICK,
@@ -1820,8 +1812,8 @@ public class RoleShopHandler {
                         .setStyle(Style.EMPTY.withItalic(false)).withStyle(ChatFormatting.GRAY));
                 it.set(DataComponents.LORE, new ItemLore(rainLore));
                 shop.add(new ShopEntry(it, 200, ShopEntry.Type.TOOL) {
+                    @Override public int getPurchaseCooldownTicks() { return 60 * 20; }
                     @Override public boolean onBuy(Player player) {
-                        if (player.getCooldowns().isOnCooldown(Items.POTION)) { return false; }
                         if (!(player instanceof ServerPlayer sp)) { return false; }
                         final SREGameWorldComponent gameWorldComponent = SREGameWorldComponent.KEY.get(sp.level());
                         List<ServerPlayer> players = sp.serverLevel().players();
@@ -1839,7 +1831,6 @@ public class RoleShopHandler {
                             setFailedMessage(Component.translatable("message.noellesroles.guest_ghost.otherworld_not_opened"));
                             return false;
                         }
-                        player.getCooldowns().addCooldown(Items.POTION, 60 * 20);
                         for (var p : players) {
                             if (GameUtils.isPlayerAliveAndSurvivalIgnoreShitSplit(p)) {
                                 p.removeEffect(ModEffects.INFINITE_STAMINA);

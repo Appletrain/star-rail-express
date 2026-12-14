@@ -15,7 +15,9 @@ public class EXSREClient {
     public static File CONFIG_PATH = new File(FabricLoader.getInstance().getConfigDir() + "/sre");
     public static final Path BackgroundTexture = Paths.get(CONFIG_PATH + "/background.png");
     public static final Path GAME_VIDEO_DIR = FabricLoader.getInstance().getGameDir().resolve("video");
-    public static MobEffectInstance night_vision_cache_ = new MobEffectInstance(MobEffects.NIGHT_VISION, 100, 0, false, false, false);
+    public static final int INSTINCT_NIGHT_VISION_DURATION_TICKS = 400;
+    public static MobEffectInstance night_vision_cache_ = new MobEffectInstance(
+            MobEffects.NIGHT_VISION, INSTINCT_NIGHT_VISION_DURATION_TICKS, 0, false, false, false);
     public InputStream getBackgroundImage() {
         ResourceLocation loc = SRE.id("textures/gui/background.png");
         return Thread.currentThread().getContextClassLoader().getResourceAsStream("assets/" + loc.getNamespace() + "/" + loc.getPath());

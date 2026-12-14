@@ -226,6 +226,7 @@
   "text.autoconfig.starrailexpress.option.firecrackerPrice": "鞭炮",
   "text.autoconfig.starrailexpress.option.grenadeCooldown": "手榴彈",
   "text.autoconfig.starrailexpress.option.grenadePurchaseCooldown": "手榴彈商店購買冷卻",
+  "text.autoconfig.starrailexpress.option.defaultShopPurchaseCooldown": "商店預設購買冷卻（秒）",
   "text.autoconfig.starrailexpress.option.grenadePrice": "手榴彈",
   "text.autoconfig.starrailexpress.option.stickyGrenadePrice": "黏黏手榴彈",
   "text.autoconfig.starrailexpress.option.timedGrenadePrice": "滯時手榴彈",

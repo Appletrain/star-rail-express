@@ -9,6 +9,7 @@ import io.wifi.starrailexpress.SREClientConfig;
 import io.wifi.starrailexpress.api.SRERole;
 import io.wifi.starrailexpress.cca.DynamicShopComponent;
 import io.wifi.starrailexpress.cca.ParticipationComponent;
+import io.wifi.starrailexpress.cca.SREPlayerShopComponent;
 import io.wifi.starrailexpress.client.SREClient;
 import io.wifi.starrailexpress.client.gui.StoreRenderer;
 import io.wifi.starrailexpress.client.util.ClientSkinCache;
@@ -514,20 +515,37 @@ public class LimitedInventoryScreen extends LimitedHandledScreen<InventoryMenu>
         }
         @Override protected void renderWidget(GuiGraphics context, int mouseX, int mouseY, float delta) {
             super.renderWidget(context, mouseX, mouseY, delta);
-            context.blitSprite(entry.type().getTexture(), this.getX() - 7, this.getY() - 7, 30, 30);
-            context.renderItem(this.entry.stack(), this.getX(), this.getY());
-            if (this.isHovered()) {
-                this.screen.renderLimitedInventoryTooltip(context, this.entry.stack());
-                drawShopSlotHighlight(context, this.getX(), this.getY(), 0);
-            }
             ShopEntry liveEntry = this.entry;
             List<ShopEntry> liveEntries = this.screen.getShopEntries();
             if (this.index >= 0 && this.index < liveEntries.size()) { liveEntry = liveEntries.get(this.index); }
+            final var clientPlayer = Minecraft.getInstance().player;
+            context.blitSprite(entry.type().getTexture(), this.getX() - 7, this.getY() - 7, 30, 30);
+            context.renderItem(this.entry.stack(), this.getX(), this.getY());
+            if (clientPlayer != null) {
+                SREPlayerShopComponent shopComp = SREPlayerShopComponent.KEY.getNullable(clientPlayer);
+                if (shopComp != null) {
+                    float cdPct = shopComp.getShopCooldownPercent(liveEntry, delta);
+                    if (cdPct > 0.001f) {
+                        int cdH = Math.max(1, Math.round(16.0f * cdPct));
+                        context.fill(this.getX(), this.getY() + (16 - cdH), this.getX() + 16, this.getY() + 16, 0x99000000);
+                        int cdSec = shopComp.getShopCooldownRemainingSeconds(liveEntry);
+                        if (cdSec > 0) {
+                            String secText = cdSec + "s";
+                            int tw = this.screen.font.width(secText);
+                            context.drawString(this.screen.font, secText,
+                                    this.getX() + (16 - tw) / 2, this.getY() + 4, 0xFFFFFFFF, true);
+                        }
+                    }
+                }
+            }
+            if (this.isHovered()) {
+                this.screen.renderShopItemTooltip(context, liveEntry);
+                drawShopSlotHighlight(context, this.getX(), this.getY(), 0);
+            }
             int basePrice = liveEntry.price();
             basePrice = io.wifi.starrailexpress.shop.client.ShopPriceClientCache.overrideBasePrice(this.index,
                     liveEntry.stack(), basePrice);
             int effectivePrice = basePrice;
-            final var clientPlayer = Minecraft.getInstance().player;
             if (clientPlayer != null) {
                 effectivePrice = DynamicShopComponent.KEY.get(clientPlayer).effectivePrice(
                         net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(liveEntry.stack().getItem()), basePrice);

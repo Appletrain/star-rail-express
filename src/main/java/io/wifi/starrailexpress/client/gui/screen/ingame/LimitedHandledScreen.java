@@ -3,8 +3,11 @@ package io.wifi.starrailexpress.client.gui.screen.ingame;
 import com.google.common.collect.Sets;
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.datafixers.util.Pair;
+import io.wifi.starrailexpress.cca.SREPlayerShopComponent;
 import io.wifi.starrailexpress.client.SREClient;
 import io.wifi.starrailexpress.client.util.ClientKeyEdgeGuard;
+import io.wifi.starrailexpress.client.util.TMMItemTooltips;
+import io.wifi.starrailexpress.util.ShopEntry;
 import net.minecraft.ChatFormatting;
 import net.minecraft.Util;
 import net.minecraft.client.gui.GuiGraphics;
@@ -173,6 +176,53 @@ public abstract class LimitedHandledScreen<T extends AbstractContainerMenu> exte
         if (tooltipWidth > 0)
             context.renderTooltip(this.font, tooltips, itemStack.getTooltipImage(), this.x + 76 - (tooltipWidth / 2),
                     this.y + 50);
+    }
+    public void renderShopItemTooltip(GuiGraphics context, ShopEntry entry) {
+        if (entry == null || entry.stack().isEmpty()) { return; }
+        ItemStack itemStack = entry.stack();
+        List<Component> tooltips = new ArrayList<>(
+                TMMItemTooltips.withShopTooltipContext(() -> this.getTooltipFromItem(itemStack)));
+        if (tooltips.isEmpty()) { return; }
+        List<Component> name = new ArrayList<>();
+        name.add(tooltips.getFirst());
+        tooltips.removeFirst();
+        if (this.minecraft != null && this.minecraft.player != null) {
+            SREPlayerShopComponent shopComp = SREPlayerShopComponent.KEY.getNullable(this.minecraft.player);
+            if (shopComp != null) {
+                int remainingSec = shopComp.getShopCooldownRemainingSeconds(entry);
+                if (remainingSec > 0 && !hasCooldownTooltipLine(tooltips)) {
+                    if (!SREPlayerShopComponent.usesItemCooldownAsShopCooldown(entry)) {
+                        tooltips.add(Component.translatable("message.tip.purchase_cooldown", remainingSec)
+                                .withStyle(ChatFormatting.GRAY));
+                    } else {
+                        tooltips.add(Component.translatable("item.starrailexpress.limited_inventory.cooldown", remainingSec)
+                                .withStyle(ChatFormatting.GRAY));
+                    }
+                }
+            }
+        }
+        int nameWidth = this.font.width(itemStack.getHoverName().getString());
+        int tooltipWidth = 0;
+        for (Component text : tooltips) {
+            int newWidth = this.font.width(text.getString());
+            if (newWidth > tooltipWidth)
+                tooltipWidth = newWidth;
+        }
+        context.renderTooltip(this.font, name, itemStack.getTooltipImage(), this.x + 76 - (nameWidth / 2), this.y - 2);
+        if (tooltipWidth > 0)
+            context.renderTooltip(this.font, tooltips, itemStack.getTooltipImage(), this.x + 76 - (tooltipWidth / 2),
+                    this.y + 50);
+    }
+    private static boolean hasCooldownTooltipLine(List<Component> lines) {
+        for (Component line : lines) {
+            if (line.getContents() instanceof net.minecraft.network.chat.contents.TranslatableContents tc) {
+                String key = tc.getKey();
+                if ("tip.cooldown".equals(key) || (key != null && key.contains("cooldown"))) {
+                    return true;
+                }
+            }
+        }
+        return false;
     }
     protected List<Component> getTooltipFromItem(ItemStack stack) { return getTooltipFromItem(this.minecraft, stack); }
     private void drawItem(GuiGraphics context, ItemStack stack, int x, int y, String amountText) {

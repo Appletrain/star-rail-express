@@ -34,6 +34,16 @@ public class ShopEntry extends dev.doctor4t.wathe.util.ShopEntry {
     public void spendCurrency(@NotNull Player player) { this.currency.add(player, -this.price()); }
     public boolean isSafeTime(@NotNull Player player) { return player.hasEffect(ModEffects.SAFE_TIME); }
     public boolean canDisplay(@NotNull Player player) { return true; }
+    /**
+     * Optional explicit shop purchase cooldown in ticks.
+     * Return {@code -1} (default) to resolve from item/config cooldown rules, {@code 0} for no purchase cooldown,
+     * or a positive tick count to override.
+     */
+    public int getPurchaseCooldownTicks() { return -1; }
+    /**
+     * Whether this entry represents an instant-trigger shop skill whose cooldown is tracked on {@code Player#getCooldowns}.
+     */
+    public boolean usesItemCooldownAsShopCooldown() { return false; }
     @Override public boolean onBuy(@NotNull Player player) {
         return RoleUtils.insertStackInFreeSlot(player, this.stack().copy());
     }

@@ -1385,7 +1385,7 @@
   "message.bartender.armor_broke_self": "你的盾被破壞了",
   "message.bartender.weak_armor_broke_self": "你的弱效護盾被破壞了！",
   "hud.bartender.has_armor": "你當前擁有 %s 層護盾",
-  "message.tip.for_killer": "殺手直覺切換 %s",
+  "message.tip.for_killer": "長按 %s 開啟殺手直覺",
   "message.tip.death_penalty_inf": "死亡懲罰狀態",
   "message.tip.death_penalty_with_timeout": "你目前處於死亡懲罰狀態，剩餘 %ss",
   "message.tip.skill_disabled": "當前場上部分職業及修飾符的技能已被禁用",

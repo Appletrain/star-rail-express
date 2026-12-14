@@ -17,7 +17,6 @@ import org.agmas.noellesroles.client.hud.MapStatusBarClientState;
 import org.agmas.noellesroles.client.utils.InstinctManager;
 import org.agmas.noellesroles.component.DeathPenaltyComponent;
 import org.agmas.noellesroles.content.entity.PuppeteerBodyEntity;
-import org.agmas.noellesroles.game.roles.neutral.monokuma.YinYangSwordItem;
 import org.agmas.noellesroles.init.SREFumoBlocks;
 import org.lwjgl.glfw.GLFW;
 import org.slf4j.LoggerFactory;
@@ -74,8 +73,6 @@ import io.wifi.starrailexpress.content.block.SecurityMonitorBlock;
 import io.wifi.starrailexpress.content.entity.FirecrackerEntity;
 import io.wifi.starrailexpress.content.entity.NoteEntity;
 import io.wifi.starrailexpress.content.entity.PlayerBodyEntity;
-import io.wifi.starrailexpress.content.item.GrenadeItem;
-import io.wifi.starrailexpress.content.item.KnifeItem;
 import io.wifi.starrailexpress.content.vote.client.VoteClientReceiver;
 import io.wifi.starrailexpress.event.AllowItemShowInHand;
 import io.wifi.starrailexpress.event.AllowOtherCameraType;
@@ -393,6 +390,7 @@ public class SREClient implements ClientModInitializer {
             if (particleMap != null) particleMap.clear();
             cachedHighLightMap.clear();
             PLAYER_PSYCHO_CACHE.clear();
+            resetInstinctState();
             SecurityMonitorBlock.resetClientState();
         });
         OptionLocker.overrideOption("gamma", 0d);
@@ -450,10 +448,10 @@ public class SREClient implements ClientModInitializer {
                 }
             }
             prevInstinctLightLevel = instinctLightLevel;
-            boolean isKeyDown = instinctKeybind.isDown();
-            if (isKeyDown && !prevInstinctKeyDown) {
-                isInstinctToggleEnabled = !isInstinctToggleEnabled;
-                updateInstinctCache(Minecraft.getInstance());
+            boolean isKeyDown = instinctKeybind != null && instinctKeybind.isDown();
+            isInstinctToggleEnabled = isKeyDown;
+            if (isKeyDown != prevInstinctKeyDown) {
+                updateInstinctCache(client);
             }
             prevInstinctKeyDown = isKeyDown;
             if (SREClient.isInstinctEnabled() && SREClient.hasInstinctNightVision()) {
@@ -658,10 +656,12 @@ public class SREClient implements ClientModInitializer {
             });
         });
         ClientPlayNetworking.registerGlobalReceiver(OnGameFinishedPayload.TYPE, (payload, context) -> {
+            resetInstinctState();
             MapStatusBarClientState.set(MapStatusBarType.NONE, 20, 20);
             OnGameFinishedClient.EVENT.invoker().gameFinished();
         });
         ClientPlayNetworking.registerGlobalReceiver(OnGameStartedPayload.TYPE, (payload, context) -> {
+            resetInstinctState();
             MapStatusBarClientState.set(MapStatusBarType.NONE, 20, 20);
             OnGameStartedClient.EVENT.invoker().gameStarted();
         });
@@ -830,6 +830,12 @@ public class SREClient implements ClientModInitializer {
     public static void suppressStatsKeyUntilRelease() {
         STATS_KEY_LATCH.suppressUntilRelease(statsKeybind);
     }
+    private static void resetInstinctState() {
+        isInstinctToggleEnabled = false;
+        prevInstinctKeyDown = false;
+        prevInstinctLightLevel = -.04f;
+        instinctLightLevel = -.04f;
+    }
     private static void resetKeyLatches() {
         STATS_KEY_LATCH.reset();
         ROLE_DRAFT_KEY_LATCH.reset();
@@ -838,7 +844,12 @@ public class SREClient implements ClientModInitializer {
     }
     public static boolean hasInstinctNightVision() {
         if (cachedPlayerSpectatingOrCreative) { return true; }
-        if (cachedPlayerRole != null) { return cachedPlayerRole.haveInstinctNightVision(); }
+        Minecraft client = Minecraft.getInstance();
+        LocalPlayer player = client != null ? client.player : null;
+        SRERole role = SREClient.gameComponent != null && player != null
+                ? SREClient.gameComponent.getRole(player)
+                : cachedPlayerRole;
+        if (role != null) { return role.haveInstinctNightVision(); }
         return false;
     }
     private static void updateInstinctCache(Minecraft client) {
@@ -929,31 +940,21 @@ public class SREClient implements ClientModInitializer {
         return 0;
     }
     public static OptionalInt getInstinctHighlight(Entity target) { return InstinctManager.getInstinctHighlight(target); }
-    static Predicate<Player> isHoldSpecialItem = (player) -> {
-        if (player.getMainHandItem().getItem() instanceof KnifeItem)
-            return true;
-        if (player.getMainHandItem().getItem() instanceof GrenadeItem)
-            return true;
-        if (player.getMainHandItem().getItem() instanceof YinYangSwordItem)
-            return true;
-        return false;
-    };
     private static boolean cachedPlayerAliveAndInSurvivalIgnoreShitSplit = false;
     public static boolean cachedCanSeeTime = false;
     public static float playerHUDScale = 0.6f;
     public static float bodyHUDScale = 0.6f;
     public static boolean isInstinctEnabled() {
+        final var client = Minecraft.getInstance();
+        final var player = client != null ? client.player : null;
+        if (player == null) { return false; }
         boolean canUseInstinct = isKiller();
-        final var player = Minecraft.getInstance().player;
         if (SREClient.gameComponent != null) {
             var role = SREClient.gameComponent.getRole(player);
             if (role != null) { canUseInstinct = role.canUseInstinct(); }
         }
-        boolean t = isHoldSpecialItem.test(player);
-        if (player.isSpectator() || player.isCreative())
-            t = false;
-        return (isInstinctToggleEnabled && ((canUseInstinct && isPlayerAliveAndInSurvival()) || isPlayerSpectatingOrCreative()))
-                || (canUseInstinct && t);
+        boolean keyHeld = instinctKeybind != null && instinctKeybind.isDown();
+        return InstinctPolicy.isEnabled(keyHeld, canUseInstinct, isPlayerAliveAndInSurvival(), isPlayerSpectatingOrCreative());
     }
     public static Object getLockedRenderDistance(boolean ultraPerfMode) { return null; }
     private static boolean isHandHiddenByEvent(LocalPlayer player, ItemStack stack, boolean isMainHand) {

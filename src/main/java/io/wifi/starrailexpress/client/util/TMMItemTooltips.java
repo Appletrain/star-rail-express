@@ -2,6 +2,7 @@
 package io.wifi.starrailexpress.client.util;
 import dev.doctor4t.ratatouille.util.TextUtils;
 import io.wifi.starrailexpress.SREConfig;
+import io.wifi.starrailexpress.cca.SREPlayerShopComponent;
 import io.wifi.starrailexpress.game.KillerKnifeDurability;
 import io.wifi.starrailexpress.index.DevItems;
 import io.wifi.starrailexpress.index.SREBlocks;
@@ -17,10 +18,21 @@ import org.agmas.noellesroles.init.FunnyItems;
 import org.agmas.noellesroles.init.ModItems;
 import org.jetbrains.annotations.NotNull;
 import java.util.List;
+import java.util.function.Supplier;
 public class TMMItemTooltips {
     public static final int COOLDOWN_COLOR = 0xC90000;
     public static final int LETTER_COLOR = 0xC5AE8B;
     public static final int REGULAR_TOOLTIP_COLOR = 0x808080;
+    private static boolean inShopTooltipContext = false;
+    public static <T> T withShopTooltipContext(@NotNull Supplier<T> action) {
+        boolean prev = inShopTooltipContext;
+        inShopTooltipContext = true;
+        try {
+            return action.get();
+        } finally {
+            inShopTooltipContext = prev;
+        }
+    }
     public static void addTooltips() {
         ItemTooltipCallback.EVENT.register((itemStack, tooltipContext, tooltipType, tooltipList) -> {
             addCooldownText(TMMItems.KNIFE, tooltipList, itemStack);
@@ -87,6 +99,8 @@ public class TMMItemTooltips {
     }
     private static void addCooldownText(Item item, List<Component> tooltipList, @NotNull ItemStack itemStack) {
         if (!itemStack.is(item))
+            return;
+        if (inShopTooltipContext && !SREPlayerShopComponent.isInstantSkillItem(item))
             return;
         if (Minecraft.getInstance().player == null)
             return;
