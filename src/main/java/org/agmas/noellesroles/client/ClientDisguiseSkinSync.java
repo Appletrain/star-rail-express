@@ -112,7 +112,14 @@ public final class ClientDisguiseSkinSync {
                 roleNormalSkin = role.getNormalSkin(player, isSlim);
             }
             if (roleNormalSkin == null && SREClient.PLAYER_PSYCHO_CACHE.getOrDefault(playerUuid, false)) {
-                ResourceLocation customPsycho = role == null ? null : role.getPsychoSkin(player, isSlim);
+                SRERole psychoRole = role;
+                io.wifi.starrailexpress.cca.SREPlayerPsychoComponent psychoComp =
+                        io.wifi.starrailexpress.cca.SREPlayerPsychoComponent.KEY.getNullable(player);
+                if (psychoComp != null && psychoComp.psychoSkinRoleId != null) {
+                    SRERole syncedRole = io.wifi.starrailexpress.api.TMMRoles.ROLES.get(psychoComp.psychoSkinRoleId);
+                    if (syncedRole != null) { psychoRole = syncedRole; }
+                }
+                ResourceLocation customPsycho = psychoRole == null ? null : psychoRole.getPsychoSkin(player, isSlim);
                 psychoSkin = customPsycho != null
                         ? customPsycho
                         : SRE.watheId("textures/entity/psycho" + (isSlim ? "_thin" : "") + ".png");

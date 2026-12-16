@@ -159,7 +159,6 @@ public class NoellesrolesClient implements ClientModInitializer {
     /** Set by downstream UI mods (e.g. habitrain_core) to replace the legacy inventory role/modifier black boxes. */
     public static volatile boolean suppressDefaultInventoryIntroOverlay = false;
     private static boolean foolMeetingPauseHandled = false;
-    public static boolean manipulatorCameraBound = false;
     public static Map<UUID, UUID> SHUFFLED_PLAYER_ENTRIES_CACHE = Maps.newHashMap();
     public static Map<UUID, UUID> JEB_SHUFFLED_PLAYER_ENTRIES_CACHE = Maps.newHashMap();
     public static int jebShuffleTime = 0;
@@ -428,10 +427,10 @@ public class NoellesrolesClient implements ClientModInitializer {
         AllowNameRender.EVENT.register((target) -> {
             if (target == null || target.level() == null) { return true; }
             SREGameWorldComponent gameWorldComponent = SREGameWorldComponent.KEY.getNullable(target.level());
-            if (gameWorldComponent != null && gameWorldComponent.isRole(target, ModRoles.INSANE_KILLER)) {
+            if (gameWorldComponent != null && gameWorldComponent.isRunning()) {
                 var insaneComponent = InsaneKillerPlayerComponent.KEY.getNullable(target);
-                if (insaneComponent != null) {
-                    if (insaneComponent.isActive || insaneComponent.inNearDeath()) { return false; }
+                if (insaneComponent != null && (insaneComponent.isActive || insaneComponent.inNearDeath())) {
+                    return false;
                 }
             }
             return true;
@@ -938,47 +937,6 @@ public class NoellesrolesClient implements ClientModInitializer {
                         player.setPos(frozenPos);
                     }
                 });
-            }
-        });
-        ClientTickEvents.END_CLIENT_TICK.register(client -> {
-            if (client == null || client.player == null || client.level == null || SREClient.gameComponent == null) {
-                if (manipulatorCameraBound && client != null && client.player != null
-                        && client.getCameraEntity() != client.player) {
-                    client.setCameraEntity(client.player);
-                }
-                manipulatorCameraBound = false;
-                return;
-            }
-            org.agmas.noellesroles.game.roles.killer.manipulator.ManipulatorPlayerComponent manipulatorComp = org.agmas.noellesroles.game.roles.killer.manipulator.ManipulatorPlayerComponent.KEY
-                    .getNullable(client.player);
-            if (manipulatorComp != null && manipulatorComp.isControlling && manipulatorComp.target != null) {
-                net.minecraft.world.entity.player.Player target = client.level.getPlayerByUUID(manipulatorComp.target);
-                if (target != null) {
-                    if (client.getCameraEntity() != target) {
-                        client.setCameraEntity(target);
-                        manipulatorCameraBound = true;
-                    }
-                    int bits = 0;
-                    if (client.options.keyUp.isDown())
-                        bits |= org.agmas.noellesroles.packet.ManipulatorControlInputC2SPacket.BIT_FORWARD;
-                    if (client.options.keyDown.isDown())
-                        bits |= org.agmas.noellesroles.packet.ManipulatorControlInputC2SPacket.BIT_BACK;
-                    if (client.options.keyLeft.isDown())
-                        bits |= org.agmas.noellesroles.packet.ManipulatorControlInputC2SPacket.BIT_LEFT;
-                    if (client.options.keyRight.isDown())
-                        bits |= org.agmas.noellesroles.packet.ManipulatorControlInputC2SPacket.BIT_RIGHT;
-                    if (client.options.keyJump.isDown())
-                        bits |= org.agmas.noellesroles.packet.ManipulatorControlInputC2SPacket.BIT_JUMP;
-                    if (client.options.keySprint.isDown())
-                        bits |= org.agmas.noellesroles.packet.ManipulatorControlInputC2SPacket.BIT_SPRINT;
-                    if (client.options.keyUse.isDown())
-                        bits |= org.agmas.noellesroles.packet.ManipulatorControlInputC2SPacket.BIT_USE;
-                    ClientPlayNetworking.send(new org.agmas.noellesroles.packet.ManipulatorControlInputC2SPacket(
-                            bits, client.player.getYRot(), client.player.getXRot(), false));
-                }
-            } else if (manipulatorCameraBound) {
-                if (client.getCameraEntity() != client.player) { client.setCameraEntity(client.player); }
-                manipulatorCameraBound = false;
             }
         });
         ClientTickEvents.END_CLIENT_TICK.register(client -> {

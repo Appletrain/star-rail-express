@@ -190,6 +190,10 @@ public class ModPacketsReciever {
         } else { return; }
       }
       var gameWorldComponent = SREGameWorldComponent.KEY.get(player.level());
+      if (isForced && gameWorldComponent.isRole(player, RedHouseRoles.BAKA)) {
+        player.displayClientMessage(Component.translatable("message.noellesroles.exampler.exempt"), true);
+        return;
+      }
       if (payload.success()) {
         var psc = SREPlayerShopComponent.KEY.get(player);
         if (isForced) {
@@ -460,55 +464,6 @@ public class ModPacketsReciever {
       org.agmas.noellesroles.game.roles.neutral.amon.AmonPlayerComponent.KEY
           .get(player).setPossessTarget(payload.player());
     });
-    ServerPlayNetworking.registerGlobalReceiver(
-        org.agmas.noellesroles.packet.ManipulatorControlInputC2SPacket.ID, (payload, context) -> {
-          ServerPlayer player = context.player();
-          SREGameWorldComponent gameWorld = SREGameWorldComponent.KEY.get(player.level());
-          if (gameWorld == null || !gameWorld.isRunning()
-              || !gameWorld.isRole(player, ModRoles.MANIPULATOR)
-              || !GameUtils.isPlayerAliveAndSurvival(player))
-            return;
-          if (player.hasEffect(ModEffects.TIME_STOP)
-              && !TimeStopEffect.canMovePlayers.contains(player.getUUID()))
-            return;
-          ManipulatorPlayerComponent manipulatorPlayerComponent = (ManipulatorPlayerComponent) ManipulatorPlayerComponent.KEY
-              .get(player);
-          if (!manipulatorPlayerComponent.isControlling || manipulatorPlayerComponent.target == null)
-            return;
-          if (payload.stop()) {
-            manipulatorPlayerComponent.stopControl(false);
-            return;
-          }
-          if (!Float.isFinite(payload.yaw()) || !Float.isFinite(payload.pitch()))
-            return;
-          var targetPlayer = player.serverLevel().getPlayerByUUID(manipulatorPlayerComponent.target);
-          if (!(targetPlayer instanceof ServerPlayer targetSp) || targetSp.level() != player.level()
-              || !GameUtils.isPlayerAliveAndSurvival(targetSp))
-            return;
-          var inControlCCA = org.agmas.noellesroles.game.roles.killer.manipulator.InControlCCA.KEY.get(targetSp);
-          if (!player.getUUID().equals(inControlCCA.controller))
-            return;
-          inControlCCA.applyControlInput(payload.movementBits(), payload.yaw(), payload.pitch());
-        });
-    ServerPlayNetworking.registerGlobalReceiver(
-        org.agmas.noellesroles.packet.ManipulatorAbilityC2SPacket.ID, (payload, context) -> {
-          ServerPlayer player = context.player();
-          if (!ServerPacketPreconditions.canUseRoleSkill(player, ModRoles.MANIPULATOR, true, true))
-            return;
-          ManipulatorPlayerComponent manipulatorPlayerComponent = (ManipulatorPlayerComponent) ManipulatorPlayerComponent.KEY
-              .get(player);
-          if (!manipulatorPlayerComponent.isControlling || manipulatorPlayerComponent.target == null)
-            return;
-          var targetPlayer = player.serverLevel().getPlayerByUUID(manipulatorPlayerComponent.target);
-          if (!(targetPlayer instanceof ServerPlayer targetServerPlayer)
-              || targetServerPlayer.level() != player.level()
-              || !GameUtils.isPlayerAliveAndSurvival(targetServerPlayer))
-            return;
-          var inControlCCA = org.agmas.noellesroles.game.roles.killer.manipulator.InControlCCA.KEY.get(targetServerPlayer);
-          if (!player.getUUID().equals(inControlCCA.controller))
-            return;
-          RoleSkill.beginUsePossessed(targetServerPlayer);
-        });
     ServerPlayNetworking.registerGlobalReceiver(TryThrowItemPacket.ID, (payload, context) -> {
       final var player = context.player();
       if (!GameUtils.isPlayerAliveAndSurvivalOrCreative(player))
@@ -527,7 +482,7 @@ public class ModPacketsReciever {
         ThrowingKnifeEntity entity = new ThrowingKnifeEntity(ModEntities.THROWING_KNIFE, player, player.level(),
             tk.getDefaultInstance());
         entity.setPos(player.getEyePosition());
-        entity.shootFromRotation(player, player.getXRot(), player.getYRot(), 0.0f, 1.3f, 1.0f);
+        entity.shootFromRotation(player, player.getXRot(), player.getYRot(), 0.0f, 1.5f, 0.0f);
         entity.setOwner(player);
         player.level().addFreshEntity(entity);
         player.swing(InteractionHand.MAIN_HAND);
@@ -669,7 +624,7 @@ public class ModPacketsReciever {
         return;
       }
       String message = payload.message();
-      if (message == null || message.length() > 256) {
+      if (message == null || message.length() > BroadcasterPlayerComponent.MAX_MESSAGE_LENGTH) {
         return;
       }
       SREAbilityPlayerComponent abilityPlayerComponent = SREAbilityPlayerComponent.KEY.get(player);
@@ -919,13 +874,16 @@ public class ModPacketsReciever {
             Component.translatable("message.noellesroles.ability_cooldown").withStyle(ChatFormatting.RED), true);
         return;
       }
+      PartyPlayerComponent pc = PartyPlayerComponent.KEY.get(player);
+      if (!pc.addAffectedTarget(target.getUUID())) {
+        player.displayClientMessage(Component.translatable("message.noellesroles.party.already_invited"), true);
+        return;
+      }
       ability.setCooldown(35 * 20);
       ability.sync();
-      PartyPlayerComponent pc = PartyPlayerComponent.KEY.get(player);
       int threshold = pc.getThreshold();
       HeliumBuzzPlayerComponent buzz = HeliumBuzzPlayerComponent.KEY.get(target);
       buzz.apply(4 * 60 * 20, 1);
-      pc.addAffectedTarget(target.getUUID());
       pc.schedulePartySound(6 * 20);
       pc.sync();
       if (pc.getCount() >= threshold) {

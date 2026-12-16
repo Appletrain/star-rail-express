@@ -692,9 +692,21 @@ public class GameUtils {
         for (ServerPlayer player : world.players()) {
             var cooldowns = player.getCooldowns();
             var items = new ArrayList<>(MCItemsUtils.getItemsByTag(player.serverLevel(), TMMItemTags.GUNS));
+            items.addAll(MCItemsUtils.getItemsByTag(player.serverLevel(), TMMItemTags.KNIVES));
             items.forEach((item) -> {
                 cooldowns.addCooldown(item, (Integer) time);
             });
+            for (int slot = 0; slot < player.getInventory().getContainerSize(); slot++) {
+                ItemStack invStack = player.getInventory().getItem(slot);
+                if (!invStack.isEmpty()) {
+                    Item invItem = invStack.getItem();
+                    if (!(invItem instanceof LetterItem) && (invItem instanceof io.wifi.starrailexpress.content.item.api.SREItemProperties.TrainWeapon
+                            || invItem instanceof io.wifi.starrailexpress.content.item.api.SREItemProperties.LeftClickHurtable
+                            || invStack.is(TMMItemTags.KNIVES))) {
+                        cooldowns.addCooldown(invItem, time);
+                    }
+                }
+            }
             cooldowns.addCooldown(Items.BOW, time);
             cooldowns.addCooldown(Items.CLOCK, time);
             cooldowns.addCooldown(Items.TRIDENT, time);

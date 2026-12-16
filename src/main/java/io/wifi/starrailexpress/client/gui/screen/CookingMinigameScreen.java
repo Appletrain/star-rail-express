@@ -1,24 +1,30 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package io.wifi.starrailexpress.client.gui.screen;
+
+import io.wifi.starrailexpress.client.gui.NocturnalUiMotion;
+import io.wifi.starrailexpress.client.gui.TrainHudChrome;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import org.lwjgl.glfw.GLFW;
+
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Random;
+
 public class CookingMinigameScreen extends Screen {
     private static final int PAN_WIDTH = 80;
     private static final int FOOD_SIZE = 24;
     private static final int TARGET_COUNT = 5;
-    private static final int[] FOOD_BUFF_IDS = { 1, 4, -1, 7, 6 };
+    private static final int[] FOOD_BUFF_IDS = {1, 4, -1, 7, 6};
     private static final int[] FOOD_COLORS = {
-            0xFF4ACB73, 0xFF4A8BFF, 0xFFFF6B6B, 0xFFFFD700, 0xFFAA66FF
+            MinigameUI.GREEN, MinigameUI.BLUE, MinigameUI.RED, MinigameUI.YELLOW, 0xFFB888E0
     };
     private static final ResourceLocation PAN_TEXTURE = ResourceLocation.fromNamespaceAndPath(
             "noellesroles", "textures/gui/cooking/pan.png");
+
     private final Runnable onSuccess;
     private final Random rng = new Random();
     private ResourceLocation[] foodTextures;
@@ -30,11 +36,14 @@ public class CookingMinigameScreen extends Screen {
     private int caughtCount;
     private int spawnCount;
     private int uiTicks;
+
     public CookingMinigameScreen(BlockPos questPos, Runnable onSuccess) {
         super(Component.translatable("screen.starrailexpress.cooking_minigame"));
         this.onSuccess = onSuccess;
     }
-    @Override protected void init() {
+
+    @Override
+    protected void init() {
         super.init();
         panX = (this.width - PAN_WIDTH) / 2f;
         foods.clear();
@@ -48,28 +57,42 @@ public class CookingMinigameScreen extends Screen {
         }
         pickTarget();
     }
-    private void pickTarget() { targetType = rng.nextInt(foodTextures.length); }
-    @Override public void tick() {
+
+    private void pickTarget() {
+        targetType = rng.nextInt(foodTextures.length);
+    }
+
+    private int panY() {
+        return Math.max(80, this.height - 52);
+    }
+
+    @Override
+    public void tick() {
         super.tick();
         uiTicks++;
-        if (foodTextures == null) return;
-        if (movingLeft && panX > 0) panX -= 8;
-        if (movingRight && panX + PAN_WIDTH < this.width) panX += 8;
+        if (foodTextures == null) {
+            return;
+        }
+        if (movingLeft && panX > 12) {
+            panX = Math.max(12, panX - 8);
+        }
+        if (movingRight && panX + PAN_WIDTH < this.width - 12) {
+            panX = Math.min(this.width - 12 - PAN_WIDTH, panX + 8);
+        }
         if (--spawnTimer <= 0) {
             spawnTimer = 18 + rng.nextInt(25);
             spawnCount++;
-            int type;
-            if (spawnCount % 5 == 0) {
-                type = targetType;
-            } else { type = rng.nextInt(foodTextures.length); }
-            foods.add(new FoodItem(30 + rng.nextFloat() * (this.width - 60), -FOOD_SIZE, type));
+            int type = (spawnCount % 5 == 0) ? targetType : rng.nextInt(foodTextures.length);
+            foods.add(new FoodItem(30 + rng.nextFloat() * Math.max(40, this.width - 84), -FOOD_SIZE, type));
         }
-        for (FoodItem food : foods) food.y += 6.5f;
-        List<FoodItem> toRemove = new ArrayList<>();
         for (FoodItem food : foods) {
-            int panY = this.height - 42;
-            if (food.y + FOOD_SIZE >= panY && food.y + FOOD_SIZE <= panY + 20 && food.x + FOOD_SIZE > panX
-                    && food.x < panX + PAN_WIDTH) {
+            food.y += 6.5f;
+        }
+        List<FoodItem> toRemove = new ArrayList<>();
+        int py = panY();
+        for (FoodItem food : foods) {
+            if (food.y + FOOD_SIZE >= py && food.y + FOOD_SIZE <= py + 20
+                    && food.x + FOOD_SIZE > panX && food.x < panX + PAN_WIDTH) {
                 if (food.type == targetType) {
                     caughtCount++;
                     if (caughtCount >= TARGET_COUNT) {
@@ -79,54 +102,112 @@ public class CookingMinigameScreen extends Screen {
                     }
                 }
                 toRemove.add(food);
-            } else if (food.y > this.height) { toRemove.add(food); }
+            } else if (food.y > this.height) {
+                toRemove.add(food);
+            }
         }
         foods.removeAll(toRemove);
     }
-    @Override public void render(GuiGraphics guiGraphics, int mouseX, int mouseY, float partialTick) {
-        renderBackground(guiGraphics, mouseX, mouseY, partialTick);
-        super.render(guiGraphics, mouseX, mouseY, partialTick);
-        if (foodTextures == null) return;
-        int cardW = 116;
+
+    @Override
+    public void renderBackground(GuiGraphics guiGraphics, int mouseX, int mouseY, float partialTick) {
+    }
+
+    @Override
+    public void render(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
+        MinigameUI.dim(g, this.width, this.height);
+        super.render(g, mouseX, mouseY, partialTick);
+        if (foodTextures == null) {
+            return;
+        }
+
+        int cardW = 152;
+        int cardH = FOOD_SIZE + 20;
         int cardX = this.width / 2 - cardW / 2;
         int cardY = 8;
-        MinigameUI.panel(guiGraphics, cardX, cardY, cardX + cardW, cardY + FOOD_SIZE + 14, 0);
+        MinigameUI.panel(g, cardX, cardY, cardX + cardW, cardY + cardH, 0, false);
+
         int iconX = cardX + 10;
         int iconY = cardY + 7;
-        guiGraphics.blit(foodTextures[targetType], iconX, iconY, 0, 0, FOOD_SIZE, FOOD_SIZE, FOOD_SIZE, FOOD_SIZE);
-        guiGraphics.drawString(this.font,
-                Component.translatable("screen.starrailexpress.cooking_count", caughtCount, TARGET_COUNT),
-                iconX + FOOD_SIZE + 8, iconY + (FOOD_SIZE - 8) / 2, FOOD_COLORS[targetType]);
+        MinigameUI.drawWell(g, iconX - 2, iconY - 2, FOOD_SIZE + 4, FOOD_SIZE + 4);
+        g.blit(foodTextures[targetType], iconX, iconY, 0, 0, FOOD_SIZE, FOOD_SIZE, FOOD_SIZE, FOOD_SIZE);
+
+        String countStr = TrainHudChrome.cleanPlainText(
+                Component.translatable("screen.starrailexpress.cooking_count", caughtCount, TARGET_COUNT));
+        NocturnalUiMotion.drawSafeString(
+                g, this.font, countStr,
+                iconX + FOOD_SIZE + 10, cardY + 8, FOOD_COLORS[targetType], true
+        );
+        MinigameUI.progressBar(
+                g, iconX + FOOD_SIZE + 10, cardY + 22, cardW - FOOD_SIZE - 28, 7,
+                caughtCount / (float) TARGET_COUNT, FOOD_COLORS[targetType]
+        );
+
         for (FoodItem food : foods) {
-            guiGraphics.blit(foodTextures[food.type],
+            g.blit(foodTextures[food.type],
                     (int) food.x, (int) food.y, 0, 0, FOOD_SIZE, FOOD_SIZE, FOOD_SIZE, FOOD_SIZE);
         }
-        int panY = this.height - 42;
+
+        int py = panY();
         float glow = MinigameUI.pulse(uiTicks, 0.18f);
-        MinigameUI.roundRect(guiGraphics, (int) panX, panY - 3, (int) panX + PAN_WIDTH, panY,
-                2, MinigameUI.withAlpha(0xFFFFC46B, 0.25f + 0.2f * glow));
-        guiGraphics.blit(PAN_TEXTURE, (int) panX, panY, 0, 0, PAN_WIDTH, 14, PAN_WIDTH, 14);
-        guiGraphics.drawCenteredString(this.font, Component.translatable("screen.starrailexpress.cooking_hint"),
-                this.width / 2, this.height - 15, MinigameUI.MUTED);
+        MinigameUI.roundRect(g, (int) panX, py - 3, (int) panX + PAN_WIDTH, py,
+                2, MinigameUI.withAlpha(MinigameUI.BRASS_HI, 0.24f + 0.22f * glow));
+        g.blit(PAN_TEXTURE, (int) panX, py, 0, 0, PAN_WIDTH, 14, PAN_WIDTH, 14);
+
+        String hintStr = TrainHudChrome.cleanPlainText(Component.translatable("screen.starrailexpress.cooking_hint"));
+        int hintW = this.font.width(hintStr) + 20;
+        int hintX = (this.width - hintW) / 2;
+        int hintY = this.height - 26;
+        MinigameUI.panel(g, hintX, hintY, hintX + hintW, hintY + 16, 0, false);
+        NocturnalUiMotion.drawSafeString(
+                g, this.font, hintStr,
+                this.width / 2 - this.font.width(hintStr) / 2, hintY + 4, MinigameUI.WHITE, true
+        );
     }
-    @Override public void renderBackground(GuiGraphics guiGraphics, int mouseX, int mouseY, float partialTick) {
-        MinigameUI.dim(guiGraphics, width, height);
-    }
-    @Override public boolean keyPressed(int keyCode, int scanCode, int modifiers) {
-        if (keyCode == GLFW.GLFW_KEY_ESCAPE) { onClose(); return true; }
-        if (keyCode == GLFW.GLFW_KEY_A || keyCode == GLFW.GLFW_KEY_LEFT) { movingLeft = true; return true; }
-        if (keyCode == GLFW.GLFW_KEY_D || keyCode == GLFW.GLFW_KEY_RIGHT) { movingRight = true; return true; }
+
+    @Override
+    public boolean keyPressed(int keyCode, int scanCode, int modifiers) {
+        if (keyCode == GLFW.GLFW_KEY_ESCAPE) {
+            onClose();
+            return true;
+        }
+        if (keyCode == GLFW.GLFW_KEY_A || keyCode == GLFW.GLFW_KEY_LEFT) {
+            movingLeft = true;
+            return true;
+        }
+        if (keyCode == GLFW.GLFW_KEY_D || keyCode == GLFW.GLFW_KEY_RIGHT) {
+            movingRight = true;
+            return true;
+        }
         return super.keyPressed(keyCode, scanCode, modifiers);
     }
-    @Override public boolean keyReleased(int keyCode, int scanCode, int modifiers) {
-        if (keyCode == GLFW.GLFW_KEY_A || keyCode == GLFW.GLFW_KEY_LEFT) { movingLeft = false; return true; }
-        if (keyCode == GLFW.GLFW_KEY_D || keyCode == GLFW.GLFW_KEY_RIGHT) { movingRight = false; return true; }
+
+    @Override
+    public boolean keyReleased(int keyCode, int scanCode, int modifiers) {
+        if (keyCode == GLFW.GLFW_KEY_A || keyCode == GLFW.GLFW_KEY_LEFT) {
+            movingLeft = false;
+            return true;
+        }
+        if (keyCode == GLFW.GLFW_KEY_D || keyCode == GLFW.GLFW_KEY_RIGHT) {
+            movingRight = false;
+            return true;
+        }
         return super.keyReleased(keyCode, scanCode, modifiers);
     }
-    @Override public boolean isPauseScreen() { return false; }
+
+    @Override
+    public boolean isPauseScreen() {
+        return false;
+    }
+
     private static class FoodItem {
         float x, y;
         int type;
-        FoodItem(float x, float y, int type) { this.x = x; this.y = y; this.type = type; }
+
+        FoodItem(float x, float y, int type) {
+            this.x = x;
+            this.y = y;
+            this.type = type;
+        }
     }
 }

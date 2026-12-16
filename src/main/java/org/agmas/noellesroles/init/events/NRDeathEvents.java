@@ -59,7 +59,6 @@ import org.agmas.noellesroles.game.roles.innocence.fortuneteller.FortunetellerPl
 import org.agmas.noellesroles.game.roles.innocence.glitch_robot.GlitchRobotPlayerComponent;
 import org.agmas.noellesroles.game.roles.killer.insane_killer.InsaneKillerPlayerComponent;
 import org.agmas.noellesroles.game.roles.killer.manipulator.InControlCCA;
-import org.agmas.noellesroles.game.roles.killer.manipulator.ManipulatorPlayerComponent;
 import org.agmas.noellesroles.game.roles.killer.shadow_falcon.ShadowFalconPlayerComponent;
 import org.agmas.noellesroles.game.roles.killer.stalker.StalkerPlayerComponent;
 import org.agmas.noellesroles.game.roles.killer.watcher.WatcherPlayerComponent;
@@ -156,8 +155,7 @@ public class NRDeathEvents {
             return false;
         if (stalkerComp.immunityUsed)
             return false;
-        stalkerComp.immunityUsed = true;
-        stalkerComp.sync();
+        stalkerComp.enterPhase2();
         victim.level().playSound(null, victim.blockPosition(), io.wifi.starrailexpress.index.TMMSounds.ITEM_PSYCHO_ARMOUR,
                 SoundSource.MASTER, 5.0F, 1.0F);
         if (victim instanceof ServerPlayer serverPlayer) {
@@ -708,10 +706,12 @@ public class NRDeathEvents {
             if (C4BackComponent.hasC4(player)) {
                 var c4instance = C4BackComponent.getInstance(player);
                 UUID planterUid = c4instance.getPlanter(player.getUUID());
-                var planter = player.server.getPlayerList().getPlayer(planterUid);
-                if (planter != null && (killer == null || !planterUid.equals(killer.getUUID()))
-                        && GameUtils.isPlayerAliveAndSurvival(planter)) {
-                    RoleUtils.insertStackInFreeSlot(planter, ModItems.C4.getDefaultInstance());
+                if (!c4instance.removeC4(player.getUUID()) || planterUid == null || killer == null
+                        || killer == victim || planterUid.equals(killer.getUUID())) return;
+                var planter = player.serverLevel().getPlayerByUUID(planterUid);
+                if (planter instanceof ServerPlayer owner && GameUtils.isPlayerAliveAndSurvival(owner)
+                        && SREGameWorldComponent.KEY.get(owner.level()).isRole(owner, ModRoles.GANGSTERS)) {
+                    RoleUtils.giveOrDropItem(owner, ModItems.C4.getDefaultInstance());
                     planter.displayClientMessage(
                             Component.translatable("c4.back_to_planter").withStyle(ChatFormatting.RED), true);
                 }
@@ -874,34 +874,6 @@ public class NRDeathEvents {
                 var gameWorld = SREGameWorldComponent.KEY.get(victim.level());
                 if (gameWorld != null && gameWorld.isRole(killer, ModRoles.INFECTED)) {
                     SREAbilityPlayerComponent.KEY.get(killer).resetAllCooldowns();
-                }
-            }
-        });
-        OnPlayerDeathWithKiller.EVENT.register((victim, killer, deathReason) -> {
-            final var level = victim.level();
-            final var gameWorldComponent = SREGameWorldComponent.KEY.get(level);
-            if (gameWorldComponent != null && gameWorldComponent.isRunning()) {
-                final var inControlCCA = InControlCCA.KEY.getNullable(victim);
-                if (inControlCCA != null && inControlCCA.isControlling) {
-                    if (inControlCCA.controller != null) {
-                        var controllerPlayer = level.getPlayerByUUID(inControlCCA.controller);
-                        if (controllerPlayer != null) {
-                            var cfg = NoellesRolesConfig.HANDLER != null ? NoellesRolesConfig.HANDLER.instance() : null;
-                            int reward = cfg != null ? cfg.manipulatorTargetDeathReward : 75;
-                            if (reward != 0) {
-                                SREPlayerShopComponent shop = SREPlayerShopComponent.KEY.get(controllerPlayer);
-                                shop.addToBalance(reward);
-                                shop.sync();
-                            }
-                            controllerPlayer.displayClientMessage(Component.translatable(
-                                    "message.noellesroles.manipulator.target_died", victim.getName())
-                                    .withStyle(ChatFormatting.GOLD), true);
-                            var controllerComp = ManipulatorPlayerComponent.KEY.getNullable(controllerPlayer);
-                            if (controllerComp != null) { controllerComp.stopControl(false); }
-                        }
-                    }
-                    inControlCCA.isControlling = false;
-                    inControlCCA.sync();
                 }
             }
         });

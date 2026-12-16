@@ -187,9 +187,7 @@ public final class C4Detonation {
                 continue;
             }
             ServerPlayer carrier = server.getPlayerList().getPlayer(id);
-            if (carrier == null || carrier.isRemoved())
-                continue;
-            if (!carrier.isAlive()) {
+            if (carrier == null || carrier.level() != level || !GameUtils.isPlayerAliveAndSurvival(carrier)) {
                 if (dropOnly == null)
                     dropOnly = new ArrayList<>();
                 dropOnly.add(id);
@@ -199,8 +197,7 @@ public final class C4Detonation {
         }
         if (dropOnly != null) {
             for (UUID carrierId : dropOnly) {
-                ServerPlayer carrier = server.getPlayerList().getPlayer(carrierId);
-                if (carrier != null && !carrier.isRemoved()) { dropCarrierCharge(carrier, comp); }
+                comp.removeC4(carrierId);
             }
         }
         if (expired != null) {
@@ -208,12 +205,9 @@ public final class C4Detonation {
                 ServerPlayer carrier = server.getPlayerList().getPlayer(carrierId);
                 UUID planter = comp.getPlanter(carrierId);
                 ServerPlayer attacker = planter != null ? server.getPlayerList().getPlayer(planter) : null;
-                comp.removeC4(carrierId);
-                if (carrier == null || carrier.isRemoved())
-                    continue;
-                if (!(carrier.level() instanceof ServerLevel currentLevel))
-                    continue;
-                detonateAt(currentLevel, carrier.position(), attacker != null ? attacker : carrier);
+                if (!comp.removeC4(carrierId) || carrier == null || carrier.level() != level
+                        || !GameUtils.isPlayerAliveAndSurvival(carrier)) continue;
+                detonateAt(level, carrier.position(), attacker != null ? attacker : carrier);
             }
         }
         tickThrownCharges(level, now);

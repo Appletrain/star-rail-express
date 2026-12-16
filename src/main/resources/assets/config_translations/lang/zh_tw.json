@@ -1,4 +1,5 @@
 {
+  "text.autoconfig.starrailexpress.option.bloodFeudistPsychoCooldown": "仇殺客狂暴個人冷卻（秒）",
   "=== SODIUM-EXTRA 補充===": "",
   "sodium-extra.option.light_updates_starrailexpress": "關照更新 (已被StarRailExpress強制啟用)",
   "sodium-extra.option.light_updates_starrailexpress.tooltip": "處理光照更新。無論此選項是否啟用，始終都會更新光照。(已被StarRailExpress強制啟用)",

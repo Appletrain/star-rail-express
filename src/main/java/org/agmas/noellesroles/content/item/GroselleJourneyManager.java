@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package org.agmas.noellesroles.content.item;
+import org.agmas.noellesroles.init.ModItems;
 import io.wifi.starrailexpress.event.EarlyKillPlayer;
 import io.wifi.starrailexpress.event.OnGameEnd;
 import io.wifi.starrailexpress.game.GameConstants;
@@ -83,7 +84,12 @@ public final class GroselleJourneyManager {
         ServerLevel world = banisher.serverLevel();
         ServerPlayer target = world.getServer().getPlayerList().getPlayer(banishedId);
         if (target != null) { doReturn(target, b); }
+        startReturnCooldown(banisher);
         return true;
+    }
+    private static void startReturnCooldown(ServerPlayer holder) {
+        holder.getCooldowns().addCooldown(ModItems.GROSELL_TRAVELOG,
+                NoellesRolesConfig.HANDLER.instance().grosellTravelogCooldownSeconds * 20);
     }
     private static void doReturn(ServerPlayer player, Banishment b) {
         MinecraftServer server = player.server;
@@ -108,6 +114,8 @@ public final class GroselleJourneyManager {
                 if (b != null && (now - b.banishedAtMillis) >= autoReturnMillis) {
                     banished.remove(id);
                     banisherToBanished.remove(b.banisher);
+                    ServerPlayer holder = server.getPlayerList().getPlayer(b.banisher);
+                    if (holder != null) startReturnCooldown(holder);
                 }
                 continue;
             }
@@ -124,6 +132,7 @@ public final class GroselleJourneyManager {
                 doReturn(player, b);
                 ServerPlayer holder = server.getPlayerList().getPlayer(b.banisher);
                 if (holder != null) {
+                    startReturnCooldown(holder);
                     holder.displayClientMessage(Component.translatable("item.noellesroles.grosell_travelog.auto_return",
                                     player.getName()).withStyle(ChatFormatting.DARK_PURPLE), true);
                 }

@@ -98,7 +98,7 @@ public class WizardPlayerComponent implements RoleComponent, ServerTickingCompon
     @Override public void serverTick() {
         if (!(player instanceof ServerPlayer sp)) { return; }
         SREGameWorldComponent gameWorld = SREGameWorldComponent.KEY.get(sp.level());
-        if (gameWorld == null || !gameWorld.isRunning() || !gameWorld.isRole(sp, ModRoles.WIZARD)) {
+        if (gameWorld == null || !gameWorld.isRunning()) {
             if (potionShieldTicks > 0 || !fireArrowMarks.isEmpty()) {
                 removeActivePotionArmor();
                 potionShieldTicks = 0;
@@ -113,6 +113,17 @@ public class WizardPlayerComponent implements RoleComponent, ServerTickingCompon
                 potionShieldTicks = 0;
                 fireArrowMarks.clear();
                 sync();
+            }
+            return;
+        }
+        if (!gameWorld.isRole(sp, ModRoles.WIZARD)) {
+            if (potionShieldTicks > 0) {
+                removeActivePotionArmor();
+                potionShieldTicks = 0;
+                sync();
+            }
+            if (!fireArrowMarks.isEmpty()) {
+                tickFireArrowMarks(sp);
             }
             return;
         }
@@ -370,10 +381,19 @@ public class WizardPlayerComponent implements RoleComponent, ServerTickingCompon
                 .withStyle(ChatFormatting.LIGHT_PURPLE), true);
         return true;
     }
+    private boolean canUseWizardStaff(ServerPlayer sp) {
+        if (sp == null || !GameUtils.isPlayerAliveAndSurvival(sp)) { return false; }
+        SREGameWorldComponent gw = SREGameWorldComponent.KEY.get(sp.level());
+        if (gw == null || !gw.isRunning()) { return false; }
+        if (sp.hasEffect(ModEffects.SAFE_TIME) || sp.hasEffect(ModEffects.USED_BANED)) { return false; }
+        return true;
+    }
     public void castStaff(ServerPlayer sp) {
-        if (!canUseWizardAction(sp, true)) { return; }
+        if (!canUseWizardStaff(sp)) { return; }
         if (sp.getCooldowns().isOnCooldown(ModItems.WIZARD_STAFF)) { return; }
-        if (explosionArmed) {
+        SREGameWorldComponent gw = SREGameWorldComponent.KEY.get(sp.level());
+        if (explosionArmed && gw != null && gw.isRole(sp, ModRoles.WIZARD)
+                && !sp.hasEffect(ModEffects.SKILL_BANED) && !sp.hasEffect(ModEffects.SKILL_FREEZED)) {
             explosionArmed = false;
             sync();
             WizardSpells.castNineRingFireball(this, sp);

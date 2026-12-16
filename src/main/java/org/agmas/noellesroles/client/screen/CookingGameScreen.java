@@ -2,6 +2,9 @@
 package org.agmas.noellesroles.client.screen;
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.vertex.PoseStack;
+import io.wifi.starrailexpress.client.gui.NocturnalUiMotion;
+import io.wifi.starrailexpress.client.gui.TrainHudChrome;
+import io.wifi.starrailexpress.client.gui.screen.MinigameUI;
 import io.wifi.starrailexpress.util.TickTimer;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.minecraft.client.Minecraft;
@@ -135,9 +138,7 @@ public class CookingGameScreen extends AbstractPixelScreen {
             int barY = getY() + infoImg.getHeight() / 2 - infoImg.getHeight() / 4;
             int barWidth = width - INFO_BOUND * 2 - infoImg.getWidth();
             int barHeight = infoImg.getHeight() / 4;
-            guiGraphics.fill(barX, barY, barX + barWidth, barY + barHeight, PROCESS_BAR_COLOR.first.getRGB());
-            guiGraphics.fill(barX, barY, barX + (int) (barWidth * percentage), barY + barHeight,
-                    PROCESS_BAR_COLOR.second.getRGB());
+            MinigameUI.progressBar(guiGraphics, barX + 2, barY, Math.max(8, barWidth - 4), Math.max(4, barHeight), percentage, MinigameUI.BRASS);
             guiGraphics.setColor(1, 1, 1, 1f);
         }
         public float getAlpha() { return alpha; }
@@ -261,10 +262,10 @@ public class CookingGameScreen extends AbstractPixelScreen {
                                                 curX += scoreCardSize + INFO_INTERVAL;
                                             }
                                             sendResult();
-                                            Button closeBtn = Button.builder(
-                                                    Component.translatable("screen.noellesroles.chef.result.close"), (btn) -> {
-                                                        this.onClose();
-                                                    }).bounds(this.centerX - 50, this.centerY + 60, 100, 20).build();
+                                            Button closeBtn = new MinigameUI.BrassButton(
+                                                    this.centerX - 54, Math.min(this.height - 28, this.centerY + 60), 108, 20,
+                                                    Component.translatable("screen.noellesroles.chef.result.close"),
+                                                    true, null, btn -> this.onClose());
                                             addRenderableWidget(closeBtn);
                                         })
                                 );
@@ -390,7 +391,7 @@ public class CookingGameScreen extends AbstractPixelScreen {
         --nextTick;
     }
     @Override public void render(GuiGraphics guiGraphics, int i, int j, float f) {
-        super.render(guiGraphics, i, j, f);
+        MinigameUI.dim(guiGraphics, width, height);
         RenderSystem.enableBlend();
         RenderSystem.enableDepthTest();
         if (!isPaused) {
@@ -399,9 +400,8 @@ public class CookingGameScreen extends AbstractPixelScreen {
             timerWidgets.forEach(timerWidget -> timerWidget.onRenderUpdate(f));
             timerWidgets.removeIf(TimerWidget::isFinished);
         }
-        guiGraphics.fill(0, 0, gameStartX, height, INFO_BG_COLOR.first.getRGB());
+        MinigameUI.panel(guiGraphics, 4, 4, Math.max(24, gameStartX - 2), height - 4, 0, true);
         infoCards.forEach((integer, infoCard) -> infoCard.render(guiGraphics, i, j, f));
-        guiGraphics.renderOutline(0, 0, gameStartX, height, INFO_BG_COLOR.second.getRGB());
         foods.forEach(food -> food.render(guiGraphics, i, j, f));
         pan.render(guiGraphics, i, j, f);
         catchFeedBackStrings.forEach(stringWidget -> {
@@ -426,15 +426,19 @@ public class CookingGameScreen extends AbstractPixelScreen {
             pausedStringWidget.render(guiGraphics, i, j, f);
             startStringPoseStack.popPose();
         }
-        guiGraphics.drawString(this.font, Component.translatable("screen.noellesroles.cook.cookgameTip"),
-                width - font.width(Component.translatable("screen.noellesroles.cook.cookgameTip")), 0, 0xFFFFFFFF);
-        if (isTimeout && isInitScore) {
-            guiGraphics.fill(centerX - scoreBarWidth / 2, centerY - maxScoreBarHeight / 2,
-                    centerX + scoreBarWidth / 2, centerY - maxScoreBarHeight / 2 + curScoreBarHeight, 0xFF111111);
-            guiGraphics.renderOutline(centerX - scoreBarWidth / 2, centerY - maxScoreBarHeight / 2,
-                    scoreBarWidth, curScoreBarHeight, INFO_BG_COLOR.second.getRGB());
+        String tipText = TrainHudChrome.cleanPlainText(Component.translatable("screen.noellesroles.cook.cookgameTip"));
+        int tipW = font.width(tipText) + 14;
+        MinigameUI.panel(guiGraphics, width - tipW - 6, 6, width - 6, 22, 0, false);
+        NocturnalUiMotion.drawSafeString(guiGraphics, this.font, tipText, width - tipW + 1, 10, MinigameUI.WHITE, true);
+        if (isTimeout && isInitScore && curScoreBarHeight > 8) {
+            int sx1 = centerX - scoreBarWidth / 2 - 8;
+            int sy1 = centerY - maxScoreBarHeight / 2 - 8;
+            int sx2 = centerX + scoreBarWidth / 2 + 8;
+            int sy2 = centerY - maxScoreBarHeight / 2 + curScoreBarHeight + 8;
+            MinigameUI.panel(guiGraphics, sx1, sy1, sx2, sy2, 0, true);
             scoreCards.forEach(scoreCard -> scoreCard.render(guiGraphics, i, j, f));
         }
+        super.render(guiGraphics, i, j, f);
         while (!animations.isEmpty() && animations.peek().isFinished())
             animations.removeFirst();
         while (!catchFeedBackStrings.isEmpty() && catchFeedBackStrings.peek().getAlpha() <= 0.01f)

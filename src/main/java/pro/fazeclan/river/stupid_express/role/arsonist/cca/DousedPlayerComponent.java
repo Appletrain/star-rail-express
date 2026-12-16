@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package pro.fazeclan.river.stupid_express.role.arsonist.cca;
+import io.wifi.starrailexpress.game.GameUtils;
+import java.util.List;
 import io.wifi.starrailexpress.cca.SREGameWorldComponent;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.nbt.CompoundTag;
@@ -16,6 +18,31 @@ public class DousedPlayerComponent implements AutoSyncedComponent {
     private final Player player;
     private boolean doused = false;
     public int dousedCount = 0;
+    public int requiredCount = 1;
+
+    public static final class Counts {
+        private Counts() {}
+        public static int threshold(int alive) { return Math.max(1, alive * 3 / 10); }
+    }
+
+    public void refreshCounts(List<ServerPlayer> alive) {
+        int count = 0;
+        for (ServerPlayer target : alive) {
+            var state = KEY.getNullable(target);
+            if (state != null && state.getDoused()) count++;
+        }
+        int required = Counts.threshold(alive.size());
+        if (count == dousedCount && required == requiredCount) return;
+        dousedCount = count;
+        requiredCount = required;
+        sync();
+    }
+
+    public static void refreshHud(ServerPlayer viewer) {
+        if (GameUtils.isPlayerAliveAndSurvival(viewer)) {
+            KEY.get(viewer).refreshCounts(viewer.serverLevel().getPlayers(GameUtils::isPlayerAliveAndSurvival));
+        }
+    }
     @Nullable
     private UUID burningKiller = null;
     public boolean getDoused() { return this.doused; }
@@ -34,6 +61,7 @@ public class DousedPlayerComponent implements AutoSyncedComponent {
     public void reset() {
         this.doused = false;
         this.dousedCount = 0;
+        this.requiredCount = 1;
         this.burningKiller = null;
         sync();
     }
@@ -43,12 +71,14 @@ public class DousedPlayerComponent implements AutoSyncedComponent {
     }
     @Override public void readFromNbt(CompoundTag tag, HolderLookup.Provider registryLookup) {
         this.doused = tag.contains("doused") && tag.getBoolean("doused");
+        requiredCount = Math.max(1, tag.getInt("requiredCount"));
         this.dousedCount = tag.contains("dousedCount") ? tag.getInt("dousedCount") : 0;
         this.burningKiller = tag.hasUUID("burningKiller") ? tag.getUUID("burningKiller") : null;
     }
     @Override public void writeToNbt(CompoundTag tag, HolderLookup.Provider registryLookup) {
         tag.putBoolean("doused", this.doused);
         tag.putInt("dousedCount", this.dousedCount);
+        tag.putInt("requiredCount", requiredCount);
         if (this.burningKiller != null) { tag.putUUID("burningKiller", this.burningKiller); }
     }
 }

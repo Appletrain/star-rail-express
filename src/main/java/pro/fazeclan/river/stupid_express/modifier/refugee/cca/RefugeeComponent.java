@@ -60,6 +60,8 @@ public class RefugeeComponent implements AutoSyncedComponent, ServerTickingCompo
     @Override public boolean shouldSyncWith(ServerPlayer sp) { return true; }
     public void clear() {
         this.pendingRevivals.clear();
+        lastTime = -1;
+        isAnyRevivals = false;
         this.pendingWho = null;
         this.isPendingRestore = false;
         this.players_stats.clear();
@@ -71,7 +73,7 @@ public class RefugeeComponent implements AutoSyncedComponent, ServerTickingCompo
     private Player pendingWho = null;
     public RefugeeComponent(Level level) { this.level = level; }
     @Override public void serverTick() {
-        if (pendingRevivals.isEmpty()) { return; }
+        if (pendingRevivals.isEmpty() && !isPendingRestore) { return; }
         long currentTime = level.getGameTime();
         pendingRevivals.removeIf((data) -> {
             if (data.isDead)
@@ -129,7 +131,7 @@ public class RefugeeComponent implements AutoSyncedComponent, ServerTickingCompo
         }
     }
     public void sync() { KEY.sync(this.level); }
-    private static int lastTime = -1;
+    private int lastTime = -1;
     private void reviveLooseEnd(RefugeeData data) {
         if (!(level instanceof ServerLevel serverLevel)) { return; }
         ServerPlayer player = serverLevel.getServer().getPlayerList().getPlayer(data.uuid);
@@ -165,8 +167,10 @@ public class RefugeeComponent implements AutoSyncedComponent, ServerTickingCompo
         org.agmas.noellesroles.game.roles.neutral.raven.RavenPlayerComponent.onLastStand(serverLevel);
         TrainVoicePlugin.resetPlayer(player.getUUID());
         SREGameTimeComponent gameTimeComponent = SREGameTimeComponent.KEY.get(serverLevel);
-        lastTime = gameTimeComponent.getTime();
-        gameTimeComponent.setTime(gameTimeComponent.getTime() + 120 * 20);
+        if (lastTime < 0) {
+            lastTime = gameTimeComponent.getTime();
+            gameTimeComponent.setTime(lastTime + 120 * 20);
+        }
         WorldModifierComponent worldModifierComponent = WorldModifierComponent.KEY.get(serverLevel);
         worldModifierComponent.removeModifier(player.getUUID(), SEModifiers.REFUGEE);
         player.addEffect(new MobEffectInstance(MobEffects.GLOWING, 5 * 60 * 20, 0, false, false));
@@ -245,9 +249,8 @@ public class RefugeeComponent implements AutoSyncedComponent, ServerTickingCompo
     public void onLooseEndDeath(Player who, ResourceLocation deathReason) {
         if (!(who instanceof ServerPlayer sp)) { return; }
         SREGameTimeComponent gameTimeComponent = SREGameTimeComponent.KEY.get(sp.level());
-        gameTimeComponent.setTime(lastTime);
         var gameWorldComponent = SREGameWorldComponent.KEY.get(sp.level());
-        var a = sp.getServer().getPlayerList().getPlayers().stream().anyMatch((p) -> {
+        var a = sp.serverLevel().players().stream().anyMatch((p) -> {
             if (!GameUtils.isPlayerAliveAndSurvival(p) || p.getUUID().equals(who.getUUID())) { return false; }
             var r = gameWorldComponent.getRole(p);
             if (r != null) {
@@ -256,7 +259,11 @@ public class RefugeeComponent implements AutoSyncedComponent, ServerTickingCompo
             return false;
         });
         if (a) { return; }
-        if (deathReason.equals(GameConstants.DeathReasons.DISCONNECT)) {
+        if (lastTime >= 0) {
+            gameTimeComponent.setTime(lastTime);
+            lastTime = -1;
+        }
+        if (GameConstants.DeathReasons.DISCONNECT.equals(deathReason)) {
             afterLooseEndTryRestore(who);
             return;
         }
@@ -267,7 +274,7 @@ public class RefugeeComponent implements AutoSyncedComponent, ServerTickingCompo
     public void afterLooseEndTryRestore(Player who) {
         if (!(who instanceof ServerPlayer sp)) { return; }
         var gameWorldComponent = SREGameWorldComponent.KEY.get(sp.level());
-        var a = sp.getServer().getPlayerList().getPlayers().stream().anyMatch((p) -> {
+        var a = sp.serverLevel().players().stream().anyMatch((p) -> {
             if (!GameUtils.isPlayerAliveAndSurvival(p) || p.getUUID().equals(who.getUUID())) { return false; }
             var r = gameWorldComponent.getRole(p);
             if (r != null) {
@@ -374,12 +381,8 @@ public class RefugeeComponent implements AutoSyncedComponent, ServerTickingCompo
         }
     }
     public void reset() {
-        this.players_stats.clear();
-        this.isAnyRevivals = false;
-        this.pendingRevivals.clear();
-        this.isPendingRestore = false;
-        this.pendingWho = null;
-        this.sync();
+        clear();
+        sync();
     }
     public static void register() {
         ServerMessageEvents.ALLOW_CHAT_MESSAGE.register((message, sender, bound) -> {

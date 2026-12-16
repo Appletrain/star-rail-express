@@ -28,6 +28,9 @@ public class SREItemProperties {
         public default boolean onServerAttack(ServerPlayer attacker, ServerPlayer target, ItemStack mainhandItem) {
             return true;
         }
+        public default boolean onServerAttackEntity(ServerPlayer attacker, Entity target, ItemStack mainhandItem) {
+            return true;
+        }
     }
     public interface LeftClickKillable extends LeftClickHurtable {
         @Override public default boolean onServerAttack(ServerPlayer attacker, ServerPlayer target, ItemStack mainhandItem) {

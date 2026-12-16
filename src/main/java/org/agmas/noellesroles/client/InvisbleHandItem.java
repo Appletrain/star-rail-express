@@ -34,15 +34,6 @@ public class InvisbleHandItem {
             return null;
         });
         AllowItemShowInHand.EVENT.register((player, itemStack, mainHand) -> {
-            if (!mainHand)
-                return null;
-            SREGameWorldComponent gameWorld = SREGameWorldComponent.KEY.get(player.level());
-            if (gameWorld.isRole(player, ModRoles.VETERAN) && itemStack.is(TMMItems.KNIFE)) {
-                return ModItems.SP_KNIFE.getDefaultInstance();
-            }
-            return null;
-        });
-        AllowItemShowInHand.EVENT.register((player, itemStack, mainHand) -> {
             if(!mainHand){
                 if(itemStack.getItem() instanceof StalkerKnifeItem){
                     if(!(player.getMainHandItem().getItem() instanceof StalkerKnifeItem)){ return ItemStack.EMPTY; }

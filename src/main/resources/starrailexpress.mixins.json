@@ -101,6 +101,7 @@
     "client.self.NoteItemMixin",
     "client.ui.InGameHudMixin",
     "client.ui.ItemCooldownOverlayMixin",
+    "client.ui.PauseScreenMixin",
     "client.ui.RenderEffectMixin",
     "client.ui.SpectatorQuickGameMenu",
     "client.ui.TooltipBackgroundRendererMixin",

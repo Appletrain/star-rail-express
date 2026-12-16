@@ -337,7 +337,7 @@ public class RoleInstinctRegister {
                         if (distSq > PelicanPlayerComponent.INSTINCT_RANGE * PelicanPlayerComponent.INSTINCT_RANGE)
                             return TrueFalseAndCustomResult.disallow();
                         PelicanPlayerComponent comp = PelicanPlayerComponent.KEY.getNullable(viewer);
-                        if (comp != null && comp.uniqueEaten.contains(targetPlayer.getUUID()))
+                        if (comp != null && comp.bellyPlayerIds.contains(targetPlayer.getUUID()))
                             return TrueFalseAndCustomResult.custom(Color.ORANGE.getRGB());
                         return TrueFalseAndCustomResult.custom(ModRoles.PELICAN.color());
                     }
@@ -629,6 +629,8 @@ public class RoleInstinctRegister {
     public static boolean isTargetInvisibleToInstinct(Player target) {
         if (SREClient.gameComponent == null || target == null)
             return false;
+        if (SREClient.gameComponent.isInstinctHidden(target.getUUID()))
+            return true;
         return SREClient.gameComponent.isRole(target, ModRoles.GHOST)
                 || SREClient.gameComponent.isRole(target, ModRoles.CANDLE_BEARER)
                 || SREClient.gameComponent.isRole(target, ModRoles.PRANKSTER)

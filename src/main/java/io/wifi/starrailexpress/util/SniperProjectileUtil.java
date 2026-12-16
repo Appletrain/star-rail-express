@@ -1,60 +1,60 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package io.wifi.starrailexpress.util;
-import io.wifi.starrailexpress.index.SREBlocks;
-import io.wifi.starrailexpress.index.TMMBlocks;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.projectile.ProjectileUtil;
+import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.level.Level;
-import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.phys.EntityHitResult;
 import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
 import java.util.function.Predicate;
 public class SniperProjectileUtil {
+    private static final int MAX_BARRIER_HOPS = 8;
+    private static final double BARRIER_STEP_EPSILON = 0.05D;
     public static HitResult getSniperHitResult(Entity shooter, Predicate<Entity> filter, double range) {
-        HitResult hit = net.minecraft.world.entity.projectile.ProjectileUtil.getHitResultOnViewVector(shooter, filter, (float) range);
-        if (hit instanceof BlockHitResult blockHit) {
-            BlockPos hitPos = blockHit.getBlockPos();
-            if (isBarrierBlock(shooter.level(), hitPos)) {
-                Vec3 startVec = shooter.getEyePosition(1.0F);
-                Vec3 lookVec = shooter.getViewVector(1.0F);
-                Vec3 newStart = blockHit.getLocation().add(lookVec.scale(0.5));
-                double remainingRange = range - startVec.distanceTo(newStart);
-                if (remainingRange > 0) {
-                    HitResult penetrativeHit = getBlockHitResultIgnoringBarriers(shooter.level(), newStart, newStart.add(lookVec.scale(remainingRange)));
-                    if (penetrativeHit instanceof BlockHitResult) { return penetrativeHit; }
-                }
+        Level level = shooter.level();
+        Vec3 eyePos = shooter.getEyePosition(1.0F);
+        Vec3 lookVec = shooter.getViewVector(1.0F);
+        Vec3 segmentStart = eyePos;
+        double remainingRange = range;
+        for (int hop = 0; hop < MAX_BARRIER_HOPS && remainingRange > 0.01D; hop++) {
+            Vec3 segmentEnd = segmentStart.add(lookVec.scale(remainingRange));
+            BlockHitResult blockHit = level.clip(new ClipContext(
+                    segmentStart, segmentEnd, ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, shooter));
+            Vec3 effectiveEnd = blockHit.getType() != HitResult.Type.MISS ? blockHit.getLocation() : segmentEnd;
+            Vec3 wallHit = WeaponRaycastUtils.findBuilderWallHit(level, segmentStart, effectiveEnd);
+            boolean hitBuilderWall = false;
+            if (wallHit != null && segmentStart.distanceToSqr(wallHit) < segmentStart.distanceToSqr(effectiveEnd)) {
+                effectiveEnd = wallHit;
+                hitBuilderWall = true;
             }
-        }
-        return hit;
-    }
-    private static BlockHitResult getBlockHitResultIgnoringBarriers(Level level, Vec3 startVec, Vec3 endVec) {
-        Vec3 direction = endVec.subtract(startVec);
-        double distance = direction.length();
-        direction = direction.normalize();
-        double stepSize = 0.1;
-        int steps = (int) (distance / stepSize);
-        for (int i = 1; i <= steps; i++) {
-            Vec3 testPos = startVec.add(direction.scale(i * stepSize));
-            BlockPos blockPos = BlockPos.containing(testPos);
-            if (!isBarrierBlock(level, blockPos)) {
-                if (!level.getBlockState(blockPos).isAir() && level.getBlockState(blockPos).isSuffocating(level, blockPos)) {
-                    Direction hitDirection = Direction.getNearest(direction.x, direction.y, direction.z);
-                    return new BlockHitResult(testPos, hitDirection, blockPos, false);
-                }
+            AABB searchBox = new AABB(segmentStart, effectiveEnd).inflate(1.0D);
+            EntityHitResult entityHit = ProjectileUtil.getEntityHitResult(
+                    level, shooter, segmentStart, effectiveEnd, searchBox, filter, 0.0F);
+            if (entityHit != null) {
+                return entityHit;
             }
+            if (hitBuilderWall) {
+                return BlockHitResult.miss(effectiveEnd, Direction.getNearest(lookVec.x, lookVec.y, lookVec.z),
+                        BlockPos.containing(effectiveEnd));
+            }
+            if (blockHit.getType() == HitResult.Type.MISS) {
+                return blockHit;
+            }
+            if (!WeaponRaycastUtils.isPassThroughBarrier(level, blockHit.getBlockPos())) {
+                return blockHit;
+            }
+            Vec3 nextStart = blockHit.getLocation().add(lookVec.scale(BARRIER_STEP_EPSILON));
+            double traveled = nextStart.subtract(eyePos).dot(lookVec);
+            remainingRange = range - traveled;
+            segmentStart = nextStart;
         }
-        BlockPos endBlock = BlockPos.containing(endVec);
-        if (!isBarrierBlock(level, endBlock) && !level.getBlockState(endBlock).isAir()) {
-            Direction hitDirection = Direction.getNearest(direction.x, direction.y, direction.z);
-            return new BlockHitResult(endVec, hitDirection, endBlock, false);
-        }
-        return null;
-    }
-    private static boolean isBarrierBlock(Level level, BlockPos pos) {
-        return level.getBlockState(pos).is(Blocks.BARRIER) || level.getBlockState(pos).is(Blocks.LIGHT) ||
-               level.getBlockState(pos).is(SREBlocks.TRAIN_LIGHT) || level.getBlockState(pos).is(SREBlocks.REMOTE_REDSTONE) ||
-               level.getBlockState(pos).is(TMMBlocks.BARRIER_PANEL) || level.getBlockState(pos).is(TMMBlocks.LIGHT_BARRIER);
+        Vec3 endPos = eyePos.add(lookVec.scale(range));
+        return BlockHitResult.miss(endPos, Direction.getNearest(lookVec.x, lookVec.y, lookVec.z),
+                BlockPos.containing(endPos));
     }
 }

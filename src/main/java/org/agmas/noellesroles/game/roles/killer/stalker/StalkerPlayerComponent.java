@@ -145,11 +145,14 @@ public class StalkerPlayerComponent implements RoleComponent, ServerTickingCompo
     public void advanceToPhase2() {
         var gameWorldComponent = SREGameWorldComponent.KEY.get(player.level());
         if (gameWorldComponent == null || !gameWorldComponent.isRunning() || !gameWorldComponent.isSkillAvailable) { return; }
+        enterPhase2();
+    }
+    // Passive immunity can be consumed even while active skills are disabled.
+    public void enterPhase2() {
+        if (phase != 1 || !(player instanceof ServerPlayer serverPlayer)) return;
         this.phase = 2;
         this.energy = 0;
         this.immunityUsed = true;
-        if (!(player instanceof ServerPlayer serverPlayer))
-            return;
         ConfigWorldComponent.onPlayerUsedSkill( (ServerPlayer) player);
         RoleUtils.giveOrDropItem(player, ModItems.STALKER_KNIFE.getDefaultInstance());
         serverPlayer.displayClientMessage(Component.translatable("message.noellesroles.stalker.phase2_advance")
@@ -210,9 +213,18 @@ public class StalkerPlayerComponent implements RoleComponent, ServerTickingCompo
         this.gazingTargetCount = 0;
         this.sync();
     }
+    public boolean canHoldDash() {
+        return phase == 3 && dashModeActive && isActiveStalker()
+                && GameUtils.isPlayerAliveAndSurvival(player)
+                && player.getMainHandItem().getItem() instanceof org.agmas.noellesroles.content.item.StalkerKnifeItem;
+    }
+    private void cancelCharge() {
+        isCharging = false;
+        chargeTime = 0;
+        sync();
+    }
     public void startCharging() {
-        if (phase != 3 || !dashModeActive)
-            return;
+        if (!canHoldDash()) return;
         if (isDashing)
             return;
         if (dashCooldown > 0)
@@ -224,7 +236,7 @@ public class StalkerPlayerComponent implements RoleComponent, ServerTickingCompo
     public void releaseCharge() {
         if (!isCharging)
             return;
-        if (chargeTime < MIN_CHARGE_TIME) {
+        if (!canHoldDash() || !SREGameWorldComponent.KEY.get(player.level()).isSkillAvailable || chargeTime < MIN_CHARGE_TIME) {
             this.isCharging = false;
             this.chargeTime = 0;
             this.sync();
@@ -395,6 +407,7 @@ public class StalkerPlayerComponent implements RoleComponent, ServerTickingCompo
                 return;
             }
         }
+        if (isCharging && (!canHoldDash() || !gw.isSkillAvailable)) cancelCharge();
         if (isCharging) {
             chargeTime++;
             if (chargeTime > MAX_CHARGE_TIME) { chargeTime = MAX_CHARGE_TIME; }

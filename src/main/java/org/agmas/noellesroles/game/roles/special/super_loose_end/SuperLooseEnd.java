@@ -62,12 +62,12 @@ public class SuperLooseEnd extends CustomWinnerRole {
         }
         SREGameWorldComponent gameWorld = SREGameWorldComponent.KEY.get(serverPlayer.level());
         if (gameWorld.getGameMode() != io.wifi.starrailexpress.api.SREGameModes.EVIL_WAR) {
+            var state = SuperLooseEndPlayerComponent.KEY.get(serverPlayer);
+            if (state.shuffling()) return;
             MobEffectInstance speed = serverPlayer.getEffect(MobEffects.MOVEMENT_SPEED);
-            if (speed == null) {
-                serverPlayer.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SPEED, 2400, 1, false, false));
-            } else if (speed.getDuration() <= 40) {
-                int renewedAmplifier = Math.max(1, speed.getAmplifier());
-                serverPlayer.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SPEED, 2400, renewedAmplifier, false, false));
+            if (speed == null || speed.getDuration() <= 40 || speed.getAmplifier() < state.speedAmplifier()) {
+                serverPlayer.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SPEED, 2400,
+                        state.speedAmplifier(), false, false));
             }
         }
     }
@@ -111,13 +111,7 @@ public class SuperLooseEnd extends CustomWinnerRole {
     }
     @Override public void onKill(Player victim, boolean spawnBody, @Nullable Player killer, ResourceLocation deathReason) {
         if (killer != null) {
-            var effect = killer.getEffect(MobEffects.MOVEMENT_SPEED);
-            int speedLvl = 1;
-            if (effect != null) { speedLvl = Math.max(1, effect.getAmplifier()); }
-            killer.removeEffect(MobEffects.MOVEMENT_SPEED);
-            killer.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SPEED, 2400, Math.min(speedLvl + 1, MAX_SPEED_LVL), false,
-                            false
-                    ));
+            SuperLooseEndPlayerComponent.KEY.get(killer).gainKillSpeed();
             int r = RANDOM.nextInt(100);
             if (r < 50) {
                 Inventory inventory = killer.getInventory();

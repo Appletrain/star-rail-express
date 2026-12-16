@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package org.agmas.noellesroles.game.roles.killer.insane_killer;
+import io.wifi.starrailexpress.cca.PlayerBodyEntityComponent;
 import io.wifi.starrailexpress.SRE;
 import io.wifi.starrailexpress.api.RoleComponent;
 import io.wifi.starrailexpress.cca.SREGameWorldComponent;
@@ -59,7 +60,8 @@ public class InsaneKillerPlayerComponent
         for (int i = 0, n = bodies.size(); i < n; i++) {
             PlayerBodyEntity b = bodies.get(i);
             UUID ownerUuid = b.getPlayerUuid();
-            if (ownerUuid != null && !ownerUuid.equals(selfUuid) && b.distanceToSqr(player) <= 1.0D) {
+            if (ownerUuid != null && !ownerUuid.equals(selfUuid) && b.distanceToSqr(player) <= 1.0D
+                    && !PlayerBodyEntityComponent.KEY.get(b).isFakeBody) {
                 canRevive = true;
                 break;
             }

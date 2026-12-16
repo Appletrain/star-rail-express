@@ -50,6 +50,15 @@ public class KnifeItem extends SkinableItem implements TrainWeapon {
     @Override public void releaseUsing(ItemStack stack, Level world, LivingEntity user, int remainingUseTicks) {
         if (user.isSpectator()) { return; }
         int chargeTicks = user.hasEffect(org.agmas.noellesroles.init.ModEffects.TWO_DIMENSIONAL_CAMERA) ? 4 : 8;
+        if (user instanceof Player p) {
+            var chargeable = io.wifi.starrailexpress.api.ChargeableItemRegistry.getChargeable(stack.getItem());
+            if (chargeable != null) {
+                int maxCharge = chargeable.getMaxChargeTime(stack, p);
+                if (maxCharge > 0) {
+                    chargeTicks = maxCharge;
+                }
+            }
+        }
         if (remainingUseTicks >= this.getUseDuration(stack, user) - chargeTicks || !(user instanceof Player attacker)
                 || !world.isClientSide)
             return;

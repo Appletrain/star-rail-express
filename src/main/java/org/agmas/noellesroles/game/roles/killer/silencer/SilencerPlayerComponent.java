@@ -225,8 +225,12 @@ public class SilencerPlayerComponent implements RoleComponent, ServerTickingComp
                     this.sync();
                     targetPlayer.removeEffect(ModEffects.VOICE_SILENCE);
                     targetPlayer.addEffect(new MobEffectInstance(ModEffects.CHAT_BAN, PHASE2_DURATION, 0, false, false, false));
-                    BroadcastCommand.BroadcastMessage(targetPlayer,
-                            Component.translatable("message.noellesroles.silencer.help_phase"));
+                    for (ServerPlayer viewer : sp.serverLevel().players()) {
+                        if (!GameUtils.isPlayerAliveAndSurvival(viewer)) continue;
+                        BroadcastCommand.BroadcastMessage(viewer, Component.translatable(
+                                viewer == targetPlayer ? "message.noellesroles.silencer.help_phase"
+                                        : "message.noellesroles.silencer.help_notice"));
+                    }
                 }
             }
         } else if (phase == 2) {

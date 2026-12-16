@@ -82,7 +82,17 @@ public class NRCombatEvents {
         items.remove(ModItems.PATROLLER_REVOLVER);
         if (mainHandStack.is(ModItems.PATROLLER_REVOLVER)) {
             cooldowns.addCooldown(ModItems.PATROLLER_REVOLVER, REVOLVER_COOLDOWN / 3);
-        } else { cooldowns.addCooldown(ModItems.PATROLLER_REVOLVER, REVOLVER_COOLDOWN / 15); }
+        }
+        var game = SREGameWorldComponent.KEY.get(sp.level());
+        for (ServerPlayer other : sp.serverLevel().players()) {
+            if (other == sp || !game.isRole(other, ModRoles.PATROLLER)
+                    || !GameUtils.isPlayerAliveAndSurvival(other)) continue;
+            var tracker = other.getCooldowns();
+            var current = tracker.cooldowns.get(ModItems.PATROLLER_REVOLVER);
+            if (current == null || current.endTime - tracker.tickCount < 20) {
+                tracker.addCooldown(ModItems.PATROLLER_REVOLVER, 20);
+            }
+        }
         items.forEach((item) -> {
             cooldowns.addCooldown(item, (Integer) GameConstants.ITEM_COOLDOWNS.getOrDefault(item, REVOLVER_COOLDOWN));
         });

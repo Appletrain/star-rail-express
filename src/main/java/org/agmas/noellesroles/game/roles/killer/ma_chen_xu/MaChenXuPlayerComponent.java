@@ -1,5 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package org.agmas.noellesroles.game.roles.killer.ma_chen_xu;
+import net.minecraft.world.entity.ai.attributes.AttributeModifier;
+import net.minecraft.world.entity.ai.attributes.Attributes;
+import net.minecraft.resources.ResourceLocation;
 import io.wifi.starrailexpress.api.RoleComponent;
 import io.wifi.starrailexpress.cca.SREAbilityPlayerComponent;
 import io.wifi.starrailexpress.cca.SREGameWorldComponent;
@@ -122,7 +125,20 @@ public class MaChenXuPlayerComponent implements RoleComponent, ServerTickingComp
     public boolean stage4FreeUltUsed = false;
     public List<UUID> markedPlayers = new ArrayList<>();
     public boolean permanentShield = false;
+    private static final ResourceLocation SPEED_BONUS_ID = Noellesroles.id("ma_chen_xu_speed");
     public int permanentSpeedBonus = 0;
+
+    private void updateSpeedBonus(int percent) {
+        if (!(player instanceof ServerPlayer)) return;
+        var speed = player.getAttribute(Attributes.MOVEMENT_SPEED);
+        if (speed == null) return;
+        var current = speed.getModifier(SPEED_BONUS_ID);
+        double value = Math.clamp(percent, 0, 30) / 100.0;
+        if (current != null && current.amount() == value) return;
+        if (current != null) speed.removeModifier(SPEED_BONUS_ID);
+        if (value > 0) speed.addTransientModifier(new AttributeModifier(SPEED_BONUS_ID, value,
+                AttributeModifier.Operation.ADD_MULTIPLIED_BASE));
+    }
     public List<String> ghostSkills = new ArrayList<>();
     public final List<String> minorTricks = new ArrayList<>();
     public int nowSelectedSkill = 0;
@@ -351,6 +367,8 @@ public class MaChenXuPlayerComponent implements RoleComponent, ServerTickingComp
     private double getFearRange() { return (stage >= 1 && stage <= 4) ? STAGE_RANGE[stage] : 0; }
     private double getBaseErosion() { return (stage >= 1 && stage <= 4) ? STAGE_EROSION[stage] : 0; }
     private void processErosion() {
+        if (player.hasEffect(ModEffects.SAFE_TIME))
+            return;
         double range = getFearRange();
         double base = getBaseErosion();
         if (range <= 0 || base <= 0)
@@ -366,6 +384,8 @@ public class MaChenXuPlayerComponent implements RoleComponent, ServerTickingComp
             if (!GameUtils.isPlayerAliveAndSurvival(target))
                 continue;
             if (isKiller(target))
+                continue;
+            if (target.hasEffect(ModEffects.SAFE_TIME) && !target.hasEffect(ModEffects.GHOST_CURSE))
                 continue;
             double distance = playerPos.distanceTo(target.position());
             double prox;
@@ -495,7 +515,6 @@ public class MaChenXuPlayerComponent implements RoleComponent, ServerTickingComp
         this.otherworldGlowTimer = 0;
         this.blackFogTimer = 0;
         this.markedPlayers.clear();
-        sp.setInvulnerable(true);
         sp.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SPEED, duration, 2, false, false, false));
         sp.addEffect(new MobEffectInstance(MobEffects.INVISIBILITY, duration, 0, false, false, false));
         sp.addEffect(new MobEffectInstance(ModEffects.BACKWORLD_OUTLINE, duration, 0, false, false, false));
@@ -508,7 +527,6 @@ public class MaChenXuPlayerComponent implements RoleComponent, ServerTickingComp
             }
             if (!target.equals(sp)) {
                 target.addEffect(new MobEffectInstance(ModEffects.MOVE_BANED, OTHERWORLD_INTRO_FREEZE_DURATION, 0, false, false, true));
-                target.addEffect(new MobEffectInstance(ModEffects.USED_BANED, OTHERWORLD_INTRO_FREEZE_DURATION, 0, false, false, true));
                 target.addEffect(new MobEffectInstance(ModEffects.SKILL_BANED, OTHERWORLD_INTRO_FREEZE_DURATION, 0, false, false, true));
             }
         }
@@ -653,6 +671,7 @@ public class MaChenXuPlayerComponent implements RoleComponent, ServerTickingComp
         cleanupActiveEffectsOnStop(true);
     }
     private void cleanupActiveEffectsOnStop(boolean syncNow) {
+        updateSpeedBonus(0);
         boolean changed = this.otherworldActive || this.turbidRainActive || this.echoActive
                 || this.effigyPos != null || !this.parasiteTargets.isEmpty();
         if (this.otherworldActive || (player instanceof ServerPlayer spCheck && spCheck.isInvulnerable())) {
@@ -858,20 +877,24 @@ public class MaChenXuPlayerComponent implements RoleComponent, ServerTickingComp
         turbidRainTimer++;
         if (turbidRainTimer >= TURBID_RAIN_SAN_INTERVAL) {
             turbidRainTimer = 0;
-            double fearRange = getFearRange();
-            Vec3 playerPos = player.position();
-            int sanGain = 0;
-            for (Player target : player.level().players()) {
-                if (target.equals(player) || !GameUtils.isPlayerAliveAndSurvival(target) || isKiller(target))
-                    continue;
-                if (playerPos.distanceTo(target.position()) > fearRange) {
-                    SREPlayerMoodComponent.KEY.get(target).addMood(-((float) TURBID_RAIN_SAN_LOSS / 100));
-                    sanGain += TURBID_RAIN_SAN_LOSS;
+            if (!player.hasEffect(ModEffects.SAFE_TIME)) {
+                double fearRange = getFearRange();
+                Vec3 playerPos = player.position();
+                int sanGain = 0;
+                for (Player target : player.level().players()) {
+                    if (target.equals(player) || !GameUtils.isPlayerAliveAndSurvival(target) || isKiller(target))
+                        continue;
+                    if (target.hasEffect(ModEffects.SAFE_TIME) && !target.hasEffect(ModEffects.GHOST_CURSE))
+                        continue;
+                    if (playerPos.distanceTo(target.position()) > fearRange) {
+                        SREPlayerMoodComponent.KEY.get(target).addMood(-((float) TURBID_RAIN_SAN_LOSS / 100));
+                        sanGain += TURBID_RAIN_SAN_LOSS;
+                    }
                 }
-            }
-            if (sanGain > 0) {
-                accrueSanLoss(sanGain);
-                this.sync(SYNC_CORE | SYNC_SKILLS);
+                if (sanGain > 0) {
+                    accrueSanLoss(sanGain);
+                    this.sync(SYNC_CORE | SYNC_SKILLS);
+                }
             }
         }
         if (turbidRainDuration <= 0) {
@@ -1550,6 +1573,7 @@ public class MaChenXuPlayerComponent implements RoleComponent, ServerTickingComp
             ultimateCooldown--;
         processErosion();
         processOtherworldMechanism();
+        updateSpeedBonus(otherworldActive ? 0 : permanentSpeedBonus);
         processTurbidRain();
         processEffigy();
         processParasite();
@@ -1569,8 +1593,8 @@ public class MaChenXuPlayerComponent implements RoleComponent, ServerTickingComp
         if (echoCooldown > 0)
             echoCooldown--;
         if (player.level().getGameTime() % 20 == 0) {
-            if (!otherworldActive && (stage >= 2 || permanentSpeedBonus >= 10)) {
-                int amplifier = Math.max(0, (permanentSpeedBonus / 10) - 1);
+            if (!otherworldActive && stage >= 2) {
+                int amplifier = 0;
                 MobEffectInstance currentSpeed = player.getEffect(MobEffects.MOVEMENT_SPEED);
                 if (currentSpeed == null || currentSpeed.getDuration() <= 15 || currentSpeed.getAmplifier() < amplifier) {
                     player.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SPEED, 30, amplifier, false, false, false));

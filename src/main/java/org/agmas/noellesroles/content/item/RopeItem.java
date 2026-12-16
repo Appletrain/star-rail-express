@@ -21,7 +21,6 @@ import net.minecraft.world.phys.AABB;
 import java.util.List;
 public class RopeItem extends Item implements AdventureUsable {
     private static final int MAX_DURABILITY = 2;
-    private static final int COOLDOWN = 3 * 20;
     private static final int SUCCESS_COOLDOWN = 5 * 20;
     private static final int MAX_DISTANCE = 12;
     private static final int TARGET_IMMUNITY_DURATION = 10 * 20;
@@ -43,7 +42,6 @@ public class RopeItem extends Item implements AdventureUsable {
             }
             return InteractionResultHolder.fail(stack);
         }
-        if (!world.isClientSide && !player.isCreative()) { player.getCooldowns().addCooldown(this, COOLDOWN); }
         Player target = findTargetedPlayerInView(world, player, MAX_DISTANCE);
         if (target == null) {
             if (!world.isClientSide) {
@@ -87,7 +85,7 @@ public class RopeItem extends Item implements AdventureUsable {
                 if (timeSincePulled < TARGET_IMMUNITY_DURATION * 50) { continue; }
             }
             double distance = player.distanceTo(target);
-            if (distance > MAX_DISTANCE)
+            if (distance > MAX_DISTANCE || !player.hasLineOfSight(target))
                 continue;
             var targetBB = target.getBoundingBox().inflate(0.5);
             if (isLineIntersectsBox(eyePos, viewVector, targetBB, distance)) {

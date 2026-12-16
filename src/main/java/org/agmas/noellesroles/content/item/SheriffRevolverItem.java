@@ -46,6 +46,7 @@ public class SheriffRevolverItem extends SkinableItem {
     @Override public InteractionResultHolder<ItemStack> use(@NotNull Level world, @NotNull Player user,
             @NotNull InteractionHand hand) {
         ItemStack stack = user.getItemInHand(hand);
+        if (user.getCooldowns().isOnCooldown(this)) { return InteractionResultHolder.fail(stack); }
         if (!isLoaded(stack)) {
             if (!world.isClientSide) {
                 user.displayClientMessage(Component.translatable("message.noellesroles.sheriff_revolver.empty")

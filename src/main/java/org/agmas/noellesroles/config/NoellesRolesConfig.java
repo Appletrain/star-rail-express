@@ -186,13 +186,7 @@ public class NoellesRolesConfig implements ConfigData {
     public double noisemakerShockwaveKnockback = 1.4;
     public int noisemakerStunSeconds = 2;
     public int manipulatorCooldown = 80;
-    public int manipulatorMaxControlRange = 100;
     public int manipulatorControlSeconds = 30;
-    public int manipulatorMarkSeconds = 4;
-    public int manipulatorMarkRange = 20;
-    public int manipulatorMarkNauseaSeconds = 4;
-    public int manipulatorMarkReward = 15;
-    public int manipulatorTargetDeathReward = 75;
     public boolean skillEchoEventEnabled = false;
     public boolean skillEchoRandomBroadcastEnabled = false;
     public int skillEchoRandomIntervalSeconds = 90;

@@ -931,7 +931,7 @@ public class RoleShopHandler {
             {
                 ItemStack s = new ItemStack(io.wifi.starrailexpress.index.TMMItems.PSYCHO_MODE);
                 s.set(DataComponents.ITEM_NAME, Component.translatable("item.noellesroles.musician_phantom.psycho_sound"));
-                PHANTOM_MUSICIAN_SHOP.add(new ShopEntry(s, 350, ShopEntry.Type.TOOL) {
+                PHANTOM_MUSICIAN_SHOP.add(new ShopEntry(s, PhantomMusicianPlayerComponent.PSYCHO_SOUND_COST, ShopEntry.Type.TOOL) {
                     @Override public boolean onBuy(@NotNull Player p) {
                         var c = org.agmas.noellesroles.game.roles.neutral.musician_phantom.PhantomMusicianPlayerComponent.KEY
                                 .get(p);
@@ -939,8 +939,6 @@ public class RoleShopHandler {
                             return false;
                         c.psychoSoundCooldown = PhantomMusicianPlayerComponent.PSYCHO_SOUND_COOLDOWN;
                         c.psychoSoundPlayTimer = PhantomMusicianPlayerComponent.PSYCHO_SOUND_PLAY_DURATION;
-                        p.level().playSound(null, p.blockPosition(),
-                                io.wifi.starrailexpress.index.TMMSounds.AMBIENT_PSYCHO_DRONE, SoundSource.PLAYERS, 0.5F, 1F);
                         p.getCooldowns().addCooldown(io.wifi.starrailexpress.index.TMMItems.PSYCHO_MODE,
                                 PhantomMusicianPlayerComponent.PSYCHO_SOUND_COOLDOWN);
                         c.sync();
@@ -1054,6 +1052,17 @@ public class RoleShopHandler {
             SHOP.add(new ShopEntry(TMMItems.BLACKOUT.getDefaultInstance(), SREConfig.instance().blackoutPrice,
                     ShopEntry.Type.TOOL) {
                 @Override public boolean onBuy(@NotNull Player player) { return SREPlayerShopComponent.useBlackout(player); }
+            });
+            SHOP.add(new ShopEntry(TMMItems.PSYCHO_MODE.getDefaultInstance(), SREConfig.instance().psychoModePrice,
+                    ShopEntry.Type.WEAPON) {
+                @Override public boolean canBuy(@NotNull Player player) {
+                    if (player.getCooldowns().isOnCooldown(TMMItems.PSYCHO_MODE)) { return false; }
+                    return super.canBuy(player);
+                }
+                @Override public boolean onBuy(@NotNull Player player) {
+                    if (player.getCooldowns().isOnCooldown(TMMItems.PSYCHO_MODE)) { return false; }
+                    return SREPlayerShopComponent.usePsychoMode(player);
+                }
             });
             ShopContent.customEntries.put(ModRoles.SPELLBREAKER.getIdentifier(), SHOP);
         }

@@ -1,9 +1,11 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package net.exmo.sre.meeting.client;
+
 import io.wifi.starrailexpress.cca.AreasWorldComponent;
 import io.wifi.starrailexpress.cca.SREGameTimeComponent;
 import io.wifi.starrailexpress.cca.SREGameWorldComponent;
 import io.wifi.starrailexpress.client.SREClient;
+import io.wifi.starrailexpress.client.gui.TrainHudChrome;
 import io.wifi.starrailexpress.content.entity.PlayerBodyEntity;
 import io.wifi.starrailexpress.event.client.OnRenderRoleName;
 import io.wifi.utils.client.betterrender.FakeGuiGraphics;
@@ -20,16 +22,19 @@ import net.minecraft.client.gui.Font;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.phys.EntityHitResult;
+import org.agmas.noellesroles.client.hud.PlayerBodyHud;
+
 import java.util.Set;
 import java.util.UUID;
+
 @Environment(EnvType.CLIENT)
 public final class MeetingReportClientHandler {
-    private static final int TEXT = 0xFFFFF4DC;
-    private static final int MUTED = 0xFF9E8B6E;
     private static long cooldownEndGameTime;
     private static Set<UUID> reportedBodies = Set.of();
+
     private MeetingReportClientHandler() {
     }
+
     public static void register() {
         ClientPlayNetworking.registerGlobalReceiver(MeetingCooldownS2CPayload.ID,
                 (payload, context) -> context.client().execute(() -> {
@@ -43,44 +48,69 @@ public final class MeetingReportClientHandler {
         ClientTickEvents.END_CLIENT_TICK.register(MeetingReportClientHandler::tick);
         OnRenderRoleName.RENDER_END.register(MeetingReportClientHandler::renderHint);
     }
+
     private static void tick(Minecraft client) {
     }
+
     private static void renderHint(Player player, float range, FakeGuiGraphics g, DeltaTracker tickCounter, Font renderer) {
         Minecraft client = Minecraft.getInstance();
-        if (client.options.hideGui || !canPrompt(client)) { return; }
+        if (client.options.hideGui || !canPrompt(client)) {
+            return;
+        }
         PlayerBodyEntity body = targetedBody(client);
-        if (body == null) { return; }
+        if (body == null) {
+            return;
+        }
         Component text;
         int color;
+        int border;
         if (reportedBodies.contains(body.getUUID())) {
             text = Component.translatable("meeting.sre.report_already");
-            color = MUTED;
+            color = TrainHudChrome.TEXT_MUTED;
+            border = TrainHudChrome.activeBrassDark();
         } else {
             long remain = cooldownRemainingTicks(client);
             if (remain > 0) {
                 text = Component.translatable("meeting.sre.report_cooldown", (remain + 19) / 20);
-                color = MUTED;
+                color = TrainHudChrome.TEXT_MUTED;
+                border = TrainHudChrome.activeBrassDim();
             } else {
-                text = Component.translatable("meeting.sre.report_hint", MeetingClientHandler.speakKey.getTranslatedKeyMessage());
-                color = TEXT;
+                text = Component.translatable(
+                        "meeting.sre.report_hint", MeetingClientHandler.speakKey.getTranslatedKeyMessage());
+                color = TrainHudChrome.TEXT_PRIMARY;
+                border = TrainHudChrome.activeBrass();
             }
         }
-        g.drawCenteredString(client.font, text, g.guiWidth() / 2, g.guiHeight() / 2 + 16, color);
+        int topY = PlayerBodyHud.resolveNextHintTopY(g.guiHeight());
+        TrainHudChrome.drawCenteredMicroTag(g, client.font, g.guiWidth() / 2, topY, text, color, border);
     }
+
     public static boolean canPrompt(Minecraft client) {
-        if (client.player == null || client.level == null || client.player.isSpectator()) { return false; }
-        if (SREClient.gameComponent == null || !SREClient.gameComponent.getGameMode().canHaveMeeting()) { return false; }
-        if (MeetingClientHandler.phase != MeetingManager.PHASE_NONE) { return false; }
+        if (client.player == null || client.level == null || client.player.isSpectator()) {
+            return false;
+        }
+        if (SREClient.gameComponent == null || !SREClient.gameComponent.getGameMode().canHaveMeeting()) {
+            return false;
+        }
+        if (MeetingClientHandler.phase != MeetingManager.PHASE_NONE) {
+            return false;
+        }
         AreasWorldComponent areas = AreasWorldComponent.KEY.getNullable(client.level);
-        if (areas == null || !areas.areasSettings.meetingEnabled) { return false; }
+        if (areas == null || !areas.areasSettings.meetingEnabled) {
+            return false;
+        }
         SREGameWorldComponent game = SREGameWorldComponent.KEY.getNullable(client.level);
         return game != null && game.isRunning();
     }
+
     public static PlayerBodyEntity targetedBody(Minecraft client) {
         if (client.hitResult instanceof EntityHitResult hit
-                && hit.getEntity() instanceof PlayerBodyEntity body && body.isAlive()) { return body; }
+                && hit.getEntity() instanceof PlayerBodyEntity body && body.isAlive()) {
+            return body;
+        }
         return null;
     }
+
     public static long cooldownRemainingTicks(Minecraft client) {
         long remain = Math.max(0, cooldownEndGameTime - client.level.getGameTime());
         AreasWorldComponent areas = AreasWorldComponent.KEY.getNullable(client.level);

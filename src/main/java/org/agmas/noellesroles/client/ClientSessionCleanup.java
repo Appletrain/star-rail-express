@@ -104,12 +104,6 @@ public final class ClientSessionCleanup {
         ImmersiveFilterShader.instance.reset();
         SREClient.cachedHighLightMap.clear();
 
-        if (NoellesrolesClient.manipulatorCameraBound) {
-            NoellesrolesClient.manipulatorCameraBound = false;
-            if (client != null && client.player != null && client.getCameraEntity() != client.player) {
-                client.setCameraEntity(client.player);
-            }
-        }
         YouluFreeCamClient.reset();
 
         SingerMusicClientManager.stopAll(client);

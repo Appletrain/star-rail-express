@@ -24,6 +24,7 @@ public class BanditRevolverItem extends SkinableItem {
     public BanditRevolverItem(Item.Properties settings) { super(settings); }
     public InteractionResultHolder<ItemStack> use(@NotNull Level world, @NotNull Player user, InteractionHand hand) {
         ItemStack stack = user.getItemInHand(hand);
+        if (user.getCooldowns().isOnCooldown(this)) { return InteractionResultHolder.fail(stack); }
         if (world.isClientSide) {
             return handleClientUse(user, stack);
         } else {

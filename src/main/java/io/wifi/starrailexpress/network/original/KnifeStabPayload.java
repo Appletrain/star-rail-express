@@ -34,11 +34,15 @@ public record KnifeStabPayload(int target) implements CustomPacketPayload {
             ItemStack knife = player.getMainHandItem();
             if (knife.getItem() instanceof org.agmas.noellesroles.content.item.FakeKnifeItem) return;
             if (knife.getItem() instanceof org.agmas.noellesroles.content.item.NinjaKnifeItem) return;
-            if (!(knife.getItem() instanceof io.wifi.starrailexpress.content.item.KnifeItem) && !knife.is(TMMItems.KNIFE)) return;
+            if (!(knife.getItem() instanceof io.wifi.starrailexpress.content.item.KnifeItem)
+                    && !knife.is(TMMItems.KNIFE)
+                    && !knife.is(io.wifi.starrailexpress.index.tag.TMMItemTags.KNIVES)) return;
             if (player.getCooldowns().isOnCooldown(knife.getItem()) || player.getCooldowns().isOnCooldown(TMMItems.KNIFE)) return;
             if (!(player.serverLevel().getEntity(payload.target()) instanceof ServerPlayer target)) return;
             if (target == player || !GameUtils.isPlayerAliveAndSurvivalIgnoreShitSplit(target)) return;
             if (target.distanceTo(player) > 4.25) return;
+            if (!io.wifi.starrailexpress.util.WeaponRaycastUtils.hasWeaponLineOfSight(
+                    player.level(), player, target, 4.25D, false)) return;
             boolean durabilityKnife = KillerKnifeDurability.isDurabilityModeEnabled(player.level())
                     && KillerKnifeDurability.isMarkedKnife(knife);
             if (durabilityKnife && KillerKnifeDurability.isDepleted(knife)) {

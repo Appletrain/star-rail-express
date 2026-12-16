@@ -49,6 +49,11 @@ public class BuilderWallPositions {
         ConcurrentHashMap<BlockPos, Integer> levelMap = LEVEL_POSITIONS.get(level.dimension());
         return levelMap != null && levelMap.containsKey(pos);
     }
+    public static boolean hasWallsInLevel(Level level) {
+        if (level == null) { return !GLOBAL_POSITIONS.isEmpty(); }
+        ConcurrentHashMap<BlockPos, Integer> levelMap = LEVEL_POSITIONS.get(level.dimension());
+        return levelMap != null && !levelMap.isEmpty();
+    }
     public static Set<BlockPos> getActivePositions() { return Collections.unmodifiableSet(Set.copyOf(GLOBAL_POSITIONS.keySet())); }
     public static void clearLevel(Level level) {
         if (level == null) { return; }

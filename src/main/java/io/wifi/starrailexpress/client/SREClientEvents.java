@@ -135,7 +135,6 @@ public class SREClientEvents {
                     && GameUtils.isPlayerAliveAndSurvivalIgnoreShitSplit(player)) { return TrueFalseResult.FALSE; }
             if (PelicanManager.isStashed(player))
                 return TrueFalseResult.FALSE;
-            if (DisguiseEffectSync.HAD_DISGUISE.getOrDefault(player.getUUID(), false)) { return TrueFalseResult.FALSE; }
             return TrueFalseResult.PASS;
         });
         OnRenderRoleName.RENDER_PLAYER_NAME.register((player, target, c, d, f) -> {
@@ -153,8 +152,11 @@ public class SREClientEvents {
             return TrueFalseAndCustomResult.pass();
         });
         OnRenderRoleName.RENDER_PLAYER.register((player, target, context, delta, font) -> {
-            if (RoleUtils.isPlayerTheJob(target, ModRoles.RAVEN) && target.hasEffect(ModEffects.DISGUISE)) {
-                return TrueFalseResult.FALSE;
+            if (!GameUtils.isPlayerSpectatingOrCreative(player)) {
+                var disguise = target.getEffect(ModEffects.DISGUISE);
+                if (disguise != null && disguise.getAmplifier() == 3) {
+                    return TrueFalseResult.FALSE;
+                }
             }
             return TrueFalseResult.PASS;
         });
@@ -245,50 +247,45 @@ public class SREClientEvents {
             return TrueFalseAndCustomResult.pass();
         });
         OnRenderRoleName.RENDER_END.register((player, range, context, tickCounter, font) -> {
-            if (NoellesrolesClient.targetPlayer == null) { return; }
-            if (SREClient.isPlayerSpectatingOrCreative()) { return; }
+            if (NoellesrolesClient.targetPlayer == null || SREClient.isPlayerSpectatingOrCreative()) {
+                return;
+            }
             if (SREClient.isRole(SERoles.ARSONIST)) {
-                context.pose().pushPose();
-                context.pose().translate(context.guiWidth() / 2.0f, context.guiHeight() / 2.0f + 6.0f, 0.0f);
-                context.pose().scale(0.6f, 0.6f, 1.0f);
                 DousedPlayerComponent component = DousedPlayerComponent.KEY.getNullable(NoellesrolesClient.targetPlayer);
                 boolean isDoused = component != null && component.getDoused();
                 Component status = Component.translatable("hud.stupid_express.arsonist.doused." + isDoused);
-                context.drawString(font, status, -font.width(status) / 2, 32,
-                        isDoused ? 0xfc9526 : java.awt.Color.GRAY.getRGB());
-                context.pose().popPose();
+                int topY = io.wifi.starrailexpress.client.gui.RoleNameRenderer.resolveCrosshairTagTopY(context.guiHeight()) + 18;
+                int col = isDoused
+                        ? io.wifi.starrailexpress.client.gui.TrainHudChrome.STATE_WARN
+                        : io.wifi.starrailexpress.client.gui.TrainHudChrome.TEXT_MUTED;
+                int border = isDoused
+                        ? io.wifi.starrailexpress.client.gui.TrainHudChrome.STATE_WARN
+                        : io.wifi.starrailexpress.client.gui.TrainHudChrome.activeBrassDim();
+                io.wifi.starrailexpress.client.gui.TrainHudChrome.drawCenteredMicroTag(
+                        context, font, context.guiWidth() / 2, topY, status, col, border);
             }
         });
         OnRenderRoleName.RENDER_END.register((player, range, context, tickCounter, font) -> {
-            if (NoellesrolesClient.targetBody == null) { return; }
-            if (SREClient.isPlayerSpectatingOrCreative()) { return; }
+            if (NoellesrolesClient.targetBody == null || SREClient.isPlayerSpectatingOrCreative()) {
+                return;
+            }
+            int hintY = org.agmas.noellesroles.client.hud.PlayerBodyHud.resolveNextHintTopY(context.guiHeight());
             if (SREClient.isRole(ModRoles.WAYFARER)) {
                 var wayC = WayfarerPlayerComponent.KEY.getNullable(player);
-                context.pose().pushPose();
-                context.pose().translate(context.guiWidth() / 2.0f, context.guiHeight() / 2.0f + 24.0f, 0.0f);
-                context.pose().scale(0.6f, 0.6f, 1.0f);
                 if (wayC != null && wayC.phase != 0) {
-                    context.pose().popPose();
                     return;
                 }
                 Component status = Component.translatable("hud.noellesroles.wayfarer.select");
-                if (wayC != null && wayC.phase > 1) {
-                    context.pose().popPose();
-                    return;
-                }
-                context.drawString(font, status, -font.width(status) / 2, 32, 0x9457ff);
-                context.pose().popPose();
+                io.wifi.starrailexpress.client.gui.TrainHudChrome.drawCenteredMicroTag(
+                        context, font, context.guiWidth() / 2, hintY, status,
+                        0xFFB88EFF, io.wifi.starrailexpress.client.gui.TrainHudChrome.activeBrassDim());
             } else if (SREClient.isRole(SERoles.AMNESIAC)) {
-                context.pose().pushPose();
-                context.pose().translate(context.guiWidth() / 2.0f, context.guiHeight() / 2.0f + 6.0f, 0.0f);
-                context.pose().scale(0.6f, 0.6f, 1.0f);
                 Component status = Component.translatable("hud.stupid_express.amnesiac.select_body");
-                context.drawString(font, status, -font.width(status) / 2, 32, 0x9baae8);
-                context.pose().popPose();
+                io.wifi.starrailexpress.client.gui.TrainHudChrome.drawCenteredMicroTag(
+                        context, font, context.guiWidth() / 2, hintY, status,
+                        io.wifi.starrailexpress.client.gui.TrainHudChrome.TEXT_SECONDARY,
+                        io.wifi.starrailexpress.client.gui.TrainHudChrome.activeBrassDim());
             } else if (SREClient.isRole(SERoles.NECROMANCER) || SREClient.isRole(BounsRoles.CAT_NECROMANCER)) {
-                context.pose().pushPose();
-                context.pose().translate(context.guiWidth() / 2.0f, context.guiHeight() / 2.0f + 6.0f, 0.0f);
-                context.pose().scale(0.6f, 0.6f, 1.0f);
                 Component status = Component.translatable("hud.stupid_express.necromancer.possible_revive");
                 NecromancerComponent nc = NecromancerComponent.KEY.get(player.level());
                 if (nc.getAvailableRevives() < 1) {
@@ -298,8 +295,9 @@ public class SREClientEvents {
                 if (cooldown.hasCooldown()) {
                     status = Component.translatable("hud.stupid_express.necromancer.cooldown", cooldown.getCooldown() / 20);
                 }
-                context.drawString(font, status, -font.width(status) / 2, 32, 0x9457ff);
-                context.pose().popPose();
+                io.wifi.starrailexpress.client.gui.TrainHudChrome.drawCenteredMicroTag(
+                        context, font, context.guiWidth() / 2, hintY, status,
+                        0xFFB88EFF, io.wifi.starrailexpress.client.gui.TrainHudChrome.activeBrassDim());
             }
         });
     }

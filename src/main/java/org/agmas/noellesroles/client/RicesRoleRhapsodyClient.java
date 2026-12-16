@@ -370,24 +370,15 @@ public class RicesRoleRhapsodyClient implements ClientModInitializer {
         return false;
     }
     public static void handleStalkerContinuousInput(Minecraft client) {
-        if (client.player == null)
+        var stalker = client.player == null ? null : StalkerPlayerComponent.KEY.getNullable(client.player);
+        if (stalker == null || !stalker.canHoldDash()) {
+            stalkerChargingLastTick = false;
             return;
-        StalkerPlayerComponent stalkerComp = StalkerPlayerComponent.KEY.getNullable(client.player);
-        if (stalkerComp == null || !stalkerComp.isActiveStalker())
-            return;
-        if (!GameUtils.isPlayerAliveAndSurvival(client.player))
-            return;
-        if (stalkerComp.phase == 3 && stalkerComp.dashModeActive) {
-            boolean isRightMouseDown = client.options.keyUse.isDown();
-            boolean holdingKnife = client.player.getMainHandItem().is(io.wifi.starrailexpress.index.TMMItems.KNIFE);
-            if (holdingKnife) {
-                if (isRightMouseDown && !stalkerChargingLastTick) {
-                    ClientPlayNetworking.send(new StalkerDashC2SPacket(true));
-                } else if (!isRightMouseDown && stalkerChargingLastTick) {
-                    ClientPlayNetworking.send(new StalkerDashC2SPacket(false));
-                }
-                stalkerChargingLastTick = isRightMouseDown;
-            }
+        }
+        boolean down = client.options.keyUse.isDown();
+        if (down != stalkerChargingLastTick) {
+            ClientPlayNetworking.send(new StalkerDashC2SPacket(down));
+            stalkerChargingLastTick = down;
         }
     }
     public static void handleAdmirerContinuousInput(Minecraft client) {

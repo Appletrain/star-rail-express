@@ -6,6 +6,7 @@ import io.wifi.starrailexpress.game.GameUtils;
 import io.wifi.starrailexpress.index.TMMSounds;
 import io.wifi.starrailexpress.network.PacketTracker;
 import io.wifi.starrailexpress.network.original.ShootMuzzleS2CPayload;
+import io.wifi.starrailexpress.util.WeaponRaycastUtils;
 import net.fabricmc.fabric.api.networking.v1.PlayerLookup;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
 import net.minecraft.network.FriendlyByteBuf;
@@ -58,13 +59,13 @@ public record ZeroOneFiveShootPayload(int target, boolean isAutoSecondShot) impl
                     && !target.isRemoved()
                     && GameUtils.isPlayerAliveAndSurvivalIgnoreShitSplit(target)
                     && !target.hasEffect(ModEffects.SAFE_TIME)
-                    && target.distanceToSqr(player) <= 30.0 * 30.0
-                    && player.hasLineOfSight(target)) {
+                    && WeaponRaycastUtils.hasWeaponLineOfSight(player.level(), player, target, 30.0D, false)) {
                 validTarget = target;
                 ZeroOneFiveGunItem.onHit(player, target);
             }
             if (!player.isCreative()) {
-                player.getCooldowns().addCooldown(ModItems.ZERO_ONE_FIVE_GUN, ZeroOneFiveGunItem.getCooldown());
+                int cooldownTicks = ZeroOneFiveGunItem.consumeShotSlot(player.getUUID());
+                player.getCooldowns().addCooldown(ModItems.ZERO_ONE_FIVE_GUN, cooldownTicks);
             }
             player.level().playSound(null, player.getX(), player.getEyeY(), player.getZ(),
                     TMMSounds.ITEM_REVOLVER_CLICK, SoundSource.PLAYERS, 0.5f, 1f + player.getRandom().nextFloat() * .1f - .05f);

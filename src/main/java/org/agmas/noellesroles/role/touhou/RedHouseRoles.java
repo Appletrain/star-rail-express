@@ -67,6 +67,7 @@ public class RedHouseRoles {
         @Override public ResourceLocation getPsychoSkin(Player player, boolean isSlim) {
           return SRE.id("textures/entity/custom_psycho/remilia.png");
         }
+        @Override public boolean hasCustomPsychoSkin() { return true; }
       }, "th_redhouse").setCanSeeCoin(true).setCanSeeBodyDeathReason(true).setCanSeeBodyRoleInfo(true).setCanSeeBodyKiller(true);
   public static SRERole FURANDORU = TMMRoles.registerRole(new TouhouRole(FURANDORU_ID, new Color(177, 153, 130).getRGB(),
           false, false, SRERole.MoodType.FAKE, Integer.MAX_VALUE, true) {

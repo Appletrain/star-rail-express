@@ -7,12 +7,14 @@ import io.wifi.starrailexpress.content.entity.PlayerBodyEntity;
 import io.wifi.starrailexpress.game.GameUtils;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.HolderLookup;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
 import net.minecraft.nbt.StringTag;
 import net.minecraft.nbt.Tag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
+import net.minecraft.network.protocol.game.ClientboundSoundPacket;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
@@ -192,8 +194,9 @@ public class CandleBearerPlayerComponent implements RoleComponent, ServerTicking
             invisibilityCharges++;
             gainedCharge = true;
         }
+        body.level().playSound(null, body.getX(), body.getY() + 0.3, body.getZ(),
+                SoundEvents.FLINTANDSTEEL_USE, SoundSource.PLAYERS, 0.8F, 1.1F);
         pendingCorpseGlow.put(owner, GLOW_DELAY_TICKS);
-        pendingCampfireSounds.add(GLOW_DELAY_TICKS);
         MutableComponent actionbarMsg = Component.translatable("message.noellesroles.candlebearer.corpse_success",
                         successfulCandles, requiredCandles).withStyle(ChatFormatting.GREEN);
         if (gainedCharge) {
@@ -203,9 +206,13 @@ public class CandleBearerPlayerComponent implements RoleComponent, ServerTicking
         }
         serverPlayer.displayClientMessage(actionbarMsg, true);
         if (requiredCandles > 0 && successfulCandles >= requiredCandles && player.level() instanceof ServerLevel serverLevel) {
+            broadcastCandleResonateSound(serverLevel);
             RoleUtils.customWinnerWin(serverLevel, GameUtils.WinStatus.CUSTOM, ModRoles.CANDLE_BEARER_ID.getPath(),
                     OptionalInt.of(ModRoles.CANDLE_BEARER.color()));
-        } else { sync(); }
+        } else {
+            pendingCampfireSounds.add(GLOW_DELAY_TICKS);
+            sync();
+        }
         return true;
     }
     public boolean useAbility() {
@@ -290,6 +297,16 @@ public class CandleBearerPlayerComponent implements RoleComponent, ServerTicking
         }
         return changed;
     }
+    private static void broadcastCandleResonateSound(ServerLevel level) {
+        var soundHolder = BuiltInRegistries.SOUND_EVENT.wrapAsHolder(SoundEvents.BELL_RESONATE);
+        long seed = level.getRandom().nextLong();
+        for (ServerPlayer sp : level.players()) {
+            if (sp.connection == null) { continue; }
+            sp.connection.send(new ClientboundSoundPacket(
+                    soundHolder, SoundSource.MASTER,
+                    sp.getX(), sp.getY(), sp.getZ(), 1.0F, 1.0F, seed));
+        }
+    }
     private boolean processSuccessSounds() {
         boolean changed = false;
         for (int i = pendingCampfireSounds.size() - 1; i >= 0; i--) {
@@ -299,14 +316,7 @@ public class CandleBearerPlayerComponent implements RoleComponent, ServerTicking
                 continue;
             }
             if (player.level() instanceof ServerLevel level) {
-                for (Player p : level.players()) {
-                    if (p.isSpectator()) { continue; }
-                    if (p instanceof ServerPlayer sp) {
-                        sp.connection.send(new net.minecraft.network.protocol.game.ClientboundSoundPacket(
-                                net.minecraft.core.Holder.direct(SoundEvents.BELL_RESONATE), SoundSource.MASTER,
-                                player.getX(), player.getY(), player.getZ(), 5.0F, 1.0F, level.getRandom().nextLong()));
-                    }
-                }
+                broadcastCandleResonateSound(level);
             }
             pendingCampfireSounds.remove(i);
             changed = true;

@@ -106,6 +106,7 @@ public class CommonClientHudRenderer {
     java.util.ArrayList<TrainHudChrome.TelegraphEntry> alertRows = new java.util.ArrayList<>(2);
     java.util.ArrayList<TrainHudChrome.TelegraphEntry> gameplayRows = new java.util.ArrayList<>(4);
     java.util.ArrayList<String> metaRows = new java.util.ArrayList<>(2);
+    java.util.ArrayList<TrainHudChrome.TelegraphEntry> metaEntries = new java.util.ArrayList<>(2);
 
     for (MessageDetail detail : infoLines) {
       if (detail == null || detail.mutableComponent() == null) {
@@ -124,23 +125,26 @@ public class CommonClientHudRenderer {
       } else if ("message.tip.voice_setting".equals(key)) {
         if (expanded) {
           metaRows.add(clean);
+          metaEntries.add(TrainHudChrome.createTelegraphEntry(comp, 0, false));
         }
       } else if ("message.tip.is_taskpoint_able".equals(key)) {
-        alertRows.add(new TrainHudChrome.TelegraphEntry(clean, 0, true));
+        alertRows.add(TrainHudChrome.createTelegraphEntry(comp, 0, true));
       } else {
         int alertLevel = TrainHudChrome.detectAlertLevel(comp);
         if (alertLevel > 0) {
-          alertRows.add(new TrainHudChrome.TelegraphEntry(clean, alertLevel, false));
+          alertRows.add(TrainHudChrome.createTelegraphEntry(comp, alertLevel, false));
         } else if (!expanded && detail.briefly()) {
-          alertRows.add(new TrainHudChrome.TelegraphEntry(clean, 1, false));
+          alertRows.add(TrainHudChrome.createTelegraphEntry(comp, 1, false));
         } else if (expanded) {
-          gameplayRows.add(new TrainHudChrome.TelegraphEntry(clean, 0, false));
+          gameplayRows.add(TrainHudChrome.createTelegraphEntry(comp, 0, false));
         }
       }
     }
 
     if (gameRunning && expanded) {
-      metaRows.add(TrainHudChrome.cleanPlainText(foldHelpDisplayTip.mutableComponent()));
+      Component foldComp = foldHelpDisplayTip.mutableComponent();
+      metaRows.add(TrainHudChrome.cleanPlainText(foldComp));
+      metaEntries.add(TrainHudChrome.createTelegraphEntry(foldComp, 0, false));
     }
 
     if (inventory) {
@@ -153,13 +157,13 @@ public class CommonClientHudRenderer {
           headerText, alertRows, gameplayRows, metaRows,
           expanded, foldKeyHint);
     }
-    String collapsedHelpHint = (gameRunning && !expanded)
-        ? TrainHudChrome.cleanPlainText(showHelpDisplayTip.mutableComponent())
+    TrainHudChrome.TelegraphEntry collapsedHelpEntry = (gameRunning && !expanded)
+        ? TrainHudChrome.createTelegraphEntry(showHelpDisplayTip.mutableComponent(), 0, false)
         : null;
-    return TrainHudChrome.renderUnifiedTopRightStatusStrip(
+    return TrainHudChrome.renderUnifiedTopRightStatusStripEntries(
         guiGraphics, client.font, 6,
-        null, alertRows, gameplayRows, metaRows,
-        expanded, collapsedHelpHint);
+        null, alertRows, gameplayRows, metaEntries,
+        expanded, collapsedHelpEntry);
   }
   public static void registerFather() {
     FakeHudRenderCallback.EVENT.register((guiGraphics, trueDeltaTracker) -> {
@@ -178,7 +182,12 @@ public class CommonClientHudRenderer {
         LobbyPlayersRenderer.renderHud(font, player, guiGraphics);
       }
       {
+        io.wifi.starrailexpress.client.gui.MapDetailsRenderer.beginHudTick();
         RoundTextRenderer.renderHud(font, client, player, guiGraphics, deltaTracker.getRealtimeDeltaTicks());
+        if (client.screen == null && io.wifi.starrailexpress.client.gui.MapDetailsRenderer.isAuditPreviewBriefingActive()) {
+          io.wifi.starrailexpress.client.gui.MapDetailsRenderer.renderAuditPreviewIfNotRenderedThisTick(
+              font, player, guiGraphics, deltaTracker.getRealtimeDeltaTicks());
+        }
       }
       {
         TimeRenderer.renderHud(font, player, guiGraphics, deltaTracker.getGameTimeDeltaPartialTick(true));
@@ -343,49 +352,89 @@ public class CommonClientHudRenderer {
     });
     RoleHudRenderCallback.EVENT.register(ModRoles.MA_CHEN_XU_ID, (context, tickCounter) -> {
       var client = Minecraft.getInstance();
-      if (client.player == null)
+      if (client.player == null || client.screen != null)
         return;
       MaChenXuPlayerComponent component = MaChenXuPlayerComponent.KEY.getNullable(client.player);
-      if (component == null)
-        return;
-      if (!GameUtils.isPlayerAliveAndSurvival(client.player))
-        return;
-      if (component.stage <= 0)
+      if (component == null || !GameUtils.isPlayerAliveAndSurvival(client.player) || component.stage <= 0)
         return;
       Font textRenderer = client.font;
-      int screenHeight = client.getWindow().getGuiScaledHeight();
-      int x = 10;
-      int y = screenHeight - 132;
-      Component phaseText = Component.translatable("hud.noellesroles.ma_chen_xu.phase",
-              Component.translatable("hud.noellesroles.ma_chen_xu.phase" + component.stage))
-          .withStyle(ChatFormatting.DARK_PURPLE, ChatFormatting.BOLD);
-      context.drawString(textRenderer, phaseText, x, y, 0xFFFFFFFF);
-      y += 12;
+      int screenHeight = context.guiHeight();
+      int screenWidth = context.guiWidth();
+
       int nextThreshold = switch (component.stage) {
         case 1 -> component.STAGE_2_THRESHOLD;
         case 2 -> component.STAGE_3_THRESHOLD;
         case 3 -> component.STAGE_4_THRESHOLD;
         default -> -1;
       };
+      Component phaseText = Component.translatable("hud.noellesroles.ma_chen_xu.phase",
+          Component.translatable("hud.noellesroles.ma_chen_xu.phase" + component.stage));
+      Component subPhaseText = nextThreshold > 0
+          ? Component.translatable("hud.noellesroles.ma_chen_xu.evolution_progress", component.totalSanLoss, nextThreshold)
+          : Component.translatable("hud.noellesroles.ma_chen_xu.total_san_loss", component.totalSanLoss);
+      Component selNameText = Component.translatable("message.noellesroles.ma_chen_xu.now_sel_skill",
+          component.getSelectedArtName().copy().withColor(TrainHudChrome.STATE_FROZEN));
+      Component cdText = component.getNowCooldownText();
+      Component inputTip = Component.translatable("message.noellesroles.ma_chen_xu.input_tip",
+          NoellesrolesClient.nextAbilityBind.getTranslatedKeyMessage(),
+          NoellesrolesClient.abilityBind.getTranslatedKeyMessage());
+      boolean skillBanned = client.player.hasEffect(ModEffects.SKILL_BANED);
+
+      int slotSize = 18, slotGap = 3, iconOff = 1;
+      int slotsTotalW = MaChenXuPlayerComponent.ART_ORDER.length * slotSize
+          + (MaChenXuPlayerComponent.ART_ORDER.length - 1) * slotGap;
+      int maxLeftW = Math.max(106, screenWidth / 2 - 98);
+      int contentW = Math.max(slotsTotalW, Math.max(
+          Math.max(textRenderer.width(phaseText), textRenderer.width(subPhaseText)),
+          Math.max(textRenderer.width(selNameText), textRenderer.width(inputTip))));
+      if (cdText != null) {
+        contentW = Math.max(contentW, textRenderer.width(cdText));
+      }
+      int padX = 5, padY = 4;
+      int panelW = Math.min(maxLeftW, Math.max(102, contentW + padX * 2));
+      int contentH = 11 + (nextThreshold > 0 ? (11 + 5 + 4) : 11) + (slotSize + 4)
+          + (!component.minorTricks.isEmpty() ? 15 : 0)
+          + 11 + (cdText != null ? 11 : 0) + 11
+          + (skillBanned ? 11 : 0)
+          + (component.otherworldActive ? (11 + 5 + 3) : (component.turbidRainActive ? 11 : 0));
+      int panelH = padY * 2 + contentH;
+      int panelX = 6;
+      int bottomLimit = io.wifi.starrailexpress.client.StatusEffectRenderer.resolveBottomLeftTopY(screenHeight);
+      int panelY = Math.max(36, bottomLimit - panelH);
+
+      TrainHudChrome.drawChamferPlaque(
+          context, panelX, panelY, panelW, panelH,
+          TrainHudChrome.activeSurfaceTop(),
+          TrainHudChrome.activeSurfaceBottom(),
+          TrainHudChrome.activeBrassDim(),
+          TrainHudChrome.activeBrass());
+
+      int x = panelX + padX;
+      int innerW = panelW - padX * 2;
+      int y = panelY + padY;
+      int roleCol = io.wifi.starrailexpress.client.gui.NocturnalUiMotion.liftColorHsl(
+          ModRoles.MA_CHEN_XU.color(), 0.68f, 0.36f, 0.86f);
+
+      TrainHudChrome.drawSafeString(context, textRenderer, phaseText, x, y, roleCol, true);
+      y += 11;
       if (nextThreshold > 0) {
-        Component progressText = Component.translatable("hud.noellesroles.ma_chen_xu.evolution_progress",
-            component.totalSanLoss, nextThreshold).withStyle(ChatFormatting.YELLOW);
-        context.drawString(textRenderer, progressText, x, y, 0xFFFFFFFF);
+        TrainHudChrome.drawSafeString(context, textRenderer, subPhaseText, x, y, TrainHudChrome.activeBrassHi(), true);
         y += 11;
         float pct = Math.max(0f, Math.min(1f, (float) component.totalSanLoss / nextThreshold));
-        int barW = 92, barH = 6;
-        int fillColor = pct >= 0.85f ? 0xFFFF3333 : pct >= 0.5f ? 0xFFC04BD0 : 0xFF8A2BE2;
-        context.fill(x - 1, y - 1, x + barW + 1, y + barH + 1, 0xAA000000);
-        context.fill(x, y, x + (int) (barW * pct), y + barH, fillColor);
+        int barW = Math.min(innerW, 92), barH = 4;
+        int fillColor = pct >= 0.85f ? TrainHudChrome.STATE_DANGER : pct >= 0.5f ? roleCol : 0xFF9C72F0;
+        context.fill(x - 1, y - 1, x + barW + 1, y + barH + 1, TrainHudChrome.activeBrassDark());
+        context.fill(x, y, x + barW, y + barH, TrainHudChrome.GROOVE_BG);
+        if (pct > 0f) {
+          context.fill(x, y, x + Math.round(barW * pct), y + barH, fillColor);
+        }
         y += barH + 5;
       } else {
-        Component sanText = Component.translatable("hud.noellesroles.ma_chen_xu.total_san_loss",
-            component.totalSanLoss).withStyle(ChatFormatting.RED);
-        context.drawString(textRenderer, sanText, x, y, 0xFFFFFFFF);
-        y += 12;
+        TrainHudChrome.drawSafeString(context, textRenderer, subPhaseText, x, y, TrainHudChrome.STATE_DANGER_TEXT, true);
+        y += 11;
       }
+
       String selectedArt = component.getSelectedArtId();
-      int slotSize = 18, slotGap = 3, iconOff = 1;
       for (int i = 0; i < MaChenXuPlayerComponent.ART_ORDER.length; i++) {
         String art = MaChenXuPlayerComponent.ART_ORDER[i];
         int sx = x + i * (slotSize + slotGap);
@@ -393,14 +442,13 @@ public class CommonClientHudRenderer {
         boolean unlocked = component.ghostSkills.contains(art);
         boolean selected = art.equals(selectedArt);
         int cd = component.getArtCooldown(art);
-        context.fill(sx, sy, sx + slotSize, sy + slotSize, 0xC0101018);
-        if (selected) {
-          int hc = 0xFFFFD24B;
-          context.fill(sx - 1, sy - 1, sx + slotSize + 1, sy, hc);
-          context.fill(sx - 1, sy + slotSize, sx + slotSize + 1, sy + slotSize + 1, hc);
-          context.fill(sx - 1, sy, sx, sy + slotSize, hc);
-          context.fill(sx + slotSize, sy, sx + slotSize + 1, sy + slotSize, hc);
-        }
+        context.fill(sx, sy, sx + slotSize, sy + slotSize, TrainHudChrome.SLOT_WELL_TOP);
+        int slotBorder = selected ? TrainHudChrome.activeSelectionBrassHi() : TrainHudChrome.activeBrassDark();
+        context.fill(sx - 1, sy - 1, sx + slotSize + 1, sy, slotBorder);
+        context.fill(sx - 1, sy + slotSize, sx + slotSize + 1, sy + slotSize + 1, slotBorder);
+        context.fill(sx - 1, sy, sx, sy + slotSize, slotBorder);
+        context.fill(sx + slotSize, sy, sx + slotSize + 1, sy + slotSize, slotBorder);
+
         net.minecraft.world.item.ItemStack icon = switch (art) {
           case "veil" -> net.minecraft.world.item.Items.INK_SAC.getDefaultInstance();
           case "effigy" -> net.minecraft.world.item.Items.ARMOR_STAND.getDefaultInstance();
@@ -412,18 +460,22 @@ public class CommonClientHudRenderer {
           context.setColor(0.3f, 0.3f, 0.3f, 1f);
           context.renderFakeItem(icon, sx + iconOff, sy + iconOff);
           context.setColor(1f, 1f, 1f, 1f);
-          context.fill(sx, sy, sx + slotSize, sy + slotSize, 0xB0000000);
-          context.drawString(textRenderer, Component.literal("✖").withStyle(ChatFormatting.DARK_GRAY),
-              sx + 5, sy + 5, 0xFF888888);
+          context.fill(sx, sy, sx + slotSize, sy + slotSize, 0xA8060A14);
+          TrainHudChrome.drawSafeString(context, textRenderer, "×", sx + 6, sy + 5, TrainHudChrome.TEXT_MUTED, false);
         } else if (cd > 0) {
           context.setColor(0.35f, 0.35f, 0.35f, 1f);
           context.renderFakeItem(icon, sx + iconOff, sy + iconOff);
           context.setColor(1f, 1f, 1f, 1f);
-          context.fill(sx, sy, sx + slotSize, sy + slotSize, 0x80000000);
-          context.drawString(textRenderer, String.valueOf(cd / 20), sx + 4, sy + 5, 0xFFFF5555, true);
-        } else { context.renderFakeItem(icon, sx + iconOff, sy + iconOff); }
+          context.fill(sx, sy, sx + slotSize, sy + slotSize, 0x88060A14);
+          String cdSec = String.valueOf(cd / 20);
+          TrainHudChrome.drawSafeString(context, textRenderer, cdSec,
+              sx + (slotSize - textRenderer.width(cdSec)) / 2, sy + 5, TrainHudChrome.STATE_DANGER_TEXT, true);
+        } else {
+          context.renderFakeItem(icon, sx + iconOff, sy + iconOff);
+        }
       }
       y += slotSize + 4;
+
       if (!component.minorTricks.isEmpty()) {
         int miniSize = 12, miniGap = 2;
         for (int i = 0; i < component.minorTricks.size(); i++) {
@@ -431,7 +483,7 @@ public class CommonClientHudRenderer {
           int msx = x + i * (miniSize + miniGap);
           int msy = y;
           int mcd = component.getArtCooldown(mt);
-          context.fill(msx, msy, msx + miniSize, msy + miniSize, 0xA0101018);
+          context.fill(msx, msy, msx + miniSize, msy + miniSize, TrainHudChrome.SLOT_WELL_TOP);
           net.minecraft.world.item.ItemStack mIcon = switch (mt) {
             case "parasite" -> net.minecraft.world.item.Items.SCULK_VEIN.getDefaultInstance();
             case "push" -> net.minecraft.world.item.Items.WIND_CHARGE.getDefaultInstance();
@@ -442,54 +494,64 @@ public class CommonClientHudRenderer {
             context.setColor(0.4f, 0.4f, 0.4f, 1f);
             context.renderFakeItem(mIcon, msx - 1, msy - 1);
             context.setColor(1f, 1f, 1f, 1f);
-            context.fill(msx, msy, msx + miniSize, msy + miniSize, 0x70000000);
+            context.fill(msx, msy, msx + miniSize, msy + miniSize, 0x78060A14);
           } else {
             context.renderFakeItem(mIcon, msx - 1, msy - 1);
-            context.fill(msx + miniSize - 3, msy + 1, msx + miniSize - 1, msy + 3, 0xFF00FF00);
+            context.fill(msx + miniSize - 3, msy + 1, msx + miniSize - 1, msy + 3, TrainHudChrome.STATE_SAFE);
           }
         }
-        y += miniSize + 4;
+        y += miniSize + 3;
       }
-      Component selNameText = Component.translatable("message.noellesroles.ma_chen_xu.now_sel_skill",
-          component.getSelectedArtName().copy().withStyle(ChatFormatting.AQUA)).withStyle(ChatFormatting.GOLD);
-      context.drawString(textRenderer, selNameText, x, y, 0xFFFFFFFF);
+
+      TrainHudChrome.drawSafeString(context, textRenderer, selNameText, x, y, TrainHudChrome.activeBrassHi(), true);
       y += 11;
-      Component cdText = component.getNowCooldownText();
       if (cdText != null) {
-        context.drawString(textRenderer, cdText, x, y, 0xFFFFFFFF);
+        TrainHudChrome.drawSafeString(context, textRenderer, cdText, x, y, TrainHudChrome.TEXT_SECONDARY, true);
         y += 11;
       }
-      Component inputTip = Component.translatable("message.noellesroles.ma_chen_xu.input_tip",
-          NoellesrolesClient.nextAbilityBind.getTranslatedKeyMessage(),
-          NoellesrolesClient.abilityBind.getTranslatedKeyMessage()).withStyle(ChatFormatting.GRAY);
-      context.drawString(textRenderer, inputTip, x, y, 0xFFFFFFFF);
+      String cleanTip = TrainHudChrome.cleanPlainText(inputTip);
+      if (textRenderer.width(cleanTip) > innerW) {
+        cleanTip = textRenderer.plainSubstrByWidth(cleanTip, Math.max(24, innerW));
+      }
+      TrainHudChrome.drawSafeString(context, textRenderer, cleanTip, x, y, TrainHudChrome.TEXT_MUTED, true);
       y += 11;
-      if (client.player.hasEffect(ModEffects.SKILL_BANED)) {
-        context.drawString(textRenderer, Component.translatable("message.tip.cant_use_skill")
-            .withStyle(ChatFormatting.RED), x, y, 0xFFFFFFFF);
+      if (skillBanned) {
+        TrainHudChrome.drawSafeString(context, textRenderer,
+            Component.translatable("message.tip.cant_use_skill"), x, y, TrainHudChrome.STATE_DANGER_TEXT, true);
         y += 11;
       }
       if (component.otherworldActive) {
         Component liShiJieText = Component.translatable("hud.noellesroles.ma_chen_xu.li_shi_jie_active",
-            component.otherworldDuration / 20).withStyle(ChatFormatting.DARK_RED, ChatFormatting.BOLD);
-        context.drawString(textRenderer, liShiJieText, x, y, 0xFFFFFFFF);
+            component.otherworldDuration / 20);
+        TrainHudChrome.drawSafeString(context, textRenderer, liShiJieText, x, y, TrainHudChrome.STATE_DANGER_TEXT, true);
         y += 11;
         int dur = component.stage >= 4 ? MaChenXuPlayerComponent.ULTIMATE_DURATION_STAGE_4
             : MaChenXuPlayerComponent.ULTIMATE_DURATION_STAGE_3;
         float opct = Math.max(0f, Math.min(1f, (float) component.otherworldDuration / dur));
-        int barW = 92, barH = 5;
-        context.fill(x - 1, y - 1, x + barW + 1, y + barH + 1, 0xAA000000);
-        context.fill(x, y, x + (int) (barW * opct), y + barH, 0xFF8B0000);
-        y += barH + 3;
+        int barW = Math.min(innerW, 92), barH = 4;
+        context.fill(x - 1, y - 1, x + barW + 1, y + barH + 1, TrainHudChrome.activeBrassDark());
+        context.fill(x, y, x + barW, y + barH, TrainHudChrome.GROOVE_BG);
+        if (opct > 0f) {
+          context.fill(x, y, x + Math.round(barW * opct), y + barH, TrainHudChrome.STATE_DANGER);
+        }
       } else if (component.turbidRainActive) {
-        context.drawString(textRenderer, Component.translatable("message.noellesroles.ma_chen_xu.turbid_rain_activated")
-                .withStyle(ChatFormatting.DARK_AQUA), x, y, 0xFFFFFFFF);
-        y += 11;
+        TrainHudChrome.drawSafeString(context, textRenderer,
+            Component.translatable("message.noellesroles.ma_chen_xu.turbid_rain_activated"),
+            x, y, TrainHudChrome.STATE_FROZEN, true);
       }
+
       if (component.permanentShield) {
-        Component shieldText = Component.translatable("message.noellesroles.ma_chen_xu.shield").withStyle(ChatFormatting.GOLD);
-        context.drawString(textRenderer, shieldText, context.guiWidth() - textRenderer.width(shieldText) - 10,
-            context.guiHeight() - 20 - BOTTOM_RIGHT_HUD_LIFT, 0xFFFFFFFF);
+        String shieldStr = TrainHudChrome.cleanPlainText(
+            Component.translatable("message.noellesroles.ma_chen_xu.shield"));
+        int sw = textRenderer.width(shieldStr) + 12;
+        int sh = textRenderer.lineHeight + 6;
+        int sx = screenWidth - sw - 6;
+        int sy = screenHeight - sh - 18 - BOTTOM_RIGHT_HUD_LIFT;
+        TrainHudChrome.drawChamferPlaque(context, sx, sy, sw, sh,
+            TrainHudChrome.activeSurfaceSubTop(), TrainHudChrome.activeSurfaceSubBottom(),
+            TrainHudChrome.activeBrassDim(), TrainHudChrome.activeBrassHi());
+        TrainHudChrome.drawSafeString(context, textRenderer, shieldStr,
+            sx + 6, sy + 3, TrainHudChrome.activeBrassHi(), true);
       }
     });
     RoleHudRenderCallback.EVENT.register(ModRoles.GLITCH_ROBOT_ID, (context, tickCounter) -> {
@@ -855,20 +917,30 @@ public class CommonClientHudRenderer {
     });
     RoleHudRenderCallback.EVENT.register(ModRoles.LOCKSMITH_ID, (guiGraphics, deltaTracker) -> {
       Minecraft client = Minecraft.getInstance();
-      if (client == null || client.player == null)
+      if (client == null || client.player == null || client.screen != null)
         return;
       if (!GameUtils.isPlayerAliveAndSurvival(client.player))
         return;
       LocksmithInspirationComponent component = ModComponents.LOCKSMITH_INSPIRATION.getNullable(client.player);
       if (component == null)
         return;
-      Component text = Component.translatable("hud.noellesroles.locksmith.inspiration",
-          component.getInspirationPoints(), LocksmithInspirationComponent.MAX_POINTS).withStyle(ChatFormatting.GOLD);
+      String textStr = TrainHudChrome.cleanPlainText(Component.translatable("hud.noellesroles.locksmith.inspiration",
+          component.getInspirationPoints(), LocksmithInspirationComponent.MAX_POINTS));
       int screenWidth = guiGraphics.guiWidth();
       int screenHeight = guiGraphics.guiHeight();
-      int x = screenWidth - client.font.width(text) - 10;
-      int y = screenHeight - client.font.lineHeight - 10;
-      guiGraphics.drawString(client.font, text, x, y, Color.WHITE.getRGB());
+      int padX = 6;
+      int plaqueW = client.font.width(textStr) + padX * 2;
+      int plaqueH = client.font.lineHeight + 6;
+      int plaqueX = screenWidth - plaqueW - 6;
+      int plaqueY = screenHeight - plaqueH - 18 - BOTTOM_RIGHT_HUD_LIFT;
+      TrainHudChrome.drawChamferPlaque(
+          guiGraphics, plaqueX, plaqueY, plaqueW, plaqueH,
+          TrainHudChrome.activeSurfaceSubTop(),
+          TrainHudChrome.activeSurfaceSubBottom(),
+          TrainHudChrome.activeBrassDim(),
+          TrainHudChrome.activeBrass());
+      TrainHudChrome.drawSafeString(
+          guiGraphics, client.font, textStr, plaqueX + padX, plaqueY + 3, TrainHudChrome.activeBrassHi(), true);
     });
     RoleHudRenderCallback.EVENT.register(ModRoles.WATCHER_ID, (guiGraphics, deltaTracker) -> {
       var client = Minecraft.getInstance();

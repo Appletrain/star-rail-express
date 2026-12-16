@@ -1,7 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package org.agmas.noellesroles.content.item;
-import io.wifi.starrailexpress.cca.SREGameWorldComponent;
-import io.wifi.starrailexpress.cca.SREPlayerShopComponent;
 import io.wifi.starrailexpress.game.GameConstants;
 import io.wifi.starrailexpress.game.GameUtils;
 import net.minecraft.core.component.DataComponents;
@@ -24,7 +22,6 @@ import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.*;
 import org.agmas.noellesroles.init.ModItems;
-import org.agmas.noellesroles.role.ModRoles;
 import org.agmas.noellesroles.utils.MCItemsUtils;
 import java.util.UUID;
 public class BombItem extends Item {
@@ -114,14 +111,6 @@ public class BombItem extends Item {
         if (owner != null)
             killer = player.level().getPlayerByUUID(owner);
         GameUtils.killPlayer(player, true, killer, GameConstants.DeathReasons.BOMB_DEATH);
-        ServerLevel serverLevel = player.serverLevel();
-        serverLevel.players().forEach(target -> {
-                    if (SREGameWorldComponent.KEY.get(serverLevel).isRole(target, ModRoles.BOMBER)) {
-                        SREPlayerShopComponent playerShopComponent = SREPlayerShopComponent.KEY.get(target);
-                        playerShopComponent.addToBalance(90);
-                        playerShopComponent.sync();
-                    }
-                });
     }
     @Override public InteractionResultHolder<ItemStack> use(Level level, Player player, InteractionHand usedHand) {
         ItemStack stack = player.getItemInHand(usedHand);

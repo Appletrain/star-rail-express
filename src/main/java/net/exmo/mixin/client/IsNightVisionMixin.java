@@ -19,14 +19,6 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 public class IsNightVisionMixin {
     @Unique
     private static boolean starRailExpress$isCheckingInstinct;
-    @Inject(at = @At("RETURN"), method = "hasEffect", cancellable = true)
-    public void hasEffect$sre$inject(Holder<MobEffect> holder, CallbackInfoReturnable<Boolean> cir) {
-        if (Boolean.TRUE.equals(cir.getReturnValue()) || holder != MobEffects.NIGHT_VISION || !IrisHelper.isIrisShaderPackInUse())
-            return;
-        if (starRailExpress$shouldGrantInstinctNightVision((LivingEntity) (Object) this)) {
-            cir.setReturnValue(true);
-        }
-    }
     @Inject(at = @At("RETURN"), method = "getEffect", cancellable = true)
     public void getEffect$sre$inject(Holder<MobEffect> holder, CallbackInfoReturnable<MobEffectInstance> cir) {
         if (cir.getReturnValue() != null || holder != MobEffects.NIGHT_VISION || !IrisHelper.isIrisShaderPackInUse())
@@ -37,7 +29,8 @@ public class IsNightVisionMixin {
     }
     @Unique
     private static boolean starRailExpress$shouldGrantInstinctNightVision(LivingEntity entity) {
-        if (!(entity instanceof LocalPlayer localPlayer))
+        if (starRailExpress$isCheckingInstinct) { return false; }
+        if (entity == null || entity.level() == null || !entity.level().isClientSide())
             return false;
         Minecraft minecraft = Minecraft.getInstance();
         if (minecraft == null)
@@ -45,14 +38,12 @@ public class IsNightVisionMixin {
         LocalPlayer currentPlayer = minecraft.player;
         if (currentPlayer == null)
             return false;
-        return localPlayer.getUUID().equals(currentPlayer.getUUID()) && starRailExpress$isInstinctEnabledSafely();
-    }
-    @Unique
-    private static boolean starRailExpress$isInstinctEnabledSafely() {
-        if (starRailExpress$isCheckingInstinct) { return false; }
         starRailExpress$isCheckingInstinct = true;
         try {
-            return SREClient.isInstinctEnabled() && SREClient.hasInstinctNightVision();
+            boolean matchesTarget = entity == currentPlayer
+                    || ((currentPlayer.isSpectator() || SREClient.isPlayerSpectatingOrCreative())
+                            && entity == minecraft.getCameraEntity());
+            return matchesTarget && SREClient.hasActiveInstinctLight();
         } finally { starRailExpress$isCheckingInstinct = false; }
     }
 }

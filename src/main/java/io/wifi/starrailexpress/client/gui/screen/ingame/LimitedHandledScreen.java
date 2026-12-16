@@ -5,6 +5,8 @@ import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.datafixers.util.Pair;
 import io.wifi.starrailexpress.cca.SREPlayerShopComponent;
 import io.wifi.starrailexpress.client.SREClient;
+import io.wifi.starrailexpress.client.gui.NocturnalUiMotion;
+import io.wifi.starrailexpress.client.gui.SleeperModalChrome;
 import io.wifi.starrailexpress.client.util.ClientKeyEdgeGuard;
 import io.wifi.starrailexpress.client.util.TMMItemTooltips;
 import io.wifi.starrailexpress.util.ShopEntry;
@@ -139,15 +141,28 @@ public abstract class LimitedHandledScreen<T extends AbstractContainerMenu> exte
     protected int getSlotRenderY(Slot slot) { return slot.y; }
     protected float getSlotRenderScale(Slot slot) { return 1.0F; }
     @Override public void renderBackground(GuiGraphics context, int mouseX, int mouseY, float delta) {
-        this.renderTransparentBackground(context);
+        NocturnalUiMotion.drawDitheredBackdrop(context, this.width, this.height, 0.35f, 0.16f);
         this.drawBackground(context, delta, mouseX, mouseY);
     }
     protected void renderSlotHighlightOverlay(@NotNull GuiGraphics context, @NotNull Slot slot, int slotX, int slotY, int slotSize) {
-        context.fillGradient(RenderType.guiOverlay(), slotX, slotY, slotX + slotSize,
-                slotY + slotSize, -2130706433, -2130706433, 0);
+        drawWarmBrassSlotHighlight(context, slotX, slotY, slotSize, 0);
     }
     public static void drawSlotHighlight(@NotNull GuiGraphics context, int x, int y, int z) {
-        context.fillGradient(RenderType.guiOverlay(), x, y, x + 16, y + 16, -2130706433, -2130706433, z);
+        drawWarmBrassSlotHighlight(context, x, y, 16, z);
+    }
+    private static void drawWarmBrassSlotHighlight(@NotNull GuiGraphics context, int x, int y, int size, int z) {
+        if (size <= 0) {
+            return;
+        }
+        int x1 = x + size;
+        int y1 = y + size;
+        context.fillGradient(RenderType.guiOverlay(), x, y, x1, y1, 0x36F4D894, 0x1CD0A658, z);
+        if (size >= 4) {
+            context.fill(RenderType.guiOverlay(), x, y, x1, y + 1, z, 0x9EF4D894);
+            context.fill(RenderType.guiOverlay(), x, y1 - 1, x1, y1, z, 0x72D0A658);
+            context.fill(RenderType.guiOverlay(), x, y + 1, x + 1, y1 - 1, z, 0x84E2BE74);
+            context.fill(RenderType.guiOverlay(), x1 - 1, y + 1, x1, y1 - 1, z, 0x72D0A658);
+        }
     }
     protected void drawMouseoverTooltip(GuiGraphics context, int x, int y) {
         if (!this.handler.getCarried().isEmpty() || this.focusedSlot == null || !this.focusedSlot.hasItem())
@@ -522,6 +537,9 @@ public abstract class LimitedHandledScreen<T extends AbstractContainerMenu> exte
         this.minecraft.gameMode.handleSlotStateChanged(slotId, handlerId, newState);
     }
     @Override public boolean keyPressed(int keyCode, int scanCode, int modifiers) {
+        if (SleeperModalChrome.handleGlobalHotkeys(keyCode)) {
+            return true;
+        }
         if (NoellesrolesClient.showHelpDisplay.matches(keyCode, scanCode)) {
             if (!ClientKeyEdgeGuard.isRepeatEvent()) {
                 NoellesrolesClient.suppressShowHelpUntilRelease();

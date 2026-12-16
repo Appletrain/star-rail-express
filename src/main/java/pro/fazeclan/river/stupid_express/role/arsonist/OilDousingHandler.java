@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package pro.fazeclan.river.stupid_express.role.arsonist;
+import io.wifi.starrailexpress.api.RolePassive;
+import pro.fazeclan.river.stupid_express.StupidExpress;
 import io.wifi.starrailexpress.cca.SREGameWorldComponent;
 import io.wifi.starrailexpress.game.GameUtils;
 import net.fabricmc.fabric.api.event.player.UseEntityCallback;
@@ -15,6 +17,8 @@ import pro.fazeclan.river.stupid_express.constants.SERoles;
 import pro.fazeclan.river.stupid_express.role.arsonist.cca.DousedPlayerComponent;
 public class OilDousingHandler {
     public static void init() {
+        RolePassive.register(SERoles.ARSONIST, RolePassive.passive(StupidExpress.id("doused_progress"),
+                "hud.stupid_express.arsonist.ignition_ready", 10, DousedPlayerComponent::refreshHud));
         UseEntityCallback.EVENT.register(((player, level, interactionHand, entity, entityHitResult) -> {
             if (!(level instanceof ServerLevel serverLevel)) { return InteractionResult.PASS; }
             if (!(player instanceof ServerPlayer interacting)) { return InteractionResult.PASS; }
@@ -44,19 +48,11 @@ public class OilDousingHandler {
             doused.setDoused(true);
             var alivePlayers = serverLevel.getPlayers(GameUtils::isPlayerAliveAndSurvival);
             int playerCount = alivePlayers.size();
-            long dousedCount = alivePlayers.stream().filter(p -> {
-                DousedPlayerComponent dc = DousedPlayerComponent.KEY.getNullable(p);
-                return dc != null && dc.getDoused();
-            }).count();
-            var dousedCountComponent = DousedPlayerComponent.KEY.getNullable(interacting);
-            if (dousedCountComponent != null) {
-                dousedCountComponent.dousedCount = (int) dousedCount;
-                dousedCountComponent.sync();
-            }
+            var counts = DousedPlayerComponent.KEY.get(interacting);
+            counts.refreshCounts(alivePlayers);
             double cd = playerCount > 15 ? 20.0 : 45.0 - (5.0 / 3.0) * (double) playerCount;
             interacting.getCooldowns().addCooldown(item.getItem(), (int) (cd * 20));
-            int requiredDoused = Math.max(1, (int) (playerCount * 0.3));
-            if (dousedCount >= requiredDoused) {
+            if (counts.dousedCount >= counts.requiredCount) {
                 interacting.getCooldowns().addCooldown(SEItems.LIGHTER, (int) (cd * 20));
             }
             interacting.playNotifySound(SoundEvents.BREWING_STAND_BREW, SoundSource.PLAYERS, 1.0f, 1.0f);

@@ -144,6 +144,10 @@ public class InstinctManager {
                 return TrueFalseAndCustomResult.custom(color);
             } else if (result.isFalse()) { return TrueFalseAndCustomResult.disallow(); }
         }
+        if (target instanceof Player targetPlayer
+                && SREClient.gameComponent.isInstinctHidden(targetPlayer.getUUID())) {
+            return TrueFalseAndCustomResult.disallow();
+        }
         {
             ArrayList<InnerRoleInstinctFunction> funcs = RoleInstinctEvents.OBSERVER_HIGHLIGHT_EVENT
                     .getFunctions(selfRole.getIdentifier());
@@ -216,6 +220,20 @@ public class InstinctManager {
                 }
             } else {
                 if (target_player.distanceTo(self) >= 10) { return TrueFalseAndCustomResult.disallow(); }
+            }
+        }
+        if (SREClient.gameComponent.isInstinctHidden(target_player.getUUID())) {
+            return TrueFalseAndCustomResult.disallow();
+        }
+        Integer serverColor = SREClient.gameComponent.getInstinctColorOverride(target_player.getUUID());
+        if (serverColor != null) {
+            return TrueFalseAndCustomResult.custom(serverColor);
+        }
+        if (SREClient.gameComponent.isRole(self, ModRoles.MA_CHEN_XU)
+                && !SREClient.gameComponent.isVisibleTeammate(target_player.getUUID())
+                && (target_role == null || (!target_role.canUseKiller() && !target_role.isNeutralForKiller()))) {
+            if (SREPlayerMoodComponent.KEY.get(target_player).getMood() <= 0.1) {
+                return TrueFalseAndCustomResult.custom(Color.CYAN.getRGB());
             }
         }
         if (target_role == null) {

@@ -8,7 +8,6 @@ import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.minecraft.client.Minecraft;
-import org.agmas.noellesroles.game.roles.killer.manipulator.ManipulatorPlayerComponent;
 import org.agmas.noellesroles.game.roles.neutral.puppeteer.PuppeteerPlayerComponent;
 import org.agmas.noellesroles.packet.*;
 import org.agmas.noellesroles.role.ModRoles;
@@ -31,11 +30,6 @@ public class ClientAbilityHandler {
         SREGameWorldComponent gameWorldComponent = SREGameWorldComponent.KEY.getNullable(client.player.level());
         if (gameWorldComponent == null)
             return;
-        ManipulatorPlayerComponent manipulatorComp = ManipulatorPlayerComponent.KEY.getNullable(client.player);
-        if (manipulatorComp != null && manipulatorComp.isControlling && manipulatorComp.target != null) {
-            ClientPlayNetworking.send(new ManipulatorAbilityC2SPacket());
-            return;
-        }
         PuppeteerPlayerComponent puppeteerComp = PuppeteerPlayerComponent.KEY.getNullable(client.player);
         if (puppeteerComp != null && puppeteerComp.isControllingPuppet && client.player.isShiftKeyDown()) {
             if (!GameUtils.isPlayerAliveAndSurvival(client.player))

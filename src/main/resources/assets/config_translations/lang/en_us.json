@@ -1,4 +1,5 @@
 {
+  "text.autoconfig.starrailexpress.option.bloodFeudistPsychoCooldown": "Blood Feudist personal Frenzy cooldown (seconds)",
   "=== SODIUM补充 ===": "",
   "sodium.options.vignette.name": "Vignette (Affects Performance)",
   "sodium.options.vignette.tooltip": "(Recommended to disable on low-end devices) When enabled, applies a vignette effect to darken the edges of the screen in darker areas, creating a deeper, more dramatic visual atmosphere.",

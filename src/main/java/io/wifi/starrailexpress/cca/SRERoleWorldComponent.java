@@ -33,6 +33,8 @@ public class SRERoleWorldComponent implements AutoSyncedComponent {
     private final RoleVisibilityService visibility;
     private final Set<UUID> teammates = new HashSet<>();
     private final Set<UUID> inspected = new HashSet<>();
+    private final Set<UUID> instinctHidden = new HashSet<>();
+    private final Map<UUID, Integer> instinctColors = new HashMap<>();
     private boolean incompatibleView;
     private long viewRevision;
     private static java.util.function.Consumer<Map<UUID, SRERole>> clientResult = ignored -> {};
@@ -49,6 +51,8 @@ public class SRERoleWorldComponent implements AutoSyncedComponent {
     public RoleVisibilityService visibility() { return Objects.requireNonNull(visibility, "Server roles only"); }
     public boolean isVisibleTeammate(UUID target) { return teammates.contains(target); }
     public boolean isInspected(UUID target) { return inspected.contains(target); }
+    public boolean isInstinctHidden(UUID target) { return target != null && instinctHidden.contains(target); }
+    public @Nullable Integer getInstinctColorOverride(UUID target) { return target == null ? null : instinctColors.get(target); }
     public boolean incompatibleView() { return incompatibleView; }
     public long viewRevision() { return viewRevision; }
     public void addRole(Player player, SRERole role) {
@@ -151,6 +155,8 @@ public class SRERoleWorldComponent implements AutoSyncedComponent {
         this.roles.clear();
         teammates.clear();
         inspected.clear();
+        instinctHidden.clear();
+        instinctColors.clear();
         if (visibility != null) visibility.reset();
         if (sync)
             this.sync();
@@ -167,8 +173,10 @@ public class SRERoleWorldComponent implements AutoSyncedComponent {
         writeRoles(tag, view.roles());
         writeIds(tag, "teammates", view.teammates());
         writeIds(tag, "inspected", view.inspected());
+        writeIds(tag, "instinctHidden", view.instinctHidden());
+        writeInstinctColors(tag, view.instinctColors());
         buf.writeNbt(tag);
-        visibility.recordSync(recipient);
+        visibility.recordSync(recipient, view);
     }
 
     @Override public void applySyncPacket(RegistryFriendlyByteBuf buf) {
@@ -187,6 +195,8 @@ public class SRERoleWorldComponent implements AutoSyncedComponent {
         readRoles(tag, false);
         readIds(tag, "teammates", teammates);
         readIds(tag, "inspected", inspected);
+        readIds(tag, "instinctHidden", instinctHidden);
+        readInstinctColors(tag, instinctColors);
         inspected.retainAll(roles.keySet());
         if (tag.getBoolean("active")) {
             clientResult.accept(tag.getBoolean("finalRoles") ? Map.copyOf(roles) : Map.of());
@@ -209,6 +219,30 @@ public class SRERoleWorldComponent implements AutoSyncedComponent {
     private static void readIds(CompoundTag tag, String key, Set<UUID> ids) {
         for (Tag element : tag.getList(key, Tag.TAG_INT_ARRAY)) {
             if (((net.minecraft.nbt.IntArrayTag) element).size() == 4) ids.add(NbtUtils.loadUUID(element));
+        }
+    }
+
+    private static void writeInstinctColors(CompoundTag tag, Map<UUID, Integer> colors) {
+        if (colors.isEmpty()) return;
+        CompoundTag map = new CompoundTag();
+        for (Entry<UUID, Integer> entry : colors.entrySet()) {
+            if (entry.getKey() != null && entry.getValue() != null) {
+                map.putInt(entry.getKey().toString(), entry.getValue());
+            }
+        }
+        if (!map.isEmpty()) tag.put("instinctColors", map);
+    }
+
+    private static void readInstinctColors(CompoundTag tag, Map<UUID, Integer> out) {
+        if (!tag.contains("instinctColors", Tag.TAG_COMPOUND)) return;
+        CompoundTag map = tag.getCompound("instinctColors");
+        for (String key : map.getAllKeys()) {
+            if (map.contains(key, Tag.TAG_INT)) {
+                try {
+                    out.put(UUID.fromString(key), map.getInt(key));
+                } catch (IllegalArgumentException ignored) {
+                }
+            }
         }
     }
     public void reloadPathToRole() {

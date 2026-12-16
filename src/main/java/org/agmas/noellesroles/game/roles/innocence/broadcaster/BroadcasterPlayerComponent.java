@@ -16,11 +16,12 @@ public class BroadcasterPlayerComponent implements RoleComponent {
         if (new_msg == null) {
             this.stored_message = "";
         } else {
-            this.stored_message = new_msg.length() > 512 ? new_msg.substring(0, 512) : new_msg;
+            this.stored_message = new_msg.length() > MAX_MESSAGE_LENGTH ? new_msg.substring(0, MAX_MESSAGE_LENGTH) : new_msg;
         }
         this.sync();
     }
     public static final io.wifi.starrailexpress.api.SparseRoleSlotKey<BroadcasterPlayerComponent> KEY = ModComponents.BROADCASTER;
+    public static final int MAX_MESSAGE_LENGTH = 200;
     public static final int MAX_USES = 6;
     private final Player player;
     public int remainingUses = MAX_USES;

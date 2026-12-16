@@ -16,6 +16,7 @@ import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.projectile.AbstractArrow;
+import net.minecraft.world.entity.projectile.ProjectileUtil;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.Level;
@@ -24,7 +25,9 @@ import net.minecraft.world.phys.Vec3;
 import org.agmas.noellesroles.Noellesroles;
 import org.agmas.noellesroles.init.ModEffects;
 import org.agmas.noellesroles.init.ModItems;
+import org.jetbrains.annotations.Nullable;
 public class ThrowingKnifeEntity extends AbstractArrow {
+    public static final float HIT_MARGIN = 0.08F;
     private ItemStack it = null;
     private UUID ownerUuid = null;
     public ThrowingKnifeEntity(EntityType<? extends AbstractArrow> entityType, Level level) {
@@ -52,6 +55,16 @@ public class ThrowingKnifeEntity extends AbstractArrow {
                 && entity instanceof Player target
                 && GameUtils.isPlayerAliveAndSurvival(target)
                 && !target.hasEffect(ModEffects.SAFE_TIME);
+    }
+    @Override @Nullable protected EntityHitResult findHitEntity(Vec3 startVec, Vec3 endVec) {
+        return ProjectileUtil.getEntityHitResult(
+                this.level(),
+                this,
+                startVec,
+                endVec,
+                this.getBoundingBox().expandTowards(this.getDeltaMovement()).inflate(1.0D),
+                this::canHitEntity,
+                HIT_MARGIN);
     }
     @Override public void tick() {
         super.tick();
@@ -87,7 +100,7 @@ public class ThrowingKnifeEntity extends AbstractArrow {
                 return;
             }
             Vec3 location = entityHitResult.getLocation();
-            serverLevel.sendParticles(ParticleTypes.CRIT, location.x, location.y + 1.25f, location.z, 10, 0.3, 0.3,
+            serverLevel.sendParticles(ParticleTypes.CRIT, location.x, location.y, location.z, 10, 0.3, 0.3,
                     0.3, 0.15);
             serverLevel.playSound(null, location.x, location.y, location.z, SoundEvents.CHAIN_HIT,
                     SoundSource.PLAYERS, 1.0f, 1.0f);

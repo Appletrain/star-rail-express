@@ -97,6 +97,7 @@ public abstract class DoorBlockEntity extends SyncingBlockEntity {
     }
     @Override protected void loadAdditional(CompoundTag nbt, HolderLookup.Provider registryLookup) {
         super.loadAdditional(nbt, registryLookup);
+        boolean prevOpen = this.open;
         this.setOpen(nbt.getBoolean("open"));
         this.setBlasted(nbt.getBoolean("blasted"));
         this.setCloseCountdown(nbt.getInt("closeCountdown"));
@@ -104,6 +105,49 @@ public abstract class DoorBlockEntity extends SyncingBlockEntity {
         this.tamperedTime = nbt.contains("tamperedTime") ? nbt.getLong("tamperedTime") : -1L;
         this.tamperedTool = nbt.getByte("tamperedTool");
         this.setKeyName(nbt.getString("keyName"));
+        if (this.level != null && this.level.isClientSide && (prevOpen != this.open || !this.state.isStarted())) {
+            this.state.start(this.age);
+            this.state.fastForward(10, 1);
+        }
+    }
+    public static String normalizeKeyName(String keyName) {
+        if (keyName == null || keyName.isEmpty()) {
+            return "";
+        }
+        String normalized = keyName;
+        while (true) {
+            String next = normalized
+                    .replace("locked:", "")
+                    .replace("alarmed:", "")
+                    .replace("reinforced:", "");
+            if (next.equals(normalized)) {
+                return normalized;
+            }
+            normalized = next;
+        }
+    }
+    public boolean resetForNewRound() {
+        String normalizedKey = normalizeKeyName(this.keyName);
+        boolean changed = this.blasted
+                || this.jammedTime != 0
+                || this.open
+                || this.closeCountdown != 0
+                || this.cooldown != 0
+                || this.tamperedTime != -1L
+                || this.tamperedTool != 0
+                || !normalizedKey.equals(this.keyName);
+        this.blasted = false;
+        this.jammedTime = 0;
+        this.open = false;
+        this.closeCountdown = 0;
+        this.cooldown = 0;
+        this.tamperedTime = -1L;
+        this.tamperedTool = 0;
+        this.keyName = normalizedKey;
+        if (changed) {
+            this.setChanged();
+        }
+        return changed;
     }
     public String getKeyName() { return this.keyName; }
     public void setKeyName(String string) { this.keyName = string; }
@@ -113,12 +157,14 @@ public abstract class DoorBlockEntity extends SyncingBlockEntity {
     public void jam() {
         this.setJammed(GameConstants.JAMMED_DOOR_TIME);
         if (this.open) { this.toggle(false); }
+        if (this.level != null && !this.level.isClientSide) { this.sync(); }
     }
     public void blast() {
         this.setJammed(0);
         if (!this.open) { this.toggle(false); }
         this.setBlasted(true);
         recordTamper((byte) 1);
+        if (this.level != null && !this.level.isClientSide) { this.sync(); }
     }
     public boolean isJammed() { return this.jammedTime > 0; }
     public int getJammedTime() { return jammedTime; }

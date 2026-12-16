@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package io.wifi.starrailexpress.client.gui.screen;
 import com.mojang.blaze3d.systems.RenderSystem;
+import io.wifi.starrailexpress.client.gui.NocturnalUiMotion;
+import io.wifi.starrailexpress.client.gui.TrainHudChrome;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.core.BlockPos;
@@ -33,7 +35,7 @@ public class SimpleQuestMinigameScreen extends Screen {
         Mode(String id) { this.id = id; }
     }
     private static final int PANEL_W = 430;
-    private static final int PANEL_H = 270;
+    private static final int PANEL_H = 258;
     private static final int HEADER_H = 24;
     private static final int WHITE = MinigameUI.WHITE;
     private static final int MUTED = MinigameUI.MUTED;
@@ -656,21 +658,15 @@ public class SimpleQuestMinigameScreen extends Screen {
         spawnTimer = 40;
     }
     @Override public void render(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
-        renderBackground(g, mouseX, mouseY, partialTick);
+        MinigameUI.dim(g, width, height);
         hoverX = mouseX;
         hoverY = mouseY;
         int left = panelLeft();
         int top = panelTop();
-        float intro = MinigameUI.easeOut((introTicks + partialTick) / INTRO_TICKS);
-        float scale = 0.82f + 0.18f * intro;
-        float cx = width / 2f;
-        float cy = top + PANEL_H / 2f;
         g.pose().pushPose();
-        g.pose().translate(cx, cy, 0);
-        g.pose().scale(scale, scale, 1f);
-        g.pose().translate(-cx, -cy, 0);
         MinigameUI.panel(g, left, top, left + PANEL_W, top + PANEL_H, HEADER_H);
-        g.drawCenteredString(font, title, width / 2, top + 8, WHITE);
+        MinigameUI.drawHeaderTitle(g, font, title, left, top, PANEL_W, HEADER_H);
+        MinigameUI.drawCloseMicroButton(g, left + PANEL_W - 21, top + 4, 16, mouseX, mouseY);
         switch (mode) {
             case REACTOR_TEMPERATURE -> renderTemperature(g, left, top);
             case BOX_SORT -> renderBoxSort(g, left, top);
@@ -710,8 +706,8 @@ public class SimpleQuestMinigameScreen extends Screen {
             case GAME_2048 -> render2048(g, left, top);
             case CATCH_EGGS -> renderCatchEggs(g, left, top);
             case COLOR_SORT -> renderColorSort(g, left, top);
-            case GUESS_NUMBER -> { g.drawCenteredString(font,Component.literal(guessLow+" - "+guessHigh),width/2,top+50,WHITE); g.drawCenteredString(font,tr("guess_number.hint"),width/2,top+75,MUTED); int ix=left+120; MinigameUI.roundRect(g,ix,top+95,ix+190,top+120,4,0xFF334455); g.drawString(font,guessInput,ix+6,top+101,WHITE); int bx=left+(PANEL_W-60)/2; MinigameUI.roundRect(g,bx,top+125,bx+60,top+148,4,GREEN); g.drawCenteredString(font,Component.literal("确定"),bx+30,top+129,0xFF101010); g.drawCenteredString(font,tr("guess_number.count",guessCount),width/2,top+155,MUTED); }
-            case REACTION_TEST -> { int col=reactState==0?MUTED:reactState==1?YELLOW:reactFailed?RED:GREEN; String txt=reactState==0?"等待触发...":reactState==1?"现在点击!":reactFailed?"失败! "+reactElapsed+"ms":reactElapsed+"ms"; g.drawCenteredString(font,Component.literal(txt),width/2,top+100,col); if(reactState==1){int bx=width/2-40,by=top+120;MinigameUI.roundRect(g,bx,by,bx+80,by+30,6,GREEN);g.drawCenteredString(font,Component.literal("点我!"),width/2,by+8,0xFF101010);} g.drawCenteredString(font,tr("common.hits",reactSuccess,3),width/2,top+6,WHITE); }
+            case GUESS_NUMBER -> { g.drawCenteredString(font,Component.literal(guessLow+" - "+guessHigh),width/2,top+50,WHITE); g.drawCenteredString(font,tr("guess_number.hint"),width/2,top+75,MUTED); int ix=left+120; MinigameUI.roundRect(g,ix,top+95,ix+190,top+120,4,0xFF15223C); g.drawString(font,guessInput,ix+6,top+101,WHITE); int bx=left+(PANEL_W-60)/2; MinigameUI.roundRect(g,bx,top+125,bx+60,top+148,4,GREEN); g.drawCenteredString(font,Component.literal("确定"),bx+30,top+129,0xFFF4EAD2); g.drawCenteredString(font,tr("guess_number.count",guessCount),width/2,top+155,MUTED); }
+            case REACTION_TEST -> { int col=reactState==0?MUTED:reactState==1?YELLOW:reactFailed?RED:GREEN; String txt=reactState==0?"等待触发...":reactState==1?"现在点击!":reactFailed?"失败! "+reactElapsed+"ms":reactElapsed+"ms"; g.drawCenteredString(font,Component.literal(txt),width/2,top+100,col); if(reactState==1){int bx=width/2-40,by=top+120;MinigameUI.roundRect(g,bx,by,bx+80,by+30,6,GREEN);g.drawCenteredString(font,Component.literal("点我!"),width/2,by+8,0xFFF4EAD2);} g.drawCenteredString(font,tr("common.hits",reactSuccess,3),width/2,top+6,WHITE); }
             case LINK_MATCH -> renderLinkMatch(g, left, top);
             case TETRIS -> renderTetris(g, left, top);
             case MEMORY_MATCH -> renderMemMatch(g, left, top);
@@ -735,14 +731,15 @@ public class SimpleQuestMinigameScreen extends Screen {
         float t = Math.min(1.0F, (successTicks + partialTick) / SUCCESS_ANIM_TICKS);
         int cx = width / 2;
         int cy = height / 2;
-        int flashAlpha = (int) (110 * (1.0F - t));
-        g.fill(0, 0, width, height, (flashAlpha << 24) | 0x40FF60);
-        int ringR = (int) (10 + t * 70);
-        int ringAlpha = (int) (220 * (1.0F - t));
-        MinigameUI.ring(g, cx, cy, ringR, 2, (ringAlpha << 24) | 0x7CFCA0);
-        int textY = cy - 6 - (int) (t * 10);
-        int textAlpha = (int) (255 * (1.0F - t * 0.4F));
-        g.drawCenteredString(font, Component.literal("✔ ").append(tr("common.done")), cx, textY, (textAlpha << 24) | 0xFFFFFF);
+        int flashAlpha = (int) (90 * (1.0F - t));
+        g.fill(0, 0, width, height, (flashAlpha << 24) | (MinigameUI.GREEN & 0x00FFFFFF));
+        int ringR = (int) (12 + t * 64);
+        int ringAlpha = (int) (210 * (1.0F - t));
+        MinigameUI.ring(g, cx, cy, ringR, 2, (ringAlpha << 24) | (MinigameUI.BRASS_HI & 0x00FFFFFF));
+        int textY = cy - 6 - (int) (t * 8);
+        int textAlpha = Math.max(8, (int) (255 * (1.0F - t * 0.4F)));
+        String doneStr = "✔ " + TrainHudChrome.cleanPlainText(tr("common.done"));
+        NocturnalUiMotion.drawSafeString(g, font, doneStr, cx - font.width(doneStr) / 2, textY, (textAlpha << 24) | (WHITE & 0x00FFFFFF), true);
     }
     private void renderTemperature(GuiGraphics g, int left, int top) {
         int barX = left + 135;
@@ -900,7 +897,7 @@ public class SimpleQuestMinigameScreen extends Screen {
                     : i == nextIndex ? YELLOW
                     : 0xFF596579;
             MinigameUI.roundRect(g, x, y, x + 56, y + 42, 6, color);
-            MinigameUI.roundBorder(g, x, y, x + 56, y + 42, 6, 2, i == nextIndex ? 0xFFCCAA44 : 0xFF445566);
+            MinigameUI.roundBorder(g, x, y, x + 56, y + 42, 6, 2, i == nextIndex ? 0xFFCCAA44 : 0xFF1F3154);
             g.drawCenteredString(font, Component.literal(String.valueOf(i + 1)), x + 28, y + 17, 0xFF10131A);
         }
     }
@@ -928,7 +925,7 @@ public class SimpleQuestMinigameScreen extends Screen {
         int minY = top + 68;
         int maxY = top + 205;
         MinigameUI.roundRect(g, railX - 12, minY, railX + 12, maxY, 6, 0xFF1E2530);
-        MinigameUI.roundBorder(g, railX - 12, minY, railX + 12, maxY, 6, 2, 0xFF445566);
+        MinigameUI.roundBorder(g, railX - 12, minY, railX + 12, maxY, 6, 2, 0xFF1F3154);
         for (int y = minY + 10; y < maxY; y += 15) { g.fill(railX - 4, y, railX + 4, y + 3, 0xFF38485A); }
         int knobY = Math.round(Mth.lerp(valueA, minY, maxY));
         drawCircle(g, railX, knobY, 22, 0xFF556A80);
@@ -967,7 +964,7 @@ public class SimpleQuestMinigameScreen extends Screen {
             int y = top + 73 + (i / 2) * 34;
             p.x = x;
             p.y = y;
-            int color = p.placed ? 0xFF444444 : 0xFF445566;
+            int color = p.placed ? 0xFF444444 : 0xFF1F3154;
             MinigameUI.roundRect(g, x, y, x + 64, y + 28, 5, color);
             MinigameUI.roundBorder(g, x, y, x + 64, y + 28, 5, 1, p.placed ? GREEN : 0xFF667788);
             g.drawString(font, p.label, x + 8, y + 10, p.placed ? GREEN : WHITE);
@@ -975,7 +972,7 @@ public class SimpleQuestMinigameScreen extends Screen {
     }
     private void renderSwipe(GuiGraphics g, int left, int top) {
         MinigameUI.roundRect(g, left + 260, top + 62, left + 340, top + 205, 6, 0xFF1A2535);
-        MinigameUI.roundBorder(g, left + 260, top + 62, left + 340, top + 205, 6, 2, 0xFF334455);
+        MinigameUI.roundBorder(g, left + 260, top + 62, left + 340, top + 205, 6, 2, 0xFF15223C);
         g.fill(left + 270, top + 82, left + 330, top + 92, armed ? GREEN : 0xFF0D1118);
         g.drawCenteredString(font, modeText("hint"), left + 300, top + 215, MUTED);
         for (Piece p : pieces) {
@@ -1149,6 +1146,10 @@ public class SimpleQuestMinigameScreen extends Screen {
         drawButton(g, width / 2 - 42, top + 185, 84, 28, modeText("push"));
     }
     @Override public boolean mouseClicked(double mouseX, double mouseY, int button) {
+        if (button == 0 && inRect(mouseX, mouseY, panelLeft() + PANEL_W - 21, panelTop() + 4, 16, 16)) {
+            onClose();
+            return true;
+        }
         if(button==1&&mode==Mode.MINESWEEPER){clickMine((int)mouseX,(int)mouseY,1);return true;}
         if (button != 0) return super.mouseClicked(mouseX, mouseY, button);
         mouseHeld = true;
@@ -1615,9 +1616,7 @@ public class SimpleQuestMinigameScreen extends Screen {
     }
     private void drawButton(GuiGraphics g, int x, int y, int w, int h, Component label) {
         boolean hover = inRect(hoverX, hoverY, x, y, w, h);
-        MinigameUI.roundRect(g, x, y, x + w, y + h, 6, hover ? 0xFF5C7698 : 0xFF3C4F68);
-        MinigameUI.roundRect(g, x + 2, y + 2, x + w - 2, y + h - 2, 5, hover ? 0xFF85A0C4 : 0xFF6F86A6);
-        g.drawCenteredString(font, label, x + w / 2, y + h / 2 - 4, 0xFF10131A);
+        MinigameUI.drawBrassButtonSurface(g, font, x, y, w, h, label, true, false, hover ? 1.0f : 0.0f, 0.0f, null);
     }
     private void drawShape(GuiGraphics g, int shape, int cx, int cy, int r, int color, boolean outline) {
         if (shape == 0) {
@@ -1918,7 +1917,7 @@ public class SimpleQuestMinigameScreen extends Screen {
         g.drawCenteredString(font, modeText("current", currentSum), width / 2, top + 32, currentSum == changeTarget ? GREEN : WHITE);
         int regY = top + 195;
         MinigameUI.roundRect(g, left + 40, regY, left + PANEL_W - 40, regY + 40, 6, 0xFF2A3545);
-        MinigameUI.roundBorder(g, left + 40, regY, left + PANEL_W - 40, regY + 40, 6, 1, 0xFF445566);
+        MinigameUI.roundBorder(g, left + 40, regY, left + PANEL_W - 40, regY + 40, 6, 1, 0xFF1F3154);
         g.drawCenteredString(font, modeText("register"), width / 2, regY + 12, MUTED);
         int xOff = 0;
         for (int i = 0; i < 4; i++) {
@@ -2206,7 +2205,7 @@ public class SimpleQuestMinigameScreen extends Screen {
         int[]cols={RED,GREEN,BLUE,YELLOW,0xFFAA66FF}; int cx=left+PANEL_W/2,cy=top+PANEL_H/2-20;
         for(int i=0;i<5;i++){int x=cx-130+i*65;
             boolean flash=simonFlash>=0&&simonSeq.get(simonFlash)==i;
-            int col=simonClicked[i]?GREEN:(flash?cols[i]:0xFF334455);
+            int col=simonClicked[i]?GREEN:(flash?cols[i]:0xFF15223C);
             MinigameUI.roundRect(g,x,cy,x+55,cy+55,6,col);}
         g.drawCenteredString(font,tr("common.hits",simonPlayerIdx,5),width/2,top+8,WHITE);
         if(simonFlash>=0)g.drawCenteredString(font,Component.literal("记住顺序..."),width/2,top+130,MUTED);
@@ -2223,9 +2222,9 @@ public class SimpleQuestMinigameScreen extends Screen {
         int cs=56,gap=4,ox=left+(PANEL_W-4*cs-3*gap)/2,oy=top+40;
         for(int r=0;r<4;r++)for(int c=0;c<4;c++){
             int v=grid2048[r][c],x=ox+c*(cs+gap),y=oy+r*(cs+gap);
-            int col=v==0?0xFF334455:v<=8?0xFF4488AA:v<=32?0xFF44AA66:v<=128?0xFFDDAA44:0xFFDD6644;
+            int col=v==0?0xFF15223C:v<=8?0xFF4488AA:v<=32?0xFF44AA66:v<=128?0xFFDDAA44:0xFFDD6644;
             MinigameUI.roundRect(g,x,y,x+cs,y+cs,5,col);
-            if(v>0)g.drawCenteredString(font,Component.literal(""+v),x+cs/2,y+cs/2-5,v>=128?0xFF101010:WHITE);
+            if(v>0)g.drawCenteredString(font,Component.literal(""+v),x+cs/2,y+cs/2-5,v>=128?0xFFF4EAD2:WHITE);
         }
     }
     private int[] mergeArray(int[] arr){
@@ -2331,7 +2330,7 @@ public class SimpleQuestMinigameScreen extends Screen {
         int cs=32,ox=left+30,oy=top+40; int[]cols={RED,GREEN,BLUE,YELLOW,0xFFAA66FF,0xFFFF8844};
         for(int r=0;r<4;r++)for(int c=0;c<6;c++){
             int x=ox+c*cs,y=oy+r*cs,val=linkGrid[r][c];
-            int col=val>=0?cols[val]:0xFF222222;
+            int col=val>=0?cols[val]:0xFF0E1628;
             MinigameUI.roundRect(g,x,y,x+cs-2,y+cs-2,4,col);
             if((r==linkSelY&&c==linkSelX))MinigameUI.roundBorder(g,x,y,x+cs-2,y+cs-2,4,2,WHITE);
         }
@@ -2366,7 +2365,7 @@ public class SimpleQuestMinigameScreen extends Screen {
     private void renderMemMatch(GuiGraphics g,int left,int top){int cs=38,ox=left+70,oy=top+30;
         int[]cols={RED,GREEN,BLUE,YELLOW,0xFFAA66FF,0xFFFF8844,0xFF44AACC,0xFFCC66AA};
         for(int i=0;i<16;i++){int x=ox+(i%4)*cs,y=oy+(i/4)*cs;boolean rev=memRevealed[i]==1||memCards[i]<0;
-            MinigameUI.roundRect(g,x,y,x+cs-2,y+cs-2,4,rev?cols[Math.abs(memCards[i])%8]:0xFF334455);
+            MinigameUI.roundRect(g,x,y,x+cs-2,y+cs-2,4,rev?cols[Math.abs(memCards[i])%8]:0xFF15223C);
             if(rev&&memCards[i]>=0)g.drawCenteredString(font,Component.literal(""+((memCards[i]%8)+1)),x+cs/2,y+10,WHITE);
             if(i==memSel1||i==memSel2)MinigameUI.roundBorder(g,x,y,x+cs-2,y+cs-2,4,2,WHITE);}
         g.drawCenteredString(font,tr("common.hits",memFound,8),width/2,top+8,WHITE);}
@@ -2395,7 +2394,7 @@ public class SimpleQuestMinigameScreen extends Screen {
     }
     private void renderPipeConnect(GuiGraphics g,int left,int top){int cs=40,ox=left+(PANEL_W-pipeW*cs)/2,oy=top+40;
         for(int r=0;r<pipeH;r++)for(int c=0;c<pipeW;c++){int x=ox+c*cs,y=oy+r*cs,v=pipeGrid[r][c];
-            MinigameUI.roundRect(g,x,y,x+cs-2,y+cs-2,3,0xFF334455);
+            MinigameUI.roundRect(g,x,y,x+cs-2,y+cs-2,3,0xFF15223C);
             if((v&1)!=0)g.fill(x+cs/2-2,y,x+cs/2+2,y+cs/2,0xFF44CCFF); if((v&2)!=0)g.fill(x+cs/2,y+cs/2-2,x+cs,y+cs/2+2,0xFF44CCFF);
             if((v&4)!=0)g.fill(x+cs/2-2,y+cs/2,x+cs/2+2,y+cs,0xFF44CCFF); if((v&8)!=0)g.fill(x,y+cs/2-2,x+cs/2,y+cs/2+2,0xFF44CCFF);}
         drawCircle(g,ox+cs/2,oy+cs/2,6,GREEN); drawCircle(g,ox+(pipeW-1)*cs+cs/2,oy+(pipeH-1)*cs+cs/2,6,RED);
@@ -2425,7 +2424,7 @@ public class SimpleQuestMinigameScreen extends Screen {
     private void toggleLight(int r,int c){if(r>=0&&r<lightsSize&&c>=0&&c<lightsSize)lightGrid[r][c]=!lightGrid[r][c];}
     private void renderLightsOut(GuiGraphics g,int left,int top){int cs=38,ox=left+100,oy=top+40;
         for(int r=0;r<lightsSize;r++)for(int c=0;c<lightsSize;c++){int x=ox+c*cs,y=oy+r*cs;
-            MinigameUI.roundRect(g,x,y,x+cs-2,y+cs-2,4,lightGrid[r][c]?YELLOW:0xFF334455);}
+            MinigameUI.roundRect(g,x,y,x+cs-2,y+cs-2,4,lightGrid[r][c]?YELLOW:0xFF15223C);}
         int onCount=0;for(int r=0;r<lightsSize;r++)for(int c=0;c<lightsSize;c++)if(lightGrid[r][c])onCount++;if(onCount<=2)complete();}
     private boolean canMake24(int[]nums){
         int[][]perms=permute4(nums);
@@ -2445,14 +2444,14 @@ public class SimpleQuestMinigameScreen extends Screen {
     private void clear24Slot(int ei){if(ei%2==0&&game24Expr[ei]>=0){int v=game24Expr[ei];for(int j=0;j<4;j++)if(game24Nums[j]==v&&game24Used[j]){game24Used[j]=false;break;}game24Expr[ei]=-1;}}
     private void renderGame24(GuiGraphics g,int left,int top){
         int bx=left+10,by=top+75; String[]ops={"+","-","×","÷"};
-        for(int i=0;i<4;i++){int x=bx+i*46;boolean used=game24Used[i];MinigameUI.roundRect(g,x,by-45,x+38,by-8,4,game24Drag==i?YELLOW:used?0xFF222222:0xFF334455);
+        for(int i=0;i<4;i++){int x=bx+i*46;boolean used=game24Used[i];MinigameUI.roundRect(g,x,by-45,x+38,by-8,4,game24Drag==i?YELLOW:used?0xFF0E1628:0xFF15223C);
             g.drawCenteredString(font,Component.literal(""+game24Nums[i]),x+19,by-30,used?MUTED:WHITE);}
         int cw=24;
         String[]fixed={"(","","","",")","","(","","","",")"};
         for(int i=0;i<11;i++){int x=bx+i*cw;
             if(i==1||i==3||i==7||i==9){
                 int ei=i==1?0:i==3?2:i==7?4:6; int val=game24Expr[ei];
-                MinigameUI.roundRect(g,x,by+10,x+cw-1,by+38,4,val>=0?0xFF445566:0xFF334455);
+                MinigameUI.roundRect(g,x,by+10,x+cw-1,by+38,4,val>=0?0xFF1F3154:0xFF15223C);
                 if(val>=0)g.drawCenteredString(font,Component.literal(""+val),x+cw/2,by+22,WHITE);}
             else if(i==2||i==5||i==8){int oi=i==2?1:i==5?3:5; MinigameUI.roundRect(g,x,by+10,x+cw-1,by+38,4,0xFF3377AA); MinigameUI.roundBorder(g,x,by+10,x+cw-1,by+38,4,1,0xFF55AAFF); g.drawCenteredString(font,Component.literal(ops[Math.abs(game24Expr[oi]%4)]),x+cw/2,by+22,WHITE);}
             else{g.drawString(font,fixed[i],x,by+13,MUTED);}
@@ -2479,7 +2478,7 @@ public class SimpleQuestMinigameScreen extends Screen {
     private void carveMaze(int r,int c){mazeGrid[r][c]=0;int[][]dirs={{0,2},{2,0},{0,-2},{-2,0}};Collections.shuffle(Arrays.asList(dirs),rng);
         for(int[]d:dirs){int nr=r+d[0],nc=c+d[1];if(nr>0&&nr<mazeGrid.length-1&&nc>0&&nc<mazeGrid[0].length-1&&mazeGrid[nr][nc]==-1){mazeGrid[r+d[0]/2][c+d[1]/2]=0;carveMaze(nr,nc);}}}
     private void renderMaze(GuiGraphics g,int left,int top){int cs=16,ox=left+100,oy=top+30;
-        for(int r=0;r<mazeGrid.length;r++)for(int c=0;c<mazeGrid[0].length;c++)if(mazeGrid[r][c]==1)MinigameUI.roundRect(g,ox+c*cs,oy+r*cs,ox+c*cs+cs,oy+r*cs+cs,1,0xFF334455);
+        for(int r=0;r<mazeGrid.length;r++)for(int c=0;c<mazeGrid[0].length;c++)if(mazeGrid[r][c]==1)MinigameUI.roundRect(g,ox+c*cs,oy+r*cs,ox+c*cs+cs,oy+r*cs+cs,1,0xFF15223C);
         drawCircle(g,ox+mazePX*cs+cs/2,oy+mazePY*cs+cs/2,5,RED);drawCircle(g,ox+mazeEX*cs+cs/2,oy+mazeEY*cs+cs/2,5,GREEN);}
     private int scaleLeftWt, scaleRightWt; private int[] scaleItems={2,3,4,5,7}; private int scaleDragItem=-1; private float scaleDragX,scaleDragY;
     private int[] scaleSlots={-1,-1,-1,-1,-1,-1,-1,-1,-1,-1};
@@ -2558,7 +2557,7 @@ public class SimpleQuestMinigameScreen extends Screen {
         }
         for(int r=0;r<5;r++)for(int c=0;c<4;c++){
             int x=ox+c*(cs+gap),y=oy+r*(cs+gap);int id=klotskiGrid[r][c];
-            MinigameUI.roundRect(g,x,y,x+cs,y+cs,4,id>0?cols[id]:0xFF222233);
+            MinigameUI.roundRect(g,x,y,x+cs,y+cs,4,id>0?cols[id]:0xFF0F182C);
             if(id>0&&(r==0||klotskiGrid[r-1][c]!=id)&&(c==0||klotskiGrid[r][c-1]!=id))
                 g.drawCenteredString(font,Component.literal(names[id]),x+cs/2,y+cs/2-5,WHITE);
         }

@@ -41,6 +41,19 @@ public class SuperLooseEndPlayerComponent implements RoleComponent, ServerTickin
     public static final io.wifi.starrailexpress.api.SparseRoleSlotKey<SuperLooseEndPlayerComponent> KEY = ModComponents.SUPER_LOOSE_END;
     public final List<Pair<Cooldown, SuperLooseEndAbility>> superLooseEndAbilities = new ArrayList<>();
     public Player player;
+    private int speedAmplifier = 1;
+    private int shuffleTicks;
+
+    public void gainKillSpeed() {
+        speedAmplifier = Math.min(SuperLooseEnd.MAX_SPEED_LVL, speedAmplifier + 1);
+        if (shuffleTicks == 0) restoreSpeed();
+    }
+
+    private void restoreSpeed() {
+        player.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SPEED, 2400, speedAmplifier, false, false));
+    }
+    public int speedAmplifier() { return speedAmplifier; }
+    public boolean shuffling() { return shuffleTicks > 0; }
     public static final int DEFAULT_COOLDOWN = 20 * 10;
     public static final int RECALL_COOLDOWN = 20 * 10;
     public static final int RECALL_COST = 1;
@@ -100,6 +113,7 @@ public class SuperLooseEndPlayerComponent implements RoleComponent, ServerTickin
             }
         }));
         superLooseEndAbilities.add(new Pair<>(new Cooldown(0), defaultUseWithCooldown( () -> {
+            shuffleTicks = RESULT_SPEED_DURATION;
             if (player.hasEffect(MobEffects.MOVEMENT_SPEED))
                 player.removeEffect(MobEffects.MOVEMENT_SPEED);
             player.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SPEED, RESULT_SPEED_DURATION, RESULT_SPEED_LEVEL, false,
@@ -135,6 +149,8 @@ public class SuperLooseEndPlayerComponent implements RoleComponent, ServerTickin
     }
     @Override public Player getPlayer() { return player; }
     @Override public void init() {
+        speedAmplifier = 1;
+        shuffleTicks = 0;
         placed = false;
         x = 0;
         y = 0;
@@ -221,6 +237,7 @@ public class SuperLooseEndPlayerComponent implements RoleComponent, ServerTickin
         for (Pair<Cooldown, SuperLooseEndAbility> superLooseEndAbility : superLooseEndAbilities) {
             if (superLooseEndAbility.first.cooldown > 0) { --superLooseEndAbility.first.cooldown; }
         }
+        if (shuffleTicks > 0 && --shuffleTicks == 0 && GameUtils.isPlayerAliveAndSurvival(player)) restoreSpeed();
         if (this.player.level().getGameTime() % 200 == 0) { sync(); }
     }
     @Override public void clientTick() {

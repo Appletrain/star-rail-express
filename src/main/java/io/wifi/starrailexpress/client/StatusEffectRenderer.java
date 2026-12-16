@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package io.wifi.starrailexpress.client;
-import io.wifi.utils.client.betterrender.OptimizedTextRenderer;
+
+import io.wifi.starrailexpress.client.gui.TrainHudChrome;
+import io.wifi.utils.client.betterrender.FakeGuiGraphics;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
@@ -9,115 +11,209 @@ import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.client.renderer.texture.TextureAtlasSprite;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
-import net.minecraft.util.FormattedCharSequence;
 import net.minecraft.world.effect.MobEffectCategory;
 import net.minecraft.world.effect.MobEffectInstance;
-import org.agmas.noellesroles.client.hud.CommonClientHudRenderer;
+import net.minecraft.world.effect.MobEffects;
+
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Comparator;
 import java.util.List;
+
+/**
+ * Bottom-left compact Nocturnal Status Effect Stack anchored at {@code (6, sh - 24)} stacking upward.
+ *
+ * <p>Uses explicit untranslated screen coordinates {@code g.blit(x + 3, rowY + 3, 0, 12, 12, sprite)}
+ * with zero {@code pose.translate(...)} around {@code BlitTexAtlasAction}, preventing {@code (0,0)} sprite drops
+ * across both {@link GuiGraphics} and {@link FakeGuiGraphics}.</p>
+ */
 public final class StatusEffectRenderer {
+    public static final int BASE_X = 6;
+    public static final int ROW_HEIGHT = 18;
+    public static final int ICON_SIZE = 12;
+    public static final int ROW_GAP = 3;
+    private static final int NAME_MAX_W = 86;
+
+    private static int lastTopOccupiedY = Integer.MAX_VALUE;
+    private static volatile boolean auditPreviewEffect = false;
+
     private StatusEffectRenderer() {
     }
-    private static final int ICON = 18;
-    private static final int ACCENT_W = 1;
-    private static final int PAD_X = 4;
-    private static final int PAD_Y = 3;
-    private static final int GAP = 5;
-    private static final int ROW_GAP = 3;
-    private static final int NAME_MAX_W = 110;
-    private static final int MARGIN = 8;
-    private static final int TOP_FALLBACK_Y = 6;
-    private static final int BG_TOP = 0x820D1526;
-    private static final int BG_BOTTOM = 0x90080E1B;
-    private static final int NAME_COLOR = 0xFFF4EAD2;
-    private static final int TIME_COLOR = 0xFFC4B699;
-    private static final int TIME_URGENT = 0xFFFF7A72;
-    private static final int ACCENT_GOOD = 0xFF63C795;
-    private static final int ACCENT_BAD = 0xFFE86A64;
-    private static final int ACCENT_NEUTRAL = 0xFF7CC6E8;
-    public static boolean render(Minecraft mc, GuiGraphics realGraphics, LocalPlayer player) {
-        if (mc.options.hideGui || mc.screen != null) { return true; }
-        Collection<MobEffectInstance> active = player.getActiveEffects();
-        if (active.isEmpty()) { return true; }
-        List<MobEffectInstance> effects = new ArrayList<>(active.size());
-        for (MobEffectInstance e : active) {
-            if (e.showIcon()) { effects.add(e); }
+
+    /**
+     * Deterministic UI audit preview toggle: when active, guarantees 2 realistic bottom-left status pills
+     * (with real {@link TextureAtlasSprite} mob-effect icons via {@code mc.getMobEffectTextures()}) render
+     * even if singleplayer client/server potion sync has not populated {@code player.getActiveEffects()} yet.
+     */
+    public static void setAuditPreviewEffect(boolean active) {
+        auditPreviewEffect = active;
+        if (!active) {
+            lastTopOccupiedY = Integer.MAX_VALUE;
         }
-        if (effects.isEmpty()) { return true; }
-        effects.sort(Comparator.comparingInt(StatusEffectRenderer::categoryOrder).thenComparing(Comparator
-                        .comparingLong(StatusEffectRenderer::remainingTicks).reversed()));
-        final GuiGraphics g = realGraphics;
+    }
+
+    public static boolean isAuditPreviewActive() {
+        return auditPreviewEffect;
+    }
+
+    public static void clearAuditOverrides() {
+        setAuditPreviewEffect(false);
+    }
+
+    /**
+     * Returns the Y ceiling available for bottom-left Role HUDs so they dock cleanly above active status effect pills.
+     */
+    public static int resolveBottomLeftTopY(int screenHeight) {
+        if (lastTopOccupiedY <= 0 || lastTopOccupiedY >= screenHeight) {
+            return screenHeight - 8;
+        }
+        return Math.max(48, lastTopOccupiedY - 4);
+    }
+
+    /** Pure layout calculator returning the Y coordinate of the {@code rowIndex}-th status pill from bottom-left. */
+    public static int computeBottomLeftRowY(int screenHeight, int rowIndex) {
+        return (screenHeight - 24) - rowIndex * (ROW_HEIGHT + ROW_GAP);
+    }
+
+    public static boolean render(Minecraft mc, GuiGraphics realGraphics, LocalPlayer player) {
+        if (mc.options.hideGui || mc.screen != null) {
+            lastTopOccupiedY = Integer.MAX_VALUE;
+            return true;
+        }
+        List<MobEffectInstance> effects = collectVisibleEffects(player);
+        if (effects.isEmpty()) {
+            lastTopOccupiedY = Integer.MAX_VALUE;
+            return true;
+        }
         final Font font = mc.font;
         final boolean expanded = Screen.hasShiftDown();
+        final int screenH = realGraphics.guiHeight();
         final int screenW = realGraphics.guiWidth();
-        final int top = CommonClientHudRenderer.effectStartY > 0
-                ? CommonClientHudRenderer.effectStartY
-                : TOP_FALLBACK_Y;
-        int y = top;
-        for (MobEffectInstance effect : effects) {
-            y = expanded
-                    ? drawExpanded(g, font, mc, screenW, y, effect)
-                    : drawCompact(g, font, mc, screenW, y, effect);
+        // Keep clear of centered 182px hotbar even on 480x270 (480/2 - 91 = 149 -> maxLeftWidth = 135)
+        final int maxCardW = Math.max(54, screenW / 2 - 91 - BASE_X - 6);
+
+        int topMostY = screenH;
+        for (int i = 0; i < effects.size(); i++) {
+            int rowY = computeBottomLeftRowY(screenH, i);
+            if (rowY < 44) {
+                break;
+            }
+            drawRowReal(realGraphics, font, mc, BASE_X, rowY, maxCardW, effects.get(i), expanded);
+            topMostY = rowY;
         }
+        lastTopOccupiedY = topMostY;
         return true;
     }
-    private static int drawCompact(GuiGraphics g, Font font, Minecraft mc, int screenW, int y, MobEffectInstance effect) {
-        String time = formatDuration(effect);
-        int timeW = font.width(time);
-        int contentW = ICON + GAP + timeW;
-        int cardW = ACCENT_W + PAD_X + contentW + PAD_X;
-        int cardH = ICON + 2;
-        int cardX = screenW - MARGIN - cardW;
-        drawFrame(g, cardX, y, cardW, cardH, accentColor(effect));
-        int iconX = cardX + ACCENT_W + PAD_X;
-        int iconY = y + (cardH - ICON) / 2;
-        drawIcon(g, mc, effect, iconX, iconY);
-        int textX = iconX + ICON + GAP;
-        int textY = y + (cardH - font.lineHeight) / 2 + 1;
-        g.drawString(font, time, textX, textY, timeColor(effect), false);
-        return y + cardH + ROW_GAP;
-    }
-    private static int drawExpanded(GuiGraphics g, Font font, Minecraft mc, int screenW, int y, MobEffectInstance effect) {
-        List<FormattedCharSequence> nameLines = font.split(displayName(effect), NAME_MAX_W);
-        String time = formatDuration(effect);
-        int textW = font.width(time);
-        for (FormattedCharSequence line : nameLines) { textW = Math.max(textW, font.width(line)); }
-        textW = Math.min(textW, NAME_MAX_W);
-        int contentW = ICON + GAP + textW;
-        int cardW = ACCENT_W + PAD_X + contentW + PAD_X;
-        int textBlockH = (nameLines.size() + 1) * font.lineHeight;
-        int innerH = Math.max(ICON, textBlockH);
-        int cardH = innerH + 2 * PAD_Y;
-        int cardX = screenW - MARGIN - cardW;
-        drawFrame(g, cardX, y, cardW, cardH, accentColor(effect));
-        int iconX = cardX + ACCENT_W + PAD_X;
-        int iconY = y + (cardH - ICON) / 2;
-        drawIcon(g, mc, effect, iconX, iconY);
-        int textX = iconX + ICON + GAP;
-        int textY = y + (cardH - textBlockH) / 2;
-        for (FormattedCharSequence line : nameLines) {
-            g.drawString(font, line, textX, textY, NAME_COLOR, false);
-            textY += font.lineHeight;
+
+    public static boolean render(Minecraft mc, FakeGuiGraphics fakeGraphics, LocalPlayer player) {
+        if (mc.options.hideGui || mc.screen != null) {
+            lastTopOccupiedY = Integer.MAX_VALUE;
+            return true;
         }
-        g.drawString(font, time, textX, textY, timeColor(effect), false);
-        return y + cardH + ROW_GAP;
+        List<MobEffectInstance> effects = collectVisibleEffects(player);
+        if (effects.isEmpty()) {
+            lastTopOccupiedY = Integer.MAX_VALUE;
+            return true;
+        }
+        final Font font = mc.font;
+        final boolean expanded = Screen.hasShiftDown();
+        final int screenH = fakeGraphics.guiHeight();
+        final int screenW = fakeGraphics.guiWidth();
+        final int maxCardW = Math.max(54, screenW / 2 - 91 - BASE_X - 6);
+
+        int topMostY = screenH;
+        for (int i = 0; i < effects.size(); i++) {
+            int rowY = computeBottomLeftRowY(screenH, i);
+            if (rowY < 44) {
+                break;
+            }
+            drawRowFake(fakeGraphics, font, mc, BASE_X, rowY, maxCardW, effects.get(i), expanded);
+            topMostY = rowY;
+        }
+        lastTopOccupiedY = topMostY;
+        return true;
     }
-    private static void drawFrame(GuiGraphics g, int x, int y, int w, int h, int accent) {
-        int border = io.wifi.starrailexpress.client.gui.TrainHudChrome.withFixedAlpha(
-                io.wifi.starrailexpress.client.gui.TrainHudChrome.lerpColor(
-                        io.wifi.starrailexpress.client.gui.TrainHudChrome.BRASS_DIM, accent, 0.36f),
-                0x72);
-        io.wifi.starrailexpress.client.gui.TrainHudChrome.drawChamferPlaque(
-                g, x, y, w, h, BG_TOP, BG_BOTTOM, border, 0);
-        g.fill(x + 1, y + 2, x + 1 + ACCENT_W, y + h - 2,
-                io.wifi.starrailexpress.client.gui.TrainHudChrome.withFixedAlpha(accent, 0xCC));
+
+    private static List<MobEffectInstance> collectVisibleEffects(LocalPlayer player) {
+        List<MobEffectInstance> effects = new ArrayList<>(4);
+        if (player != null) {
+            Collection<MobEffectInstance> active = player.getActiveEffects();
+            for (MobEffectInstance e : active) {
+                if (e != null && e.showIcon()) {
+                    effects.add(e);
+                }
+            }
+        }
+        if (effects.isEmpty() && auditPreviewEffect) {
+            effects.add(new MobEffectInstance(MobEffects.MOVEMENT_SPEED, 20 * 85, 1, false, true, true));
+            effects.add(new MobEffectInstance(MobEffects.NIGHT_VISION, 20 * 45, 0, false, true, true));
+        }
+        if (effects.isEmpty()) {
+            return List.of();
+        }
+        effects.sort(Comparator.comparingInt(StatusEffectRenderer::categoryOrder)
+                .thenComparing(Comparator.comparingLong(StatusEffectRenderer::remainingTicks).reversed()));
+        return effects;
     }
-    private static void drawIcon(GuiGraphics g, Minecraft mc, MobEffectInstance effect, int x, int y) {
+
+    private static void drawRowReal(GuiGraphics g, Font font, Minecraft mc,
+                                    int x, int rowY, int maxCardW,
+                                    MobEffectInstance effect, boolean expanded) {
+        String time = formatDuration(effect);
+        String label = expanded
+                ? (TrainHudChrome.cleanPlainText(displayName(effect)) + " " + time)
+                : time;
+        int maxTextW = Math.min(NAME_MAX_W, Math.max(24, maxCardW - 22));
+        if (font.width(label) > maxTextW) {
+            label = font.plainSubstrByWidth(label, Math.max(12, maxTextW - font.width("…"))) + "…";
+        }
+        int cardW = Math.min(maxCardW, 3 + ICON_SIZE + 4 + font.width(label) + 5);
+        int accent = accentColor(effect);
+        int border = TrainHudChrome.withFixedAlpha(
+                TrainHudChrome.lerpColor(TrainHudChrome.activeBrassDim(), accent, 0.36f), 0xA8);
+
+        TrainHudChrome.drawChamferPlaque(g, x, rowY, cardW, ROW_HEIGHT,
+                TrainHudChrome.activeSurfaceSubTop(), TrainHudChrome.activeSurfaceSubBottom(), border, 0);
+        g.fill(x + 1, rowY + 3, x + 2, rowY + ROW_HEIGHT - 3, TrainHudChrome.withFixedAlpha(accent, 0xCC));
+
+        // Explicit untranslated screen coordinates (x + 3, rowY + 3, 12x12) — zero pose.translate!
         TextureAtlasSprite sprite = mc.getMobEffectTextures().get(effect.getEffect());
-        g.blit(x, y, 0, ICON, ICON, sprite);
+        g.blit(x + 3, rowY + 3, 0, ICON_SIZE, ICON_SIZE, sprite);
+
+        int textX = x + 3 + ICON_SIZE + 4;
+        int textY = rowY + (ROW_HEIGHT - font.lineHeight) / 2 + 1;
+        g.drawString(font, label, textX, textY, timeColor(effect, expanded), true);
     }
+
+    private static void drawRowFake(FakeGuiGraphics g, Font font, Minecraft mc,
+                                    int x, int rowY, int maxCardW,
+                                    MobEffectInstance effect, boolean expanded) {
+        String time = formatDuration(effect);
+        String label = expanded
+                ? (TrainHudChrome.cleanPlainText(displayName(effect)) + " " + time)
+                : time;
+        int maxTextW = Math.min(NAME_MAX_W, Math.max(24, maxCardW - 22));
+        if (font.width(label) > maxTextW) {
+            label = font.plainSubstrByWidth(label, Math.max(12, maxTextW - font.width("…"))) + "…";
+        }
+        int cardW = Math.min(maxCardW, 3 + ICON_SIZE + 4 + font.width(label) + 5);
+        int accent = accentColor(effect);
+        int border = TrainHudChrome.withFixedAlpha(
+                TrainHudChrome.lerpColor(TrainHudChrome.activeBrassDim(), accent, 0.36f), 0xA8);
+
+        TrainHudChrome.drawChamferPlaque(g, x, rowY, cardW, ROW_HEIGHT,
+                TrainHudChrome.activeSurfaceSubTop(), TrainHudChrome.activeSurfaceSubBottom(), border, 0);
+        g.fill(x + 1, rowY + 3, x + 2, rowY + ROW_HEIGHT - 3, TrainHudChrome.withFixedAlpha(accent, 0xCC));
+
+        // Explicit untranslated screen coordinates (x + 3, rowY + 3, 12x12) — zero pose.translate before BlitTexAtlasAction!
+        TextureAtlasSprite sprite = mc.getMobEffectTextures().get(effect.getEffect());
+        g.blit(x + 3, rowY + 3, 0, ICON_SIZE, ICON_SIZE, sprite);
+
+        int textX = x + 3 + ICON_SIZE + 4;
+        int textY = rowY + (ROW_HEIGHT - font.lineHeight) / 2 + 1;
+        TrainHudChrome.drawSafeString(g, font, label, textX, textY, timeColor(effect, expanded), true);
+    }
+
     private static MutableComponent displayName(MobEffectInstance effect) {
         MutableComponent name = effect.getEffect().value().getDisplayName().copy();
         int amplifier = effect.getAmplifier();
@@ -126,22 +222,30 @@ public final class StatusEffectRenderer {
         }
         return name;
     }
+
     private static String formatDuration(MobEffectInstance effect) {
-        if (effect.isInfiniteDuration()) { return "∞"; }
-        int seconds = effect.getDuration() / 20;
+        if (effect.isInfiniteDuration()) {
+            return "∞";
+        }
+        int seconds = Math.max(0, effect.getDuration() / 20);
         return String.format("%d:%02d", seconds / 60, seconds % 60);
     }
-    private static int timeColor(MobEffectInstance effect) {
-        if (!effect.isInfiniteDuration() && effect.getDuration() < 100) { return TIME_URGENT; }
-        return TIME_COLOR;
+
+    private static int timeColor(MobEffectInstance effect, boolean expanded) {
+        if (!effect.isInfiniteDuration() && effect.getDuration() < 100) {
+            return TrainHudChrome.STATE_DANGER_TEXT;
+        }
+        return expanded ? TrainHudChrome.TEXT_PRIMARY : 0xFFC4B699;
     }
+
     private static int accentColor(MobEffectInstance effect) {
         return switch (effect.getEffect().value().getCategory()) {
-            case BENEFICIAL -> ACCENT_GOOD;
-            case HARMFUL -> ACCENT_BAD;
-            default -> ACCENT_NEUTRAL;
+            case BENEFICIAL -> TrainHudChrome.STATE_SAFE;
+            case HARMFUL -> TrainHudChrome.STATE_DANGER;
+            default -> TrainHudChrome.STATE_FROZEN;
         };
     }
+
     private static int categoryOrder(MobEffectInstance effect) {
         MobEffectCategory category = effect.getEffect().value().getCategory();
         return switch (category) {
@@ -150,6 +254,7 @@ public final class StatusEffectRenderer {
             case HARMFUL -> 2;
         };
     }
+
     private static long remainingTicks(MobEffectInstance effect) {
         return effect.isInfiniteDuration() ? Long.MAX_VALUE : effect.getDuration();
     }

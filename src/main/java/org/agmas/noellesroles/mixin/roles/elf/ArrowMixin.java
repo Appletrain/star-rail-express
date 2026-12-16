@@ -1,5 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package org.agmas.noellesroles.mixin.roles.elf;
+import io.wifi.starrailexpress.cca.SREPlayerPoisonComponent;
+import org.agmas.noellesroles.init.HSRConstants;
+import net.minecraft.world.item.alchemy.Potions;
 import io.wifi.starrailexpress.SRE;
 import io.wifi.starrailexpress.cca.SREGameWorldComponent;
 import io.wifi.starrailexpress.content.entity.PlayerBodyEntity;
@@ -95,7 +98,14 @@ public class ArrowMixin {
                         return;
                     }
                     if (gameWorld.isRole(serverPlayer, ModRoles.ELF)) {
-                        GameUtils.killPlayer(player, true, serverPlayer, SRE.id("arrow"));
+                        if (potionContents != null && potionContents.potion().filter(Potions.POISON::equals).isPresent()) {
+                            var poison = SREPlayerPoisonComponent.KEY.get(player);
+                            if (poison.poisonTicks <= 0 || poison.fakePoison) {
+                                poison.setPoisonTicks(HSRConstants.toxinPoisonTime, serverPlayer.getUUID());
+                            }
+                        } else {
+                            GameUtils.killPlayer(player, true, serverPlayer, SRE.id("arrow"));
+                        }
                         arrow.discard();
                         ci.cancel();
                         return;

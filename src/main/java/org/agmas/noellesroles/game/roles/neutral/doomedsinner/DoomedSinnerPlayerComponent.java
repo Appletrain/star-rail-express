@@ -356,6 +356,11 @@ public class DoomedSinnerPlayerComponent implements RoleComponent, ServerTicking
         }
         DoomedSinnerPlayerComponent component = KEY.get(caster);
         if (component.permanentlyDead || component.pendingRevive) { return false; }
+        ResourceLocation randomReason = component.pickRandomDeathReason(caster);
+        if (randomReason == null) {
+            caster.displayClientMessage(Component.translatable("message.noellesroles.doomed_sinner.no_hint"), true);
+            return false;
+        }
         double x = component.roomCaptured ? component.roomX : caster.getX();
         double y = component.roomCaptured ? component.roomY : caster.getY();
         double z = component.roomCaptured ? component.roomZ : caster.getZ();
@@ -363,14 +368,16 @@ public class DoomedSinnerPlayerComponent implements RoleComponent, ServerTicking
         int invincibleTicks = Math.max(20, NoellesRolesConfig.HANDLER.instance().doomedSinnerReviveInvincibleSeconds * 20);
         caster.addEffect(new MobEffectInstance(ModEffects.INVINCIBLE, invincibleTicks, 0, false, false, false));
         caster.playNotifySound(SoundEvents.RESPAWN_ANCHOR_CHARGE, SoundSource.PLAYERS, 1.0f, 0.8f);
-        ResourceLocation randomReason = pickRandomDeathReason(caster);
         caster.displayClientMessage(Component.translatable("message.noellesroles.doomed_sinner.reboot",
                 Component.translatable(deathReasonKey(randomReason))).withStyle(ChatFormatting.LIGHT_PURPLE), true);
         return true;
     }
-    private static ResourceLocation pickRandomDeathReason(ServerPlayer caster) {
+    private ResourceLocation pickRandomDeathReason(ServerPlayer caster) {
         List<ResourceLocation> reasons = new ArrayList<>(GameConstants.DeathReasons.getConstantDeathReasons());
-        if (reasons.isEmpty()) { return GameConstants.DeathReasons.GENERIC; }
+        reasons.removeAll(distinctReasons);
+        reasons.remove(GameConstants.DeathReasons.DISCONNECT);
+        reasons.remove(GameConstants.DeathReasons.DEATH_AFK);
+        if (reasons.isEmpty()) return null;
         int index = caster.getRandom().nextInt(reasons.size());
         return reasons.get(index);
     }

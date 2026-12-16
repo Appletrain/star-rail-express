@@ -67,15 +67,10 @@ public class NunchuckItem extends Item {
             default -> backward;
         };
     }
-    public static boolean isPlayerNearBlock(Player player) {
-        var pos = player.blockPosition();
-        int[][] offsets = {
-            {1, 0, 0}, {-1, 0, 0}, {0, 0, 1}, {0, 0, -1}
-        };
-        for (int[] offset : offsets) {
-            var checkPos = pos.offset(offset[0], offset[1], offset[2]);
-            if (!player.level().getBlockState(checkPos).isAir()) { return true; }
-        }
-        return false;
+    public static boolean hitsWall(Player target, Vec3 direction) {
+        Vec3 horizontal = new Vec3(direction.x, 0, direction.z).normalize();
+        if (horizontal.lengthSqr() < 0.01) return false;
+        var area = target.getBoundingBox().deflate(0.02).move(horizontal.scale(0.35));
+        return target.level().getBlockCollisions(target, area).iterator().hasNext();
     }
 }

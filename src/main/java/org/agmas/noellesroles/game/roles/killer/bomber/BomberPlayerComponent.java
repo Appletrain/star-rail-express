@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package org.agmas.noellesroles.game.roles.killer.bomber;
+import io.wifi.starrailexpress.event.OnGiveKillerBalance;
+import io.wifi.starrailexpress.game.GameConstants;
 import io.wifi.starrailexpress.api.RoleComponent;
 import io.wifi.starrailexpress.cca.SREGameWorldComponent;
 import io.wifi.starrailexpress.cca.SREPlayerShopComponent;
@@ -31,6 +33,13 @@ public class BomberPlayerComponent implements RoleComponent {
     private final Player player;
     public static final io.wifi.starrailexpress.api.SparseRoleSlotKey<BomberPlayerComponent> KEY = ModComponents.BOMBER;
     static {
+        // Adjust only the base award of a confirmed elimination. Other modifiers still apply.
+        OnGiveKillerBalance.EVENT.register((victim, killer, reason) -> {
+            if (!GameConstants.DeathReasons.BOMB_DEATH.equals(reason) || killer == null) return 0;
+            boolean eligible = killer != victim && GameUtils.isPlayerAliveAndSurvival(killer)
+                    && SREGameWorldComponent.KEY.get(killer.level()).isRole(killer, ModRoles.BOMBER);
+            return (eligible ? 90 : 0) - GameConstants.getMoneyPerKill();
+        });
         ModdedRoleRemoved.EVENT.register((removedPlayer, oldRole) -> {
             if (removedPlayer instanceof ServerPlayer sp && !sp.level().isClientSide() && oldRole == ModRoles.BOMBER) {
                 SREItemUtils.clearItem(sp, ModItems.BOMB);

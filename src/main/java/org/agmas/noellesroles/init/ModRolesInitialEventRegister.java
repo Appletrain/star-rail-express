@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package org.agmas.noellesroles.init;
+import io.wifi.starrailexpress.api.RolePassive;
 import io.wifi.starrailexpress.SRE;
 import io.wifi.starrailexpress.api.RoleSkill;
 import io.wifi.starrailexpress.api.TMMRoles;
@@ -92,14 +93,6 @@ public class ModRolesInitialEventRegister {
                 int cdTicks = getDreamBrewCooldownSeconds() * 20;
                 ability.cooldown = cdTicks;
                 ability.setSkillCooldown(SRE.id("dream_brew"), cdTicks);
-            } else if (role != null && role.equals(ModRoles.PHANTOM)) {
-                SREAbilityPlayerComponent ability = SREAbilityPlayerComponent.KEY.get(player);
-                if (ability.status == 1) {
-                    ability.status = 0;
-                    int cdTicks = getPhantomInvisibilityCooldownSeconds() * 20;
-                    ability.cooldown = cdTicks;
-                    ability.setSkillCooldown(SRE.id("phantom_invisibility"), cdTicks);
-                }
             }
             return true;
         });
@@ -129,6 +122,10 @@ public class ModRolesInitialEventRegister {
             SREAbilityPlayerComponent.KEY.get(player).sync();
         });
         ModdedRoleRemoved.EVENT.register((player, role) -> {
+            if (RoleUtils.compareRole(role, ModRoles.PHANTOM)) {
+                var ability = SREAbilityPlayerComponent.KEY.get(player);
+                if (ability.status == 1 && hasPhantomEffect(player, ability)) player.removeEffect(MobEffects.INVISIBILITY);
+            }
             if (RoleUtils.compareRole(role, THMiscRoles.SHIKIEIKI)) {
                 SREItemUtils.clearItem(player, (stack) -> stack.is(TMMItems.DERRINGER));
             }
@@ -141,6 +138,20 @@ public class ModRolesInitialEventRegister {
         NoellesRolesConfig cfg = getConfig();
         return cfg != null ? Math.max(0, cfg.dreamBrewCooldownSeconds) : 120;
     }
+    private static boolean hasPhantomEffect(Player player, SREAbilityPlayerComponent ability) {
+        var effect = player.getEffect(MobEffects.INVISIBILITY);
+        // External invisibility can replace the spell while it is active.
+        return effect != null && effect.isAmbient() && !effect.isVisible() && effect.getAmplifier() == 0
+                && !effect.isInfiniteDuration() && effect.getDuration() <= ability.duration + 1;
+    }
+
+    private static void finishPhantom(SREAbilityPlayerComponent ability) {
+        ability.duration = 0;
+        ability.status = 0;
+        ability.cooldown = getPhantomInvisibilityCooldownSeconds() * 20;
+        ability.setSkillCooldown(SRE.id("phantom_invisibility"), ability.cooldown);
+    }
+
     private static int getPhantomInvisibilityCooldownSeconds() {
         NoellesRolesConfig cfg = getConfig();
         return cfg != null ? Math.max(0, cfg.phantomInvisibilityCooldown) : 90;
@@ -200,7 +211,9 @@ public class ModRolesInitialEventRegister {
                 partyComponent.initThreshold(totalPlayers);
             }
             if (role.identifier().equals(TMMRoles.KILLER.identifier())) {
-                player.addItem(TMMItems.KNIFE.getDefaultInstance().copy());
+                if (!SREItemUtils.hasItem(player, TMMItems.KNIFE)) {
+                    player.addItem(TMMItems.KNIFE.getDefaultInstance().copy());
+                }
                 return;
             }
             if (role.identifier().equals(TMMRoles.VIGILANTE.identifier())) {
@@ -412,9 +425,7 @@ public class ModRolesInitialEventRegister {
                     var comp = org.agmas.noellesroles.game.roles.killer.warlock.WarlockPlayerComponent.KEY.get(player);
                     if (comp == null)
                         return false;
-                    ServerPlayer target = context.target() != null
-                            && player.level().getPlayerByUUID(context.target()) instanceof ServerPlayer sp ? sp : null;
-                    return comp.trySteal(target);
+                    return comp.trySteal(comp.aimedTarget(player));
                 }).cooldownSeconds(18).showOnHud(true).build(),
                 RoleSkill.skill(SRE.id("warlock_curse"), "skill.noellesroles.warlock.curse", context -> {
                     ServerPlayer player = context.player();
@@ -654,26 +665,32 @@ public class ModRolesInitialEventRegister {
                         context -> {
                             return ModComponents.IMITATOR.get(context.player()).trySwitchSlot();
                         }).shifted(true).modeSwitch(true).announceToSelf(false).showOnHud(false).build());
+        RolePassive.register(ModRoles.PHANTOM, RolePassive.passive(SRE.id("phantom_expiry"),
+                "skill.noellesroles.phantom.invisibility", 1, player -> {
+                    var ability = SREAbilityPlayerComponent.KEY.get(player);
+                    if (ability.status == 1 && (ability.duration == 0 || !hasPhantomEffect(player, ability))) {
+                        finishPhantom(ability);
+                    }
+                }));
         RoleSkill.register(ModRoles.PHANTOM, RoleSkill.skill(SRE.id("phantom_invisibility"),
                 "skill.noellesroles.phantom.invisibility", context -> {
                     ServerPlayer player = context.player();
-                    if (context.skillReady()) {
-                        player.addEffect(new MobEffectInstance(MobEffects.INVISIBILITY,
-                                getPhantomInvisibilityDurationSeconds() * 20, 0, true, false, true));
-                        context.abilityCCA().status = 1;
+                    var ability = context.abilityCCA();
+                    if (ability.status == 1) {
+                        if (hasPhantomEffect(player, ability)) player.removeEffect(MobEffects.INVISIBILITY);
+                        finishPhantom(ability);
+                        player.displayClientMessage(Component.translatable("tip.phantom.exited")
+                                .withStyle(ChatFormatting.YELLOW), true);
                         return true;
-                    } else {
-                        var effect = player.getEffect(MobEffects.INVISIBILITY);
-                        if (effect != null && effect.getDuration() > 0) {
-                            player.removeEffect(MobEffects.INVISIBILITY);
-                            context.abilityCCA().status = 0;
-                            player.displayClientMessage(
-                                    Component.translatable("tip.phantom.exited").withStyle(ChatFormatting.YELLOW), true);
-                            return true;
-                        }
-                        return false;
                     }
-                }).cooldownSeconds(getPhantomInvisibilityCooldownSeconds()).toggleable(true).build());
+                    if (!context.skillReady() || player.hasEffect(MobEffects.INVISIBILITY)) return false;
+                    int duration = getPhantomInvisibilityDurationSeconds() * 20;
+                    if (duration <= 0 || !player.addEffect(new MobEffectInstance(MobEffects.INVISIBILITY,
+                            duration, 0, true, false, true))) return false;
+                    ability.duration = duration;
+                    ability.status = 1;
+                    return true;
+                }).cooldownTicks(getPhantomInvisibilityDurationSeconds() * 20 + 1).toggleable(true).build());
         RoleSkill.register(ModRoles.COMMANDER, RoleSkill.skill(SRE.id("commander_switch_channel"),
                 "skill.noellesroles.commander.switch_channel", context -> {
                     return CommanderHandler.trySwitchChannel(context.player());

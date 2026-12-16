@@ -64,6 +64,7 @@ public class AntidoteReagentItem extends Item {
                             player.displayClientMessage(Component.translatable(
                                     "message.noellesroles.antidote_reagent.safe", target.getName()), true);
                         }
+                        stack.hurtAndBreak(1, player, net.minecraft.world.entity.LivingEntity.getSlotForHand(player.getUsedItemHand()));
                     }
                 }
             }

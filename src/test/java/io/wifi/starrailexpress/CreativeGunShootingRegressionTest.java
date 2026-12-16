@@ -70,7 +70,7 @@ class CreativeGunShootingRegressionTest {
             "io/wifi/starrailexpress/network/original/SniperShootPayload$Receiver, receive",
             "org/agmas/noellesroles/packet/BanditRevolverShootPayload, extracted",
             "org/agmas/noellesroles/content/item/ZeroOneFiveShootPayload$Receiver, receive",
-            "org/agmas/noellesroles/content/item/ZeroOneFiveGunItem, processDelayedShots",
+            "org/agmas/noellesroles/content/item/ZeroOneFiveGunItem, isShooterAllowed",
             "org/agmas/noellesroles/game/roles/innocence/fool/FoolExecutionerGunShootC2SPacket$Receiver, receive",
             "org/agmas/noellesroles/content/item/TrapperNetGunItem, use",
             "org/agmas/noellesroles/mixin/roles/puppeteer/PuppeteerBodyGunPayloadMixin, handlePuppeteerBodyTarget",

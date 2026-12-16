@@ -2,13 +2,9 @@
 package io.wifi.starrailexpress.client.gui;
 
 import com.mojang.blaze3d.systems.RenderSystem;
-import com.mojang.blaze3d.vertex.BufferBuilder;
-import com.mojang.blaze3d.vertex.BufferUploader;
-import com.mojang.blaze3d.vertex.DefaultVertexFormat;
-import com.mojang.blaze3d.vertex.MeshData;
-import com.mojang.blaze3d.vertex.Tesselator;
-import com.mojang.blaze3d.vertex.VertexFormat;
 import io.wifi.starrailexpress.api.SRERole;
+import io.wifi.starrailexpress.client.gui.NocturnalUiMotion.ModalTransition;
+import io.wifi.starrailexpress.client.gui.NocturnalUiMotion.VectorBatch;
 import io.wifi.starrailexpress.client.util.ClientKeyEdgeGuard;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
@@ -19,7 +15,6 @@ import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.components.PlayerFaceRenderer;
-import net.minecraft.client.renderer.GameRenderer;
 import net.minecraft.locale.Language;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
@@ -28,12 +23,13 @@ import net.minecraft.util.StringUtil;
 import org.agmas.harpymodloader.modded_murder.PlayerRoleWeightManager;
 import org.agmas.noellesroles.utils.RoleUtils;
 import org.jetbrains.annotations.Nullable;
-import org.joml.Matrix4f;
 import org.lwjgl.glfw.GLFW;
 
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
-import java.util.Locale;
+import java.util.Map;
+import java.util.WeakHashMap;
 import java.util.function.BooleanSupplier;
 
 /**
@@ -42,7 +38,7 @@ import java.util.function.BooleanSupplier;
  * <p>服务于所有独立弹出的「选择玩家窗口」与「选择角色页面」（{@code ConspiratorScreen}、{@code GuessRoleScreen}、
  * {@code RecorderScreen}、{@code CourierPlayerSelectScreen}、{@code MercenaryContractScreen}、
  * {@code GodfatherRecruitScreen} 以及 {@code habitrain-core} 的 {@code RoleScreen}），与
- * {@link TrainHudChrome}、{@code RailArt}、{@code TicketArt} 严格共享色彩与材质语义。</p>
+ * {@link NocturnalUiMotion}、{@link TrainHudChrome}、{@code RailArt}、{@code TicketArt} 严格共享材质与动效架构。</p>
  */
 @Environment(EnvType.CLIENT)
 public final class SleeperModalChrome {
@@ -81,6 +77,8 @@ public final class SleeperModalChrome {
     public static final int SEARCH_BORDER_FOCUS = 0xFFD0A658;
     public static final int SEARCH_BORDER_EMPTY = 0xFFD96B6B;
     public static final int SEARCH_HEIGHT = 18;
+    /** Left X inset from searchWell.x() to borderless EditBox text (>= 9.5px gap after magnifier handle). */
+    public static final int SEARCH_TEXT_LEFT_INSET = 23;
 
     /** 内凹绒布内容托盘与底部状态栏。 */
     public static final int TRAY_BG_TOP = 0x88050811;
@@ -111,10 +109,23 @@ public final class SleeperModalChrome {
     public static final int FACTION_KILLER_COLOR = 0xFFD45560;
     public static final int FACTION_NEUTRAL_COLOR = 0xFFE0A445;
 
-    // ==================== 2. F6 低动效偏好桥接 ====================
+    /** 弹窗入场卡片/行阶梯延迟步长（28ms）与单卡展开时长（150ms）。 */
+    public static final float CARD_STAGGER_MS = 28.0f;
+    public static final float CARD_STAGGER_DURATION_MS = 150.0f;
+    /** 高密度列表（40+ 项）黄铜滚轮滑块最小高度下限（>= 14px 可拖拽防退化保护）。 */
+    public static final int MIN_SCROLL_THUMB_PX = 16;
+
+    // ==================== 2. F6 低动效偏好桥接 & 弹窗过渡/审计钩子 ====================
 
     private static volatile BooleanSupplier lowMotionSupplier = () -> false;
     private static volatile @Nullable Runnable lowMotionToggleHandler = null;
+
+    private static volatile @Nullable ModalTransition activeModalTransition = null;
+    private static volatile boolean pendingAuditSeek = false;
+    private static volatile float pendingAuditPhase = 0.0f;
+    private static volatile boolean pendingAuditExiting = false;
+    private static int currentModalSlideY = 0;
+    private static final Map<EditBox, String> SEARCH_BOX_HINTS = Collections.synchronizedMap(new WeakHashMap<>());
 
     private SleeperModalChrome() {
     }
@@ -152,6 +163,133 @@ public final class SleeperModalChrome {
             return true;
         }
         return false;
+    }
+
+    /**
+     * 创建并初始化绑定当前 {@link #isLowMotion()} 状态的弹窗入场/退场弹簧控制器。
+     */
+    public static ModalTransition newModalTransition() {
+        ModalTransition transition = new ModalTransition();
+        transition.open(isLowMotion());
+        activeModalTransition = transition;
+        if (pendingAuditSeek) {
+            transition.seekForAudit(pendingAuditPhase, pendingAuditExiting);
+        }
+        return transition;
+    }
+
+    public static void registerActiveTransition(@Nullable ModalTransition transition) {
+        activeModalTransition = transition;
+        if (transition != null && pendingAuditSeek) {
+            transition.seekForAudit(pendingAuditPhase, pendingAuditExiting);
+        }
+    }
+
+    public static @Nullable ModalTransition activeModalTransition() {
+        return activeModalTransition;
+    }
+
+    /**
+     * 供自动化截图/视觉审计工具确定性跳转并冻结当前弹窗的入场（{@code exiting=false}）或退场（{@code exiting=true}）关键帧。
+     */
+    public static void seekActiveModalForAudit(float normalizedPhase, boolean exiting) {
+        pendingAuditSeek = true;
+        pendingAuditPhase = Mth.clamp(normalizedPhase, 0.0f, 1.0f);
+        pendingAuditExiting = exiting;
+        ModalTransition active = activeModalTransition;
+        if (active != null) {
+            active.seekForAudit(pendingAuditPhase, pendingAuditExiting);
+        }
+    }
+
+    public static void clearAuditSeek() {
+        pendingAuditSeek = false;
+        ModalTransition active = activeModalTransition;
+        if (active != null) {
+            active.clearAuditFreeze();
+        }
+    }
+
+    /**
+     * Resets transient modal spring references and audit seek state on world disconnect or session reset.
+     */
+    public static void resetSessionState() {
+        clearAuditSeek();
+        activeModalTransition = null;
+        currentModalSlideY = 0;
+    }
+
+    /**
+     * 开启弹窗主体的整数像素纵向位移与透明度作用域（保持 1.0f 整数像素字体缩放，绝不产生亚像素模糊）。
+     */
+    public static void beginModalContent(GuiGraphics g, ModalTransition transition) {
+        registerActiveTransition(transition);
+        int slideY = isLowMotion() ? 0 : transition.yOffsetPx();
+        currentModalSlideY = slideY;
+        g.pose().pushPose();
+        if (slideY != 0) {
+            g.pose().translate(0.0f, (float) slideY, 0.0f);
+        }
+        NocturnalUiMotion.pushUiAlpha(transition.alpha());
+    }
+
+    public static void endModalContent(GuiGraphics g) {
+        g.flush();
+        NocturnalUiMotion.popUiAlpha();
+        currentModalSlideY = 0;
+        g.pose().popPose();
+    }
+
+    public static int currentModalSlideY() {
+        return currentModalSlideY;
+    }
+
+    /**
+     * 与 {@link #beginModalContent} 配套的屏幕剪裁视口：自动补偿弹窗入场/退场时的纵向整数像素位移。
+     */
+    public static void enableModalScissor(GuiGraphics g, int x0, int y0, int x1, int y1) {
+        g.enableScissor(x0, y0 + currentModalSlideY, x1, y1 + currentModalSlideY);
+    }
+
+    public static int computeCardStaggerOffsetY(@Nullable ModalTransition transition, int visibleOrder) {
+        if (transition == null || isLowMotion() || transition.isClosing()) {
+            return 0;
+        }
+        float s = transition.stagger(visibleOrder, CARD_STAGGER_MS, CARD_STAGGER_DURATION_MS);
+        return Math.round((1.0f - s) * 6.0f);
+    }
+
+    public static float computeCardStaggerAlpha(@Nullable ModalTransition transition, int visibleOrder) {
+        if (transition == null || isLowMotion() || transition.isClosing()) {
+            return 1.0f;
+        }
+        float s = transition.stagger(visibleOrder, CARD_STAGGER_MS, CARD_STAGGER_DURATION_MS);
+        return 0.18f + 0.82f * s;
+    }
+
+    /**
+     * 以 28ms 阶梯入场编排包裹单张乘员卡/角色存根卡渲染，不篡改控件真实布局坐标与鼠标命中框。
+     */
+    public static void renderStaggeredCard(
+            GuiGraphics g, @Nullable ModalTransition transition, int visibleOrder, Runnable drawCall) {
+        int dy = computeCardStaggerOffsetY(transition, visibleOrder);
+        float ca = computeCardStaggerAlpha(transition, visibleOrder);
+        if (dy == 0 && ca >= 0.999f) {
+            drawCall.run();
+            return;
+        }
+        g.pose().pushPose();
+        if (dy != 0) {
+            g.pose().translate(0.0f, (float) dy, 0.0f);
+        }
+        NocturnalUiMotion.pushUiAlpha(ca);
+        try {
+            drawCall.run();
+        } finally {
+            g.flush();
+            NocturnalUiMotion.popUiAlpha();
+            g.pose().popPose();
+        }
     }
 
     // ==================== 3. 阵营筛选分类与一句话摘要 ====================
@@ -233,7 +371,6 @@ public final class SleeperModalChrome {
         if (raw == null || raw.isBlank()) {
             return "";
         }
-        // 检查是否是未翻译原始 key
         if (raw.startsWith("info.screen.") || raw.startsWith("announcement.star.")) {
             if (!Language.getInstance().has(raw)) {
                 return "";
@@ -245,7 +382,6 @@ public final class SleeperModalChrome {
             if (s.isEmpty()) {
                 continue;
             }
-            // 剥离前导【平民阵营】等重复阵营括号
             while (s.startsWith("【") && s.indexOf('】') > 0 && s.indexOf('】') < 18) {
                 s = s.substring(s.indexOf('】') + 1).trim();
             }
@@ -317,6 +453,20 @@ public final class SleeperModalChrome {
         }
     }
 
+    /**
+     * Resolves vertical modal placement so viewports {@code <= 290px} high (such as {@code 480x270})
+     * maintain {@code modalY >= 18} top clearance and {@code modalY + modalH <= screenH - 28}
+     * ({@code >= 6px} breathing room above the 22px bottom brass hotbar).
+     */
+    private static int resolveModalY(int screenH, int modalH) {
+        int safeTop = 18;
+        int safeBottom = Math.max(safeTop + 40, screenH - 28);
+        if (modalH <= safeBottom - safeTop) {
+            return safeTop + (safeBottom - safeTop - modalH) / 2;
+        }
+        return Math.max(6, Math.min(safeTop, safeBottom - modalH));
+    }
+
     public static PlayerModalLayout solvePlayerModalLayout(
             int screenW,
             int screenH,
@@ -326,7 +476,7 @@ public final class SleeperModalChrome {
             boolean hasActionButtons
     ) {
         int safeCount = Math.max(0, candidateCount);
-        boolean compactH = screenH < 285;
+        boolean compactH = screenH <= 290;
         boolean horizontalScroll = safeCount > 8;
 
         int rows;
@@ -358,13 +508,11 @@ public final class SleeperModalChrome {
             int minColsForModal = Math.min(Math.max(visibleWholeCols, 5), fitSingleRowCols);
             viewportW = Math.max(228, minColsForModal * pitchX - PLAYER_GAP_X + 12);
         } else {
-            // > 8 人：双排（极矮屏单排）横向滚轮视口，宽度严格取 N + 0.5 张卡片以自然半露下一列
             rows = (compactH && screenH < 245) ? 1 : 2;
             int maxHalfFitCols = Math.max(3, (int) Math.floor((maxInnerW - PLAYER_CARD_W * 0.5f) / pitchX));
             visibleWholeCols = Mth.clamp(maxHalfFitCols, 3, 7);
             int totalCols = (safeCount + rows - 1) / rows;
             if (totalCols <= visibleWholeCols) {
-                // 若双排恰好能全部放下且不超宽，则退回居中无滚动；否则收缩 visibleWholeCols 保证半露
                 if (visibleWholeCols > 4 && safeCount > 8) {
                     visibleWholeCols = Math.max(4, totalCols - 1);
                 } else {
@@ -381,42 +529,51 @@ public final class SleeperModalChrome {
         int modalW = Math.min(screenW - 16, viewportW + padX * 2 + 8);
         viewportW = modalW - padX * 2 - 8;
 
-        int cursorY = HEADER_HEIGHT + 6;
-        int breadcrumbH = hasBreadcrumb ? 16 : 0;
+        boolean ultraDense = compactH && hasBreadcrumb && hasSubtitle && hasActionButtons;
+        int headerGap = ultraDense ? 2 : (compactH ? 3 : 6);
+        int cursorY = HEADER_HEIGHT + headerGap;
+        int breadcrumbH = hasBreadcrumb ? (ultraDense ? 13 : (compactH ? 14 : 16)) : 0;
+        int breadcrumbGap = ultraDense ? 2 : (compactH ? 3 : 4);
         if (hasBreadcrumb) {
-            cursorY += breadcrumbH + 4;
+            cursorY += breadcrumbH + breadcrumbGap;
         }
-        int subtitleH = hasSubtitle ? 12 : 0;
+        int subtitleH = hasSubtitle ? (ultraDense ? 10 : (compactH ? 11 : 12)) : 0;
+        int subtitleGap = compactH ? 2 : 3;
         if (hasSubtitle) {
-            cursorY += subtitleH + 3;
+            cursorY += subtitleH + subtitleGap;
         }
         int searchYRel = cursorY;
-        cursorY += SEARCH_HEIGHT + 6;
+        cursorY += SEARCH_HEIGHT + (ultraDense ? 2 : (compactH ? 3 : 6));
 
-        int trayPadTop = 6;
-        int trayPadBottom = horizontalScroll ? 10 : 6;
+        int trayPadTop = ultraDense ? 3 : (compactH ? 4 : 6);
+        int trayPadBottom = horizontalScroll
+                ? (ultraDense ? 7 : (compactH ? 8 : 10))
+                : (ultraDense ? 3 : (compactH ? 4 : 6));
         int trayH = trayPadTop + gridH + trayPadBottom;
         int trayYRel = cursorY;
-        cursorY += trayH + 5;
+        cursorY += trayH + (ultraDense ? 2 : (compactH ? 3 : 5));
 
-        int footerH = hasActionButtons ? 22 : 14;
+        int footerH = hasActionButtons
+                ? (compactH ? 18 : 22)
+                : (compactH ? 13 : 14);
         int footerYRel = cursorY;
-        int modalH = cursorY + footerH + 6;
+        int bottomPad = ultraDense ? 3 : (compactH ? 4 : 6);
+        int modalH = cursorY + footerH + bottomPad;
 
         int modalX = (screenW - modalW) / 2;
-        int modalY = Math.max(6, (screenH - modalH) / 2);
+        int modalY = resolveModalY(screenH, modalH);
 
         Rect modal = new Rect(modalX, modalY, modalW, modalH);
         Rect header = new Rect(modalX, modalY, modalW, HEADER_HEIGHT);
         Rect closeBtn = new Rect(modalX + modalW - 22, modalY + 5, 16, 16);
 
-        int yTrack = modalY + HEADER_HEIGHT + 6;
+        int yTrack = modalY + HEADER_HEIGHT + headerGap;
         Rect breadcrumb = null;
         Rect stepOneHit = null;
         if (hasBreadcrumb) {
             breadcrumb = new Rect(modalX + padX, yTrack, modalW - padX * 2, breadcrumbH);
             stepOneHit = new Rect(breadcrumb.x(), yTrack, breadcrumb.w() / 2, breadcrumbH);
-            yTrack += breadcrumbH + 4;
+            yTrack += breadcrumbH + breadcrumbGap;
         }
         Rect subtitle = null;
         if (hasSubtitle) {
@@ -424,7 +581,7 @@ public final class SleeperModalChrome {
         }
 
         Rect searchWell = new Rect(modalX + padX, modalY + searchYRel, modalW - padX * 2, SEARCH_HEIGHT);
-        Rect searchEdit = new Rect(searchWell.x() + 18, searchWell.y() + 5, Math.max(40, searchWell.w() - 36), 10);
+        Rect searchEdit = new Rect(searchWell.x() + SEARCH_TEXT_LEFT_INSET, searchWell.y() + 5, Math.max(40, searchWell.w() - (SEARCH_TEXT_LEFT_INSET + 18)), 10);
         Rect searchClear = new Rect(searchWell.right() - 16, searchWell.y() + 2, 14, 14);
 
         Rect tray = new Rect(modalX + padX, modalY + trayYRel, modalW - padX * 2, trayH);
@@ -498,6 +655,7 @@ public final class SleeperModalChrome {
             boolean hasCancelFooterButton,
             int preferredMaxCols
     ) {
+        boolean compactH = screenH <= 290;
         int padX = 12;
         int pitchX = ROLE_STUB_W + ROLE_GAP_X;
         int pitchY = ROLE_STUB_H + ROLE_GAP_Y;
@@ -507,19 +665,29 @@ public final class SleeperModalChrome {
         int columns = Mth.clamp(capCols, 2, 4);
 
         int gridW = columns * pitchX - ROLE_GAP_X;
-        int trayW = gridW + 14; // 左右内边距 + 右侧 2.5px 黄铜滑轨留白
+        int trayW = gridW + 14;
         int modalW = Math.min(screenW - 14, Math.max(248, trayW + padX * 2));
         trayW = modalW - padX * 2;
 
-        int chromeOverhead = HEADER_HEIGHT + 6
-                + (hasBreadcrumb ? 20 : 0)
-                + SEARCH_HEIGHT + 5
-                + (hasFactionFilter ? 19 : 0)
-                + 14 // tray top+bottom padding + gap
-                + (hasCancelFooterButton ? 40 : 22)
-                + 8;
+        int headerGap = compactH ? 3 : 6;
+        int breadcrumbH = compactH ? 14 : 16;
+        int breadcrumbGap = compactH ? 3 : 4;
+        int searchGap = compactH ? 3 : 4;
+        int factionH = compactH ? 14 : 15;
+        int factionStep = compactH ? 17 : 20;
+        int trayPadV = compactH ? 8 : 10;
+        int trayGap = compactH ? 3 : 5;
+        int footerH = hasCancelFooterButton ? (compactH ? 34 : 36) : (compactH ? 15 : 18);
+        int bottomPad = compactH ? 4 : 6;
 
-        int availForViewport = Math.max(pitchY * 2 - ROLE_GAP_Y, screenH - 16 - chromeOverhead);
+        int chromeOverhead = HEADER_HEIGHT + headerGap
+                + (hasBreadcrumb ? (breadcrumbH + breadcrumbGap) : 0)
+                + SEARCH_HEIGHT + searchGap
+                + (hasFactionFilter ? factionStep : 0)
+                + trayPadV + trayGap
+                + footerH + bottomPad;
+
+        int availForViewport = Math.max(pitchY * 2 - ROLE_GAP_Y, screenH - 46 - chromeOverhead);
         int maxVisibleRows = Mth.clamp((availForViewport + ROLE_GAP_Y) / pitchY, 2, 5);
         int totalRows = Math.max(1, (Math.max(1, filteredRoleCount) + columns - 1) / columns);
         int visibleRows = preferredMaxCols == 2
@@ -527,29 +695,28 @@ public final class SleeperModalChrome {
                 : Mth.clamp(4, 2, maxVisibleRows);
 
         int viewportH = visibleRows * pitchY - ROLE_GAP_Y;
-        int trayH = viewportH + 10;
+        int trayH = viewportH + trayPadV;
 
-        int cursorY = HEADER_HEIGHT + 6;
+        int cursorY = HEADER_HEIGHT + headerGap;
         int breadcrumbYRel = cursorY;
         if (hasBreadcrumb) {
-            cursorY += 16 + 4;
+            cursorY += breadcrumbH + breadcrumbGap;
         }
         int searchYRel = cursorY;
-        cursorY += SEARCH_HEIGHT + 4;
+        cursorY += SEARCH_HEIGHT + searchGap;
 
         int factionYRel = cursorY;
         if (hasFactionFilter) {
-            cursorY += 16 + 4;
+            cursorY += factionStep;
         }
         int trayYRel = cursorY;
-        cursorY += trayH + 5;
+        cursorY += trayH + trayGap;
 
-        int footerH = hasCancelFooterButton ? 36 : 18;
         int footerYRel = cursorY;
-        int modalH = cursorY + footerH + 6;
+        int modalH = cursorY + footerH + bottomPad;
 
         int modalX = (screenW - modalW) / 2;
-        int modalY = Math.max(6, (screenH - modalH) / 2);
+        int modalY = resolveModalY(screenH, modalH);
 
         Rect modal = new Rect(modalX, modalY, modalW, modalH);
         Rect header = new Rect(modalX, modalY, modalW, HEADER_HEIGHT);
@@ -558,12 +725,12 @@ public final class SleeperModalChrome {
         Rect breadcrumb = null;
         Rect stepOneHit = null;
         if (hasBreadcrumb) {
-            breadcrumb = new Rect(modalX + padX, modalY + breadcrumbYRel, modalW - padX * 2, 16);
-            stepOneHit = new Rect(breadcrumb.x(), breadcrumb.y(), breadcrumb.w() / 2, 16);
+            breadcrumb = new Rect(modalX + padX, modalY + breadcrumbYRel, modalW - padX * 2, breadcrumbH);
+            stepOneHit = new Rect(breadcrumb.x(), breadcrumb.y(), breadcrumb.w() / 2, breadcrumbH);
         }
 
         Rect searchWell = new Rect(modalX + padX, modalY + searchYRel, modalW - padX * 2, SEARCH_HEIGHT);
-        Rect searchEdit = new Rect(searchWell.x() + 18, searchWell.y() + 5, Math.max(40, searchWell.w() - 36), 10);
+        Rect searchEdit = new Rect(searchWell.x() + SEARCH_TEXT_LEFT_INSET, searchWell.y() + 5, Math.max(40, searchWell.w() - (SEARCH_TEXT_LEFT_INSET + 18)), 10);
         Rect searchClear = new Rect(searchWell.right() - 16, searchWell.y() + 2, 14, 14);
 
         List<Rect> capsules = new ArrayList<>(4);
@@ -574,13 +741,14 @@ public final class SleeperModalChrome {
             for (int i = 0; i < 4; i++) {
                 int cx = modalX + padX + i * (eachW + capGap);
                 int cw = (i == 3) ? (modalX + modalW - padX - cx) : eachW;
-                capsules.add(new Rect(cx, modalY + factionYRel, cw, 15));
+                capsules.add(new Rect(cx, modalY + factionYRel, cw, factionH));
             }
         }
 
+        int trayTopInset = trayPadV / 2;
         Rect tray = new Rect(modalX + padX, modalY + trayYRel, trayW, trayH);
         int innerGridLeft = tray.x() + Math.max(4, (tray.w() - 6 - gridW) / 2);
-        Rect viewport = new Rect(tray.x() + 3, tray.y() + 5, tray.w() - 9, viewportH);
+        Rect viewport = new Rect(tray.x() + 3, tray.y() + trayTopInset, tray.w() - 9, viewportH);
         Rect scrollbarRail = new Rect(tray.right() - 5, viewport.y() + 1, 3, Math.max(16, viewport.h() - 2));
         Rect footer = new Rect(modalX + padX, modalY + footerYRel, modalW - padX * 2, footerH);
 
@@ -622,30 +790,40 @@ public final class SleeperModalChrome {
     }
 
     public static ListModalLayout solveListModalLayout(int screenW, int screenH, int totalOptions, int filteredCount) {
+        boolean compactH = screenH <= 290;
         int padX = 14;
         int modalW = Math.min(screenW - 20, 308);
         boolean hasSearch = totalOptions > 5;
 
-        int overhead = HEADER_HEIGHT + 6 + (hasSearch ? (SEARCH_HEIGHT + 5) : 0) + 12 + 26 + 8;
+        int headerGap = compactH ? 4 : 6;
+        int searchGap = compactH ? 4 : 5;
+        int trayPadV = compactH ? 8 : 10;
+        int trayGap = compactH ? 4 : 6;
+        int btnH = compactH ? 17 : 18;
+        int bottomPad = compactH ? 5 : 8;
+
+        int overhead = HEADER_HEIGHT + headerGap
+                + (hasSearch ? (SEARCH_HEIGHT + searchGap) : 0)
+                + trayPadV + trayGap + btnH + bottomPad;
         int pitchY = LIST_ROW_H + LIST_ROW_GAP;
-        int maxVisRows = Mth.clamp((Math.max(pitchY * 2, screenH - 18 - overhead) + LIST_ROW_GAP) / pitchY, 2, 6);
+        int maxVisRows = Mth.clamp((Math.max(pitchY * 2, screenH - 46 - overhead) + LIST_ROW_GAP) / pitchY, 2, 6);
         int visRows = Mth.clamp(Math.max(3, totalOptions), 2, maxVisRows);
 
         int viewportH = visRows * pitchY - LIST_ROW_GAP;
-        int trayH = viewportH + 10;
+        int trayH = viewportH + trayPadV;
 
-        int cursorY = HEADER_HEIGHT + 6;
+        int cursorY = HEADER_HEIGHT + headerGap;
         int searchYRel = cursorY;
         if (hasSearch) {
-            cursorY += SEARCH_HEIGHT + 5;
+            cursorY += SEARCH_HEIGHT + searchGap;
         }
         int trayYRel = cursorY;
-        cursorY += trayH + 6;
+        cursorY += trayH + trayGap;
         int actionYRel = cursorY;
-        int modalH = cursorY + 18 + 8;
+        int modalH = cursorY + btnH + bottomPad;
 
         int modalX = (screenW - modalW) / 2;
-        int modalY = Math.max(6, (screenH - modalH) / 2);
+        int modalY = resolveModalY(screenH, modalH);
 
         Rect modal = new Rect(modalX, modalY, modalW, modalH);
         Rect header = new Rect(modalX, modalY, modalW, HEADER_HEIGHT);
@@ -656,17 +834,18 @@ public final class SleeperModalChrome {
         Rect searchClear = null;
         if (hasSearch) {
             searchWell = new Rect(modalX + padX, modalY + searchYRel, modalW - padX * 2, SEARCH_HEIGHT);
-            searchEdit = new Rect(searchWell.x() + 18, searchWell.y() + 5, Math.max(40, searchWell.w() - 36), 10);
+            searchEdit = new Rect(searchWell.x() + SEARCH_TEXT_LEFT_INSET, searchWell.y() + 5, Math.max(40, searchWell.w() - (SEARCH_TEXT_LEFT_INSET + 18)), 10);
             searchClear = new Rect(searchWell.right() - 16, searchWell.y() + 2, 14, 14);
         }
 
+        int trayTopInset = trayPadV / 2;
         Rect tray = new Rect(modalX + padX, modalY + trayYRel, modalW - padX * 2, trayH);
-        Rect viewport = new Rect(tray.x() + 4, tray.y() + 5, tray.w() - 11, viewportH);
+        Rect viewport = new Rect(tray.x() + 4, tray.y() + trayTopInset, tray.w() - 11, viewportH);
         Rect scrollbarRail = new Rect(tray.right() - 5, viewport.y() + 1, 3, Math.max(14, viewport.h() - 2));
 
         int btnW = (modalW - padX * 2 - 8) / 2;
-        Rect confirmBtn = new Rect(modalX + padX, modalY + actionYRel, btnW, 18);
-        Rect cancelBtn = new Rect(modalX + modalW - padX - btnW, modalY + actionYRel, btnW, 18);
+        Rect confirmBtn = new Rect(modalX + padX, modalY + actionYRel, btnW, btnH);
+        Rect cancelBtn = new Rect(modalX + modalW - padX - btnW, modalY + actionYRel, btnW, btnH);
 
         int contentH = filteredCount <= 0 ? 0 : (filteredCount * pitchY - LIST_ROW_GAP);
         return new ListModalLayout(modal, header, closeBtn, searchWell, searchEdit, searchClear,
@@ -688,7 +867,7 @@ public final class SleeperModalChrome {
         int modalW = Math.min(screenW - 24, 268);
         int modalH = 114;
         int modalX = (screenW - modalW) / 2;
-        int modalY = Math.max(8, (screenH - modalH) / 2);
+        int modalY = resolveModalY(screenH, modalH);
 
         Rect modal = new Rect(modalX, modalY, modalW, modalH);
         Rect header = new Rect(modalX, modalY, modalW, HEADER_HEIGHT);
@@ -702,7 +881,8 @@ public final class SleeperModalChrome {
     }
 
     /**
-     * 绘制宽幅调度条目车票横签（供 Role v2 {@code LIST} 列表选择使用）。
+     * 绘制宽幅调度条目车票横签（供 Role v2 {@code LIST} 列表选择使用）：
+     * 采用精确 {@link NocturnalUiMotion#CHAMFER_INSET_K} 斜切外框与右侧半圆检票缺口。
      */
     public static void drawListOptionStub(
             GuiGraphics g,
@@ -722,23 +902,28 @@ public final class SleeperModalChrome {
         int botPaper = selected ? 0xFF19284A : TrainHudChrome.lerpColor(ROLE_PAPER_BOTTOM, ROLE_HOVER_BOTTOM, t);
         int border = selected ? BRASS_HI : TrainHudChrome.lerpColor(0x788A6A35, BRASS_HI, t);
         int spine = selected ? BRASS_HI : (hovered ? BRASS : BRASS_DIM);
+        float c = 2.5f;
+        float bdrT = (selected || hovered) ? 1.0f : 0.85f;
 
-        QuadBatch geo = QuadBatch.begin(g);
-        geo.chamferOctagonV(x, y, w, h, 2.5f, topPaper, botPaper);
-        geo.leftSpine(x + 1.0f, y + 1.0f, 3.2f, h - 2.0f, 1.5f, spine, BRASS_DARK);
+        VectorBatch geo = VectorBatch.begin(g);
+        geo.fillChamferGradientOctagon(x, y, w, h, c, topPaper, botPaper);
+        geo.leftSpine(x + bdrT, y + bdrT, 3.2f, h - bdrT * 2.0f,
+                NocturnalUiMotion.innerChamfer(c, bdrT), spine, BRASS_DARK);
         geo.halfDiscLeft(x + w, y + h * 0.5f, 3.0f, TRAY_BG_BOTTOM);
-        geo.halfRingLeft(x + w, y + h * 0.5f, 2.2f, 3.0f, 8, border);
-        geo.stubOutlineWithRightNotch(x, y, w, h, 2.5f, 2.6f, selected || hovered ? 1.0f : 0.8f, border);
+        geo.halfRingLeft(x + w, y + h * 0.5f, 2.15f, 3.0f, 8, border);
+        geo.stubOutlineWithRightNotch(x, y, w, h, c, 2.85f, bdrT, border);
         geo.end();
 
         int badgeW = 0;
         if (rightBadge != null && !rightBadge.isEmpty()) {
             badgeW = font.width(rightBadge) + 10;
-            g.drawString(font, rightBadge, x + w - 10 - font.width(rightBadge), y + (h - 8) / 2,
+            NocturnalUiMotion.drawSafeString(g, font, rightBadge,
+                    x + w - 10 - font.width(rightBadge), y + (h - 8) / 2,
                     selected ? BRASS_HI : TEXT_SECONDARY, false);
         }
         String text = truncatePlain(font, TrainHudChrome.cleanPlainText(label), Math.max(30, w - 18 - badgeW));
-        g.drawString(font, text, x + 9, y + (h - 8) / 2, (selected || hovered) ? BRASS_HI : TEXT_CHAMPAGNE, true);
+        NocturnalUiMotion.drawSafeString(g, font, text, x + 9, y + (h - 8) / 2,
+                (selected || hovered) ? BRASS_HI : TEXT_CHAMPAGNE, true);
     }
 
     // ==================== 5. 帧率无关指数阻尼滚轮与滑轨状态机 ====================
@@ -785,6 +970,15 @@ public final class SleeperModalChrome {
 
         public void setTarget(float nextTarget, float maxOffset) {
             target = Mth.clamp(nextTarget, 0.0f, Math.max(0.0f, maxOffset));
+        }
+
+        public void snapTo(float exactOffset, float maxOffset) {
+            float safeMax = Math.max(0.0f, maxOffset);
+            float clamped = Mth.clamp(exactOffset, 0.0f, safeMax);
+            this.target = clamped;
+            this.offset = clamped;
+            this.lastWheelMs = -1L;
+            this.dragging = false;
         }
 
         public void ensureVisible(float itemStart, float itemEnd, float viewportSpan, float maxOffset) {
@@ -842,7 +1036,7 @@ public final class SleeperModalChrome {
             }
             dragging = true;
             float trackLen = horizontal ? rail.w() : rail.h();
-            float thumbLen = Math.max(14.0f, trackLen * (viewportSpan / Math.max(1.0f, contentSpan)));
+            float thumbLen = Math.min(trackLen, Math.max((float) MIN_SCROLL_THUMB_PX, trackLen * (viewportSpan / Math.max(1.0f, contentSpan))));
             float travel = Math.max(1.0f, trackLen - thumbLen);
             float thumbPos = (horizontal ? rail.x() : rail.y()) + (offset / maxOffset) * travel;
             float mouseCoord = (float) (horizontal ? mx : my);
@@ -875,7 +1069,7 @@ public final class SleeperModalChrome {
             }
             float trackStart = horizontal ? rail.x() : rail.y();
             float trackLen = horizontal ? rail.w() : rail.h();
-            float thumbLen = Math.max(14.0f, trackLen * (viewportSpan / Math.max(1.0f, contentSpan)));
+            float thumbLen = Math.min(trackLen, Math.max((float) MIN_SCROLL_THUMB_PX, trackLen * (viewportSpan / Math.max(1.0f, contentSpan))));
             float travel = Math.max(1.0f, trackLen - thumbLen);
             float pos = (mouseCoord - trackStart - thumbLen * dragGrabRatio) / travel;
             target = Mth.clamp(pos * maxOffset, 0.0f, maxOffset);
@@ -931,20 +1125,27 @@ public final class SleeperModalChrome {
             float inv = 1.0f - t;
             fade = 1.0f - inv * inv * inv;
         }
-        int baseAlpha = Math.round(0x59 * fade);
-        if (baseAlpha > 0) {
-            g.fill(0, 0, screenW, screenH, (baseAlpha << 24));
+        drawBackdrop(g, screenW, screenH, fade);
+    }
+
+    public static void drawBackdrop(GuiGraphics g, int screenW, int screenH, ModalTransition transition) {
+        registerActiveTransition(transition);
+        drawBackdrop(g, screenW, screenH, transition != null ? transition.alpha() : 1.0f);
+    }
+
+    public static void drawBackdrop(GuiGraphics g, int screenW, int screenH, float modalAlpha) {
+        float fade = Mth.clamp(modalAlpha, 0.0f, 1.0f);
+        if (fade <= 0.002f) {
+            return;
         }
-        int edgeAlpha = Math.round(0x2A * fade);
-        if (edgeAlpha > 0) {
-            int band = Math.max(24, screenH / 7);
-            g.fillGradient(0, 0, screenW, band, (edgeAlpha << 24), 0x00000000);
-            g.fillGradient(0, screenH - band, screenW, screenH, 0x00000000, (edgeAlpha << 24));
-        }
+        float baseAlpha = (((BACKDROP_DIM >>> 24) & 0xFF) / 255.0f) * fade;
+        float vignetteExtra = (0x2A / 255.0f) * fade;
+        NocturnalUiMotion.drawDitheredBackdrop(g, screenW, screenH, baseAlpha, vignetteExtra);
     }
 
     /**
-     * 绘制午夜摩洛哥皮革 + 6px 切角双层拉丝黄铜主匣体 + 26px 顶部深色黄铜铭牌标题栏 + 四角内凹花饰 + 右上关闭/返回微钮。
+     * 绘制午夜摩洛哥皮革 + 6px 精确 {@link NocturnalUiMotion#CHAMFER_INSET_K} 双层拉丝黄铜主匣体 +
+     * 26px 顶部深色黄铜铭牌标题栏 + 四角内凹铆钉花饰 + 右上关闭/返回微钮。
      */
     public static void drawModalFrame(
             GuiGraphics g,
@@ -962,20 +1163,23 @@ public final class SleeperModalChrome {
         float h = modal.h();
         float c = MAIN_CHAMFER;
 
-        QuadBatch geo = QuadBatch.begin(g);
+        VectorBatch geo = VectorBatch.begin(g);
         // 1) 多层柔和底缘环境投影
-        for (int i = 4; i >= 1; i--) {
+        int shadowSteps = isLowMotion() ? 1 : 4;
+        for (int i = shadowSteps; i >= 1; i--) {
             float sp = i * 2.0f;
-            int sa = Math.round(34.0f * (5 - i) / 4.0f);
-            geo.chamferOctagonV(x - sp * 0.45f, y + sp * 0.65f + 1.0f, w + sp * 0.9f, h + sp * 0.6f, c + sp * 0.4f,
-                    (sa << 24), (sa << 24));
+            int sa = Math.round(34.0f * (shadowSteps + 1 - i) / (float) shadowSteps);
+            geo.fillChamferOctagon(
+                    x - sp * 0.45f, y + sp * 0.65f + 1.0f, w + sp * 0.9f, h + sp * 0.6f,
+                    NocturnalUiMotion.outerChamfer(c, sp * 0.45f), sa << 24);
         }
 
-        // 2) 主匣体摩洛哥深蓝皮革渐变底
-        geo.chamferOctagonV(x, y, w, h, c, LEATHER_TOP, LEATHER_BOTTOM);
+        // 2) 主匣体摩洛哥深蓝皮革渐变底（Level 0）
+        geo.fillChamferGradientOctagon(x, y, w, h, c, LEATHER_TOP, LEATHER_BOTTOM);
 
-        // 3) 顶部 26px 深色黄铜铭牌标题横梁（贴合上两角 6px 切角）
-        geo.topCrownOctagonV(x + 1.0f, y + 1.0f, w - 2.0f, HEADER_HEIGHT - 1.0f, Math.max(1.0f, c - 0.8f),
+        // 3) 顶部 26px 深色黄铜铭牌标题横梁（精确内缩切角）
+        float crownC = NocturnalUiMotion.innerChamfer(c, 1.0f);
+        geo.topCrownOctagonV(x + 1.0f, y + 1.0f, w - 2.0f, HEADER_HEIGHT - 1.0f, crownC,
                 HEADER_BG, 0xFF0A1020);
         // 皮革顶缘微弱冷蓝光泽过渡
         geo.rectV(x + 2.0f, y + HEADER_HEIGHT, x + w - 2.0f, y + HEADER_HEIGHT + 14.0f, LEATHER_SHEEN, 0x00121C32);
@@ -988,12 +1192,15 @@ public final class SleeperModalChrome {
         float cx = x + w * 0.5f;
         geo.diamond(cx, hy + 0.5f, 2.8f, 2.8f, BRASS_HI);
 
-        // 5) 6px 切角双层拉丝黄铜外框 + 内缩 2.5px 细线
-        geo.chamferOutline(x, y, w, h, c, 1.15f, BRASS, BRASS_HI, BRASS_DIM);
-        geo.chamferOutline(x + 2.5f, y + 2.5f, w - 5.0f, h - 5.0f, Math.max(1.5f, c - 1.5f), 0.7f,
-                BRASS_INNER, BRASS_INNER, BRASS_INNER);
+        // 5) 6px 精确 CHAMFER_INSET_K 双层拉丝黄铜外框 + 内缩 2.5px 暗铜内衬框
+        geo.strokeChamferOctagonRing(x, y, w, h, c, 1.15f, BRASS_HI, BRASS, BRASS_DARK);
+        float innerInset = 2.5f;
+        geo.strokeChamferOctagonRing(
+                x + innerInset, y + innerInset, w - innerInset * 2.0f, h - innerInset * 2.0f,
+                NocturnalUiMotion.innerChamfer(c, innerInset), 0.72f,
+                BRASS_INNER, BRASS_INNER, 0x4C47371F);
 
-        // 6) 四角内凹黄铜花饰（Art Deco 阶梯角花 + 菱形微铆钉）
+        // 6) 四角内凹黄铜花饰（Art Deco 阶梯角花 + 底座菱形微铆钉）
         drawCornerFlourish(geo, x + 5.5f, y + 5.5f, 1.0f, 1.0f);
         drawCornerFlourish(geo, x + w - 5.5f, y + 5.5f, -1.0f, 1.0f);
         drawCornerFlourish(geo, x + 5.5f, y + h - 5.5f, 1.0f, -1.0f);
@@ -1011,32 +1218,64 @@ public final class SleeperModalChrome {
         // 8) 右上关闭/返回黄铜微钮
         boolean closeHover = closeBtn.contains(mouseX, mouseY);
         int cbBg = closeHover ? 0xCC293B62 : 0x880B1222;
-        int cbBorder = closeHover ? BRASS_HI : 0x888A6A35;
-        geo.chamferOctagonV(closeBtn.x(), closeBtn.y(), closeBtn.w(), closeBtn.h(), 2.5f, cbBg, cbBg);
-        geo.chamferOutline(closeBtn.x(), closeBtn.y(), closeBtn.w(), closeBtn.h(), 2.5f, 0.85f, cbBorder, cbBorder, cbBorder);
+        int cbTopBdr = closeHover ? BRASS_HI : 0x998A6A35;
+        int cbMidBdr = closeHover ? BRASS : 0x888A6A35;
+        int cbBotBdr = closeHover ? BRASS_DIM : 0x6647371F;
+        geo.fillChamferOctagon(closeBtn.x(), closeBtn.y(), closeBtn.w(), closeBtn.h(), 2.5f, cbBg);
+        geo.strokeChamferOctagonRing(closeBtn.x(), closeBtn.y(), closeBtn.w(), closeBtn.h(),
+                2.5f, 0.85f, cbTopBdr, cbMidBdr, cbBotBdr);
+        drawCloseOrReturnVectorGlyph(geo, closeBtn, closeIsReturn, closeHover);
         geo.end();
 
-        // 居中香槟金标题
-        g.drawString(font, cleanTitle, Math.round(cx - titleW * 0.5f), modal.y() + (HEADER_HEIGHT - 8) / 2, TEXT_CHAMPAGNE, true);
-
-        // 微钮符号（↩ 或 ×）
-        String glyph = closeIsReturn ? "\u21A9" : "\u00D7";
-        int gw = font.width(glyph);
-        g.drawString(font, glyph, closeBtn.x() + (closeBtn.w() - gw) / 2, closeBtn.y() + (closeBtn.h() - 8) / 2,
-                closeHover ? BRASS_HI : TEXT_SECONDARY, false);
+        // 居中香槟金标题（1.0f 整数像素 + alpha >= 8 守卫）
+        NocturnalUiMotion.drawSafeString(g, font, cleanTitle,
+                Math.round(cx - titleW * 0.5f), modal.y() + (HEADER_HEIGHT - 8) / 2, TEXT_CHAMPAGNE, true);
     }
 
-    private static void drawCornerFlourish(QuadBatch geo, float ox, float oy, float dx, float dy) {
-        int hi = 0xAAEAD096;
+    private static void drawCloseOrReturnVectorGlyph(
+            VectorBatch geo, Rect closeBtn, boolean closeIsReturn, boolean hovered) {
+        float bcx = closeBtn.x() + closeBtn.w() * 0.5f;
+        float bcy = closeBtn.y() + closeBtn.h() * 0.5f;
+        int col = hovered ? BRASS_HI : TEXT_CHAMPAGNE;
+        int shd = 0x66000000;
+
+        if (closeIsReturn) {
+            // Crisp 7x6px left-pointing return chevron + horizontal tail + subtle return hook (1.15f thick)
+            float tipX = bcx - 3.3f;
+            float armX = bcx - 0.5f;
+            float tailX = bcx + 3.4f;
+            // Drop shadow pass (+0.55f Y)
+            geo.line(tipX, bcy + 0.55f, armX, bcy - 2.8f + 0.55f, 1.15f, shd);
+            geo.line(tipX, bcy + 0.55f, armX, bcy + 2.8f + 0.55f, 1.15f, shd);
+            geo.line(tipX + 0.6f, bcy + 0.55f, tailX, bcy + 0.55f, 1.15f, shd);
+            geo.line(tailX, bcy + 0.55f, tailX, bcy - 1.7f + 0.55f, 1.10f, shd);
+            // Foreground antique-brass / champagne pass
+            geo.line(tipX, bcy, armX, bcy - 2.8f, 1.15f, col);
+            geo.line(tipX, bcy, armX, bcy + 2.8f, 1.15f, col);
+            geo.line(tipX + 0.6f, bcy, tailX, bcy, 1.15f, col);
+            geo.line(tailX, bcy, tailX, bcy - 1.7f, 1.10f, col);
+        } else {
+            // Crisp 6x6px diagonal 'x' cross centered inside closeBtn (1.15f thick)
+            float r = 2.85f;
+            geo.line(bcx - r, bcy - r + 0.55f, bcx + r, bcy + r + 0.55f, 1.15f, shd);
+            geo.line(bcx + r, bcy - r + 0.55f, bcx - r, bcy + r + 0.55f, 1.15f, shd);
+            geo.line(bcx - r, bcy - r, bcx + r, bcy + r, 1.15f, col);
+            geo.line(bcx + r, bcy - r, bcx - r, bcy + r, 1.15f, col);
+        }
+    }
+
+    private static void drawCornerFlourish(VectorBatch geo, float ox, float oy, float dx, float dy) {
+        int hi = dy > 0.0f ? BRASS_HI : BRASS;
         int mid = 0x88A88344;
         geo.line(ox, oy + dy * 3.0f, ox, oy + dy * 10.5f, 0.8f, mid);
         geo.line(ox + dx * 3.0f, oy, ox + dx * 10.5f, oy, 0.8f, mid);
         geo.line(ox + dx * 2.2f, oy + dy * 4.5f, ox + dx * 2.2f, oy + dy * 8.0f, 0.65f, BRASS_INNER);
         geo.line(ox + dx * 4.5f, oy + dy * 2.2f, ox + dx * 8.0f, oy + dy * 2.2f, 0.65f, BRASS_INNER);
-        geo.diamond(ox + dx * 2.3f, oy + dy * 2.3f, 1.5f, 1.5f, hi);
+        geo.diamond(ox + dx * 2.3f, oy + dy * 2.3f + 0.35f, 2.0f, 2.0f, BRASS_DARK);
+        geo.diamond(ox + dx * 2.3f, oy + dy * 2.3f, 1.45f, 1.45f, hi);
     }
 
-    private static void drawHeaderWings(QuadBatch geo, float cx, float cy, float gap, float len) {
+    private static void drawHeaderWings(VectorBatch geo, float cx, float cy, float gap, float len) {
         for (int side = -1; side <= 1; side += 2) {
             float s = cx + side * gap;
             float e = s + side * len;
@@ -1072,20 +1311,22 @@ public final class SleeperModalChrome {
 
         boolean step1Hover = phase == 1 && pill1.contains(mouseX, mouseY);
 
-        QuadBatch geo = QuadBatch.begin(g);
-        // Pill 1
+        VectorBatch geo = VectorBatch.begin(g);
         int p1Top = phase == 0 ? 0xD81E2E52 : (step1Hover ? 0xCC243760 : 0x99111B31);
         int p1Bot = phase == 0 ? 0xE6131F3A : (step1Hover ? 0xD8172542 : 0xAA0A1120);
-        int p1Border = phase == 0 ? BRASS : (step1Hover ? BRASS_HI : 0x778A6A35);
-        geo.chamferOctagonV(pill1.x(), pill1.y(), pill1.w(), pill1.h(), 2.5f, p1Top, p1Bot);
-        geo.chamferOutline(pill1.x(), pill1.y(), pill1.w(), pill1.h(), 2.5f, 0.85f, p1Border, p1Border, p1Border);
+        int p1BdrTop = phase == 0 ? BRASS_HI : (step1Hover ? BRASS_HI : 0x778A6A35);
+        int p1BdrBot = phase == 0 ? BRASS_DIM : (step1Hover ? BRASS : 0x558A6A35);
+        geo.fillChamferGradientOctagon(pill1.x(), pill1.y(), pill1.w(), pill1.h(), 2.5f, p1Top, p1Bot);
+        geo.strokeChamferOctagonRing(pill1.x(), pill1.y(), pill1.w(), pill1.h(), 2.5f, 0.85f,
+                p1BdrTop, phase == 0 ? BRASS : p1BdrTop, p1BdrBot);
 
-        // Pill 2
         int p2Top = phase == 1 ? 0xD81E2E52 : 0x770C1324;
         int p2Bot = phase == 1 ? 0xE6131F3A : 0x88080D19;
-        int p2Border = phase == 1 ? BRASS : 0x448A6A35;
-        geo.chamferOctagonV(pill2.x(), pill2.y(), pill2.w(), pill2.h(), 2.5f, p2Top, p2Bot);
-        geo.chamferOutline(pill2.x(), pill2.y(), pill2.w(), pill2.h(), 2.5f, 0.85f, p2Border, p2Border, p2Border);
+        int p2BdrTop = phase == 1 ? BRASS_HI : 0x448A6A35;
+        int p2BdrBot = phase == 1 ? BRASS_DIM : 0x3847371F;
+        geo.fillChamferGradientOctagon(pill2.x(), pill2.y(), pill2.w(), pill2.h(), 2.5f, p2Top, p2Bot);
+        geo.strokeChamferOctagonRing(pill2.x(), pill2.y(), pill2.w(), pill2.h(), 2.5f, 0.85f,
+                p2BdrTop, phase == 1 ? BRASS : p2BdrTop, p2BdrBot);
         geo.end();
 
         String s1 = truncatePlain(font, TrainHudChrome.cleanPlainText(stepOneLabel), pill1.w() - 10);
@@ -1093,10 +1334,13 @@ public final class SleeperModalChrome {
         int c1 = phase == 0 ? BRASS_HI : (step1Hover ? TEXT_CHAMPAGNE : TEXT_SECONDARY);
         int c2 = phase == 1 ? BRASS_HI : TEXT_MUTED;
 
-        g.drawString(font, s1, pill1.x() + (pill1.w() - font.width(s1)) / 2, pill1.y() + (pill1.h() - 8) / 2, c1, false);
-        g.drawString(font, "\u25B8", midX - font.width("\u25B8") / 2, bar.y() + (bar.h() - 8) / 2,
+        NocturnalUiMotion.drawSafeString(g, font, s1,
+                pill1.x() + (pill1.w() - font.width(s1)) / 2, pill1.y() + (pill1.h() - 8) / 2, c1, false);
+        NocturnalUiMotion.drawSafeString(g, font, "\u25B8",
+                midX - font.width("\u25B8") / 2, bar.y() + (bar.h() - 8) / 2,
                 phase == 1 ? BRASS : BRASS_DIM, false);
-        g.drawString(font, s2, pill2.x() + (pill2.w() - font.width(s2)) / 2, pill2.y() + (pill2.h() - 8) / 2, c2, false);
+        NocturnalUiMotion.drawSafeString(g, font, s2,
+                pill2.x() + (pill2.w() - font.width(s2)) / 2, pill2.y() + (pill2.h() - 8) / 2, c2, false);
     }
 
     /**
@@ -1106,7 +1350,7 @@ public final class SleeperModalChrome {
         EditBox box = new EditBox(font, editBounds.x(), editBounds.y(), editBounds.w(), editBounds.h(), Component.empty());
         box.setBordered(false);
         box.setMaxLength(48);
-        box.setHint(Component.literal(TrainHudChrome.cleanPlainText(placeholder)).withColor(0xFF6C7488));
+        SEARCH_BOX_HINTS.put(box, TrainHudChrome.cleanPlainText(placeholder));
         box.setTextColor(TEXT_CHAMPAGNE);
         box.setTextColorUneditable(TEXT_MUTED);
         return box;
@@ -1128,18 +1372,25 @@ public final class SleeperModalChrome {
         boolean focused = box != null && box.isFocused();
         boolean hasText = box != null && !box.getValue().isEmpty();
         if (box != null) {
-            box.setTextColor(noMatch ? TEXT_DANGER_SOFT : TEXT_CHAMPAGNE);
+            int baseTxt = noMatch ? TEXT_DANGER_SOFT : TEXT_CHAMPAGNE;
+            int safeTxt = NocturnalUiMotion.withSafeTextAlpha(baseTxt, NocturnalUiMotion.currentUiAlpha());
+            if (NocturnalUiMotion.isRenderableTextAlpha(safeTxt)) {
+                box.setTextColor(safeTxt);
+            }
         }
 
         int border = noMatch ? SEARCH_BORDER_EMPTY : (focused ? SEARCH_BORDER_FOCUS : SEARCH_BORDER_IDLE);
         int bgTop = noMatch ? 0xC01A0B10 : SEARCH_WELL_BG;
         int bgBot = noMatch ? 0xB412080C : 0xA4080D1B;
+        float c = 2.5f;
 
-        QuadBatch geo = QuadBatch.begin(g);
-        geo.chamferOctagonV(well.x(), well.y(), well.w(), well.h(), 2.5f, bgTop, bgBot);
-        // 内凹顶部暗影
-        geo.rect(well.x() + 2.0f, well.y() + 1.0f, well.right() - 2.0f, well.y() + 2.2f, 0x55000000);
-        geo.chamferOutline(well.x(), well.y(), well.w(), well.h(), 2.5f, focused ? 1.0f : 0.85f, border, border, border);
+        VectorBatch geo = VectorBatch.begin(g);
+        geo.fillChamferGradientOctagon(well.x(), well.y(), well.w(), well.h(), c, bgTop, bgBot);
+        float ic = NocturnalUiMotion.innerChamfer(c, 0.85f);
+        geo.rectV(well.x() + 0.85f + ic, well.y() + 0.85f, well.right() - 0.85f - ic, well.y() + 2.5f,
+                0x58000000, 0x00000000);
+        geo.strokeChamferOctagonRing(well.x(), well.y(), well.w(), well.h(), c, focused ? 1.0f : 0.85f,
+                border, border, border);
 
         // 左侧几何放大镜微图标（零贴图）
         float gx = well.x() + 8.5f;
@@ -1149,10 +1400,19 @@ public final class SleeperModalChrome {
         geo.line(gx + 2.1f, gy + 2.1f, gx + 4.4f, gy + 4.4f, 1.05f, iconColor);
         geo.end();
 
+        if (box != null && !hasText && !focused) {
+            String hintText = SEARCH_BOX_HINTS.get(box);
+            if (hintText != null && !hintText.isEmpty()) {
+                String fitHint = truncatePlain(font, hintText, Math.max(20, box.getWidth() - 2));
+                NocturnalUiMotion.drawSafeString(g, font, fitHint, box.getX(), box.getY(), 0xFF6C7488, true);
+            }
+        }
+
         if (hasText) {
             boolean clearHover = clearHit.contains(mouseX, mouseY);
             String xGlyph = "\u00D7";
-            g.drawString(font, xGlyph, clearHit.x() + (clearHit.w() - font.width(xGlyph)) / 2,
+            NocturnalUiMotion.drawSafeString(g, font, xGlyph,
+                    clearHit.x() + (clearHit.w() - font.width(xGlyph)) / 2,
                     clearHit.y() + (clearHit.h() - 8) / 2, clearHover ? BRASS_HI : TEXT_MUTED, false);
         }
     }
@@ -1171,7 +1431,7 @@ public final class SleeperModalChrome {
     ) {
         RoleFactionFilter[] filters = RoleFactionFilter.values();
         int n = Math.min(filters.length, capsuleRects.size());
-        QuadBatch geo = QuadBatch.begin(g);
+        VectorBatch geo = VectorBatch.begin(g);
         for (int i = 0; i < n; i++) {
             Rect r = capsuleRects.get(i);
             RoleFactionFilter f = filters[i];
@@ -1180,8 +1440,8 @@ public final class SleeperModalChrome {
             int top = active ? 0xE01F3056 : (hover ? 0xC4162442 : 0x8C0A1120);
             int bot = active ? 0xEC131F3A : (hover ? 0xD00E182E : 0x99060B15);
             int bdr = active ? f.accentColor : (hover ? BRASS : 0x558A6A35);
-            geo.chamferOctagonV(r.x(), r.y(), r.w(), r.h(), 2.0f, top, bot);
-            geo.chamferOutline(r.x(), r.y(), r.w(), r.h(), 2.0f, active ? 1.0f : 0.75f, bdr, bdr, bdr);
+            geo.fillChamferGradientOctagon(r.x(), r.y(), r.w(), r.h(), 2.0f, top, bot);
+            geo.strokeChamferOctagonRing(r.x(), r.y(), r.w(), r.h(), 2.0f, active ? 1.0f : 0.78f, bdr, bdr, bdr);
         }
         geo.end();
 
@@ -1201,30 +1461,24 @@ public final class SleeperModalChrome {
             int startX = r.x() + (r.w() - contentW) / 2;
             int diamondCx = startX + 2;
             int diamondCy = r.y() + r.h() / 2;
-            TrainHudChrome.drawMicroDiamond(g, diamondCx, diamondCy, f.accentColor);
+            TrainHudChrome.drawMicroDiamond(g, diamondCx, diamondCy, NocturnalUiMotion.modulateArgb(f.accentColor));
             int textColor = active ? TEXT_CHAMPAGNE : (hover ? 0xFFDAD2BE : TEXT_SECONDARY);
-            g.drawString(font, full, startX + 6, r.y() + (r.h() - 8) / 2, textColor, false);
+            NocturnalUiMotion.drawSafeString(g, font, full, startX + 6, r.y() + (r.h() - 8) / 2, textColor, false);
         }
     }
 
     /**
-     * 绘制内凹绒布内容托盘底框（带极淡防伪暗格细线与顶部内凹阴影）。
+     * 绘制 Level -1 内凹绒布内容托盘底框（含正弦波防伪吉洛施暗纹、顶部内凹暗影与精确 {@link NocturnalUiMotion#CHAMFER_INSET_K} 沉槽细边）。
      */
     public static void drawRecessedTray(GuiGraphics g, Rect tray) {
-        QuadBatch geo = QuadBatch.begin(g);
-        geo.chamferOctagonV(tray.x(), tray.y(), tray.w(), tray.h(), 3.0f, TRAY_BG_TOP, TRAY_BG_BOTTOM);
-        geo.rect(tray.x() + 3.0f, tray.y() + 1.0f, tray.right() - 3.0f, tray.y() + 2.5f, 0x50000000);
-        // 极淡车票防伪水平暗纹（alpha <= 0.05）
-        for (int ly = tray.y() + 8; ly < tray.bottom() - 6; ly += 10) {
-            geo.rect(tray.x() + 5.0f, ly, tray.right() - 5.0f, ly + 0.6f, 0x0CD0A658);
-        }
-        geo.chamferOutline(tray.x(), tray.y(), tray.w(), tray.h(), 3.0f, 0.8f, TRAY_BORDER, TRAY_BORDER, TRAY_BORDER);
-        geo.end();
+        NocturnalUiMotion.drawRecessedVelvetWell(
+                g, tray.x(), tray.y(), tray.w(), tray.h(), 3.0f, TRAY_BG_TOP, TRAY_BG_BOTTOM, TRAY_BORDER);
     }
 
     /**
      * 绘制 44×54 切角深蓝黄铜乘员肖像牌（PlayerCard）：
-     * 24×24 高清玩家头像居中偏上 + 黄铜细内框 + 单行截断香槟白玩家名 + 底部状态/猜测注记小签 + 悬停平滑抬升。
+     * 精确 {@link NocturnalUiMotion#CHAMFER_INSET_K} 斜切外框 + 24×24 高清头像黄铜内凹相框 +
+     * HSL 保色相徽签提亮 + 整数像素玩家名与底部注记签。
      */
     public static void drawPlayerCard(
             GuiGraphics g,
@@ -1245,60 +1499,91 @@ public final class SleeperModalChrome {
         float fy = y - liftPx;
         int topBg = selected ? 0xF4253B6B : (hovered ? 0xF21E3159 : 0xEA14203B);
         int botBg = selected ? 0xF8162547 : (hovered ? 0xF6121E38 : 0xF00B1223);
-        int outerBorder = selected ? BRASS_HI : (hovered ? BRASS_HI : 0x998A6A35);
+        int bdrTop = selected ? BRASS_HI : (hovered ? BRASS_HI : 0xAA8A6A35);
+        int bdrMid = selected ? BRASS_HI : (hovered ? BRASS : 0x998A6A35);
+        int bdrBot = selected ? BRASS : (hovered ? BRASS_DIM : 0x7747371F);
+        float c = 3.0f;
+        float bdrT = (hovered || selected) ? 1.05f : 0.85f;
 
-        QuadBatch geo = QuadBatch.begin(g);
+        int resolvedBadgeAccent = badgeAccentColor != 0
+                ? NocturnalUiMotion.liftColorHsl(badgeAccentColor, 0.54f, 0.22f, 0.88f)
+                : 0;
+
+        VectorBatch geo = VectorBatch.begin(g);
         if (hovered || selected) {
-            geo.chamferOctagonV(x - 1.0f, fy + 1.5f, w + 2.0f, h + 1.5f, 3.5f, 0x38000000, 0x18000000);
+            geo.fillChamferGradientOctagon(x - 1.0f, fy + 1.5f, w + 2.0f, h + 1.5f,
+                    NocturnalUiMotion.outerChamfer(c, 1.0f), 0x38000000, 0x18000000);
         }
-        geo.chamferOctagonV(x, fy, w, h, 3.0f, topBg, botBg);
-        // 顶部 1.5px 状态装饰细楣
-        int crownColor = selected ? BRASS_HI : (badgeAccentColor != 0 ? badgeAccentColor : 0x66D0A658);
-        geo.rect(x + 3.0f, fy + 1.0f, x + w - 3.0f, fy + 2.3f, crownColor);
-        geo.chamferOutline(x, fy, w, h, 3.0f, (hovered || selected) ? 1.05f : 0.8f, outerBorder, outerBorder, outerBorder);
+        geo.fillChamferGradientOctagon(x, fy, w, h, c, topBg, botBg);
+
+        // 顶部 1.3px 状态装饰细楣（贴合内切角）
+        int crownColor = selected ? BRASS_HI : (resolvedBadgeAccent != 0 ? resolvedBadgeAccent : 0x66D0A658);
+        float crownXPad = bdrT + NocturnalUiMotion.innerChamfer(c, bdrT);
+        geo.rect(x + crownXPad, fy + bdrT, x + w - crownXPad, fy + bdrT + 1.3f, crownColor);
+        geo.strokeChamferOctagonRing(x, fy, w, h, c, bdrT, bdrTop, bdrMid, bdrBot);
 
         // 24×24 头像内凹黄铜相框
         int faceSize = PLAYER_FACE_SIZE;
         int faceX = x + (w - faceSize) / 2;
         int faceY = Math.round(fy) + 5;
-        geo.rect(faceX - 1.5f, faceY - 1.5f, faceX + faceSize + 1.5f, faceY + faceSize + 1.5f, 0xCC060A14);
-        int frameTrim = (hovered || selected) ? BRASS : 0x888A6A35;
-        geo.chamferOutline(faceX - 1.5f, faceY - 1.5f, faceSize + 3.0f, faceSize + 3.0f, 1.0f, 0.75f,
-                frameTrim, frameTrim, frameTrim);
+        geo.fillChamferOctagon(faceX - 1.5f, faceY - 1.5f, faceSize + 3.0f, faceSize + 3.0f, 1.2f, 0xCC060A14);
+        int frameTop = (hovered || selected) ? BRASS_HI : 0x888A6A35;
+        int frameBot = (hovered || selected) ? BRASS_DIM : 0x6647371F;
+        geo.strokeChamferOctagonRing(faceX - 1.5f, faceY - 1.5f, faceSize + 3.0f, faceSize + 3.0f, 1.2f, 0.78f,
+                frameTop, (hovered || selected) ? BRASS : frameTop, frameBot);
 
         // 底部徽签暗色条带
         if (badgeText != null && !badgeText.isEmpty()) {
-            int pillBg = badgeAccentColor != 0 ? TrainHudChrome.withFixedAlpha(badgeAccentColor, 0x30) : 0x44080D19;
-            geo.rect(x + 2.5f, fy + h - 11.5f, x + w - 2.5f, fy + h - 2.0f, pillBg);
+            int pillBg = resolvedBadgeAccent != 0
+                    ? TrainHudChrome.withFixedAlpha(resolvedBadgeAccent, 0x2C)
+                    : 0x44080D19;
+            float ic = NocturnalUiMotion.innerChamfer(c, 1.5f);
+            geo.bottomCrownOctagonV(x + 1.5f, fy + h - 11.5f, w - 3.0f, 10.0f, ic, pillBg, pillBg);
             geo.rect(x + 4.0f, fy + h - 12.0f, x + w - 4.0f, fy + h - 11.3f, 0x388A6A35);
         }
         geo.end();
 
+        float uiAlpha = NocturnalUiMotion.currentUiAlpha();
         if (skinTexture != null && (!dimmed || hovered || selected)) {
-            PlayerFaceRenderer.draw(g, skinTexture, faceX, faceY, PLAYER_FACE_SIZE);
-        } else {
-            g.fill(faceX, faceY, faceX + PLAYER_FACE_SIZE, faceY + PLAYER_FACE_SIZE, 0xFF2B3347);
+            if (uiAlpha > 0.01f) {
+                g.flush();
+                RenderSystem.enableBlend();
+                RenderSystem.defaultBlendFunc();
+                RenderSystem.setShaderColor(1.0f, 1.0f, 1.0f, uiAlpha);
+                try {
+                    PlayerFaceRenderer.draw(g, skinTexture, faceX, faceY, PLAYER_FACE_SIZE);
+                    g.flush();
+                } finally {
+                    RenderSystem.setShaderColor(1.0f, 1.0f, 1.0f, 1.0f);
+                    RenderSystem.disableBlend();
+                }
+            }
+        } else if (uiAlpha > 0.01f) {
+            g.fill(faceX, faceY, faceX + PLAYER_FACE_SIZE, faceY + PLAYER_FACE_SIZE,
+                    NocturnalUiMotion.modulateArgb(0xFF2B3347));
         }
 
-        // 玩家名（整数像素对齐，绝不浮点缩放）
+        // 玩家名（1.0f 整数像素对齐，alpha >= 8 守卫）
         String cleanName = playerName == null ? "" : StringUtil.stripColor(playerName);
         String shortName = truncatePlain(font, cleanName, w - 4);
         int nameY = Math.round(fy) + 32;
         int nameColor = (hovered || selected) ? BRASS_HI : TEXT_CHAMPAGNE;
-        g.drawString(font, shortName, x + (w - font.width(shortName)) / 2, nameY, nameColor, false);
+        NocturnalUiMotion.drawSafeString(g, font, shortName,
+                x + (w - font.width(shortName)) / 2, nameY, nameColor, false);
 
         // 底部状态/猜测小签
         if (badgeText != null && !badgeText.isEmpty()) {
             String shortBadge = truncatePlain(font, badgeText, w - 6);
             int badgeY = Math.round(fy) + h - 10;
-            int bColor = badgeAccentColor != 0 ? badgeAccentColor : TEXT_MUTED;
-            g.drawString(font, shortBadge, x + (w - font.width(shortBadge)) / 2, badgeY, bColor, false);
+            int bColor = resolvedBadgeAccent != 0 ? resolvedBadgeAccent : TEXT_MUTED;
+            NocturnalUiMotion.drawSafeString(g, font, shortBadge,
+                    x + (w - font.width(shortBadge)) / 2, badgeY, bColor, false);
         }
     }
 
     /**
      * 绘制 96×28 横版职业车票存根卡（RoleStubCard）：
-     * 右侧半圆撕票缺口 + 撕票虚线 + 左侧 3.5px 角色专属识别色竖条 + 暖深蓝票纸 + 悬停象牙金高光。
+     * 右侧半圆撕票缺口 + 撕票虚线 + 左侧 3.5px HSL 保色相提亮角色识别竖条 + 精确斜切铜边。
      */
     public static void drawRoleStubCard(
             GuiGraphics g,
@@ -1317,26 +1602,32 @@ public final class SleeperModalChrome {
         float fy = y - lift;
         float t = Mth.clamp(hoverT, 0.0f, 1.0f);
 
-        int rawRoleRgb = role != null ? (0xFF000000 | (role.color() & 0x00FFFFFF)) : 0xFF7E8AA6;
+        // Level +1 HSL Chroma-Preserving Faction Brightener: keeps deep killer crimson vivid & readable
+        int liftedRoleRgb = role != null
+                ? NocturnalUiMotion.liftColorHsl(role.color(), 0.54f, 0.68f, 0.88f)
+                : 0xFF7E8AA6;
         int topPaper = selected ? 0xFF2B3F6E : TrainHudChrome.lerpColor(ROLE_PAPER_TOP, ROLE_HOVER_TOP, t);
         int botPaper = selected ? 0xFF1A294B : TrainHudChrome.lerpColor(ROLE_PAPER_BOTTOM, ROLE_HOVER_BOTTOM, t);
         int border = selected ? BRASS_HI : TrainHudChrome.lerpColor(0x888A6A35, BRASS_HI, t);
 
         float c = 2.5f;
+        float bdrT = (selected || hovered) ? 1.0f : 0.85f;
         float notchR = 3.2f;
         float notchCy = fy + h * 0.5f;
 
-        QuadBatch geo = QuadBatch.begin(g);
+        VectorBatch geo = VectorBatch.begin(g);
         if (t > 0.05f || selected) {
-            geo.chamferOctagonV(x - 0.8f, fy + 1.2f, w + 1.6f, h + 1.0f, c + 0.5f, 0x32000000, 0x14000000);
+            geo.fillChamferGradientOctagon(x - 0.8f, fy + 1.2f, w + 1.6f, h + 1.0f,
+                    NocturnalUiMotion.outerChamfer(c, 0.8f), 0x32000000, 0x14000000);
         }
         // 票面底纸
-        geo.chamferOctagonV(x, fy, w, h, c, topPaper, botPaper);
+        geo.fillChamferGradientOctagon(x, fy, w, h, c, topPaper, botPaper);
 
-        // 左侧 3.5px 角色专属识别色带
-        geo.leftSpine(x + 1.0f, fy + 1.0f, 3.5f, h - 2.0f, Math.max(1.0f, c - 0.8f),
-                rawRoleRgb, TrainHudChrome.lerpColor(rawRoleRgb, 0xFF000000, 0.25f));
-        geo.rect(x + 4.5f, fy + 2.0f, x + 5.2f, fy + h - 2.0f, 0x38FFFFFF);
+        // 左侧 3.5px 角色专属识别色带（精确内切角贴合外框）
+        float spineC = NocturnalUiMotion.innerChamfer(c, bdrT);
+        geo.leftSpine(x + bdrT, fy + bdrT, 3.5f, h - bdrT * 2.0f, spineC,
+                liftedRoleRgb, TrainHudChrome.lerpColor(liftedRoleRgb, 0xFF000000, 0.25f));
+        geo.rect(x + bdrT + 3.5f, fy + 2.0f, x + bdrT + 4.2f, fy + h - 2.0f, 0x38FFFFFF);
 
         // 右侧撕票虚线（x + w - 9）与右缘内挖半圆撕票缺口
         float perfX = x + w - 9.0f;
@@ -1346,10 +1637,10 @@ public final class SleeperModalChrome {
         }
         // 半圆缺口内凹暗槽 + 铜边弧线
         geo.halfDiscLeft(x + w, notchCy, notchR + 0.6f, TRAY_BG_BOTTOM);
-        geo.halfRingLeft(x + w, notchCy, notchR - 0.3f, notchR + 0.6f, 8, border);
+        geo.halfRingLeft(x + w, notchCy, notchR - 0.25f, notchR + 0.6f, 8, border);
 
-        // 外切角细框（避开右侧半圆缺口区）
-        geo.stubOutlineWithRightNotch(x, fy, w, h, c, notchR, selected || hovered ? 1.0f : 0.8f, border);
+        // 精确 CHAMFER_INSET_K 外切角细框（避开右侧半圆缺口区）
+        geo.stubOutlineWithRightNotch(x, fy, w, h, c, notchR + 0.35f, bdrT, border);
         geo.end();
 
         // 整数像素锐利角色标题
@@ -1359,7 +1650,7 @@ public final class SleeperModalChrome {
         int textX = x + 8;
         int textY = Math.round(fy) + (h - 8) / 2;
         int textColor = (hovered || selected) ? BRASS_HI : TEXT_CHAMPAGNE;
-        g.drawString(font, shown, textX, textY, textColor, true);
+        NocturnalUiMotion.drawSafeString(g, font, shown, textX, textY, textColor, true);
     }
 
     /**
@@ -1383,14 +1674,13 @@ public final class SleeperModalChrome {
         boolean canRight = scrollX < maxScrollX - 1.0f;
         int fadeW = 14;
 
-        QuadBatch geo = QuadBatch.begin(g);
+        VectorBatch geo = VectorBatch.begin(g);
         if (canLeft) {
             geo.rectH(viewport.x(), viewport.y(), viewport.x() + fadeW, viewport.bottom(), 0xCC060A14, 0x00060A14);
         }
         if (canRight) {
             geo.rectH(viewport.right() - fadeW, viewport.y(), viewport.right(), viewport.bottom(), 0x00060A14, 0xCC060A14);
         }
-        // 2px 黄铜进度细轨
         geo.rect(progressRail.x(), progressRail.y(), progressRail.right(), progressRail.bottom(), 0x8804070E);
         float thumbW = Math.max(18.0f, progressRail.w() * (viewport.w() / Math.max(1.0f, (float) contentWidth)));
         float thumbX = progressRail.x() + (scrollX / maxScrollX) * Math.max(0.0f, progressRail.w() - thumbW);
@@ -1404,12 +1694,12 @@ public final class SleeperModalChrome {
         if (canLeft) {
             boolean lh = mouseX >= viewport.x() && mouseX <= viewport.x() + 12
                     && mouseY >= viewport.y() && mouseY <= viewport.bottom();
-            g.drawString(font, "\u2039", viewport.x() + 3, arrowY, lh ? BRASS_HI : BRASS, true);
+            NocturnalUiMotion.drawSafeString(g, font, "\u2039", viewport.x() + 3, arrowY, lh ? BRASS_HI : BRASS, true);
         }
         if (canRight) {
             boolean rh = mouseX >= viewport.right() - 12 && mouseX <= viewport.right()
                     && mouseY >= viewport.y() && mouseY <= viewport.bottom();
-            g.drawString(font, "\u203A", viewport.right() - 8, arrowY, rh ? BRASS_HI : BRASS, true);
+            NocturnalUiMotion.drawSafeString(g, font, "\u203A", viewport.right() - 8, arrowY, rh ? BRASS_HI : BRASS, true);
         }
     }
 
@@ -1432,7 +1722,7 @@ public final class SleeperModalChrome {
         boolean canUp = scrollY > 1.0f;
         boolean canDown = scrollY < maxScrollY - 1.0f;
 
-        QuadBatch geo = QuadBatch.begin(g);
+        VectorBatch geo = VectorBatch.begin(g);
         if (canUp) {
             geo.rectV(viewport.x(), viewport.y(), viewport.right(), viewport.y() + 10, 0xB8060A14, 0x00060A14);
         }
@@ -1462,24 +1752,114 @@ public final class SleeperModalChrome {
             @Nullable String customPreviewText,
             Component idleHint
     ) {
-        QuadBatch geo = QuadBatch.begin(g);
-        geo.chamferOctagonV(footer.x(), footer.y(), footer.w(), footer.h(), 2.0f, STATUS_BAR_BG, 0xCC04070E);
-        geo.chamferOutline(footer.x(), footer.y(), footer.w(), footer.h(), 2.0f, 0.7f, 0x3A8A6A35, 0x3A8A6A35, 0x3A8A6A35);
+        VectorBatch geo = VectorBatch.begin(g);
+        geo.fillChamferGradientOctagon(footer.x(), footer.y(), footer.w(), footer.h(), 2.0f, STATUS_BAR_BG, 0xCC04070E);
+        geo.strokeChamferOctagonRing(footer.x(), footer.y(), footer.w(), footer.h(), 2.0f, 0.72f,
+                0x3A8A6A35, 0x3A8A6A35, 0x4C8A6A35);
         geo.end();
 
         int ty = footer.y() + (footer.h() - 8) / 2;
         if (previewRole != null || (customPreviewText != null && !customPreviewText.isEmpty())) {
-            int accent = previewRole != null ? classifyRole(previewRole).accentColor : BRASS;
-            TrainHudChrome.drawMicroDiamond(g, footer.x() + 7, footer.y() + footer.h() / 2, accent);
+            int accent = previewRole != null
+                    ? NocturnalUiMotion.liftColorHsl(previewRole.color(), 0.54f, 0.68f, 0.88f)
+                    : BRASS;
+            TrainHudChrome.drawMicroDiamond(g, footer.x() + 7, footer.y() + footer.h() / 2,
+                    NocturnalUiMotion.modulateArgb(accent));
             String roleTitle = previewRole != null ? TrainHudChrome.cleanPlainText(RoleUtils.getRoleName(previewRole)) : "";
             String desc = customPreviewText != null ? customPreviewText : summarizeRoleOneLine(previewRole);
             String combined = roleTitle.isEmpty() ? desc : (roleTitle + "  " + desc);
             String shown = truncatePlain(font, combined, footer.w() - 18);
-            g.drawString(font, shown, footer.x() + 13, ty, TEXT_CHAMPAGNE, false);
+            NocturnalUiMotion.drawSafeString(g, font, shown, footer.x() + 13, ty, TEXT_CHAMPAGNE, false);
         } else {
-            String hint = truncatePlain(font, TrainHudChrome.cleanPlainText(idleHint), footer.w() - 10);
-            g.drawString(font, hint, footer.x() + (footer.w() - font.width(hint)) / 2, ty, TEXT_MUTED, false);
+            int maxHintW = Math.max(24, footer.w() - 16);
+            String hint = formatCompactFooterHint(font, TrainHudChrome.cleanPlainText(idleHint), maxHintW);
+            NocturnalUiMotion.drawSafeString(g, font, hint,
+                    footer.x() + (footer.w() - font.width(hint)) / 2, ty, TEXT_MUTED, false);
         }
+    }
+
+    /**
+     * Compacts multi-clause footer keybind hints cleanly without {@code ".."} or {@code "· .."} truncation
+     * when rendered inside compact {@code 480x270} / {@code 427x240} modals.
+     */
+    public static String formatCompactFooterHint(Font font, @Nullable String rawHint, int maxWidth) {
+        if (rawHint == null || rawHint.isEmpty() || maxWidth <= 0) {
+            return "";
+        }
+        String trimmed = rawHint.trim();
+        if (font.width(trimmed) <= maxWidth) {
+            return trimmed;
+        }
+        String[] rawParts = trimmed.split("\\s*·\\s*");
+        if (rawParts.length > 1) {
+            List<String> shortParts = new ArrayList<>(rawParts.length);
+            for (String part : rawParts) {
+                String s = shortenHintSegment(part.trim());
+                if (!s.isEmpty()) {
+                    shortParts.add(s);
+                }
+            }
+            String joinedShort = String.join(" · ", shortParts);
+            if (font.width(joinedShort) <= maxWidth) {
+                return joinedShort;
+            }
+            while (shortParts.size() > 2) {
+                int dropIdx = shortParts.size() - 2;
+                for (int i = 0; i < shortParts.size() - 1; i++) {
+                    String cand = shortParts.get(i);
+                    if (cand.startsWith("滚轮") || cand.startsWith("Scroll") || cand.contains("回车") || cand.contains("Enter")) {
+                        dropIdx = i;
+                        break;
+                    }
+                }
+                shortParts.remove(dropIdx);
+                String candidate = String.join(" · ", shortParts);
+                if (font.width(candidate) <= maxWidth) {
+                    return candidate;
+                }
+            }
+            if (shortParts.size() == 2) {
+                String pair = shortParts.get(0) + " · " + shortParts.get(1);
+                if (font.width(pair) <= maxWidth) {
+                    return pair;
+                }
+                if (font.width(shortParts.get(1)) <= maxWidth) {
+                    return shortParts.get(1);
+                }
+                if (font.width(shortParts.get(0)) <= maxWidth) {
+                    return shortParts.get(0);
+                }
+            } else if (shortParts.size() == 1 && font.width(shortParts.get(0)) <= maxWidth) {
+                return shortParts.get(0);
+            }
+        }
+        String cut = font.plainSubstrByWidth(trimmed, maxWidth).trim();
+        while (cut.endsWith("·") || cut.endsWith("/") || cut.endsWith("-") || cut.endsWith(".")) {
+            cut = cut.substring(0, cut.length() - 1).trim();
+        }
+        return cut;
+    }
+
+    private static String shortenHintSegment(String seg) {
+        if (seg.contains("支持中文/拼音/首字母检索") || seg.contains("拼音/首字母检索")) {
+            return "拼音检索";
+        }
+        if (seg.contains("方向键与回车确认")) {
+            return "回车确认";
+        }
+        if (seg.contains("点击步骤") && seg.contains("ESC")) {
+            return "步骤① / ESC 重选";
+        }
+        if (seg.equalsIgnoreCase("Search name/pinyin")) {
+            return "Search";
+        }
+        if (seg.equalsIgnoreCase("Arrows & Enter confirm")) {
+            return "Enter confirm";
+        }
+        if (seg.toLowerCase().contains("click step") && seg.toUpperCase().contains("ESC")) {
+            return "Step ① / ESC back";
+        }
+        return seg;
     }
 
     public static String truncatePlain(Font font, @Nullable String text, int maxWidth) {
@@ -1497,6 +1877,10 @@ public final class SleeperModalChrome {
         return font.plainSubstrByWidth(text, maxWidth - ew) + ellipsis;
     }
 
+    public static String ellipsizeThreeDots(Font font, @Nullable String text, int maxWidth) {
+        return NocturnalUiMotion.ellipsizeThreeDots(text, maxWidth, font::width, font::plainSubstrByWidth);
+    }
+
     // ==================== 8. 星夜快车风格化切角黄铜按钮（替代原版灰色石头 Button） ====================
 
     public static final class SleeperButton extends Button {
@@ -1512,236 +1896,61 @@ public final class SleeperModalChrome {
             boolean hov = this.active && this.isHoveredOrFocused();
             int top;
             int bot;
-            int bdr;
+            int bdrTop;
+            int bdrMid;
+            int bdrBot;
             int txt;
             if (!this.active) {
                 top = 0x880D1322;
                 bot = 0x94080C17;
-                bdr = 0x446E6452;
+                bdrTop = bdrMid = bdrBot = 0x446E6452;
                 txt = 0xFF5F6472;
             } else if (primary) {
                 top = hov ? 0xF02B4170 : 0xE81F3157;
                 bot = hov ? 0xF61B2B4E : 0xF0131F3A;
-                bdr = hov ? BRASS_HI : BRASS;
+                bdrTop = BRASS_HI;
+                bdrMid = hov ? BRASS_HI : BRASS;
+                bdrBot = hov ? BRASS_DIM : BRASS_DARK;
                 txt = hov ? BRASS_HI : TEXT_CHAMPAGNE;
             } else {
                 top = hov ? 0xE61C2A49 : 0xD8121C32;
                 bot = hov ? 0xEE111A30 : 0xE40B1120;
-                bdr = hov ? BRASS : 0x888A6A35;
+                bdrTop = hov ? BRASS_HI : 0xAA8A6A35;
+                bdrMid = hov ? BRASS : 0x888A6A35;
+                bdrBot = hov ? BRASS_DIM : BRASS_DARK;
                 txt = hov ? TEXT_CHAMPAGNE : TEXT_SECONDARY;
             }
 
-            QuadBatch geo = QuadBatch.begin(g);
-            geo.chamferOctagonV(getX(), getY(), getWidth(), getHeight(), 3.0f, top, bot);
-            geo.chamferOutline(getX(), getY(), getWidth(), getHeight(), 3.0f, hov ? 1.0f : 0.8f, bdr, bdr, bdr);
+            float c = 3.0f;
+            float bdrT = hov ? 1.05f : 0.85f;
+            VectorBatch geo = VectorBatch.begin(g);
+            geo.fillChamferGradientOctagon(getX(), getY(), getWidth(), getHeight(), c, top, bot);
+            if (this.active) {
+                float ic = NocturnalUiMotion.innerChamfer(c, bdrT);
+                geo.rect(getX() + bdrT + ic, getY() + bdrT,
+                        getX() + getWidth() - bdrT - ic, getY() + bdrT + 0.75f,
+                        hov ? 0x40F4D894 : 0x20F4D894);
+            }
+            geo.strokeChamferOctagonRing(getX(), getY(), getWidth(), getHeight(), c, bdrT, bdrTop, bdrMid, bdrBot);
             if (primary && this.active) {
-                geo.diamond(getX() + 7.0f, getY() + getHeight() * 0.5f, 1.8f, 1.8f, bdr);
-                geo.diamond(getX() + getWidth() - 7.0f, getY() + getHeight() * 0.5f, 1.8f, 1.8f, bdr);
+                if (getWidth() >= 56 && getHeight() >= 16) {
+                    float inset = 2.0f;
+                    geo.strokeChamferOctagonRing(
+                            getX() + inset, getY() + inset, getWidth() - inset * 2.0f, getHeight() - inset * 2.0f,
+                            NocturnalUiMotion.innerChamfer(c, inset), 0.55f,
+                            BRASS_INNER, BRASS_INNER, 0x3847371F);
+                }
+                geo.diamond(getX() + 7.0f, getY() + getHeight() * 0.5f, 1.8f, 1.8f, bdrTop);
+                geo.diamond(getX() + getWidth() - 7.0f, getY() + getHeight() * 0.5f, 1.8f, 1.8f, bdrTop);
             }
             geo.end();
 
             Font font = Minecraft.getInstance().font;
-            String label = truncatePlain(font, TrainHudChrome.cleanPlainText(getMessage()), getWidth() - 16);
-            g.drawString(font, label, getX() + (getWidth() - font.width(label)) / 2,
+            int sidePad = (primary && this.active) ? 16 : 10;
+            String label = truncatePlain(font, TrainHudChrome.cleanPlainText(getMessage()), Math.max(12, getWidth() - sidePad));
+            NocturnalUiMotion.drawSafeString(g, font, label,
+                    getX() + (getWidth() - font.width(label)) / 2,
                     getY() + (getHeight() - 8) / 2, txt, active);
-        }
-    }
-
-    // ==================== 9. 内部单批次立即模式 2D 矢量四边形提交器 ====================
-
-    private static final class QuadBatch {
-        private final Matrix4f pose;
-        private float[] pos = new float[256];
-        private int[] col = new int[128];
-        private int count;
-
-        private QuadBatch(GuiGraphics g) {
-            g.flush();
-            this.pose = new Matrix4f(g.pose().last().pose());
-        }
-
-        static QuadBatch begin(GuiGraphics g) {
-            return new QuadBatch(g);
-        }
-
-        void end() {
-            if (count == 0) {
-                return;
-            }
-            BufferBuilder builder = Tesselator.getInstance()
-                    .begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_COLOR);
-            for (int i = 0; i < count; i++) {
-                builder.addVertex(pose, pos[i * 2], pos[i * 2 + 1], 0.0f).setColor(col[i]);
-            }
-            MeshData mesh = builder.build();
-            if (mesh == null) {
-                return;
-            }
-            RenderSystem.enableBlend();
-            RenderSystem.defaultBlendFunc();
-            RenderSystem.disableCull();
-            RenderSystem.disableDepthTest();
-            RenderSystem.setShaderColor(1.0f, 1.0f, 1.0f, 1.0f);
-            RenderSystem.setShader(GameRenderer::getPositionColorShader);
-            try {
-                BufferUploader.drawWithShader(mesh);
-            } finally {
-                RenderSystem.defaultBlendFunc();
-                RenderSystem.setShaderColor(1.0f, 1.0f, 1.0f, 1.0f);
-                RenderSystem.enableCull();
-                RenderSystem.disableDepthTest();
-                RenderSystem.disableBlend();
-            }
-        }
-
-        private void v(float x, float y, int argb) {
-            if (count == col.length) {
-                col = java.util.Arrays.copyOf(col, col.length * 2);
-                pos = java.util.Arrays.copyOf(pos, pos.length * 2);
-            }
-            pos[count * 2] = x;
-            pos[count * 2 + 1] = y;
-            col[count++] = argb;
-        }
-
-        void quad(float x0, float y0, int c0, float x1, float y1, int c1,
-                  float x2, float y2, int c2, float x3, float y3, int c3) {
-            v(x0, y0, c0);
-            v(x1, y1, c1);
-            v(x2, y2, c2);
-            v(x3, y3, c3);
-        }
-
-        void tri(float x0, float y0, int c0, float x1, float y1, int c1, float x2, float y2, int c2) {
-            quad(x0, y0, c0, x1, y1, c1, x2, y2, c2, x2, y2, c2);
-        }
-
-        void rect(float x0, float y0, float x1, float y1, int c) {
-            quad(x0, y0, c, x1, y0, c, x1, y1, c, x0, y1, c);
-        }
-
-        void rectV(float x0, float y0, float x1, float y1, int top, int bot) {
-            quad(x0, y0, top, x1, y0, top, x1, y1, bot, x0, y1, bot);
-        }
-
-        void rectH(float x0, float y0, float x1, float y1, int left, int right) {
-            quad(x0, y0, left, x1, y0, right, x1, y1, right, x0, y1, left);
-        }
-
-        void line(float x0, float y0, float x1, float y1, float width, int c) {
-            float dx = x1 - x0;
-            float dy = y1 - y0;
-            float len = Mth.sqrt(dx * dx + dy * dy);
-            if (len < 1.0e-4f) {
-                return;
-            }
-            float nx = -dy / len * (width * 0.5f);
-            float ny = dx / len * (width * 0.5f);
-            quad(x0 + nx, y0 + ny, c, x1 + nx, y1 + ny, c, x1 - nx, y1 - ny, c, x0 - nx, y0 - ny, c);
-        }
-
-        void diamond(float cx, float cy, float rx, float ry, int c) {
-            quad(cx, cy - ry, c, cx + rx, cy, c, cx, cy + ry, c, cx - rx, cy, c);
-        }
-
-        void ring(float cx, float cy, float rIn, float rOut, int segs, int c) {
-            for (int i = 0; i < segs; i++) {
-                float a0 = i * Mth.TWO_PI / segs;
-                float a1 = (i + 1) * Mth.TWO_PI / segs;
-                float c0 = Mth.cos(a0), s0 = Mth.sin(a0);
-                float c1 = Mth.cos(a1), s1 = Mth.sin(a1);
-                quad(cx + c0 * rOut, cy + s0 * rOut, c,
-                        cx + c1 * rOut, cy + s1 * rOut, c,
-                        cx + c1 * rIn, cy + s1 * rIn, c,
-                        cx + c0 * rIn, cy + s0 * rIn, c);
-            }
-        }
-
-        void halfDiscLeft(float cx, float cy, float r, int c) {
-            int segs = 8;
-            for (int i = 0; i < segs; i++) {
-                float a0 = Mth.HALF_PI + i * Mth.PI / segs;
-                float a1 = Mth.HALF_PI + (i + 1) * Mth.PI / segs;
-                tri(cx, cy, c, cx + Mth.cos(a0) * r, cy + Mth.sin(a0) * r, c,
-                        cx + Mth.cos(a1) * r, cy + Mth.sin(a1) * r, c);
-            }
-        }
-
-        void halfRingLeft(float cx, float cy, float rIn, float rOut, int segs, int c) {
-            for (int i = 0; i < segs; i++) {
-                float a0 = Mth.HALF_PI + i * Mth.PI / segs;
-                float a1 = Mth.HALF_PI + (i + 1) * Mth.PI / segs;
-                float c0 = Mth.cos(a0), s0 = Mth.sin(a0);
-                float c1 = Mth.cos(a1), s1 = Mth.sin(a1);
-                quad(cx + c0 * rOut, cy + s0 * rOut, c,
-                        cx + c1 * rOut, cy + s1 * rOut, c,
-                        cx + c1 * rIn, cy + s1 * rIn, c,
-                        cx + c0 * rIn, cy + s0 * rIn, c);
-            }
-        }
-
-        void chamferOctagonV(float x, float y, float w, float h, float c, int top, int bot) {
-            float k = Math.min(c, Math.min(w, h) * 0.48f);
-            if (k <= 0.1f) {
-                rectV(x, y, x + w, y + h, top, bot);
-                return;
-            }
-            int upper = TrainHudChrome.lerpColor(top, bot, k / Math.max(1.0f, h));
-            int lower = TrainHudChrome.lerpColor(top, bot, (h - k) / Math.max(1.0f, h));
-            // 上梯形
-            quad(x + k, y, top, x + w - k, y, top, x + w, y + k, upper, x, y + k, upper);
-            // 中矩形
-            quad(x, y + k, upper, x + w, y + k, upper, x + w, y + h - k, lower, x, y + h - k, lower);
-            // 下梯形
-            quad(x, y + h - k, lower, x + w, y + h - k, lower, x + w - k, y + h, bot, x + k, y + h, bot);
-        }
-
-        void topCrownOctagonV(float x, float y, float w, float h, float c, int top, int bot) {
-            float k = Math.min(c, Math.min(w * 0.45f, h * 0.85f));
-            int upper = TrainHudChrome.lerpColor(top, bot, k / Math.max(1.0f, h));
-            quad(x + k, y, top, x + w - k, y, top, x + w, y + k, upper, x, y + k, upper);
-            quad(x, y + k, upper, x + w, y + k, upper, x + w, y + h, bot, x, y + h, bot);
-        }
-
-        void leftSpine(float x, float y, float w, float h, float c, int top, int bot) {
-            float k = Math.min(c, Math.min(w, h * 0.45f));
-            int upper = TrainHudChrome.lerpColor(top, bot, k / Math.max(1.0f, h));
-            int lower = TrainHudChrome.lerpColor(top, bot, (h - k) / Math.max(1.0f, h));
-            quad(x + k, y, top, x + w, y, top, x + w, y + k, upper, x, y + k, upper);
-            quad(x, y + k, upper, x + w, y + k, upper, x + w, y + h - k, lower, x, y + h - k, lower);
-            quad(x, y + h - k, lower, x + w, y + h - k, lower, x + w, y + h, bot, x + k, y + h, bot);
-        }
-
-        void chamferOutline(float x, float y, float w, float h, float c, float thickness,
-                            int sideColor, int topColor, int botColor) {
-            float k = Math.min(c, Math.min(w, h) * 0.48f);
-            line(x + k, y, x + w - k, y, thickness, topColor);
-            line(x + w - k, y, x + w, y + k, thickness, topColor);
-            line(x + w, y + k, x + w, y + h - k, thickness, sideColor);
-            line(x + w, y + h - k, x + w - k, y + h, thickness, botColor);
-            line(x + w - k, y + h, x + k, y + h, thickness, botColor);
-            line(x + k, y + h, x, y + h - k, thickness, botColor);
-            line(x, y + h - k, x, y + k, thickness, sideColor);
-            line(x, y + k, x + k, y, thickness, topColor);
-        }
-
-        void stubOutlineWithRightNotch(float x, float y, float w, float h, float c, float notchR,
-                                       float thickness, int color) {
-            float k = Math.min(c, Math.min(w, h) * 0.48f);
-            float midY = y + h * 0.5f;
-            line(x + k, y, x + w - k, y, thickness, color);
-            line(x + w - k, y, x + w, y + k, thickness, color);
-            if (midY - notchR > y + k) {
-                line(x + w, y + k, x + w, midY - notchR, thickness, color);
-            }
-            if (y + h - k > midY + notchR) {
-                line(x + w, midY + notchR, x + w, y + h - k, thickness, color);
-            }
-            line(x + w, y + h - k, x + w - k, y + h, thickness, color);
-            line(x + w - k, y + h, x + k, y + h, thickness, color);
-            line(x + k, y + h, x, y + h - k, thickness, color);
-            line(x, y + h - k, x, y + k, thickness, color);
-            line(x, y + k, x + k, y, thickness, color);
         }
     }
 }

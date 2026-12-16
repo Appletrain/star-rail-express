@@ -3,6 +3,8 @@ package org.agmas.noellesroles.client.screen;
 
 import io.wifi.starrailexpress.api.TargetSelectionFilter;
 import io.wifi.starrailexpress.client.SREClient;
+import io.wifi.starrailexpress.client.gui.NocturnalUiMotion;
+import io.wifi.starrailexpress.client.gui.NocturnalUiMotion.ModalTransition;
 import io.wifi.starrailexpress.client.gui.SleeperModalChrome;
 import io.wifi.starrailexpress.client.gui.SleeperModalChrome.PlayerModalLayout;
 import io.wifi.starrailexpress.client.gui.SleeperModalChrome.ScrollController;
@@ -38,8 +40,9 @@ public class MercenaryContractScreen extends Screen {
     private @Nullable String searchContent;
     private boolean searchNoMatch;
     private int focusedIndex = -1;
-    private long openedAtMs = -1L;
+    private boolean transitionInitialized = false;
 
+    private final ModalTransition modalTransition = new ModalTransition();
     private final ScrollController playerScroll = new ScrollController();
     private @Nullable PlayerModalLayout layout;
 
@@ -47,12 +50,41 @@ public class MercenaryContractScreen extends Screen {
         super(Component.translatable("screen.noellesroles.mercenary_contract.title"));
     }
 
+    public ModalTransition modalTransition() {
+        return modalTransition;
+    }
+
+    public void seekModalTransitionForAudit(float normalizedPhase, boolean exiting) {
+        SleeperModalChrome.registerActiveTransition(modalTransition);
+        modalTransition.seekForAudit(normalizedPhase, exiting);
+    }
+
+    private void requestClose() {
+        if (searchWidget != null) {
+            searchWidget.setFocused(false);
+        }
+        setFocused(null);
+        if (SleeperModalChrome.isLowMotion()) {
+            onClose();
+            return;
+        }
+        if (modalTransition.isClosing()) {
+            modalTransition.forceFinishClose();
+            return;
+        }
+        modalTransition.beginClose(this::onClose, false);
+    }
+
     @Override
     protected void init() {
         super.init();
-        if (openedAtMs < 0L) {
-            openedAtMs = Util.getMillis();
+        if (!transitionInitialized) {
+            transitionInitialized = true;
+            if (!modalTransition.isAuditFrozen()) {
+                modalTransition.open(SleeperModalChrome.isLowMotion());
+            }
         }
+        SleeperModalChrome.registerActiveTransition(modalTransition);
         clearWidgets();
         playerWidgets.clear();
         searchWidget = null;
@@ -170,7 +202,11 @@ public class MercenaryContractScreen extends Screen {
     @Override
     public void render(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
         long now = Util.getMillis();
-        SleeperModalChrome.drawBackdrop(g, width, height, openedAtMs);
+        modalTransition.update(now, SleeperModalChrome.isLowMotion());
+        if (modalTransition.isCloseCompleted()) {
+            return;
+        }
+        SleeperModalChrome.drawBackdrop(g, width, height, modalTransition);
         if (layout == null) {
             return;
         }
@@ -178,58 +214,71 @@ public class MercenaryContractScreen extends Screen {
         playerScroll.update(now, layout.maxScrollX(), SleeperModalChrome.isLowMotion(),
                 SleeperModalChrome.PLAYER_CARD_W + SleeperModalChrome.PLAYER_GAP_X);
 
-        SleeperModalChrome.drawModalFrame(g, font, layout.modal(), layout.closeBtn(),
-                Component.translatable("screen.noellesroles.mercenary_contract.title"), false, mouseX, mouseY);
-        if (layout.subtitle() != null) {
-            String sub = SleeperModalChrome.truncatePlain(
-                    font,
-                    TrainHudChrome.cleanPlainText(Component.translatable("screen.noellesroles.mercenary_contract.subtitle")),
-                    layout.subtitle().w() - 4);
-            g.drawString(font, sub,
-                    layout.subtitle().x() + (layout.subtitle().w() - font.width(sub)) / 2,
-                    layout.subtitle().y() + 2, SleeperModalChrome.TEXT_SECONDARY, false);
-        }
+        SleeperModalChrome.beginModalContent(g, modalTransition);
+        try {
+            SleeperModalChrome.drawModalFrame(g, font, layout.modal(), layout.closeBtn(),
+                    Component.translatable("screen.noellesroles.mercenary_contract.title"), false, mouseX, mouseY);
+            if (layout.subtitle() != null) {
+                String sub = SleeperModalChrome.truncatePlain(
+                        font,
+                        TrainHudChrome.cleanPlainText(Component.translatable("screen.noellesroles.mercenary_contract.subtitle")),
+                        layout.subtitle().w() - 4);
+                NocturnalUiMotion.drawSafeString(g, font, sub,
+                        layout.subtitle().x() + (layout.subtitle().w() - font.width(sub)) / 2,
+                        layout.subtitle().y() + 2, SleeperModalChrome.TEXT_SECONDARY, false);
+            }
 
-        SleeperModalChrome.drawSearchWell(g, font, layout.searchWell(), layout.searchClearHit(),
-                searchWidget, searchNoMatch, mouseX, mouseY);
-        if (searchWidget != null) {
-            searchWidget.render(g, mouseX, mouseY, partialTick);
-        }
-        SleeperModalChrome.drawRecessedTray(g, layout.tray());
+            SleeperModalChrome.drawSearchWell(g, font, layout.searchWell(), layout.searchClearHit(),
+                    searchWidget, searchNoMatch, mouseX, mouseY);
+            if (searchWidget != null && modalTransition.alpha() >= 0.08f) {
+                searchWidget.render(g, mouseX, mouseY, partialTick);
+            }
+            SleeperModalChrome.drawRecessedTray(g, layout.tray());
 
-        SleeperModalChrome.Rect vp = layout.viewport();
-        g.enableScissor(vp.x(), vp.y() - 3, vp.right(), vp.bottom() + 2);
-        if (playerWidgets.isEmpty()) {
-            String empty = Component.translatable("screen.noellesroles.search.empty").getString();
-            g.drawString(font, empty, vp.x() + (vp.w() - font.width(empty)) / 2,
-                    vp.y() + (vp.h() - 8) / 2, SleeperModalChrome.TEXT_MUTED, false);
-        } else {
-            for (int i = 0; i < playerWidgets.size(); i++) {
-                MercenaryContractPlayerWidget w = playerWidgets.get(i);
-                w.setX(layout.cardX(i, playerScroll.offset()));
-                w.setY(layout.cardY(i));
-                w.setKeyboardFocused(i == focusedIndex);
-                if (w.getX() + w.getWidth() >= vp.x() && w.getX() <= vp.right()) {
-                    w.render(g, mouseX, mouseY, partialTick);
+            SleeperModalChrome.Rect vp = layout.viewport();
+            SleeperModalChrome.enableModalScissor(g, vp.x(), vp.y() - 3, vp.right(), vp.bottom() + 2);
+            if (playerWidgets.isEmpty()) {
+                String empty = Component.translatable("screen.noellesroles.search.empty").getString();
+                NocturnalUiMotion.drawSafeString(g, font, empty,
+                        vp.x() + (vp.w() - font.width(empty)) / 2,
+                        vp.y() + (vp.h() - 8) / 2, SleeperModalChrome.TEXT_MUTED, false);
+            } else {
+                int visOrder = 0;
+                for (int i = 0; i < playerWidgets.size(); i++) {
+                    MercenaryContractPlayerWidget w = playerWidgets.get(i);
+                    w.setX(layout.cardX(i, playerScroll.offset()));
+                    w.setY(layout.cardY(i));
+                    w.setKeyboardFocused(i == focusedIndex);
+                    if (w.getX() + w.getWidth() >= vp.x() && w.getX() <= vp.right()) {
+                        SleeperModalChrome.renderStaggeredCard(g, modalTransition, visOrder++,
+                                () -> w.render(g, mouseX, mouseY, partialTick));
+                    }
                 }
             }
-        }
-        g.disableScissor();
+            g.disableScissor();
 
-        if (layout.horizontalScroll()) {
-            SleeperModalChrome.drawHorizontalScrollChrome(g, font, vp, layout.progressRail(),
-                    playerScroll.offset(), layout.maxScrollX(), layout.contentWidth(), mouseX, mouseY);
+            if (layout.horizontalScroll()) {
+                SleeperModalChrome.drawHorizontalScrollChrome(g, font, vp, layout.progressRail(),
+                        playerScroll.offset(), layout.maxScrollX(), layout.contentWidth(), mouseX, mouseY);
+            }
+            SleeperModalChrome.drawFooterPreviewBar(g, font, layout.footer(), null, null,
+                    Component.translatable("screen.noellesroles.modal.hint.player"));
+        } finally {
+            SleeperModalChrome.endModalContent(g);
         }
-        SleeperModalChrome.drawFooterPreviewBar(g, font, layout.footer(), null, null,
-                Component.translatable("screen.noellesroles.modal.hint.player"));
 
-        for (MercenaryContractPlayerWidget w : playerWidgets) {
-            w.renderHoverTooltip(g, font, mouseX, mouseY);
+        if (!modalTransition.isClosing() && modalTransition.alpha() >= 0.85f) {
+            for (MercenaryContractPlayerWidget w : playerWidgets) {
+                w.renderHoverTooltip(g, font, mouseX, mouseY);
+            }
         }
     }
 
     @Override
     public boolean mouseScrolled(double mouseX, double mouseY, double scrollX, double scrollY) {
+        if (modalTransition.isClosing()) {
+            return true;
+        }
         if (layout != null && layout.horizontalScroll()) {
             double delta = Math.abs(scrollX) > Math.abs(scrollY) ? scrollX : scrollY;
             float step = (SleeperModalChrome.PLAYER_CARD_W + SleeperModalChrome.PLAYER_GAP_X) * 1.8f;
@@ -244,7 +293,10 @@ public class MercenaryContractScreen extends Screen {
     public boolean mouseClicked(double mx, double my, int btn) {
         if (btn == 0 && layout != null) {
             if (layout.closeBtn().contains(mx, my)) {
-                onClose();
+                requestClose();
+                return true;
+            }
+            if (modalTransition.isClosing()) {
                 return true;
             }
             if (searchWidget != null && !searchWidget.getValue().isEmpty()
@@ -277,11 +329,14 @@ public class MercenaryContractScreen extends Screen {
                 }
             }
         }
-        return super.mouseClicked(mx, my, btn);
+        return !modalTransition.isClosing() && super.mouseClicked(mx, my, btn);
     }
 
     @Override
     public boolean mouseDragged(double mx, double my, int btn, double dx, double dy) {
+        if (modalTransition.isClosing()) {
+            return true;
+        }
         if (layout != null && layout.horizontalScroll()
                 && playerScroll.mouseDraggedTrack(mx, my, layout.progressRail(), true,
                 layout.viewport().w(), layout.contentWidth())) {
@@ -302,7 +357,10 @@ public class MercenaryContractScreen extends Screen {
             return true;
         }
         if (keyCode == GLFW.GLFW_KEY_ESCAPE) {
-            onClose();
+            requestClose();
+            return true;
+        }
+        if (modalTransition.isClosing()) {
             return true;
         }
         if (keyCode == GLFW.GLFW_KEY_ENTER || keyCode == GLFW.GLFW_KEY_KP_ENTER) {

@@ -15,6 +15,7 @@ import io.wifi.starrailexpress.util.HorseDamageUtil;
 import io.wifi.starrailexpress.util.SREItemUtils;
 import io.wifi.starrailexpress.util.Scheduler;
 import io.wifi.starrailexpress.util.TrueFalseResult;
+import io.wifi.starrailexpress.util.WeaponRaycastUtils;
 import net.fabricmc.fabric.api.networking.v1.PlayerLookup;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
 import net.minecraft.core.BlockPos;
@@ -109,8 +110,7 @@ public record SniperShootPayload(Action action, int targetOrShooterId, @Nullable
                     if (hitEntity instanceof Player target && target != player
                             && target.level() == player.level()
                             && GameUtils.isPlayerAliveAndSurvivalIgnoreShitSplit(target)
-                            && target.distanceToSqr(player) <= 200.0 * 200.0
-                            && player.hasLineOfSight(target)) {
+                            && WeaponRaycastUtils.hasWeaponLineOfSight(player.level(), player, target, 200.0D, true)) {
                         final var role = game != null ? game.getRole(player) : null;
                         if (role != null) {
                             if (!role.onGunHit(player, target)) { return; }
@@ -158,7 +158,8 @@ public record SniperShootPayload(Action action, int targetOrShooterId, @Nullable
                             }, 1);
                         }
                         if (!backfire) { GameUtils.killPlayer(target, true, player, GameConstants.DeathReasons.SNIPER_RIFLE); }
-                    } else if (hitEntity != null && player.hasLineOfSight(hitEntity)) {
+                    } else if (hitEntity != null
+                            && WeaponRaycastUtils.hasWeaponLineOfSight(player.level(), player, hitEntity, 200.0D, true)) {
                         HorseDamageUtil.tryDamageHorse(hitEntity, player, 20.0F, 200.0);
                     }
                 }

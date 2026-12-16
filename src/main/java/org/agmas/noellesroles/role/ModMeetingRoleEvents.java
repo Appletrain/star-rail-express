@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package org.agmas.noellesroles.role;
+import io.wifi.starrailexpress.event.MeetingStartEvent;
 import io.wifi.starrailexpress.api.SRERole;
 import io.wifi.starrailexpress.cca.SREGameWorldComponent;
 import io.wifi.starrailexpress.event.MeetingVoteOutEvent;
@@ -27,7 +28,7 @@ public class ModMeetingRoleEvents {
             if (!game.isRole(sp, ModMeetingRoles.CANADA_GOOSE)) return;
             var refugee = RefugeeComponent.KEY.getNullable(sp.serverLevel());
             if (refugee != null && refugee.isAnyRevivals) return;
-            ServerPlayer reporter = killer instanceof ServerPlayer kp ? kp : sp;
+            if (!(killer instanceof ServerPlayer reporter) || reporter.getUUID().equals(sp.getUUID())) return;
             MeetingApi.startMeeting(sp.serverLevel(), reporter, sp.getGameProfile().getName(), true);
         });
         MeetingVoteOutEvent.EVENT.register((level, player) -> {
@@ -45,6 +46,15 @@ public class ModMeetingRoleEvents {
             return true;
         });
         OnGameTrueStarted.EVENT.register(ModMeetingRoleEvents::refreshAllMeetingRoleModifiers);
+        MeetingStartEvent.EVENT.register((level, reporter) -> {
+            var game = SREGameWorldComponent.KEY.get(level);
+            int weight = politicianWeight(countAlive(level));
+            for (ServerPlayer voter : level.players()) {
+                if (game.isRole(voter, ModMeetingRoles.POLITICIAN) && GameUtils.isPlayerAliveAndSurvival(voter)) {
+                    MeetingManager.setVoteWeight(voter, weight);
+                }
+            }
+        });
         ModdedRoleAssigned.EVENT.register((player, role) -> {
             if (player == null || role == null) return;
             applyRoleModifiers(player, role, countAlive(player.serverLevel()));
@@ -61,13 +71,15 @@ public class ModMeetingRoleEvents {
         });
     }
 
+    static int politicianWeight(long alive) { return alive >= 25 ? 3 : 2; }
+
     private static long countAlive(ServerLevel level) {
         return level.players().stream().filter(GameUtils::isPlayerAliveAndSurvival).count();
     }
 
     private static void applyRoleModifiers(ServerPlayer player, SRERole role, long alive) {
         if (role.equals(ModMeetingRoles.POLITICIAN)) {
-            MeetingManager.setVoteWeight(player, alive > 24 ? 3 : 2);
+            MeetingManager.setVoteWeight(player, politicianWeight(alive));
         } else if (role.equals(ModMeetingRoles.DUMMY_BIRD)) {
             MeetingManager.setReceivedVoteMultiplier(player, 1.5);
         }

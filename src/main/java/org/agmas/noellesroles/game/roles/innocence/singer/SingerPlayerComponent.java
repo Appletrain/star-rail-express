@@ -352,7 +352,7 @@ public class SingerPlayerComponent implements RoleComponent, ServerTickingCompon
             return;
         ServerLevel world = serverPlayer.serverLevel();
         SREGameWorldComponent gameWorld = SREGameWorldComponent.KEY.get(world);
-        double maxRange = musicType == 1 ? MUSIC_RANGE : SPEED_EFFECT_RANGE;
+        double maxRange = getBuffRange(musicType);
         double maxRangeSq = maxRange * maxRange;
         for (Player target : world.players()) {
             if (!GameUtils.isPlayerAliveAndSurvival(target))
@@ -387,7 +387,7 @@ public class SingerPlayerComponent implements RoleComponent, ServerTickingCompon
                     target.addEffect(new MobEffectInstance(MobEffects.DIG_SLOWDOWN, 50, 4, false, true, true));
                     break;
                 case 5:
-                    if (distance <= 4 * 4 && !target.getUUID().equals(this.player.getUUID())) {
+                    if (target != player && player.hasLineOfSight(target)) {
                         target.addEffect(new MobEffectInstance(ModEffects.MOVE_BANED, 40, 0, false, true, true));
                     }
                     break;

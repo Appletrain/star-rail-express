@@ -60,11 +60,13 @@ public class ServerPlayerEntityMixin {
             ci.cancel();
             return;
         } else if (mainhandItem.getItem() instanceof SREItemProperties.LeftClickHurtable htit) {
-            boolean original = true;
+            boolean original;
             if (target instanceof ServerPlayer playerTarget) {
                 original = htit.onServerAttack(self, playerTarget, mainhandItem);
+            } else {
+                original = htit.onServerAttackEntity(self, target, mainhandItem);
             }
-            if (target instanceof PuppeteerBodyEntity puppeteerBodyEntity) {
+            if (original && target instanceof PuppeteerBodyEntity puppeteerBodyEntity) {
                 puppeteerBodyEntity.playerHurt(self, SkinUtils.getItemTypeResourceLocation(mainhandItem));
             }
             CrosshairaddonsCompat.onAttack(target);

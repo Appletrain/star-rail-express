@@ -9,6 +9,7 @@ import io.wifi.starrailexpress.index.tag.TMMItemTags;
 import io.wifi.starrailexpress.network.original.GunDropPayload;
 import io.wifi.starrailexpress.network.original.ShootMuzzleS2CPayload;
 import io.wifi.starrailexpress.util.BrokenGunDropUtils;
+import io.wifi.starrailexpress.util.WeaponRaycastUtils;
 import net.fabricmc.fabric.api.networking.v1.PlayerLookup;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
 import net.minecraft.network.FriendlyByteBuf;
@@ -65,8 +66,7 @@ public record BanditRevolverShootPayload(int target) implements CustomPacketPayl
                     Player target = (Player) var6;
                     if (target != player && target.level() == player.level()
                             && GameUtils.isPlayerAliveAndSurvivalIgnoreShitSplit(target)
-                            && target.distanceToSqr(player) < 30.0 * 30.0
-                            && player.hasLineOfSight(target)) {
+                            && WeaponRaycastUtils.hasWeaponLineOfSight(player.level(), player, target, 30.0D, false)) {
                         final var shooterRole = game != null ? game.getRole(player) : null;
                         if (shooterRole != null && !shooterRole.onGunHit(player, target)) return;
                         boolean backfire = false;

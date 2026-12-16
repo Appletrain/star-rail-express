@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package io.wifi.starrailexpress.cca;
+import org.agmas.noellesroles.game.roles.neutral.musician_phantom.PhantomMusicianPlayerComponent;
 import io.wifi.starrailexpress.SRE;
 import io.wifi.starrailexpress.api.AreasSettings;
 import io.wifi.starrailexpress.api.GameMode;
@@ -219,9 +220,17 @@ public class SREGameWorldComponent implements AutoSyncedComponent, ServerTicking
     private boolean interruptedSave;
     public boolean bound = true;
     public GameStatus gameStatus = GameStatus.INACTIVE;
+    public static final int AUDIO_FLAG_JESTER_PSYCHO = 1 << 0;
+    public static final int AUDIO_FLAG_CAT_KILLER_PSYCHO = 1 << 1;
+    public static final int AUDIO_FLAG_DREAM_BERSERK = 1 << 2;
+    public static final int AUDIO_FLAG_PHANTOM_DRONE = 1 << 3;
     public int fade = 0;
     public int psychosActive = 0;
+    private int activeAudioFlags = 0;
     public UUID looseEndWinner;
+
+    public boolean hasAudioFlag(int flag) { return (this.activeAudioFlags & flag) != 0; }
+    public int getActiveAudioFlags() { return this.activeAudioFlags; }
     private GameUtils.WinStatus lastWinStatus = GameUtils.WinStatus.NONE;
     private float backfireChance = 0f;
     public SREGameWorldComponent(Level world) { this.world = world; }
@@ -247,7 +256,10 @@ public class SREGameWorldComponent implements AutoSyncedComponent, ServerTicking
             CollisionRuntimeCache.bumpEpoch();
             if (world instanceof ServerLevel) {
                 var roles = SRERoleWorldComponent.KEY.get(world);
-                if (gameStatus == GameStatus.STARTING || gameStatus == GameStatus.INACTIVE) roles.visibility().reset();
+                if (gameStatus == GameStatus.STARTING || gameStatus == GameStatus.INACTIVE) {
+                    roles.visibility().reset();
+                    this.activeAudioFlags = 0;
+                }
                 roles.sync();
             }
             if (this.world instanceof ServerLevel serverLevel
@@ -319,6 +331,12 @@ public class SREGameWorldComponent implements AutoSyncedComponent, ServerTicking
     }
     public boolean isInspected(UUID target) {
         return SRERoleWorldComponent.KEY.get(world).isInspected(target);
+    }
+    public boolean isInstinctHidden(UUID target) {
+        return SRERoleWorldComponent.KEY.get(world).isInstinctHidden(target);
+    }
+    public @Nullable Integer getInstinctColorOverride(UUID target) {
+        return SRERoleWorldComponent.KEY.get(world).getInstinctColorOverride(target);
     }
     public List<UUID> getAllKillerPlayers() {
         if (roleWorldComponent == null) { roleWorldComponent = SRERoleWorldComponent.KEY.get(world); }
@@ -436,7 +454,7 @@ public class SREGameWorldComponent implements AutoSyncedComponent, ServerTicking
         if (world instanceof ServerLevel) {
             interruptedSave = nbtCompound.contains("GameStatus") && !GameStatus.INACTIVE.name().equals(nbtCompound.getString("GameStatus"));
             gameStatus = GameStatus.INACTIVE;
-            startingPlayerCount = playerCount = fade = psychosActive = 0;
+            startingPlayerCount = playerCount = fade = psychosActive = activeAudioFlags = 0;
             isSkillAvailable = false;
             looseEndWinner = null;
             drawnCategories.clear();
@@ -456,6 +474,8 @@ public class SREGameWorldComponent implements AutoSyncedComponent, ServerTicking
             this.psychosActive = nbtCompound.getInt("PsychosActive");
         else
             this.psychosActive = 0;
+        this.activeAudioFlags = nbtCompound.contains("ActiveAudioFlags")
+                ? nbtCompound.getInt("ActiveAudioFlags") : 0;
         this.isSkillAvailable = nbtCompound.contains("isSkillAvailable") ? nbtCompound.getBoolean("isSkillAvailable")
                 : false;
         if (nbtCompound.contains("LooseEndWinner")) {
@@ -502,6 +522,9 @@ public class SREGameWorldComponent implements AutoSyncedComponent, ServerTicking
         nbtCompound.putString("GameStatus", this.gameStatus.name());
         nbtCompound.putInt("StartingPlayerCount", startingPlayerCount);
         nbtCompound.putInt("PsychosActive", psychosActive);
+        if (activeAudioFlags != 0) {
+            nbtCompound.putInt("ActiveAudioFlags", activeAudioFlags);
+        }
         if (!drawnCategories.isEmpty()) {
             ListTag drawnList = new ListTag();
             for (Integer category : drawnCategories) { drawnList.add(net.minecraft.nbt.IntTag.valueOf(category)); }
@@ -560,6 +583,7 @@ public class SREGameWorldComponent implements AutoSyncedComponent, ServerTicking
                 boolean blackoutActive = checkDarkness && SREWorldBlackoutComponent.KEY.get(serverWorld).isBlackoutActive();
                 boolean evenTick = (serverWorld.getGameTime() & 1L) == 0L;
                 var bannedMap = (envDetect && evenTick) ? this.resolveBannedMap(areas) : null;
+                int computedAudioFlags = 0;
                 for (int i = 0, n = levelPlayers.size(); i < n; i++) {
                     ServerPlayer player = levelPlayers.get(i);
                     if (io.wifi.starrailexpress.api.PlayerParticipationFilter.isExcluded(player)) continue;
@@ -573,6 +597,26 @@ public class SREGameWorldComponent implements AutoSyncedComponent, ServerTicking
                         player.setGameMode(net.minecraft.world.level.GameType.SPECTATOR);
                         continue;
                     }
+                    if (role != null) {
+                        if (role == org.agmas.noellesroles.role.ModRoles.PHANTOM_MUSICIAN) {
+                            var musician = PhantomMusicianPlayerComponent.KEY.getNullable(player);
+                            if (musician != null && musician.psychoSoundPlayTimer > 0) {
+                                computedAudioFlags |= AUDIO_FLAG_PHANTOM_DRONE;
+                            }
+                        }
+                        SREPlayerPsychoComponent psychoComp = SREPlayerPsychoComponent.KEY.maybeGet(player).orElse(null);
+                        if (psychoComp != null && psychoComp.getPsychoTicks() > 0) {
+                            ResourceLocation rid = role.identifier();
+                            if (org.agmas.noellesroles.role.ModRoles.JESTER_ID.equals(rid)) {
+                                computedAudioFlags |= AUDIO_FLAG_JESTER_PSYCHO;
+                            } else if (org.agmas.noellesroles.role.BounsRoles.CAT_KILLER != null
+                                    && org.agmas.noellesroles.role.BounsRoles.CAT_KILLER.identifier().equals(rid)) {
+                                computedAudioFlags |= AUDIO_FLAG_CAT_KILLER_PSYCHO;
+                            } else if (org.agmas.noellesroles.role.ModRoles.DREAM_ID.equals(rid)) {
+                                computedAudioFlags |= AUDIO_FLAG_DREAM_BERSERK;
+                            }
+                        }
+                    }
                     boolean envMutated = false;
                     if (envDetect) {
                         envMutated = playerEnvironmentDetectionInternal(
@@ -581,6 +625,10 @@ public class SREGameWorldComponent implements AutoSyncedComponent, ServerTicking
                     if (!envMutated || GameUtils.isPlayerAliveAndSurvival(player, worldModifierComponent)) {
                         io.wifi.starrailexpress.stats.PlayerStatsManager.get(player).addPlayTime(1);
                     }
+                }
+                if (computedAudioFlags != this.activeAudioFlags) {
+                    this.activeAudioFlags = computedAudioFlags;
+                    this.sync();
                 }
                 if (getModeRuntime() == runtime) runtime.tickServerGameLoop(serverWorld, this);
                 tickBlood(serverWorld);

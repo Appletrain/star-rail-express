@@ -61,6 +61,7 @@ public class BounsRoles {
         @Override public ResourceLocation getPsychoSkin(Player player, boolean isSlim) {
             return SRE.id("textures/entity/custom_psycho/cat_killer.png");
         }
+        @Override public boolean hasCustomPsychoSkin() { return true; }
     }).setCanSeeTime(true).setCanSeeCoin(true).setDefaultMax(0).setCanBeRandomedByOtherRoles(false);
     public static SRERole CAT_NECROMANCER = TMMRoles.registerRole(new EggRole(SRE.wifiId("cat_necromancer"),
             new Color(255, 174, 201).getRGB(), false, true, SRERole.MoodType.FAKE, Integer.MAX_VALUE, true
@@ -76,6 +77,7 @@ public class BounsRoles {
                     ResourceLocation texture = SRE.id("textures/block/plush/lengxiaocn.png");
                     return texture;
                 }
+                @Override public boolean hasCustomPsychoSkin() { return true; }
             }, "creator_team").setComponentKey(VoodooPlayerComponent.KEY).setDefaultEnableChance(10).addRelatedRole(ModRoles.VOODOO);
     public static void init() {
         RedHouseRoles.init();

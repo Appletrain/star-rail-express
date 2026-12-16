@@ -162,6 +162,8 @@ public class SREConfig implements ConfigData {
     @ConfigEntry.Category(value = "cooldowns")
     public int psychoModeCooldown = 275;
     @ConfigEntry.Category(value = "cooldowns")
+    public int bloodFeudistPsychoCooldown = 60;
+    @ConfigEntry.Category(value = "cooldowns")
     public int blackoutCooldown = 180;
     @ConfigEntry.Category(value = "cooldowns")
     public int blackoutCooldownGlobal = 40;

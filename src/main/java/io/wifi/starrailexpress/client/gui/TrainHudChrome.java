@@ -7,19 +7,20 @@ import io.wifi.starrailexpress.cca.SREPlayerMinigameTaskComponent;
 import io.wifi.starrailexpress.client.SREClient;
 import io.wifi.starrailexpress.game.GameUtils;
 import io.wifi.utils.client.betterrender.FakeGuiGraphics;
+import io.wifi.utils.client.betterrender.OptimizedTextRenderer;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
-import net.minecraft.ChatFormatting;
 import net.minecraft.Util;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.player.LocalPlayer;
+import net.minecraft.locale.Language;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.ComponentContents;
-import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.network.chat.Style;
 import net.minecraft.network.chat.TextColor;
+import net.minecraft.network.chat.contents.KeybindContents;
 import net.minecraft.network.chat.contents.TranslatableContents;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.Mth;
@@ -27,8 +28,10 @@ import net.minecraft.util.StringUtil;
 import org.agmas.noellesroles.init.ModEffects;
 import org.jetbrains.annotations.Nullable;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
+import java.util.function.ToIntFunction;
 
 /**
  * 「星夜卧铺列车 · 暗皮革与古董拉丝黄铜」局外常驻 HUD 统一视觉与流式布局辅助器。
@@ -38,13 +41,14 @@ import java.util.Optional;
  *   <li>与 {@code habitrain_core} 的 {@code RailArt} / {@code DecoArt} 以及 {@code UnifiedSkillHud} 严格共享色彩令牌；</li>
  *   <li>面向 {@link FakeGuiGraphics} 的全部方法仅调用受 {@code OptimizedTextRenderer} 录制且捕获
  *       {@code Matrix4f} 的 {@code fill}、{@code fillGradient}、{@code drawString}，零原生顶点与零 GL 状态篡改；</li>
+ *   <li>支持局内停电（Blackout）3 幕冷氧化青铜应急态与镇流器复电 {@code 2700K} 暖金金属流光扫掠（兼容 {@code F6} 低动效）；</li>
  *   <li>零新增方块或 GUI 图集贴图，零每帧重型对象分配。</li>
  * </ul>
  */
 @Environment(EnvType.CLIENT)
 public final class TrainHudChrome {
 
-    // ==================== 1. 统一设计令牌 ====================
+    // ==================== 1. 统一设计令牌（编译期常量严格锁定） ====================
 
     /** 暗摩洛哥皮革主底板渐变（上 -> 下）。 */
     public static final int SURFACE_TOP = 0xE6131F35;
@@ -98,10 +102,45 @@ public final class TrainHudChrome {
     public static final int STATE_FROZEN = 0xFF7CC6E8;
     public static final int STATE_FROZEN_BG = 0xE60D2032;
 
+    // ==================== 1B. Module 6 停电应急深渊皮革、冷氧化青铜与复电流光令牌 ====================
+
+    /** 停电应急深渊暗皮革底板（Act 1 & Act 2）。 */
+    public static final int EMERGENCY_SURFACE_TOP = 0xEC090E1A;
+    public static final int EMERGENCY_SURFACE_BOTTOM = 0xF4050810;
+    public static final int EMERGENCY_SURFACE_SUB_TOP = 0xC4090E1A;
+    public static final int EMERGENCY_SURFACE_SUB_BOTTOM = 0xD2050810;
+
+    /** 停电态冷氧化应急青铜四阶（Cold Oxidized Emergency Bronze）。 */
+    public static final int EMERGENCY_BRONZE_HI = 0xFF826A40;
+    public static final int EMERGENCY_BRONZE = 0xFF5C4928;
+    public static final int EMERGENCY_BRONZE_DIM = 0xFF3A2D18;
+    public static final int EMERGENCY_BRONZE_DARK = 0xFF241B0E;
+
+    /** 停电态快捷栏选中框暖古董青铜令牌（比冷青铜底框醒目可读，同时消除刺眼亮金/白光晕）。 */
+    public static final int EMERGENCY_SELECTION_PIN_HI = 0xFFC89B4B;
+    public static final int EMERGENCY_SELECTION_BRONZE = 0xFF9E7838;
+    public static final int EMERGENCY_SELECTION_OUTER = 0xFF6B5024;
+
+    /** 停电精密嵌入式包角铆钉语义色：乘客克制深绯红 vs 猎手/杀手冷青银。 */
+    public static final int EMERGENCY_CORNER_CRIMSON = 0xFFB83A38;
+    public static final int EMERGENCY_CORNER_HUNTER = 0xFF8EB8C8;
+    /** 启用应急包角铆钉的停电混合阈值。 */
+    public static final float EMERGENCY_CORNER_THRESHOLD = 0.25f;
+
+    /** Act 3 镇流器复电 2700K 暖金金属流光扫掠色彩与半带宽（总宽 ~28px）。 */
+    public static final int REIGNITION_SHEEN_CORE = 0xFFF8E6B4;
+    public static final int REIGNITION_SHEEN_EDGE = 0xFFE8C478;
+    private static final int REIGNITION_SHEEN_HALF_WIDTH = 14;
+    private static final long EXTERNAL_BLACKOUT_HOLD_NANOS = 250_000_000L;
+
+    /** 右上角多字符自适应键帽胶囊（如 左Alt / Left Alt / Shift）水平内边距（+6px）与标签间距（4px）。 */
+    public static final int KEYCAP_PILL_PADDING = 6;
+    public static final int KEYCAP_LABEL_GAP = 4;
+
     private static final String[] HOTBAR_LABELS = {"1", "2", "3", "4", "5", "6", "7", "8", "9"};
     private static final String COIN_GLYPH = "\uE781";
 
-    // ==================== 2. 跨帧稳定的流式锚点 ====================
+    // ==================== 2. 跨帧稳定的流式锚点与停电动态状态桥 ====================
 
     /** 当前 Tick 录制中的顶部中央垂直游标 Y。 */
     private static int tickTopCursorY = 8;
@@ -117,8 +156,165 @@ public final class TrainHudChrome {
     private static int stagedGameTokens = 0;
     private static float stagedCoinDelta = 1.0f;
 
+    // Module 6 动态客户端停电应急状态（默认 0, 0, false，单元测试零侵入）
+    private static volatile float emergencyBlackoutBlend = 0.0f;
+    private static volatile float reignitionSheenProgress = 0.0f;
+    private static volatile boolean hunterNightVisionMode = false;
+    private static volatile long lastExternalBlackoutNanos = 0L;
+
     private TrainHudChrome() {
     }
+
+    // ==================== 2B. Module 6 停电应急状态桥与动态色盘解析器 ====================
+
+    /**
+     * 设置客户端 HUD 停电应急冷氧化青铜混合度、Act 3 复电暖金扫掠进度及猎手夜视模式。
+     */
+    public static void setEmergencyBlackoutState(float blackoutBlend,
+                                                 float reignitionSheenProgressVal,
+                                                 boolean hunterNightVision) {
+        lastExternalBlackoutNanos = System.nanoTime();
+        applyEmergencyBlackoutStateInternal(blackoutBlend, reignitionSheenProgressVal, hunterNightVision);
+    }
+
+    /** L1 后备观察器入口：仅在外部 L2 编排器未接管时同步 HUD 停电状态。 */
+    static void applyFallbackEmergencyBlackoutState(float blackoutBlend,
+                                                    float reignitionSheenProgressVal,
+                                                    boolean hunterNightVision,
+                                                    long nowNanos) {
+        long stamp = lastExternalBlackoutNanos;
+        if (stamp != 0L && (nowNanos - stamp) >= 0L && (nowNanos - stamp) <= EXTERNAL_BLACKOUT_HOLD_NANOS) {
+            return;
+        }
+        applyEmergencyBlackoutStateInternal(blackoutBlend, reignitionSheenProgressVal, hunterNightVision);
+    }
+
+    private static void applyEmergencyBlackoutStateInternal(float blackoutBlend,
+                                                            float reignitionSheenProgressVal,
+                                                            boolean hunterNightVision) {
+        float clampedBlend = Float.isFinite(blackoutBlend) ? Mth.clamp(blackoutBlend, 0.0f, 1.0f) : 0.0f;
+        float clampedSheen = Float.isFinite(reignitionSheenProgressVal)
+                ? Mth.clamp(reignitionSheenProgressVal, 0.0f, 1.0f)
+                : 0.0f;
+        boolean changed = Math.abs(clampedBlend - emergencyBlackoutBlend) > 0.004f
+                || Math.abs(clampedSheen - reignitionSheenProgress) > 0.004f
+                || hunterNightVision != hunterNightVisionMode;
+        emergencyBlackoutBlend = clampedBlend;
+        reignitionSheenProgress = clampedSheen;
+        hunterNightVisionMode = hunterNightVision;
+        if (changed) {
+            markHudTickCacheDirtySafe();
+        }
+    }
+
+    /** 重置客户端 HUD 停电应急状态（断线重连、世界切换或测试清理时调用）。 */
+    public static void resetEmergencyBlackoutState() {
+        lastExternalBlackoutNanos = 0L;
+        applyEmergencyBlackoutStateInternal(0.0f, 0.0f, false);
+    }
+
+    public static float getEmergencyBlackoutBlend() {
+        return emergencyBlackoutBlend;
+    }
+
+    /** 返回当前有效复电流光进度；开启 {@code F6} 低动效时严格返回 {@code 0.0f}。 */
+    public static float getReignitionSheenProgress() {
+        return SleeperModalChrome.isLowMotion() ? 0.0f : reignitionSheenProgress;
+    }
+
+    public static boolean isHunterNightVisionMode() {
+        return hunterNightVisionMode;
+    }
+
+    public static int activeSurfaceTop() {
+        float b = emergencyBlackoutBlend;
+        return b <= 0.001f ? SURFACE_TOP : lerpColor(SURFACE_TOP, EMERGENCY_SURFACE_TOP, b);
+    }
+
+    public static int activeSurfaceBottom() {
+        float b = emergencyBlackoutBlend;
+        return b <= 0.001f ? SURFACE_BOTTOM : lerpColor(SURFACE_BOTTOM, EMERGENCY_SURFACE_BOTTOM, b);
+    }
+
+    public static int activeSurfaceSubTop() {
+        float b = emergencyBlackoutBlend;
+        return b <= 0.001f ? SURFACE_SUB_TOP : lerpColor(SURFACE_SUB_TOP, EMERGENCY_SURFACE_SUB_TOP, b);
+    }
+
+    public static int activeSurfaceSubBottom() {
+        float b = emergencyBlackoutBlend;
+        return b <= 0.001f ? SURFACE_SUB_BOTTOM : lerpColor(SURFACE_SUB_BOTTOM, EMERGENCY_SURFACE_SUB_BOTTOM, b);
+    }
+
+    public static int activeBrassHi() {
+        float b = emergencyBlackoutBlend;
+        return b <= 0.001f ? BRASS_HI : lerpColor(BRASS_HI, EMERGENCY_BRONZE_HI, b);
+    }
+
+    public static int activeBrass() {
+        float b = emergencyBlackoutBlend;
+        return b <= 0.001f ? BRASS : lerpColor(BRASS, EMERGENCY_BRONZE, b);
+    }
+
+    public static int activeBrassDim() {
+        float b = emergencyBlackoutBlend;
+        return b <= 0.001f ? BRASS_DIM : lerpColor(BRASS_DIM, EMERGENCY_BRONZE_DIM, b);
+    }
+
+    public static int activeBrassDark() {
+        float b = emergencyBlackoutBlend;
+        return b <= 0.001f ? BRASS_DARK : lerpColor(BRASS_DARK, EMERGENCY_BRONZE_DARK, b);
+    }
+
+    /** 停电态快捷栏选中框主高亮边色（平滑氧化至暖古董青铜 {@code 0xFF9E7838} / {@code 0xFFC89B4B} 体系）。 */
+    public static int activeSelectionBrassHi() {
+        float b = emergencyBlackoutBlend;
+        int base = b <= 0.001f ? BRASS_HI : lerpColor(BRASS_HI, EMERGENCY_SELECTION_BRONZE, b);
+        if (hunterNightVisionMode && b > 0.05f) {
+            base = lerpColor(base, EMERGENCY_CORNER_HUNTER, 0.28f * b);
+        }
+        return base;
+    }
+
+    /** 停电态快捷栏选中框外层副框色。 */
+    public static int activeSelectionBrass() {
+        float b = emergencyBlackoutBlend;
+        int base = b <= 0.001f ? BRASS : lerpColor(BRASS, EMERGENCY_SELECTION_OUTER, b);
+        if (hunterNightVisionMode && b > 0.05f) {
+            base = lerpColor(base, EMERGENCY_CORNER_HUNTER, 0.18f * b);
+        }
+        return base;
+    }
+
+    /**
+     * 当 {@code blackoutBlend >= 0.25f} 时返回按 {@code blackoutBlend} 缩放透明度的精密嵌入式包角铆钉颜色：
+     * 乘客态为克制深绯红 {@code 0xFFB83A38}，猎手夜视态为冷青银 {@code 0xFF8EB8C8}；未达阈值时返回 {@code 0}。
+     */
+    public static int activeEmergencyCornerAccent() {
+        float b = emergencyBlackoutBlend;
+        if (b < EMERGENCY_CORNER_THRESHOLD) {
+            return 0;
+        }
+        int base = hunterNightVisionMode ? EMERGENCY_CORNER_HUNTER : EMERGENCY_CORNER_CRIMSON;
+        return withAlpha(base, b);
+    }
+
+    private static boolean isReignitionSheenActive() {
+        if (SleeperModalChrome.isLowMotion()) {
+            return false;
+        }
+        float s = reignitionSheenProgress;
+        return s >= 0.01f && s <= 0.99f;
+    }
+
+    private static void markHudTickCacheDirtySafe() {
+        try {
+            OptimizedTextRenderer.INSTANCE.markTickDirty();
+        } catch (Throwable ignored) {
+        }
+    }
+
+    // ==================== 2C. 顶部流式布局状态 ====================
 
     public static void beginTopCenterTick() {
         tickTopCursorY = 8;
@@ -131,6 +327,21 @@ public final class TrainHudChrome {
         stagedShowCoin = false;
         stagedGameTokens = 0;
         stagedCoinDelta = 1.0f;
+    }
+
+    /**
+     * Resets all transient HUD chrome layout anchors, blackout blend overrides, and shared coin roller state
+     * so leaving a server or starting a fresh singleplayer world leaves zero stale state.
+     */
+    public static void resetSessionState() {
+        resetEmergencyBlackoutState();
+        tickTopCursorY = 8;
+        topCenterBottomY = -1;
+        topRightMoneyBottomY = 20;
+        clearStagedHudBalance();
+        SHARED_COIN_BALANCE.reset();
+        StoreRenderer.offsetDelta = 0.0f;
+        HudStoreRenderer.offsetDelta = 0.0f;
     }
 
     public static void stageTopRightHudBalance(LocalPlayer player, RollingBalanceModel model,
@@ -294,6 +505,131 @@ public final class TrainHudChrome {
         return extractShortLabel(mapLineComponent);
     }
 
+    // ==================== 3B. 自适应宽度键帽胶囊与右侧提示行无碰撞排版（[R06-D3b]） ====================
+
+    /** 快捷键提示行的三段结构：前置标签、键帽文字（如 {@code 左Alt} / {@code Left Alt} / {@code H}）、后置标签。 */
+    public record KeyPromptParts(String prefix, String keyText, String suffix) {
+    }
+
+    /** 右对齐键帽提示行的精确像素布局（保证键帽宽 = {@code width(keyText) + 6}，与相邻标签严格保持 {@code 4px} 净距、零重叠）。 */
+    public record KeyPromptLayout(
+            int prefixX, int prefixW,
+            int pillX, int pillW,
+            int keyTextX, int keyTextW,
+            int suffixX, int suffixW) {
+    }
+
+    /**
+     * 计算右对齐键帽提示行的无碰撞坐标，完美适配单字符（{@code V} / {@code H}）与多字符（{@code 左Alt} / {@code Left Alt} / {@code Shift}）。
+     */
+    public static KeyPromptLayout computeRightAlignedKeyPromptLayout(int rightEdge,
+                                                                     @Nullable String prefix,
+                                                                     String keyText,
+                                                                     @Nullable String suffix,
+                                                                     ToIntFunction<String> widthMeasurer) {
+        String cleanPrefix = prefix == null ? "" : prefix.trim();
+        String cleanKey = keyText == null ? "" : keyText.trim();
+        String cleanSuffix = suffix == null ? "" : suffix.trim();
+
+        int prefixW = cleanPrefix.isEmpty() ? 0 : Math.max(0, widthMeasurer.applyAsInt(cleanPrefix));
+        int keyW = cleanKey.isEmpty() ? 0 : Math.max(0, widthMeasurer.applyAsInt(cleanKey));
+        int suffixW = cleanSuffix.isEmpty() ? 0 : Math.max(0, widthMeasurer.applyAsInt(cleanSuffix));
+        int pillW = cleanKey.isEmpty() ? 0 : (keyW + KEYCAP_PILL_PADDING);
+
+        int cursor = rightEdge;
+        int suffixX = cursor;
+        if (suffixW > 0) {
+            suffixX = cursor - suffixW;
+            cursor = suffixX - KEYCAP_LABEL_GAP;
+        }
+
+        int pillX = cursor - pillW;
+        int keyTextX = pillX + (pillW - keyW) / 2;
+        cursor = pillX;
+
+        int prefixX = cursor;
+        if (prefixW > 0) {
+            prefixX = cursor - KEYCAP_LABEL_GAP - prefixW;
+        }
+
+        return new KeyPromptLayout(prefixX, prefixW, pillX, pillW, keyTextX, keyW, suffixX, suffixW);
+    }
+
+    /**
+     * 从包含 {@link KeybindContents} 参数的提示 {@link Component}（如 {@code message.tip.for_killer}、
+     * {@code message.tip.for_taskpoint}、{@code message.tip.voice_setting}、{@code noellesroles.hud.fold_help_display_tip}）
+     * 中无损拆解 {@code (prefix, keyText, suffix)}。
+     */
+    @Nullable
+    public static KeyPromptParts extractKeyPromptParts(@Nullable Component component) {
+        if (component == null || !(component.getContents() instanceof TranslatableContents tc)) {
+            return null;
+        }
+        Object[] args = tc.getArgs();
+        if (args == null || args.length != 1 || !(args[0] instanceof Component argComp)) {
+            return null;
+        }
+        String key = tc.getKey();
+        boolean isKeybindArg = argComp.getContents() instanceof KeybindContents;
+        boolean isKnownKeyPrompt = key != null && (key.startsWith("message.tip.for_")
+                || "message.tip.voice_setting".equals(key)
+                || key.endsWith("_help_display_tip"));
+        if (!isKeybindArg && !isKnownKeyPrompt) {
+            return null;
+        }
+        String keyText = cleanPlainText(argComp);
+        if (keyText.isEmpty()) {
+            return null;
+        }
+        if (key != null) {
+            try {
+                Language lang = Language.getInstance();
+                if (lang != null) {
+                    String rawTemplate = StringUtil.stripColor(lang.getOrDefault(key));
+                    KeyPromptParts fromTemplate = splitKeyTemplate(rawTemplate, keyText);
+                    if (fromTemplate != null) {
+                        return fromTemplate;
+                    }
+                }
+            } catch (Throwable ignored) {
+            }
+        }
+        String full = cleanPlainText(component);
+        int idx = full.lastIndexOf(keyText);
+        if (idx >= 0) {
+            String prefix = full.substring(0, idx).trim();
+            String suffix = full.substring(idx + keyText.length()).trim();
+            return new KeyPromptParts(prefix, keyText, suffix);
+        }
+        return null;
+    }
+
+    @Nullable
+    static KeyPromptParts splitKeyTemplate(@Nullable String rawTemplate, String keyText) {
+        if (rawTemplate == null || rawTemplate.isEmpty() || keyText == null || keyText.trim().isEmpty()) {
+            return null;
+        }
+        String cleanKey = keyText.trim();
+        int tokenIdx = rawTemplate.indexOf("%1$s");
+        int tokenLen = 4;
+        if (tokenIdx < 0) {
+            tokenIdx = rawTemplate.indexOf("%s");
+            tokenLen = 2;
+        }
+        if (tokenIdx < 0) {
+            return null;
+        }
+        String prefix = rawTemplate.substring(0, tokenIdx).trim();
+        String suffix = rawTemplate.substring(tokenIdx + tokenLen).trim();
+        return new KeyPromptParts(prefix, cleanKey, suffix);
+    }
+
+    /** 构建保留完整文本且自动附带键帽分段元数据的 {@link TelegraphEntry}。 */
+    public static TelegraphEntry createTelegraphEntry(@Nullable Component component, int alertLevel, boolean positiveState) {
+        String clean = cleanPlainText(component);
+        return new TelegraphEntry(clean, alertLevel, positiveState, extractKeyPromptParts(component));
+    }
+
     /** 安全绘制文字（FakeGuiGraphics）：严格过滤 alpha < 8，防止原版 Font 将极低透明度当 0xFF 实色闪烁。 */
     public static void drawSafeString(FakeGuiGraphics g, Font font, @Nullable String text,
                                       int x, int y, int argb, boolean shadow) {
@@ -310,6 +646,60 @@ public final class TrainHudChrome {
             return;
         }
         g.drawString(font, text, x, y, argb, shadow);
+    }
+
+    /** 安全绘制文字（FakeGuiGraphics FormattedCharSequence 版）：严格过滤 alpha < 8。 */
+    public static void drawSafeString(FakeGuiGraphics g, Font font,
+                                      @Nullable net.minecraft.util.FormattedCharSequence seq,
+                                      int x, int y, int argb, boolean shadow) {
+        if (seq == null || (argb >>> 24) < 8) {
+            return;
+        }
+        g.drawString(font, seq, x, y, argb, shadow);
+    }
+
+    /** 安全绘制文字（GuiGraphics String 版）：严格过滤 alpha < 8。 */
+    public static void drawSafeString(GuiGraphics g, Font font, @Nullable String text,
+                                      int x, int y, int argb, boolean shadow) {
+        if (text == null || text.isEmpty() || (argb >>> 24) < 8) {
+            return;
+        }
+        g.drawString(font, text, x, y, argb, shadow);
+    }
+
+    /** 安全绘制文字（GuiGraphics Component 版）：严格过滤 alpha < 8。 */
+    public static void drawSafeString(GuiGraphics g, Font font, @Nullable Component text,
+                                      int x, int y, int argb, boolean shadow) {
+        if (text == null || (argb >>> 24) < 8) {
+            return;
+        }
+        g.drawString(font, text, x, y, argb, shadow);
+    }
+
+    /**
+     * 在准星下方绘制 1.0f 整数像素对齐的紧凑暗摩洛哥皮革黄铜微标签（FakeGuiGraphics 20 TPS 缓存安全）。
+     *
+     * @return 下一行微标签的建议起始 Y 坐标（含 2px 行距）
+     */
+    public static int drawCenteredMicroTag(FakeGuiGraphics g, Font font, int centerX, int topY,
+                                           @Nullable Component text, int textColor, int borderColor) {
+        if (text == null || (textColor >>> 24) < 8) {
+            return topY;
+        }
+        String plain = cleanPlainText(text);
+        if (plain.isEmpty() && text.getString().isEmpty()) {
+            return topY;
+        }
+        int tw = Math.max(1, font.width(text));
+        int padX = 5;
+        int tagH = font.lineHeight + 4;
+        int tagW = tw + padX * 2;
+        int tagX = centerX - tagW / 2;
+        drawChamferPlaque(g, tagX, topY, tagW, tagH,
+                activeSurfaceSubTop(), activeSurfaceSubBottom(),
+                borderColor, activeBrass());
+        drawSafeString(g, font, text, centerX - tw / 2, topY + 2, textColor, true);
+        return topY + tagH + 2;
     }
 
     // ==================== 4. 基础切角皮革铭牌原语（FakeGuiGraphics & GuiGraphics 双栈同源） ====================
@@ -342,6 +732,15 @@ public final class TrainHudChrome {
             g.fill(x + 1, y1 - 2, x + 2, y1 - 1, cornerHighlight);
             g.fill(x1 - 2, y1 - 2, x1 - 1, y1 - 1, cornerHighlight);
         }
+        // [R06-D4] 停电应急嵌入式平齐包角铆钉（紧贴上下水平边框/切角顶点，零外凸悬空红耳）
+        int cornerTick = activeEmergencyCornerAccent();
+        if ((cornerTick >>> 24) >= 8 && h >= 8) {
+            drawFlushPlaqueCornerRivetsFake(g, x, y, x1, y1, w, cornerTick);
+        }
+        // Act 3 镇流器复电 2700K 暖金金属流光扫掠（仅 fill，F6 低动效下抑制）
+        if (isReignitionSheenActive() && w >= 8) {
+            drawBorderReignitionSheenFake(g, x + 1, x1 - 1, y, y1 - 1, x, x1 - 1, y + 1, y1 - 1);
+        }
     }
 
     /** 在真实每帧 {@link GuiGraphics} 上绘制完全同源的 1px 切角暗皮革黄铜底牌。 */
@@ -365,6 +764,177 @@ public final class TrainHudChrome {
             g.fill(x1 - 2, y + 1, x1 - 1, y + 2, cornerHighlight);
             g.fill(x + 1, y1 - 2, x + 2, y1 - 1, cornerHighlight);
             g.fill(x1 - 2, y1 - 2, x1 - 1, y1 - 1, cornerHighlight);
+        }
+        int cornerTick = activeEmergencyCornerAccent();
+        if ((cornerTick >>> 24) >= 8 && h >= 8) {
+            drawFlushPlaqueCornerRivetsReal(g, x, y, x1, y1, w, cornerTick);
+        }
+        if (isReignitionSheenActive() && w >= 8) {
+            drawBorderReignitionSheenReal(g, x + 1, x1 - 1, y, y1 - 1, x, x1 - 1, y + 1, y1 - 1);
+        }
+    }
+
+    private static void drawFlushPlaqueCornerRivetsFake(FakeGuiGraphics g, int x, int y, int x1, int y1, int w, int col) {
+        if (w >= 20) {
+            // 完整铭牌：平齐嵌于上下水平边框线上的 2x1 精密铆钉（绝不越出切角轮廓）
+            g.fill(x + 2, y, x + 4, y + 1, col);
+            g.fill(x1 - 4, y, x1 - 2, y + 1, col);
+            g.fill(x + 2, y1 - 1, x + 4, y1, col);
+            g.fill(x1 - 4, y1 - 1, x1 - 2, y1, col);
+        } else if (w >= 10) {
+            // 小型图标底座（如 11x11 [⚡] 托盘）：仅在四角内折斜面顶点点缀 1x1 嵌入式微铆钉
+            int subtle = withAlpha(col, 0.72f);
+            if ((subtle >>> 24) >= 8) {
+                g.fill(x + 1, y + 1, x + 2, y + 2, subtle);
+                g.fill(x1 - 2, y + 1, x1 - 1, y + 2, subtle);
+                g.fill(x + 1, y1 - 2, x + 2, y1 - 1, subtle);
+                g.fill(x1 - 2, y1 - 2, x1 - 1, y1 - 1, subtle);
+            }
+        }
+    }
+
+    private static void drawFlushPlaqueCornerRivetsReal(GuiGraphics g, int x, int y, int x1, int y1, int w, int col) {
+        if (w >= 20) {
+            g.fill(x + 2, y, x + 4, y + 1, col);
+            g.fill(x1 - 4, y, x1 - 2, y + 1, col);
+            g.fill(x + 2, y1 - 1, x + 4, y1, col);
+            g.fill(x1 - 4, y1 - 1, x1 - 2, y1, col);
+        } else if (w >= 10) {
+            int subtle = withAlpha(col, 0.72f);
+            if ((subtle >>> 24) >= 8) {
+                g.fill(x + 1, y + 1, x + 2, y + 2, subtle);
+                g.fill(x1 - 2, y + 1, x1 - 1, y + 2, subtle);
+                g.fill(x + 1, y1 - 2, x + 2, y1 - 1, subtle);
+                g.fill(x1 - 2, y1 - 2, x1 - 1, y1 - 1, subtle);
+            }
+        }
+    }
+
+    /**
+     * 使用纯 {@code fill} 绘制约 {@code 28px} 宽的 {@code 2700K} 暖金金属高光带自左向右掠过边框（FakeGuiGraphics）。
+     */
+    private static void drawBorderReignitionSheenFake(FakeGuiGraphics g,
+                                                      int borderMinX, int borderMaxX,
+                                                      int topBorderY, int bottomBorderY,
+                                                      int leftBorderX, int rightBorderX,
+                                                      int sideMinY, int sideMaxY) {
+        float sheen = getReignitionSheenProgress();
+        if (sheen < 0.01f || sheen > 0.99f || borderMaxX <= borderMinX) {
+            return;
+        }
+        float env = Mth.sin(Mth.clamp(sheen, 0.0f, 1.0f) * Mth.PI);
+        int center = Math.round(Mth.lerp(sheen,
+                borderMinX - REIGNITION_SHEEN_HALF_WIDTH,
+                borderMaxX + REIGNITION_SHEEN_HALF_WIDTH));
+
+        fillClippedHorizontalFake(g, borderMinX, borderMaxX,
+                center - REIGNITION_SHEEN_HALF_WIDTH, center + REIGNITION_SHEEN_HALF_WIDTH,
+                topBorderY, withAlpha(REIGNITION_SHEEN_EDGE, 0.36f * env));
+        fillClippedHorizontalFake(g, borderMinX, borderMaxX,
+                center - 8, center + 8,
+                topBorderY, withAlpha(REIGNITION_SHEEN_EDGE, 0.72f * env));
+        fillClippedHorizontalFake(g, borderMinX, borderMaxX,
+                center - 3, center + 3,
+                topBorderY, withAlpha(REIGNITION_SHEEN_CORE, 0.94f * env));
+
+        fillClippedHorizontalFake(g, borderMinX, borderMaxX,
+                center - 10, center + 10,
+                bottomBorderY, withAlpha(REIGNITION_SHEEN_EDGE, 0.30f * env));
+        fillClippedHorizontalFake(g, borderMinX, borderMaxX,
+                center - 3, center + 3,
+                bottomBorderY, withAlpha(REIGNITION_SHEEN_CORE, 0.56f * env));
+
+        if (sideMaxY > sideMinY) {
+            int sideDistL = Math.abs(leftBorderX - center);
+            if (sideDistL <= 6) {
+                int sideCol = withAlpha(REIGNITION_SHEEN_EDGE, (1.0f - sideDistL / 7.0f) * 0.65f * env);
+                if ((sideCol >>> 24) >= 4) {
+                    g.fill(leftBorderX, sideMinY, leftBorderX + 1, sideMaxY, sideCol);
+                }
+            }
+            int sideDistR = Math.abs(rightBorderX - center);
+            if (sideDistR <= 6) {
+                int sideCol = withAlpha(REIGNITION_SHEEN_EDGE, (1.0f - sideDistR / 7.0f) * 0.65f * env);
+                if ((sideCol >>> 24) >= 4) {
+                    g.fill(rightBorderX, sideMinY, rightBorderX + 1, sideMaxY, sideCol);
+                }
+            }
+        }
+    }
+
+    /**
+     * 使用纯 {@code fill} 绘制约 {@code 28px} 宽的 {@code 2700K} 暖金金属高光带自左向右掠过边框（GuiGraphics）。
+     */
+    private static void drawBorderReignitionSheenReal(GuiGraphics g,
+                                                      int borderMinX, int borderMaxX,
+                                                      int topBorderY, int bottomBorderY,
+                                                      int leftBorderX, int rightBorderX,
+                                                      int sideMinY, int sideMaxY) {
+        float sheen = getReignitionSheenProgress();
+        if (sheen < 0.01f || sheen > 0.99f || borderMaxX <= borderMinX) {
+            return;
+        }
+        float env = Mth.sin(Mth.clamp(sheen, 0.0f, 1.0f) * Mth.PI);
+        int center = Math.round(Mth.lerp(sheen,
+                borderMinX - REIGNITION_SHEEN_HALF_WIDTH,
+                borderMaxX + REIGNITION_SHEEN_HALF_WIDTH));
+
+        fillClippedHorizontalReal(g, borderMinX, borderMaxX,
+                center - REIGNITION_SHEEN_HALF_WIDTH, center + REIGNITION_SHEEN_HALF_WIDTH,
+                topBorderY, withAlpha(REIGNITION_SHEEN_EDGE, 0.36f * env));
+        fillClippedHorizontalReal(g, borderMinX, borderMaxX,
+                center - 8, center + 8,
+                topBorderY, withAlpha(REIGNITION_SHEEN_EDGE, 0.72f * env));
+        fillClippedHorizontalReal(g, borderMinX, borderMaxX,
+                center - 3, center + 3,
+                topBorderY, withAlpha(REIGNITION_SHEEN_CORE, 0.94f * env));
+
+        fillClippedHorizontalReal(g, borderMinX, borderMaxX,
+                center - 10, center + 10,
+                bottomBorderY, withAlpha(REIGNITION_SHEEN_EDGE, 0.30f * env));
+        fillClippedHorizontalReal(g, borderMinX, borderMaxX,
+                center - 3, center + 3,
+                bottomBorderY, withAlpha(REIGNITION_SHEEN_CORE, 0.56f * env));
+
+        if (sideMaxY > sideMinY) {
+            int sideDistL = Math.abs(leftBorderX - center);
+            if (sideDistL <= 6) {
+                int sideCol = withAlpha(REIGNITION_SHEEN_EDGE, (1.0f - sideDistL / 7.0f) * 0.65f * env);
+                if ((sideCol >>> 24) >= 4) {
+                    g.fill(leftBorderX, sideMinY, leftBorderX + 1, sideMaxY, sideCol);
+                }
+            }
+            int sideDistR = Math.abs(rightBorderX - center);
+            if (sideDistR <= 6) {
+                int sideCol = withAlpha(REIGNITION_SHEEN_EDGE, (1.0f - sideDistR / 7.0f) * 0.65f * env);
+                if ((sideCol >>> 24) >= 4) {
+                    g.fill(rightBorderX, sideMinY, rightBorderX + 1, sideMaxY, sideCol);
+                }
+            }
+        }
+    }
+
+    private static void fillClippedHorizontalFake(FakeGuiGraphics g, int clipMinX, int clipMaxX,
+                                                  int segX0, int segX1, int y, int argb) {
+        if ((argb >>> 24) < 4) {
+            return;
+        }
+        int x0 = Math.max(clipMinX, segX0);
+        int x1 = Math.min(clipMaxX, segX1);
+        if (x1 > x0) {
+            g.fill(x0, y, x1, y + 1, argb);
+        }
+    }
+
+    private static void fillClippedHorizontalReal(GuiGraphics g, int clipMinX, int clipMaxX,
+                                                  int segX0, int segX1, int y, int argb) {
+        if ((argb >>> 24) < 4) {
+            return;
+        }
+        int x0 = Math.max(clipMinX, segX0);
+        int x1 = Math.min(clipMaxX, segX1);
+        if (x1 > x0) {
+            g.fill(x0, y, x1, y + 1, argb);
         }
     }
 
@@ -390,11 +960,14 @@ public final class TrainHudChrome {
         int x = centerX - width / 2;
         int x1 = x + width;
         int bottom = height; // top = 0
-        int topBg = frozen ? STATE_FROZEN_BG : CLOCK_TOP;
-        int botBg = frozen ? 0xF2071320 : CLOCK_BOTTOM;
-        int mainTrim = frozen ? STATE_FROZEN : BRASS;
-        int dimTrim = frozen ? withFixedAlpha(STATE_FROZEN, 0xAA) : BRASS_DIM;
-        int hiTrim = frozen ? 0xFFB8E6FA : BRASS_HI;
+        float blend = emergencyBlackoutBlend;
+        int clockTop = blend <= 0.001f ? CLOCK_TOP : lerpColor(CLOCK_TOP, EMERGENCY_SURFACE_TOP, blend);
+        int clockBottom = blend <= 0.001f ? CLOCK_BOTTOM : lerpColor(CLOCK_BOTTOM, EMERGENCY_SURFACE_BOTTOM, blend);
+        int topBg = frozen ? STATE_FROZEN_BG : clockTop;
+        int botBg = frozen ? 0xF2071320 : clockBottom;
+        int mainTrim = frozen ? STATE_FROZEN : activeBrass();
+        int dimTrim = frozen ? withFixedAlpha(STATE_FROZEN, 0xAA) : activeBrassDim();
+        int hiTrim = frozen ? 0xFFB8E6FA : activeBrassHi();
 
         // 底缘柔和车站顶棚阴影
         g.fillGradient(x + 3, bottom, x1 - 3, bottom + 4, 0x48000000, 0x00000000);
@@ -405,7 +978,8 @@ public final class TrainHudChrome {
         g.fill(x + 2, bottom - 1, x1 - 2, bottom, botBg);
 
         // 上沿柔和受光高光带
-        g.fillGradient(x + 1, 0, x1 - 1, 8, CLOCK_SHEEN, 0x001C2A55);
+        int sheenTop = blend <= 0.001f ? CLOCK_SHEEN : withAlpha(CLOCK_SHEEN, 1.0f - 0.65f * blend);
+        g.fillGradient(x + 1, 0, x1 - 1, 8, sheenTop, 0x001C2A55);
 
         // 左右竖边框 + 底部切角斜边 + 下缘双线黄铜边
         g.fill(x, 0, x + 1, bottom - 2, dimTrim);
@@ -429,6 +1003,10 @@ public final class TrainHudChrome {
         drawMicroDiamond(g, x + 6, 10, dimTrim);
         drawMicroDiamond(g, x1 - 7, 10, dimTrim);
         drawMicroDiamond(g, centerX, bottom - 1, hiTrim);
+
+        if (!frozen && isReignitionSheenActive() && width >= 12) {
+            drawBorderReignitionSheenFake(g, x + 2, x1 - 2, 0, bottom - 1, x, x1 - 1, 0, bottom - 2);
+        }
     }
 
     /**
@@ -460,7 +1038,7 @@ public final class TrainHudChrome {
 
         drawChamferPlaque(g, x, topY, w, h,
                 STATE_SAFE_BG, 0xDC081A15,
-                BRASS_DIM, withFixedAlpha(STATE_SAFE, 0xAA));
+                activeBrassDim(), withFixedAlpha(STATE_SAFE, 0xAA));
         // 左右翡翠细辉光衬边
         g.fill(x + 1, topY + 3, x + 2, topY + h - 3, STATE_SAFE);
         g.fill(x + w - 2, topY + 3, x + w - 1, topY + h - 3, withFixedAlpha(STATE_SAFE, 0x88));
@@ -470,9 +1048,9 @@ public final class TrainHudChrome {
         int cursorX = x + padX;
         drawMicroDiamond(g, cursorX + 1, topY + h / 2, STATE_SAFE);
         cursorX += dotSpace;
-        g.drawString(font, prefix, cursorX, textY, STATE_SAFE, true);
+        drawSafeString(g, font, prefix, cursorX, textY, STATE_SAFE, true);
         if (!suffix.isEmpty()) {
-            g.drawString(font, suffix, cursorX + prefixW, textY, TEXT_PRIMARY, true);
+            drawSafeString(g, font, suffix, cursorX + prefixW, textY, TEXT_PRIMARY, true);
         }
         return topY + h;
     }
@@ -490,16 +1068,20 @@ public final class TrainHudChrome {
         int x = (screenWidth - barW) / 2;
         float clamped = Mth.clamp(progressRatio, 0.0f, 1.0f);
 
+        int brassHi = activeBrassHi();
+        int brass = activeBrass();
+        int brassDim = activeBrassDim();
+
         int signalColor = signalProgressColor(clamped);
-        int topBg = withAlpha(SURFACE_TOP, alpha);
-        int botBg = withAlpha(SURFACE_BOTTOM, alpha);
-        int border = withAlpha(BRASS_DIM, alpha);
-        int cornerHi = withAlpha(BRASS, alpha * 0.85f);
+        int topBg = withAlpha(activeSurfaceTop(), alpha);
+        int botBg = withAlpha(activeSurfaceBottom(), alpha);
+        int border = withAlpha(brassDim, alpha);
+        int cornerHi = withAlpha(brass, alpha * 0.85f);
 
         drawChamferPlaque(g, x, y, barW, barH, topBg, botBg, border, cornerHi);
 
         // 左右两端微型黄铜封口耳扣
-        int capCol = withAlpha(BRASS, alpha);
+        int capCol = withAlpha(brass, alpha);
         g.fill(x - 1, y + 4, x, y + barH - 4, capCol);
         g.fill(x + barW, y + 4, x + barW + 1, y + barH - 4, capCol);
 
@@ -515,7 +1097,7 @@ public final class TrainHudChrome {
         g.fill(trackX, trackY, trackX + innerW, trackY + 2, withAlpha(GROOVE_BG, alpha));
         if (filledW > 0) {
             int barFill = withAlpha(signalColor | 0xFF000000, alpha);
-            int barSpec = withAlpha(lerpColor(signalColor | 0xFF000000, BRASS_HI, 0.45f), alpha);
+            int barSpec = withAlpha(lerpColor(signalColor | 0xFF000000, brassHi, 0.45f), alpha);
             g.fill(trackX, trackY, trackX + filledW, trackY + 1, barSpec);
             g.fill(trackX, trackY + 1, trackX + filledW, trackY + 2, barFill);
         }
@@ -532,28 +1114,53 @@ public final class TrainHudChrome {
         int textY = y + 2;
         drawMicroDiamond(g, x + 6, y + 5, withAlpha(signalColor | 0xFF000000, alpha));
         g.drawString(font, cleanTitle, x + 11, textY, withAlpha(TEXT_PRIMARY, alpha), true);
-        g.drawString(font, pctText, x + barW - 6 - pctW, textY, withAlpha(BRASS_HI, alpha), true);
+        g.drawString(font, pctText, x + barW - 6 - pctW, textY, withAlpha(brassHi, alpha), true);
     }
 
     // ==================== 6. 区域 B：右上角「黄铜票币胶囊铭牌」（HudStoreRenderer & StoreRenderer 共用） ====================
 
-    /**
-     * 统一票币滚动数字模型：消除 {@code HudStoreRenderer} 与 {@code StoreRenderer} 的重复实现，
-     * 并修复上游 {@code String.valueOf(float)}（如 {@code "100.0"} 产生 5 位幽灵零位）导致的空白偏移问题。
-     */
     /** 局外常驻 HUD 与背包商店共用的票币滚动状态，避免打开背包时重复从 0 滚动。 */
     public static final RollingBalanceModel SHARED_COIN_BALANCE = new RollingBalanceModel();
 
     public static final class RollingBalanceModel {
         private final java.util.ArrayList<DigitRoller> digits = new java.util.ArrayList<>(6);
-        private float target;
+        private double target;
         private int lastClientPlayerTick = Integer.MIN_VALUE;
 
         public RollingBalanceModel() {
             this.digits.add(new DigitRoller(true));
         }
 
+        public void reset() {
+            this.target = 0.0;
+            this.lastClientPlayerTick = Integer.MIN_VALUE;
+            this.digits.clear();
+            this.digits.add(new DigitRoller(true));
+        }
+
+        public void snapAllDigitsNow() {
+            long intVal = Math.max(0L, (long) Math.floor(this.target + 1.0e-6));
+            int requiredLen = Math.max(1, Long.toString(intVal).length());
+            while (this.digits.size() < requiredLen) {
+                this.digits.add(new DigitRoller(this.digits.isEmpty()));
+            }
+            while (this.digits.size() > requiredLen) {
+                this.digits.remove(this.digits.size() - 1);
+            }
+            long divisor = 1L;
+            for (int i = 0; i < this.digits.size(); i++) {
+                double digitTarget = (i == 0) ? (double) intVal : (double) (intVal / divisor);
+                this.digits.get(i).setTargetExact(digitTarget);
+                this.digits.get(i).snapToTarget();
+                divisor *= 10L;
+            }
+        }
+
         public void tickOncePerClientTick() {
+            if (SleeperModalChrome.isLowMotion()) {
+                snapAllDigitsNow();
+                return;
+            }
             Minecraft mc = Minecraft.getInstance();
             if (mc != null && mc.player != null) {
                 int pt = mc.player.tickCount;
@@ -566,29 +1173,41 @@ public final class TrainHudChrome {
         }
 
         public void setTarget(float target) {
-            this.target = target;
-            int intVal = Math.max(0, Mth.floor(target));
-            int requiredLen = Math.max(1, String.valueOf(intVal).length());
+            setTargetExact(target);
+        }
+
+        public void setTargetExact(double nextTarget) {
+            this.target = NumberSanitizer.sanitizeDouble(nextTarget);
+            if (SleeperModalChrome.isLowMotion()) {
+                snapAllDigitsNow();
+                return;
+            }
+            long intVal = Math.max(0L, (long) Math.floor(this.target + 1.0e-6));
+            int requiredLen = Math.max(1, Long.toString(intVal).length());
             while (this.digits.size() < requiredLen) {
                 this.digits.add(new DigitRoller(this.digits.isEmpty()));
             }
-            int divisor = 1;
+            long divisor = 1L;
             for (int i = 0; i < this.digits.size(); i++) {
                 if (i == 0) {
-                    this.digits.get(i).setTarget(target);
+                    this.digits.get(i).setTargetExact(this.target);
                 } else {
-                    this.digits.get(i).setTarget(intVal / divisor);
+                    this.digits.get(i).setTargetExact((double) (intVal / divisor));
                 }
-                divisor *= 10;
+                divisor *= 10L;
             }
         }
 
         public void update() {
+            if (SleeperModalChrome.isLowMotion()) {
+                snapAllDigitsNow();
+                return;
+            }
             for (int i = 0; i < this.digits.size(); i++) {
                 this.digits.get(i).update();
             }
-            int intVal = Math.max(0, Mth.floor(this.target));
-            int requiredLen = Math.max(1, String.valueOf(intVal).length());
+            long intVal = Math.max(0L, (long) Math.floor(this.target + 1.0e-6));
+            int requiredLen = Math.max(1, Long.toString(intVal).length());
             while (this.digits.size() > requiredLen) {
                 DigitRoller top = this.digits.get(this.digits.size() - 1);
                 if (top.isSettledAtZero()) {
@@ -600,22 +1219,46 @@ public final class TrainHudChrome {
         }
 
         public float getTarget() {
-            return this.target;
+            return (float) this.target;
+        }
+
+        public long getTargetLong() {
+            return Math.max(0L, (long) Math.floor(this.target + 1.0e-6));
         }
 
         public int activeDigitCount() {
-            int intVal = Math.max(0, Mth.floor(this.target));
-            int requiredLen = Math.max(1, String.valueOf(intVal).length());
+            if (SleeperModalChrome.isLowMotion()) {
+                snapAllDigitsNow();
+            }
+            long intVal = Math.max(0L, (long) Math.floor(this.target + 1.0e-6));
+            int requiredLen = Math.max(1, Long.toString(intVal).length());
             return Math.max(requiredLen, this.digits.size());
         }
 
+        public static int computePixelWidth(int coinGlyphWidth, int digitCount) {
+            return Math.max(0, coinGlyphWidth) + 2 + Math.max(1, digitCount) * 7;
+        }
+
         public int getWidth(Font font) {
-            return font.width(COIN_GLYPH) + 2 + activeDigitCount() * 7;
+            return computePixelWidth(font.width(COIN_GLYPH), activeDigitCount());
+        }
+
+        public float digitInterpolatedValue(int placeIndex, float delta) {
+            if (SleeperModalChrome.isLowMotion()) {
+                snapAllDigitsNow();
+            }
+            if (placeIndex < 0 || placeIndex >= this.digits.size()) {
+                return 0.0f;
+            }
+            return this.digits.get(placeIndex).currentInterpolatedValue(delta);
         }
 
         public void renderFake(Font font, FakeGuiGraphics g, int rightIconX, int y, int digitColor, int iconColor, float delta) {
+            if (SleeperModalChrome.isLowMotion()) {
+                snapAllDigitsNow();
+            }
             int iconW = font.width(COIN_GLYPH);
-            g.drawString(font, COIN_GLYPH, rightIconX - iconW, y, iconColor, true);
+            drawSafeString(g, font, COIN_GLYPH, rightIconX - iconW, y, iconColor, true);
             int cursorX = rightIconX - iconW - 2 - 6;
             int count = activeDigitCount();
             for (int i = 0; i < count && i < this.digits.size(); i++) {
@@ -625,6 +1268,9 @@ public final class TrainHudChrome {
         }
 
         public void renderReal(Font font, GuiGraphics g, int rightIconX, int y, int digitColor, int iconColor, float delta) {
+            if (SleeperModalChrome.isLowMotion()) {
+                snapAllDigitsNow();
+            }
             int iconW = font.width(COIN_GLYPH);
             g.drawString(font, COIN_GLYPH, rightIconX - iconW, y, iconColor, true);
             int cursorX = rightIconX - iconW - 2 - 6;
@@ -636,38 +1282,108 @@ public final class TrainHudChrome {
         }
     }
 
+    private static final class NumberSanitizer {
+        static double sanitizeDouble(double v) {
+            return Double.isFinite(v) ? Math.max(0.0, v) : 0.0;
+        }
+    }
+
     public static final class DigitRoller {
         private static final String[] DIGITS = {"0", "1", "2", "3", "4", "5", "6", "7", "8", "9"};
+        private static final double MAX_PHASE_CONTINUOUS_TRAVEL = 40.0;
         private final boolean forceVisible;
-        private float target;
-        private float value;
-        private float lastValue;
+        private double target;
+        private double value;
+        private double lastValue;
 
         public DigitRoller(boolean forceVisible) {
             this.forceVisible = forceVisible;
         }
 
+        public void snapToTarget() {
+            this.value = this.target;
+            this.lastValue = this.target;
+        }
+
+        public float currentInterpolatedValue(float delta) {
+            return (float) currentInterpolatedDouble(delta);
+        }
+
+        public double currentInterpolatedDouble(float delta) {
+            if (SleeperModalChrome.isLowMotion()) {
+                snapToTarget();
+                return Math.floor(this.target + 1.0e-6);
+            }
+            double t = Mth.clamp(delta, 0.0f, 1.0f);
+            return this.lastValue + (this.value - this.lastValue) * t;
+        }
+
         public void setTarget(float target) {
-            this.target = Math.max(0.0f, target);
+            setTargetExact(target);
+        }
+
+        public void setTargetExact(double nextTarget) {
+            this.target = NumberSanitizer.sanitizeDouble(nextTarget);
+            if (SleeperModalChrome.isLowMotion()) {
+                snapToTarget();
+                return;
+            }
+            // Modulo-10 phase-preserving jump prevents multi-second blurred spinning and float ULP drift on 6+ digits (188,888)
+            double diff = this.target - this.value;
+            if (Math.abs(diff) > MAX_PHASE_CONTINUOUS_TRAVEL) {
+                double jumpSteps = Math.floor((Math.abs(diff) - 20.0) / 10.0) * 10.0;
+                if (jumpSteps > 0.0) {
+                    double shift = Math.copySign(jumpSteps, diff);
+                    this.value = Math.max(0.0, this.value + shift);
+                    this.lastValue = Math.max(0.0, this.lastValue + shift);
+                }
+            }
         }
 
         public void update() {
+            if (SleeperModalChrome.isLowMotion()) {
+                snapToTarget();
+                return;
+            }
             this.lastValue = this.value;
-            this.value = Mth.lerp(0.26f, this.value, this.target);
-            if (Math.abs(this.value - this.target) < 0.03f) {
+            this.value = this.value + (this.target - this.value) * 0.26;
+            if (Math.abs(this.value - this.target) < 0.03) {
                 this.value = this.target;
             }
         }
 
         public boolean isSettledAtZero() {
-            return !this.forceVisible && this.target < 0.5f && this.value < 0.02f && this.lastValue < 0.02f;
+            if (SleeperModalChrome.isLowMotion()) {
+                return !this.forceVisible && this.target < 0.5;
+            }
+            return !this.forceVisible && this.target < 0.5 && this.value < 0.02 && this.lastValue < 0.02;
+        }
+
+        public int currentSettledDigit() {
+            long exact = Math.max(0L, (long) Math.floor(currentInterpolatedDouble(1.0f) + 1.0e-6));
+            return (int) Math.floorMod(exact, 10L);
         }
 
         public void renderFake(Font font, FakeGuiGraphics g, int x, int y, int rgb, float delta) {
-            float v = Mth.lerp(delta, this.lastValue, this.value);
-            int d0 = Mth.floor(v) % 10;
-            int d1 = Mth.floor(v + 1.0f) % 10;
-            float frac = v % 1.0f;
+            if (SleeperModalChrome.isLowMotion()) {
+                snapToTarget();
+                long exactInt = Math.max(0L, (long) Math.floor(this.target + 1.0e-6));
+                if (exactInt <= 0L && !this.forceVisible) {
+                    return;
+                }
+                int d0 = (int) Math.floorMod(exactInt, 10L);
+                int alpha = (rgb >>> 24) == 0 ? 255 : ((rgb >>> 24) & 0xFF);
+                if (alpha >= 8) {
+                    int c0 = (rgb & 0x00FFFFFF) | (alpha << 24);
+                    g.drawString(font, DIGITS[d0], x, y, c0, true);
+                }
+                return;
+            }
+            double v = Math.max(0.0, currentInterpolatedDouble(delta));
+            long floorV = (long) Math.floor(v);
+            int d0 = (int) Math.floorMod(floorV, 10L);
+            int d1 = (int) Math.floorMod(floorV + 1L, 10L);
+            float frac = (float) (v - floorV);
             int baseRgb = rgb & 0x00FFFFFF;
             float a0 = (1.0f - Math.abs(frac)) * 255.0f;
             if (v < 1.0f && !this.forceVisible) {
@@ -687,10 +1403,25 @@ public final class TrainHudChrome {
         }
 
         public void renderReal(Font font, GuiGraphics g, int x, int y, int rgb, float delta) {
-            float v = Mth.lerp(delta, this.lastValue, this.value);
-            int d0 = Mth.floor(v) % 10;
-            int d1 = Mth.floor(v + 1.0f) % 10;
-            float frac = v % 1.0f;
+            if (SleeperModalChrome.isLowMotion()) {
+                snapToTarget();
+                long exactInt = Math.max(0L, (long) Math.floor(this.target + 1.0e-6));
+                if (exactInt <= 0L && !this.forceVisible) {
+                    return;
+                }
+                int d0 = (int) Math.floorMod(exactInt, 10L);
+                int alpha = (rgb >>> 24) == 0 ? 255 : ((rgb >>> 24) & 0xFF);
+                if (alpha >= 8) {
+                    int c0 = (rgb & 0x00FFFFFF) | (alpha << 24);
+                    g.drawString(font, DIGITS[d0], x, y, c0, true);
+                }
+                return;
+            }
+            double v = Math.max(0.0, currentInterpolatedDouble(delta));
+            long floorV = (long) Math.floor(v);
+            int d0 = (int) Math.floorMod(floorV, 10L);
+            int d1 = (int) Math.floorMod(floorV + 1L, 10L);
+            float frac = (float) (v - floorV);
             int baseRgb = rgb & 0x00FFFFFF;
             float a0 = (1.0f - Math.abs(frac)) * 255.0f;
             if (v < 1.0f && !this.forceVisible) {
@@ -738,27 +1469,31 @@ public final class TrainHudChrome {
         int topY = 5;
         int leftX = rightEdge - capsuleW;
 
+        int brassHi = activeBrassHi();
+        int brass = activeBrass();
+        int brassDim = activeBrassDim();
+
         drawChamferPlaque(g, leftX, topY, capsuleW, capsuleH,
-                SURFACE_TOP, SURFACE_BOTTOM, BRASS_DIM, BRASS);
+                activeSurfaceTop(), activeSurfaceBottom(), brassDim, brass);
         // 右侧 2px 拉丝黄铜竖向压边（与下方电报铭牌视觉垂直对齐）
-        g.fill(rightEdge - 2, topY + 2, rightEdge, topY + capsuleH - 2, BRASS);
+        g.fill(rightEdge - 2, topY + 2, rightEdge, topY + capsuleH - 2, brass);
 
         int textY = topY + (capsuleH - font.lineHeight) / 2 + 1;
         int contentRight = rightEdge - padX - 1;
 
         if (showCoin) {
             g.enableScissor(leftX + 2, topY + 2, rightEdge - 2, topY + capsuleH - 2);
-            model.renderFake(font, g, contentRight, textY, BRASS_HI, BRASS, delta);
+            model.renderFake(font, g, contentRight, textY, brassHi, brass, delta);
             g.disableScissor();
             contentRight -= coinW;
         }
         if (showCoin && showTokens) {
             int sepX = contentRight - 4;
-            g.fill(sepX, topY + 3, sepX + 1, topY + capsuleH - 3, BRASS_DIM);
+            g.fill(sepX, topY + 3, sepX + 1, topY + capsuleH - 3, brassDim);
             contentRight -= dividerBlockW;
         }
         if (showTokens && tokenComp != null) {
-            g.drawString(font, tokenComp, contentRight - tokenW, textY, BRASS, true);
+            drawSafeString(g, font, tokenComp, contentRight - tokenW, textY, brass, true);
         }
         topRightMoneyBottomY = topY + capsuleH + 4;
     }
@@ -798,6 +1533,61 @@ public final class TrainHudChrome {
         return formatMatchHeader(modeText, mapText);
     }
 
+    public record TopRightPlaqueLayout(
+            int leftX,
+            int topY,
+            int plaqueW,
+            int plaqueH,
+            int rightEdge,
+            String fittedHeader,
+            boolean showHeader
+    ) {
+    }
+
+    /**
+     * Pure bounding solver for {@link #renderInventoryTopRightPlaque} guaranteeing zero collision with top-center
+     * {@link TimeRenderer} ({@code leftX >= guiWidth / 2 + 32}) and zero right-edge overflow ({@code rightEdge == guiWidth - 8})
+     * even under 6-digit coin balances ({@code 188,888}) + game tokens + long route headers at {@code 480x270}.
+     */
+    public static TopRightPlaqueLayout computeInventoryTopRightPlaqueLayout(
+            int guiWidth,
+            @Nullable String headerText,
+            int coinW,
+            int tokenW,
+            java.util.function.ToIntFunction<String> widthFn,
+            java.util.function.BiFunction<String, Integer, String> substrFn
+    ) {
+        int safeCoinW = Math.max(0, coinW);
+        int safeTokenW = Math.max(0, tokenW);
+        boolean hasBalance = safeCoinW > 0 || safeTokenW > 0;
+        int padX = 6;
+        int divTokenCoinW = (safeCoinW > 0 && safeTokenW > 0) ? 7 : 0;
+        int balanceBlockW = safeTokenW + divTokenCoinW + safeCoinW;
+
+        int rightEdge = Math.max(64, guiWidth - 8);
+        int minLeftX = Math.max(8, guiWidth / 2 + 32);
+        int maxPlaqueW = Math.max(padX * 2 + balanceBlockW, rightEdge - minLeftX);
+
+        String cleanHeader = headerText == null ? "" : headerText.trim();
+        boolean showHeader = false;
+        String fittedHeader = "";
+        int headerW = 0;
+        if (!cleanHeader.isEmpty()) {
+            int divHeaderW = hasBalance ? 9 : 0;
+            int availHeaderW = maxPlaqueW - (padX * 2 + balanceBlockW + divHeaderW);
+            if (availHeaderW >= 18) {
+                fittedHeader = NocturnalUiMotion.ellipsizeThreeDots(cleanHeader, availHeaderW, widthFn, substrFn);
+                headerW = widthFn.applyAsInt(fittedHeader);
+                showHeader = !fittedHeader.isEmpty();
+            }
+        }
+
+        int divHeaderBalanceW = (showHeader && hasBalance) ? 9 : 0;
+        int plaqueW = padX * 2 + headerW + divHeaderBalanceW + balanceBlockW;
+        int leftX = Math.max(8, rightEdge - plaqueW);
+        return new TopRightPlaqueLayout(leftX, 6, plaqueW, 15, rightEdge, fittedHeader, showHeader);
+    }
+
     /**
      * 在右上角 {@code (guiWidth - 8, 6)} 绘制精简低对比度「票币徽章」（GuiGraphics 版兼容入口）。
      */
@@ -832,19 +1622,31 @@ public final class TrainHudChrome {
         Component tokenComp = showTokens ? Component.translatable("hud.sre.game_token", tokens) : null;
         int tokenW = tokenComp != null ? font.width(tokenComp) : 0;
         int coinW = canRenderCoin ? model.getWidth(font) : 0;
-        int headerW = hasHeader ? font.width(headerText) : 0;
+        TopRightPlaqueLayout plaqueLayout = computeInventoryTopRightPlaqueLayout(
+                g.guiWidth(), headerText, coinW, tokenW, font::width, font::plainSubstrByWidth
+        );
+        hasHeader = plaqueLayout.showHeader();
+        headerText = plaqueLayout.fittedHeader();
         int padX = 6;
-        int divHeaderBalanceW = (hasHeader && hasBalance) ? 9 : 0;
         int divTokenCoinW = (canRenderCoin && showTokens) ? 7 : 0;
-        int plaqueH = 15;
-        int plaqueW = padX * 2 + headerW + divHeaderBalanceW + tokenW + divTokenCoinW + coinW;
+        int plaqueH = plaqueLayout.plaqueH();
+        int plaqueW = plaqueLayout.plaqueW();
+        int rightEdge = plaqueLayout.rightEdge();
+        int topY = plaqueLayout.topY();
+        int leftX = plaqueLayout.leftX();
 
-        int rightEdge = g.guiWidth() - 8;
-        int topY = 6;
-        int leftX = rightEdge - plaqueW;
+        float blend = emergencyBlackoutBlend;
+        int invTop = blend <= 0.001f ? 0xB4121D31 : lerpColor(0xB4121D31, EMERGENCY_SURFACE_TOP, blend);
+        int invBot = blend <= 0.001f ? 0xC8090F1C : lerpColor(0xC8090F1C, EMERGENCY_SURFACE_BOTTOM, blend);
+        int invBorder = withFixedAlpha(activeBrassDim(), 0x96);
+        int invCorner = withFixedAlpha(activeBrass(), 0x55);
+        int invDivider = withFixedAlpha(activeBrassDim(), 0x48);
+        int coinDigitCol = blend <= 0.001f
+                ? STATUS_STRIP_COIN_DIGIT
+                : lerpColor(STATUS_STRIP_COIN_DIGIT, EMERGENCY_BRONZE_HI, 0.55f * blend);
 
         drawChamferPlaque(g, leftX, topY, plaqueW, plaqueH,
-                0xB4121D31, 0xC8090F1C, 0x968A6A35, 0x55D0A658);
+                invTop, invBot, invBorder, invCorner);
 
         int textY = topY + (plaqueH - font.lineHeight) / 2;
         if (hasHeader) {
@@ -854,22 +1656,22 @@ public final class TrainHudChrome {
         int rightCursor = rightEdge - padX;
         if (canRenderCoin) {
             g.enableScissor(leftX + 2, topY + 1, rightEdge - 2, topY + plaqueH - 1);
-            model.renderReal(font, g, rightCursor, textY, STATUS_STRIP_COIN_DIGIT, 0xFFFFFFFF, delta);
+            model.renderReal(font, g, rightCursor, textY, coinDigitCol, 0xFFFFFFFF, delta);
             g.disableScissor();
             rightCursor -= coinW;
         }
         if (canRenderCoin && showTokens) {
             int sepX = rightCursor - 4;
-            g.fill(sepX, topY + 3, sepX + 1, topY + plaqueH - 3, STATUS_STRIP_DIVIDER);
+            g.fill(sepX, topY + 3, sepX + 1, topY + plaqueH - 3, invDivider);
             rightCursor -= divTokenCoinW;
         }
         if (showTokens && tokenComp != null) {
-            g.drawString(font, tokenComp, rightCursor - tokenW, textY, STATUS_STRIP_COIN_DIGIT, true);
+            g.drawString(font, tokenComp, rightCursor - tokenW, textY, coinDigitCol, true);
             rightCursor -= tokenW;
         }
         if (hasHeader && hasBalance) {
             int sepX = rightCursor - 5;
-            g.fill(sepX, topY + 3, sepX + 1, topY + plaqueH - 3, STATUS_STRIP_DIVIDER);
+            g.fill(sepX, topY + 3, sepX + 1, topY + plaqueH - 3, invDivider);
         }
     }
 
@@ -877,7 +1679,7 @@ public final class TrainHudChrome {
      * 对局游玩过程中（{@code client.screen == null}）在右上角 {@code (guiWidth - 8, 6)} 绘制无装饰底框的纯净金币与按键提示 HUD：
      * <ul>
      *   <li>仅显示金币（及大于 0 的小游戏代币），不显示对局模式/地图名称，也不绘制任何切角装饰底框；</li>
-     *   <li>高优警示与默认展开的快捷键提示（按 {@code H} 折叠后展示 {@code foldKeyHint} 展开提示）均以无底框右对齐阴影文字排布于金币下方。</li>
+     *   <li>高优警示与默认展开的快捷键提示均以无整体底框的右对齐阴影文字 + 动态自适应宽度键帽微章排布于金币下方。</li>
      * </ul>
      *
      * @return 区域底部 {@code Y + 4}（供 {@code StatusEffectRenderer} 紧随其下渲染；若无内容返回 {@code 0}）
@@ -889,12 +1691,41 @@ public final class TrainHudChrome {
                                                        List<String> metaRows,
                                                        boolean expanded,
                                                        @Nullable String foldKeyHint) {
+        List<TelegraphEntry> metaEntries;
+        if (metaRows == null || metaRows.isEmpty()) {
+            metaEntries = List.of();
+        } else {
+            metaEntries = new ArrayList<>(metaRows.size());
+            for (int i = 0; i < metaRows.size(); i++) {
+                String m = metaRows.get(i);
+                if (m != null && !m.isBlank()) {
+                    metaEntries.add(new TelegraphEntry(m, 0, false, null));
+                }
+            }
+        }
+        TelegraphEntry collapsedEntry = (foldKeyHint != null && !foldKeyHint.isBlank())
+                ? new TelegraphEntry(foldKeyHint, 0, false, null)
+                : null;
+        return renderUnifiedTopRightStatusStripEntries(
+                g, font, topY, headerText, alertRows, gameplayRows, metaEntries, expanded, collapsedEntry);
+    }
+
+    /**
+     * 支持结构化多字符自适应键帽微章（{@link KeyPromptParts}）的右上角游玩态 HUD 入口（严格不调用 {@code drawChamferPlaque}）。
+     */
+    public static int renderUnifiedTopRightStatusStripEntries(FakeGuiGraphics g, Font font, int topY,
+                                                              @Nullable String headerText,
+                                                              List<TelegraphEntry> alertRows,
+                                                              List<TelegraphEntry> gameplayRows,
+                                                              List<TelegraphEntry> metaRows,
+                                                              boolean expanded,
+                                                              @Nullable TelegraphEntry collapsedHintEntry) {
         boolean showCoin = stagedHudBalanceActive && stagedShowCoin && stagedHudModel != null;
         boolean showTokens = stagedHudBalanceActive && stagedGameTokens > 0;
         boolean hasAlerts = alertRows != null && !alertRows.isEmpty();
         boolean hasGameplay = expanded && gameplayRows != null && !gameplayRows.isEmpty();
         boolean hasMeta = expanded && metaRows != null && !metaRows.isEmpty();
-        boolean hasCollapsedHint = !expanded && foldKeyHint != null && !foldKeyHint.isBlank();
+        boolean hasCollapsedHint = !expanded && collapsedHintEntry != null && !collapsedHintEntry.text().isBlank();
 
         boolean hasTopRow = showCoin || showTokens;
         int subRowCount = (hasAlerts ? alertRows.size() : 0)
@@ -908,9 +1739,12 @@ public final class TrainHudChrome {
         }
 
         final int topBarH = 15;
-        final int rowH = font.lineHeight + 3;
+        final int rowH = font.lineHeight + 4;
         final int rightEdge = g.guiWidth() - 8;
         int curY = topY;
+        int coinDigitTint = emergencyBlackoutBlend <= 0.001f
+                ? BRASS_HI
+                : lerpColor(BRASS_HI, EMERGENCY_BRONZE_HI, 0.55f * emergencyBlackoutBlend);
 
         // 1) 游玩态顶行：无装饰底框、无模式文字、无 [H] 微标，仅纯净展示金币（及小游戏代币）
         if (hasTopRow) {
@@ -921,7 +1755,7 @@ public final class TrainHudChrome {
                 int coinW = stagedHudModel.getWidth(font);
                 g.enableScissor(Math.max(0, rightCursor - coinW - 4), topY + 1, rightEdge + 2, topY + topBarH - 1);
                 stagedHudModel.renderFake(font, g, rightCursor, topTextY,
-                        BRASS_HI, 0xFFFFFFFF, stagedCoinDelta);
+                        coinDigitTint, 0xFFFFFFFF, stagedCoinDelta);
                 g.disableScissor();
                 rightCursor -= coinW;
             }
@@ -931,7 +1765,7 @@ public final class TrainHudChrome {
             if (showTokens) {
                 Component tokenComp = Component.translatable("hud.sre.game_token", stagedGameTokens);
                 int tokenW = font.width(tokenComp);
-                drawSafeString(g, font, tokenComp, rightCursor - tokenW, topTextY, BRASS_HI, true);
+                drawSafeString(g, font, tokenComp, rightCursor - tokenW, topTextY, coinDigitTint, true);
             }
             curY += topBarH;
         }
@@ -952,37 +1786,33 @@ public final class TrainHudChrome {
                 } else {
                     pillText = STATE_WARN;
                 }
-                int w = font.width(alert.text());
-                drawSafeString(g, font, alert.text(), rightEdge - w, curY, pillText, true);
+                drawRightAlignedPromptRow(g, font, rightEdge, curY, alert, pillText, false);
                 curY += rowH;
             }
         }
 
-        // 3) H 展开态：快捷键操作提示行（无装饰底框，右对齐带阴影文字）
+        // 3) H 展开态：快捷键操作提示行（自适应宽度键帽胶囊 width(keyText) + 6，左侧 4px 净距零重叠）
         if (hasGameplay) {
             for (int i = 0; i < gameplayRows.size(); i++) {
                 TelegraphEntry gp = gameplayRows.get(i);
                 int col = gp.positiveState() ? STATE_SAFE : TEXT_SECONDARY;
-                int w = font.width(gp.text());
-                drawSafeString(g, font, gp.text(), rightEdge - w, curY, col, true);
+                drawRightAlignedPromptRow(g, font, rightEdge, curY, gp, col, false);
                 curY += rowH;
             }
         }
 
-        // 4) H 展开态：精简元信息（语音键、按 [H] 收起提示；无装饰底框）
+        // 4) H 展开态：精简元信息（语音键、按 [H] 收起提示；自适应键帽宽度）
         if (hasMeta) {
             for (int i = 0; i < metaRows.size(); i++) {
-                String meta = metaRows.get(i);
-                int w = font.width(meta);
-                drawSafeString(g, font, meta, rightEdge - w, curY, TEXT_MUTED, true);
+                TelegraphEntry meta = metaRows.get(i);
+                drawRightAlignedPromptRow(g, font, rightEdge, curY, meta, TEXT_MUTED, true);
                 curY += rowH;
             }
         }
 
-        // 5) H 折叠态：展开提示行（如「按下 H 展开帮助信息」，无装饰底框，右对齐带阴影文字）
-        if (hasCollapsedHint) {
-            int w = font.width(foldKeyHint);
-            drawSafeString(g, font, foldKeyHint, rightEdge - w, curY, TEXT_MUTED, true);
+        // 5) H 折叠态：展开提示行（如「按下 [H] 展开帮助信息」）
+        if (hasCollapsedHint && collapsedHintEntry != null) {
+            drawRightAlignedPromptRow(g, font, rightEdge, curY, collapsedHintEntry, TEXT_MUTED, true);
             curY += rowH;
         }
 
@@ -991,9 +1821,85 @@ public final class TrainHudChrome {
         return nextEffectStartY;
     }
 
+    private static void drawRightAlignedPromptRow(FakeGuiGraphics g, Font font, int rightEdge, int textY,
+                                                  TelegraphEntry entry, int labelColor, boolean muted) {
+        int minLeftX = Math.max(8, g.guiWidth() / 2 - 2);
+        int maxRowW = Math.max(72, rightEdge - minLeftX);
+        KeyPromptParts parts = entry.keyPrompt();
+        if (parts == null || parts.keyText().isEmpty()) {
+            String fit = NocturnalUiMotion.ellipsizeThreeDots(entry.text(), maxRowW, font::width, font::plainSubstrByWidth);
+            int w = font.width(fit);
+            drawSafeString(g, font, fit, rightEdge - w, textY, labelColor, true);
+            return;
+        }
+        int pillW = font.width(parts.keyText()) + KEYCAP_PILL_PADDING;
+        int suffixBlockW = parts.suffix().isEmpty() ? 0 : (KEYCAP_LABEL_GAP + font.width(parts.suffix()));
+        int maxPrefixW = Math.max(24, maxRowW - pillW - suffixBlockW - KEYCAP_LABEL_GAP);
+        String fitPrefix = parts.prefix().isEmpty()
+                ? ""
+                : NocturnalUiMotion.ellipsizeThreeDots(parts.prefix(), maxPrefixW, font::width, font::plainSubstrByWidth);
+        KeyPromptLayout layout = computeRightAlignedKeyPromptLayout(
+                rightEdge, fitPrefix, parts.keyText(), parts.suffix(), font::width);
+        if (!fitPrefix.isEmpty()) {
+            drawSafeString(g, font, fitPrefix, layout.prefixX(), textY, labelColor, true);
+        }
+        drawInlineKeycapBadge(g, font, layout.pillX(), textY - 1, layout.pillW(), font.lineHeight + 2,
+                parts.keyText(), layout.keyTextX(), textY, muted);
+        if (!parts.suffix().isEmpty()) {
+            drawSafeString(g, font, parts.suffix(), layout.suffixX(), textY, labelColor, true);
+        }
+    }
+
+    /**
+     * 使用纯 {@code fill} + {@code drawSafeString} 绘制自适应宽度 1px 切角键帽微章（宽 = {@code font.width(keyText) + 6}）。
+     */
+    private static void drawInlineKeycapBadge(FakeGuiGraphics g, Font font,
+                                              int pillX, int pillY, int pillW, int pillH,
+                                              String keyText, int keyTextX, int keyTextY, boolean muted) {
+        if (pillW <= 4 || pillH <= 4) {
+            return;
+        }
+        int x1 = pillX + pillW;
+        int y1 = pillY + pillH;
+        int bgCol = muted ? 0x72070B15 : 0x9409101E;
+        int rimTop = withFixedAlpha(activeBrass(), muted ? 0x5E : 0x9A);
+        int rimBot = withFixedAlpha(activeBrassDim(), muted ? 0x52 : 0x86);
+        int keyCol = muted
+                ? STATUS_STRIP_MODE_TEXT
+                : lerpColor(TEXT_PRIMARY, activeBrassHi(), 0.45f);
+
+        // 1px 切角键帽内凹底衬
+        g.fill(pillX + 1, pillY + 1, x1 - 1, y1 - 1, bgCol);
+        // 1px 切角古铜外缘
+        g.fill(pillX + 1, pillY, x1 - 1, pillY + 1, rimTop);
+        g.fill(pillX + 1, y1 - 1, x1 - 1, y1, rimBot);
+        g.fill(pillX, pillY + 1, pillX + 1, y1 - 1, rimBot);
+        g.fill(x1 - 1, pillY + 1, x1, y1 - 1, rimBot);
+
+        drawSafeString(g, font, keyText, keyTextX, keyTextY, keyCol, true);
+    }
+
     // ==================== 7. 区域 B2：右上角「列车长折叠电报信息卡」 ====================
 
-    public record TelegraphEntry(String text, int alertLevel, boolean positiveState) {
+    public record TelegraphEntry(
+            String text,
+            int alertLevel,
+            boolean positiveState,
+            @Nullable KeyPromptParts keyPrompt) {
+        public TelegraphEntry(String text, int alertLevel, boolean positiveState) {
+            this(text, alertLevel, positiveState, null);
+        }
+    }
+
+    private static int measureTelegraphEntryWidth(Font font, TelegraphEntry entry) {
+        KeyPromptParts parts = entry.keyPrompt();
+        if (parts == null || parts.keyText().isEmpty()) {
+            return font.width(entry.text());
+        }
+        KeyPromptLayout layout = computeRightAlignedKeyPromptLayout(
+                0, parts.prefix(), parts.keyText(), parts.suffix(), font::width);
+        int leftMost = layout.prefixW() > 0 ? layout.prefixX() : layout.pillX();
+        return Math.max(font.width(entry.text()), -leftMost);
     }
 
     /**
@@ -1021,7 +1927,7 @@ public final class TrainHudChrome {
         final int padX = 6;
         final int padY = expanded ? 5 : 3;
         final int accentW = 2;
-        final int rowH = font.lineHeight + 3;
+        final int rowH = font.lineHeight + 4;
         final int rightEdge = g.guiWidth() - 8;
 
         String foldBadge = (!expanded && collapsedHintKey != null && !collapsedHintKey.isBlank())
@@ -1043,7 +1949,7 @@ public final class TrainHudChrome {
         }
         if (hasGameplay) {
             for (int i = 0; i < gameplayRows.size(); i++) {
-                maxContentW = Math.max(maxContentW, font.width(gameplayRows.get(i).text()));
+                maxContentW = Math.max(maxContentW, measureTelegraphEntryWidth(font, gameplayRows.get(i)));
             }
         }
         if (hasMeta) {
@@ -1066,12 +1972,15 @@ public final class TrainHudChrome {
         int cardH = padY * 2 + totalRows * rowH - 2 + dividerExtraH;
         int cardX = rightEdge - cardW;
 
+        int brass = activeBrass();
+        int brassDim = activeBrassDim();
+
         drawChamferPlaque(g, cardX, startY, cardW, cardH,
-                SURFACE_SUB_TOP, SURFACE_SUB_BOTTOM,
-                withFixedAlpha(BRASS_DIM, 0xCC), withFixedAlpha(BRASS, 0x99));
+                activeSurfaceSubTop(), activeSurfaceSubBottom(),
+                withFixedAlpha(brassDim, 0xCC), withFixedAlpha(brass, 0x99));
 
         // 左侧 2px 古董拉丝黄铜竖向装饰边条（与 UnifiedSkillHud 视觉同源）
-        g.fill(cardX + 2, startY + 3, cardX + 2 + accentW, startY + cardH - 3, BRASS);
+        g.fill(cardX + 2, startY + 3, cardX + 2 + accentW, startY + cardH - 3, brass);
 
         int textLeft = cardX + 2 + accentW + padX - 1;
         int contentRight = rightEdge - padX;
@@ -1080,13 +1989,13 @@ public final class TrainHudChrome {
         // 1) 核心对局标题行（如「谋杀模式 · 东方快车」；按 H 折叠态收拢为仅剩此单行紧凑胶囊）
         if (hasHeader || foldBadge != null || hasCollapsedAlertDot) {
             if (hasHeader) {
-                drawMicroDiamond(g, textLeft + 1, curY + font.lineHeight / 2, BRASS);
-                g.drawString(font, headerText, textLeft + 6, curY, TEXT_PRIMARY, true);
+                drawMicroDiamond(g, textLeft + 1, curY + font.lineHeight / 2, brass);
+                drawSafeString(g, font, headerText, textLeft + 6, curY, TEXT_PRIMARY, true);
             }
             int rightCursor = contentRight;
             if (foldBadge != null) {
                 int bw = font.width(foldBadge);
-                g.drawString(font, foldBadge, rightCursor - bw, curY, TEXT_MUTED, false);
+                drawSafeString(g, font, foldBadge, rightCursor - bw, curY, TEXT_MUTED, false);
                 rightCursor -= (bw + 5);
             }
             if (hasCollapsedAlertDot) {
@@ -1112,16 +2021,28 @@ public final class TrainHudChrome {
             int pillText = danger ? STATE_DANGER_TEXT : STATE_WARN;
             g.fill(textLeft - 1, curY - 1, contentRight + 2, curY + font.lineHeight + 1, pillBg);
             g.fill(textLeft - 1, curY - 1, textLeft + 1, curY + font.lineHeight + 1, pillAccent);
-            g.drawString(font, alert.text(), textLeft + 4, curY, pillText, true);
+            drawSafeString(g, font, alert.text(), textLeft + 4, curY, pillText, true);
             curY += rowH;
         }
 
-        // 3) 局内动态操作/透视状态行（展开态可见）
+        // 3) 局内动态操作/透视状态行（展开态可见，支持多字符自适应键帽胶囊）
         if (hasGameplay) {
             for (int i = 0; i < gameplayRows.size(); i++) {
                 TelegraphEntry gp = gameplayRows.get(i);
                 int col = gp.positiveState() ? STATE_SAFE : TEXT_SECONDARY;
-                g.drawString(font, gp.text(), textLeft, curY, col, true);
+                KeyPromptParts parts = gp.keyPrompt();
+                if (parts != null && !parts.keyText().isEmpty() && parts.suffix().isEmpty()) {
+                    if (!parts.prefix().isEmpty()) {
+                        drawSafeString(g, font, parts.prefix(), textLeft, curY, col, true);
+                    }
+                    int keyW = font.width(parts.keyText());
+                    int pillW = keyW + KEYCAP_PILL_PADDING;
+                    int pillX = contentRight - pillW;
+                    drawInlineKeycapBadge(g, font, pillX, curY - 1, pillW, font.lineHeight + 2,
+                            parts.keyText(), pillX + (pillW - keyW) / 2, curY, false);
+                } else {
+                    drawSafeString(g, font, gp.text(), textLeft, curY, col, true);
+                }
                 curY += rowH;
             }
         }
@@ -1130,11 +2051,11 @@ public final class TrainHudChrome {
         if (hasMeta) {
             if (showDivider) {
                 int divY = curY + 1;
-                g.fill(textLeft, divY, contentRight, divY + 1, withFixedAlpha(BRASS_DIM, 0x66));
+                g.fill(textLeft, divY, contentRight, divY + 1, withFixedAlpha(brassDim, 0x66));
                 curY += dividerExtraH;
             }
             for (int i = 0; i < metaRows.size(); i++) {
-                g.drawString(font, metaRows.get(i), textLeft, curY, TEXT_MUTED, false);
+                drawSafeString(g, font, metaRows.get(i), textLeft, curY, TEXT_MUTED, false);
                 curY += rowH;
             }
         }
@@ -1156,7 +2077,14 @@ public final class TrainHudChrome {
         final int innerW = 122;
         final int x = centerX - outerW / 2;
         final int y = centerY - outerH / 2;
+        final int x1 = x + outerW;
+        final int y1 = y + outerH;
         final float clamped = Mth.clamp(progress, 0.0f, 1.0f);
+
+        int brassHi = activeBrassHi();
+        int brass = activeBrass();
+        int brassDim = activeBrassDim();
+        int brassDark = activeBrassDark();
 
         // 计算边框色与双层填充色
         int borderCol;
@@ -1165,45 +2093,49 @@ public final class TrainHudChrome {
 
         if (isChargingWeapon) {
             if (fullChargePulse) {
-                borderCol = lerpColor(BRASS_HI, STATE_DANGER, pulsePhase01);
-                fillBodyCol = lerpColor(BRASS_HI, STATE_DANGER, pulsePhase01);
+                borderCol = lerpColor(brassHi, STATE_DANGER, pulsePhase01);
+                fillBodyCol = lerpColor(brassHi, STATE_DANGER, pulsePhase01);
                 fillHiCol = lerpColor(0xFFFFFFFF, STATE_DANGER_TEXT, pulsePhase01 * 0.65f);
             } else {
-                borderCol = lerpColor(BRASS_DIM, BRASS_HI, clamped);
-                fillBodyCol = lerpColor(BRASS, STATE_WARN, clamped * 0.6f);
-                fillHiCol = BRASS_HI;
+                borderCol = lerpColor(brassDim, brassHi, clamped);
+                fillBodyCol = lerpColor(brass, STATE_WARN, clamped * 0.6f);
+                fillHiCol = brassHi;
             }
         } else {
-            borderCol = BRASS_DIM;
+            borderCol = brassDim;
             if (clamped < 0.20f) {
                 float t = Mth.clamp(clamped / 0.20f, 0.0f, 1.0f);
-                fillBodyCol = lerpColor(STATE_DANGER, BRASS, t * 0.35f);
-                fillHiCol = lerpColor(STATE_DANGER_TEXT, BRASS_HI, t * 0.35f);
+                fillBodyCol = lerpColor(STATE_DANGER, brass, t * 0.35f);
+                fillHiCol = lerpColor(STATE_DANGER_TEXT, brassHi, t * 0.35f);
             } else {
-                fillBodyCol = BRASS;
-                fillHiCol = BRASS_HI;
+                fillBodyCol = brass;
+                fillHiCol = brassHi;
             }
         }
 
         // 满蓄力或高蓄力时的柔和外缘暖辉光
         if (isChargingWeapon && clamped > 0.35f) {
             int glowAlpha = fullChargePulse ? Math.round(55 + 45 * (1.0f - pulsePhase01)) : Math.round(32 * clamped);
-            g.fill(x - 1, y - 1, x + outerW + 1, y + outerH + 1, withFixedAlpha(borderCol, glowAlpha));
+            g.fill(x - 1, y - 1, x1 + 1, y1 + 1, withFixedAlpha(borderCol, glowAlpha));
         }
 
-        // 左右两端 2×3px 阶梯黄铜封口端头/柳钉
-        int capCol = isChargingWeapon ? borderCol : BRASS;
-        g.fill(x - 2, y + 1, x, y + outerH - 1, capCol);
-        g.fill(x - 1, y + 2, x, y + 3, BRASS_HI);
-        g.fill(x + outerW, y + 1, x + outerW + 2, y + outerH - 1, capCol);
-        g.fill(x + outerW, y + 2, x + outerW + 1, y + 3, BRASS_HI);
+        int cornerTick = activeEmergencyCornerAccent();
+        boolean hasEmergencyRivet = (cornerTick >>> 24) >= 8;
+
+        // 左右两端 2×3px 阶梯黄铜封口端头 + 中心 1x1 嵌入式精密铆钉（停电态转为应急绯红/猎手青银）
+        int capCol = isChargingWeapon ? borderCol : brass;
+        int endCapRivetCol = hasEmergencyRivet ? cornerTick : brassHi;
+        g.fill(x - 2, y + 1, x, y1 - 1, capCol);
+        g.fill(x - 1, y + 2, x, y + 3, endCapRivetCol);
+        g.fill(x1, y + 1, x1 + 2, y1 - 1, capCol);
+        g.fill(x1, y + 2, x1 + 1, y + 3, endCapRivetCol);
 
         // 1px 拉丝黄铜外框 + 0xD0080D1A 深色凹槽底
-        g.fill(x, y, x + outerW, y + 1, borderCol);
-        g.fill(x, y + outerH - 1, x + outerW, y + outerH, borderCol);
-        g.fill(x, y + 1, x + 1, y + outerH - 1, borderCol);
-        g.fill(x + outerW - 1, y + 1, x + outerW, y + outerH - 1, borderCol);
-        g.fill(x + 1, y + 1, x + 1 + innerW, y + outerH - 1, GROOVE_BG);
+        g.fill(x, y, x1, y + 1, borderCol);
+        g.fill(x, y1 - 1, x1, y1, borderCol);
+        g.fill(x, y + 1, x + 1, y1 - 1, borderCol);
+        g.fill(x1 - 1, y + 1, x1, y1 - 1, borderCol);
+        g.fill(x + 1, y + 1, x + 1 + innerW, y1 - 1, GROOVE_BG);
 
         // 填充进度条（上沿 1px 高光条 + 主体 2px 暖金/珊瑚绯红填充，右端亮边点缀）
         int fillW = Math.round(innerW * clamped);
@@ -1211,19 +2143,34 @@ public final class TrainHudChrome {
             int fx0 = x + 1;
             int fx1 = fx0 + fillW;
             g.fill(fx0, y + 1, fx1, y + 2, fillHiCol);
-            g.fill(fx0, y + 2, fx1, y + outerH - 1, fillBodyCol);
+            g.fill(fx0, y + 2, fx1, y1 - 1, fillBodyCol);
             if (fillW >= 2 && !fullChargePulse) {
-                g.fill(fx1 - 1, y + 1, fx1, y + outerH - 1, BRASS_HI);
+                g.fill(fx1 - 1, y + 1, fx1, y1 - 1, brassHi);
             }
         }
 
         // 20% 警戒阈值暗铜竖向刻度线（外加 50% / 80% 顶边微刻痕增强精密表尺质感）
         int tick20X = x + 1 + Math.round(innerW * 0.20f);
-        g.fill(tick20X, y, tick20X + 1, y + outerH, isChargingWeapon ? withFixedAlpha(BRASS_DARK, 0xAA) : BRASS_DIM);
+        g.fill(tick20X, y, tick20X + 1, y1, isChargingWeapon ? withFixedAlpha(brassDark, 0xAA) : brassDim);
         int tick50X = x + 1 + innerW / 2;
         int tick80X = x + 1 + Math.round(innerW * 0.80f);
-        g.fill(tick50X, y + 1, tick50X + 1, y + 2, 0x554A3B22);
-        g.fill(tick80X, y + 1, tick80X + 1, y + 2, 0x554A3B22);
+        int subTickCol = withFixedAlpha(brassDark, 0x55);
+        g.fill(tick50X, y + 1, tick50X + 1, y + 2, subTickCol);
+        g.fill(tick80X, y + 1, tick80X + 1, y + 2, subTickCol);
+
+        // [R06-D4] 停电应急嵌入式平齐轨道铆钉（2x1 内收平齐贴合上下水平轨，绝不凸出端头外侧）
+        if (hasEmergencyRivet) {
+            int railRivet = withAlpha(cornerTick, 0.88f);
+            g.fill(x + 2, y, x + 4, y + 1, railRivet);
+            g.fill(x1 - 4, y, x1 - 2, y + 1, railRivet);
+            g.fill(x + 2, y1 - 1, x + 4, y1, railRivet);
+            g.fill(x1 - 4, y1 - 1, x1 - 2, y1, railRivet);
+        }
+
+        // Act 3 镇流器复电 2700K 暖金金属流光扫掠
+        if (isReignitionSheenActive()) {
+            drawBorderReignitionSheenReal(g, x, x1, y, y1 - 1, x, x1 - 1, y + 1, y1 - 1);
+        }
 
         // 左侧徽记位：非蓄力时配暗金托盘渲染 STAMINA_ICON；蓄力时不留空缺，绘制程序化黄铜菱形蓄力准星
         int iconSize = 9;
@@ -1234,7 +2181,7 @@ public final class TrainHudChrome {
 
         if (!isChargingWeapon) {
             drawChamferPlaque(g, iconX - 1, iconY - 1, iconSize + 2, iconSize + 2,
-                    SURFACE_SUB_TOP, SURFACE_SUB_BOTTOM, BRASS_DARK, 0);
+                    activeSurfaceSubTop(), activeSurfaceSubBottom(), brassDark, 0);
             if (staminaSprite != null) {
                 g.blitSprite(staminaSprite, iconX, iconY, iconSize, iconSize);
             }
@@ -1247,7 +2194,7 @@ public final class TrainHudChrome {
     private static void drawChargeReticleEmblem(GuiGraphics g, int cx, int cy,
                                                 int rimColor, int coreColor, float charge01, boolean fullPulse) {
         // 暗皮革底托
-        g.fill(cx - 3, cy - 3, cx + 4, cy + 4, SURFACE_BOTTOM);
+        g.fill(cx - 3, cy - 3, cx + 4, cy + 4, activeSurfaceBottom());
         // 十字准星外翼
         g.fill(cx, cy - 5, cx + 1, cy - 3, rimColor);
         g.fill(cx, cy + 4, cx + 1, cy + 6, rimColor);
@@ -1264,10 +2211,10 @@ public final class TrainHudChrome {
         g.fill(cx + 2, cy + 2, cx + 3, cy + 3, rimColor);
         // 中心锋芒晶核
         if (charge01 > 0.05f || fullPulse) {
-            int core = fullPulse ? coreColor : lerpColor(BRASS, BRASS_HI, charge01);
+            int core = fullPulse ? coreColor : lerpColor(activeBrass(), activeBrassHi(), charge01);
             drawMicroDiamond(g, cx, cy, core);
         } else {
-            g.fill(cx, cy, cx + 1, cy + 1, BRASS_DIM);
+            g.fill(cx, cy, cx + 1, cy + 1, activeBrassDim());
         }
     }
 
@@ -1283,41 +2230,75 @@ public final class TrainHudChrome {
         int y1 = y + height;
         int selected = player != null ? player.getInventory().selected : -1;
 
+        int surfTop = activeSurfaceTop();
+        int surfBot = activeSurfaceBottom();
+        int brassHi = activeBrassHi();
+        int brass = activeBrass();
+        int brassDim = activeBrassDim();
+        int brassDark = activeBrassDark();
+
         // 外围环境暗影托底
         g.fill(x - 1, y + 2, x1 + 1, y1, 0x38000000);
 
         // 182×22 切角暗摩洛哥皮革主底板
-        g.fill(x + 2, y, x1 - 2, y + 1, SURFACE_TOP);
-        g.fill(x + 1, y + 1, x1 - 1, y + 2, SURFACE_TOP);
-        g.fillGradient(x, y + 2, x1, y1 - 2, SURFACE_TOP, SURFACE_BOTTOM);
-        g.fill(x + 1, y1 - 2, x1 - 1, y1 - 1, SURFACE_BOTTOM);
-        g.fill(x + 2, y1 - 1, x1 - 2, y1, SURFACE_BOTTOM);
+        g.fill(x + 2, y, x1 - 2, y + 1, surfTop);
+        g.fill(x + 1, y + 1, x1 - 1, y + 2, surfTop);
+        g.fillGradient(x, y + 2, x1, y1 - 2, surfTop, surfBot);
+        g.fill(x + 1, y1 - 2, x1 - 1, y1 - 1, surfBot);
+        g.fill(x + 2, y1 - 1, x1 - 2, y1, surfBot);
 
         // 外层 BRASS_DIM 切角框（顶沿微受暖金高光）+ 内层双线微弱铜辉
-        g.fill(x + 2, y, x1 - 2, y + 1, BRASS);
-        g.fill(x + 2, y1 - 1, x1 - 2, y1, BRASS_DIM);
-        g.fill(x, y + 2, x + 1, y1 - 2, BRASS_DIM);
-        g.fill(x1 - 1, y + 2, x1, y1 - 2, BRASS_DIM);
-        g.fill(x + 1, y + 1, x + 2, y + 2, BRASS);
-        g.fill(x1 - 2, y + 1, x1 - 1, y + 2, BRASS);
-        g.fill(x + 1, y1 - 2, x + 2, y1 - 1, BRASS_DIM);
-        g.fill(x1 - 2, y1 - 2, x1 - 1, y1 - 1, BRASS_DIM);
+        g.fill(x + 2, y, x1 - 2, y + 1, brass);
+        g.fill(x + 2, y1 - 1, x1 - 2, y1, brassDim);
+        g.fill(x, y + 2, x + 1, y1 - 2, brassDim);
+        g.fill(x1 - 1, y + 2, x1, y1 - 2, brassDim);
+        g.fill(x + 1, y + 1, x + 2, y + 2, brass);
+        g.fill(x1 - 2, y + 1, x1 - 1, y + 2, brass);
+        g.fill(x + 1, y1 - 2, x + 2, y1 - 1, brassDim);
+        g.fill(x1 - 2, y1 - 2, x1 - 1, y1 - 1, brassDim);
         // 内层双线暗金细压线
-        g.fill(x + 2, y + 1, x1 - 2, y + 2, 0x44F4D894);
-        g.fill(x + 2, y1 - 2, x1 - 2, y1 - 1, 0x554A3B22);
+        g.fill(x + 2, y + 1, x1 - 2, y + 2, withFixedAlpha(brassHi, 0x44));
+        g.fill(x + 2, y1 - 2, x1 - 2, y1 - 1, withFixedAlpha(brassDark, 0x55));
 
-        // 左右两侧铸造黄铜包角耳扣与柳钉修饰
-        g.fill(x - 2, y + 6, x, y1 - 6, BRASS_DIM);
-        g.fill(x - 1, y + 7, x, y1 - 7, BRASS);
-        g.fill(x - 1, y + height / 2 - 1, x, y + height / 2 + 1, BRASS_HI);
+        int cornerTick = activeEmergencyCornerAccent();
+        boolean hasEmergencyRivet = (cornerTick >>> 24) >= 8;
+        int earRivetCol = hasEmergencyRivet ? cornerTick : brassHi;
 
-        g.fill(x1, y + 6, x1 + 2, y1 - 6, BRASS_DIM);
-        g.fill(x1, y + 7, x1 + 1, y1 - 7, BRASS);
-        g.fill(x1, y + height / 2 - 1, x1 + 1, y + height / 2 + 1, BRASS_HI);
+        // 左右两侧铸造黄铜包角耳扣与中心嵌入式铆钉修饰
+        g.fill(x - 2, y + 6, x, y1 - 6, brassDim);
+        g.fill(x - 1, y + 7, x, y1 - 7, brass);
+        g.fill(x - 1, y + height / 2 - 1, x, y + height / 2 + 1, earRivetCol);
 
-        // 四角微型黄铜 L 型包角高光
-        g.fill(x + 2, y, x + 6, y + 1, BRASS_HI);
-        g.fill(x1 - 6, y, x1 - 2, y + 1, BRASS_HI);
+        g.fill(x1, y + 6, x1 + 2, y1 - 6, brassDim);
+        g.fill(x1, y + 7, x1 + 1, y1 - 7, brass);
+        g.fill(x1, y + height / 2 - 1, x1 + 1, y + height / 2 + 1, earRivetCol);
+
+        // [R06-D4] 四角平齐嵌入式铆钉（紧贴上下水平轨与斜面顶点，零外凸悬空）
+        if (hasEmergencyRivet) {
+            g.fill(x + 2, y, x + 4, y + 1, cornerTick);
+            g.fill(x + 1, y + 1, x + 2, y + 2, cornerTick);
+
+            g.fill(x1 - 4, y, x1 - 2, y + 1, cornerTick);
+            g.fill(x1 - 2, y + 1, x1 - 1, y + 2, cornerTick);
+
+            g.fill(x + 2, y1 - 1, x + 4, y1, cornerTick);
+            g.fill(x + 1, y1 - 2, x + 2, y1 - 1, cornerTick);
+
+            g.fill(x1 - 4, y1 - 1, x1 - 2, y1, cornerTick);
+            g.fill(x1 - 2, y1 - 2, x1 - 1, y1 - 1, cornerTick);
+        } else {
+            g.fill(x + 2, y, x + 6, y + 1, brassHi);
+            g.fill(x1 - 6, y, x1 - 2, y + 1, brassHi);
+        }
+
+        // Act 3 镇流器复电 2700K 暖金金属流光扫掠
+        if (isReignitionSheenActive() && width >= 12) {
+            drawBorderReignitionSheenReal(g, x + 2, x1 - 2, y, y1 - 1, x, x1 - 1, y + 2, y1 - 2);
+        }
+
+        int stitchCol = withFixedAlpha(brassDark, 0x55);
+        int idleEdgeTop = withFixedAlpha(brassDark, 0xAA);
+        int idleEdgeBot = withFixedAlpha(brassDim, 0x88);
 
         // 9 个 18×18 内凹物品槽（严格包裹 x + 3 + i * 20, y + 3 的 16×16 物品）
         for (int i = 0; i < 9; i++) {
@@ -1329,7 +2310,7 @@ public final class TrainHudChrome {
 
             // 槽间 2px 皮革立柱中央的暗铜车缝竖线
             if (i > 0) {
-                g.fill(sx - 1, y + 4, sx, y1 - 4, 0x554A3B22);
+                g.fill(sx - 1, y + 4, sx, y1 - 4, stitchCol);
             }
 
             // 深色内凹槽底 + 顶部内凹阴影 + 1px 暗铜槽缘
@@ -1337,8 +2318,8 @@ public final class TrainHudChrome {
             g.fill(sx + 1, sy + 1, sx1 - 1, sy + 2, 0x6E000000);
             g.fill(sx + 1, sy + 2, sx1 - 1, sy + 3, 0x26000000);
 
-            int slotEdgeTop = sel ? BRASS : 0xAA4A3B22;
-            int slotEdgeBot = sel ? BRASS : 0x888A6A35;
+            int slotEdgeTop = sel ? brass : idleEdgeTop;
+            int slotEdgeBot = sel ? brass : idleEdgeBot;
             g.fill(sx, sy, sx1, sy + 1, slotEdgeTop);
             g.fill(sx, sy1 - 1, sx1, sy1, slotEdgeBot);
             g.fill(sx, sy + 1, sx + 1, sy1 - 1, slotEdgeTop);
@@ -1346,7 +2327,7 @@ public final class TrainHudChrome {
 
             // 左上角 0.5f 缩放的 1~9 暗铜色微标（与 TicketMenuTray.renderStrip 呼应）
             if (font != null) {
-                int labelCol = sel ? withFixedAlpha(BRASS_HI, 0xCC) : withFixedAlpha(BRASS_DIM, 0x8C);
+                int labelCol = sel ? withFixedAlpha(brassHi, 0xCC) : withFixedAlpha(brassDim, 0x8C);
                 g.pose().pushPose();
                 g.pose().translate(sx + 1.5f, sy + 1.5f, 0.0f);
                 g.pose().scale(0.5f, 0.5f, 1.0f);
@@ -1367,35 +2348,50 @@ public final class TrainHudChrome {
         int sx1 = sx + 18;
         int sy1 = sy + 18;
 
-        float breathe = 0.78f + 0.22f * Mth.sin((Util.getMillis() % 2400L) / 2400.0f * Mth.TWO_PI);
+        float breathe = SleeperModalChrome.isLowMotion()
+                ? 1.0f
+                : (0.78f + 0.22f * Mth.sin((Util.getMillis() % 2400L) / 2400.0f * Mth.TWO_PI));
 
-        // 外围柔和暖金微光晕 + 槽内暖光提亮
-        int outerHalo = withFixedAlpha(BRASS_HI, Math.round(46 * breathe));
-        g.fill(sx - 2, sy - 1, sx1 + 2, sy1 + 1, outerHalo);
-        g.fill(sx - 1, sy - 2, sx1 + 1, sy - 1, outerHalo);
-        g.fill(sx - 1, sy1 + 1, sx1 + 1, sy1 + 2, outerHalo);
-        g.fillGradient(sx + 1, sy + 1, sx1 - 1, sy1 - 1,
-                withFixedAlpha(BRASS_HI, Math.round(32 * breathe)),
-                withFixedAlpha(BRASS, Math.round(14 * breathe)));
+        float blend = emergencyBlackoutBlend;
+        int selHi = activeSelectionBrassHi();
+        int selMid = activeSelectionBrass();
+        float haloAttenuation = 1.0f - 0.62f * blend;
+
+        // 外围柔和暖金微光晕 + 槽内暖光提亮（停电态显著收敛光晕，杜绝如小灯泡般泛白）
+        int outerHalo = withFixedAlpha(selHi, Math.round(46 * breathe * haloAttenuation));
+        if ((outerHalo >>> 24) >= 2) {
+            g.fill(sx - 2, sy - 1, sx1 + 2, sy1 + 1, outerHalo);
+            g.fill(sx - 1, sy - 2, sx1 + 1, sy - 1, outerHalo);
+            g.fill(sx - 1, sy1 + 1, sx1 + 1, sy1 + 2, outerHalo);
+        }
+        int innerTopGlow = withFixedAlpha(selHi, Math.round(32 * breathe * haloAttenuation));
+        int innerBotGlow = withFixedAlpha(selMid, Math.round(14 * breathe * haloAttenuation));
+        if ((innerTopGlow >>> 24) >= 2) {
+            g.fillGradient(sx + 1, sy + 1, sx1 - 1, sy1 - 1, innerTopGlow, innerBotGlow);
+        }
 
         // 外层 20×20 切角拉丝黄铜副框
-        g.fill(sx, sy - 1, sx1, sy, BRASS);
-        g.fill(sx, sy1, sx1, sy1 + 1, BRASS);
-        g.fill(sx - 1, sy, sx, sy1, BRASS);
-        g.fill(sx1, sy, sx1 + 1, sy1, BRASS);
+        g.fill(sx, sy - 1, sx1, sy, selMid);
+        g.fill(sx, sy1, sx1, sy1 + 1, selMid);
+        g.fill(sx - 1, sy, sx, sy1, selMid);
+        g.fill(sx1, sy, sx1 + 1, sy1, selMid);
 
-        // 内层 18×18 高光亮香槟黄铜主框
-        g.fill(sx, sy, sx1, sy + 1, BRASS_HI);
-        g.fill(sx, sy1 - 1, sx1, sy1, BRASS_HI);
-        g.fill(sx, sy + 1, sx + 1, sy1 - 1, BRASS_HI);
-        g.fill(sx1 - 1, sy + 1, sx1, sy1 - 1, BRASS_HI);
+        // 内层 18×18 暖古董青铜/亮香槟黄铜主框
+        g.fill(sx, sy, sx1, sy + 1, selHi);
+        g.fill(sx, sy1 - 1, sx1, sy1, selHi);
+        g.fill(sx, sy + 1, sx + 1, sy1 - 1, selHi);
+        g.fill(sx1 - 1, sy + 1, sx1, sy1 - 1, selHi);
 
-        // 顶边与底边中央对称 3×2px 黄铜三角定位卡扣
+        // 顶边与底边中央对称 3×2px 黄铜三角定位卡扣（停电态由亮白转为暖古董青铜 0xFFC89B4B）
         int midX = sx + 9;
-        g.fill(midX - 1, sy - 2, midX + 2, sy - 1, BRASS_HI);
-        g.fill(midX, sy - 1, midX + 1, sy + 1, 0xFFFFFFFF);
+        int pinCoreTarget = hunterNightVisionMode
+                ? lerpColor(EMERGENCY_SELECTION_PIN_HI, EMERGENCY_CORNER_HUNTER, 0.35f)
+                : EMERGENCY_SELECTION_PIN_HI;
+        int pinCore = blend <= 0.01f ? 0xFFFFFFFF : lerpColor(0xFFFFFFFF, pinCoreTarget, blend);
+        g.fill(midX - 1, sy - 2, midX + 2, sy - 1, selHi);
+        g.fill(midX, sy - 1, midX + 1, sy + 1, pinCore);
 
-        g.fill(midX - 1, sy1 + 1, midX + 2, sy1 + 2, BRASS_HI);
-        g.fill(midX, sy1 - 1, midX + 1, sy1 + 1, BRASS_HI);
+        g.fill(midX - 1, sy1 + 1, midX + 2, sy1 + 2, selHi);
+        g.fill(midX, sy1 - 1, midX + 1, sy1 + 1, selHi);
     }
 }

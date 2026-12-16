@@ -1,51 +1,90 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package net.exmo.sre.subtitle.client;
+
+import io.wifi.starrailexpress.client.gui.SleeperModalChrome;
+import io.wifi.starrailexpress.client.gui.TrainHudChrome;
+import net.exmo.sre.meeting.client.MeetingHud;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.network.chat.Component;
+import net.minecraft.util.FormattedCharSequence;
 import net.minecraft.util.Mth;
+
 import java.util.ArrayDeque;
+import java.util.Collections;
 import java.util.Deque;
+import java.util.List;
+
+/**
+ * Narrative &amp; announcement subtitle banner HUD.
+ *
+ * <p>Enforces crisp integer-pixel CJK typography ({@code 1.0f} or {@code 2.0f} only — zero
+ * {@code 1.15f}, {@code 0.82f}, {@code widthScale}, or {@code 0.96f} fractional scaling, word-wrapping
+ * wide strings cleanly instead), {@link TrainHudChrome#drawChamferPlaque} chrome, {@code alpha >= 8}
+ * text guard, {@code F6} low-motion slide suppression, and automatic bottom stacking above
+ * {@link MeetingHud#resolveBottomPromptTopY(int)} ({@code >= 6px} breathing room).</p>
+ */
 public class SubtitleHUD {
     public static final SubtitleHUD INSTANCE = new SubtitleHUD();
-    private static final int DEFAULT_FADE_IN_TICKS  = 12;
+
+    private static final int DEFAULT_FADE_IN_TICKS = 12;
     private static final int DEFAULT_FADE_OUT_TICKS = 18;
-    private static final int TYPEWRITER_SPEED       = 2;
+    private static final int TYPEWRITER_SPEED = 2;
     private static final Component TYPEWRITER_CURSOR = Component.literal("|");
-    private static final int MIN_TEXT_ALPHA = 4;
-    private static final int PANEL_TOP = 0xC0101218;
-    private static final int PANEL_BOTTOM = 0xA006080D;
-    private static final int PANEL_BORDER = 0x55FFFFFF;
-    private static final int TEXT_SECONDARY = 0xFFC9D2DD;
-    private static final int CENTER_PADDING_X = 30;
-    private static final int CENTER_PADDING_Y = 12;
-    private static final int COMPACT_PADDING_X = 18;
-    private static final int COMPACT_PADDING_Y = 7;
-    private static final int TOP_MODE_Y = 56;
-    private static final int BOTTOM_MODE_MARGIN = 74;
+    private static final int MIN_TEXT_ALPHA = 8;
+
+    private static final int CENTER_PADDING_X = 18;
+    private static final int CENTER_PADDING_Y = 9;
+    private static final int COMPACT_PADDING_X = 12;
+    private static final int COMPACT_PADDING_Y = 5;
+    private static final int TOP_MODE_MIN_Y = 48;
+    public static final int DEFAULT_BOTTOM_CLEARANCE = 52;
+    public static final int MEETING_PROMPT_GAP = 8;
+
     private final Deque<SubtitleEntry> queue = new ArrayDeque<>();
     private SubtitleEntry current;
     private int tick;
     private int visibleChars;
-    private SubtitleHUD() {}
-    public void enqueue(SubtitleEntry entry) { queue.addLast(entry); }
+
+    private SubtitleHUD() {
+    }
+
+    /**
+     * Pure layout calculator returning the maximum allowed bottom Y of a {@code POS_BOTTOM} subtitle plaque.
+     * Anchors at {@code meetingPromptTopY - 8} ({@code <= meetingPromptTopY - 6}) whenever {@link MeetingHud}
+     * displays its bottom speaking prompt, and at {@code screenHeight - 52} otherwise.
+     */
+    public static int computeBottomPlaqueMaxBottomY(int screenHeight, int meetingPromptTopY) {
+        if (meetingPromptTopY > 0) {
+            return Math.max(40, meetingPromptTopY - MEETING_PROMPT_GAP);
+        }
+        return Math.max(40, screenHeight - DEFAULT_BOTTOM_CLEARANCE);
+    }
+
+    public void enqueue(SubtitleEntry entry) {
+        queue.addLast(entry);
+    }
+
     public void enqueueFromPacket(Component mainText, Component subText, int durationTicks,
-                                   int color, boolean typewriter, int screenPosition) {
+                                  int color, boolean typewriter, int screenPosition) {
         enqueue(new SubtitleEntry(mainText, subText, durationTicks, DEFAULT_FADE_IN_TICKS,
                 DEFAULT_FADE_OUT_TICKS, color, typewriter, screenPosition, true));
     }
+
     public void enqueueFromPacket(Component mainText, Component subText, int durationTicks,
-                                   int color, boolean typewriter, int screenPosition, boolean showBackground) {
+                                  int color, boolean typewriter, int screenPosition, boolean showBackground) {
         enqueue(new SubtitleEntry(mainText, subText, durationTicks, DEFAULT_FADE_IN_TICKS,
                 DEFAULT_FADE_OUT_TICKS, color, typewriter, screenPosition, showBackground));
     }
+
     public void clear() {
         queue.clear();
         current = null;
         tick = 0;
         visibleChars = 0;
     }
+
     public void tick() {
         if (current == null) {
             advance();
@@ -55,188 +94,303 @@ public class SubtitleHUD {
         if (current.typewriter && current.mainText != null) {
             String fullText = current.mainText.getString();
             if (visibleChars < fullText.length()) {
-                if (tick % TYPEWRITER_SPEED == 0) { visibleChars++; }
+                if (SleeperModalChrome.isLowMotion()) {
+                    visibleChars = fullText.length();
+                } else if (tick % TYPEWRITER_SPEED == 0) {
+                    visibleChars++;
+                }
             }
         }
-        if (tick >= current.totalTicks()) { advance(); }
+        if (tick >= current.totalTicks()) {
+            advance();
+        }
     }
+
     private void advance() {
         current = queue.pollFirst();
         tick = 0;
-        visibleChars = 0;
+        visibleChars = current != null && current.typewriter && SleeperModalChrome.isLowMotion()
+                && current.mainText != null
+                ? current.mainText.getString().length()
+                : 0;
     }
+
     public void render(GuiGraphics guiGraphics, float partialTicks) {
-        if (current == null) return;
+        if (current == null) {
+            return;
+        }
         Minecraft mc = Minecraft.getInstance();
-        if (mc.options.hideGui) return;
-        if (mc.player == null) return;
+        if (mc.options.hideGui || mc.player == null) {
+            return;
+        }
         Font font = mc.font;
-        int screenWidth  = mc.getWindow().getGuiScaledWidth();
+        int screenWidth = mc.getWindow().getGuiScaledWidth();
         int screenHeight = mc.getWindow().getGuiScaledHeight();
-        boolean isTopMode    = current.screenPosition == SubtitleEntry.POS_TOP;
+
+        boolean isTopMode = current.screenPosition == SubtitleEntry.POS_TOP;
         boolean isBottomMode = current.screenPosition == SubtitleEntry.POS_BOTTOM;
-        boolean isSmallFont  = isTopMode || isBottomMode;
-        float mainScale = isSmallFont ? 1.15f : 2.0f;
-        float subScale  = isSmallFont ? 0.82f : 1.0f;
+        boolean isCompact = isTopMode || isBottomMode;
+        boolean lowMotion = SleeperModalChrome.isLowMotion();
+
         int totalTicks = current.totalTicks();
         float age = Math.min(tick + Mth.clamp(partialTicks, 0.0f, 1.0f), totalTicks);
-        float intro = easeOutCubic(Mth.clamp(age / current.fadeInTicks, 0.0f, 1.0f));
-        float exitProgress = Mth.clamp((age - current.fadeInTicks - current.durationTicks) / current.fadeOutTicks, 0.0f, 1.0f);
-        float outro = 1.0f - easeInOutCubic(exitProgress);
-        float settle = Math.min(intro, outro);
+        float intro = lowMotion ? 1.0f : easeOutCubic(Mth.clamp(age / current.fadeInTicks, 0.0f, 1.0f));
+        float exitProgress = Mth.clamp(
+                (age - current.fadeInTicks - current.durationTicks) / current.fadeOutTicks, 0.0f, 1.0f);
+        float outro = lowMotion && exitProgress < 0.99f ? 1.0f : (1.0f - easeInOutCubic(exitProgress));
         float alpha = intro * outro;
-        if (alpha * 255f < MIN_TEXT_ALPHA) return;
+        if (alpha * 255.0f < MIN_TEXT_ALPHA) {
+            return;
+        }
+
         Component mainMeasureText = current.mainText != null ? current.mainText : Component.empty();
         Component mainDisplayText = getMainDisplayText();
         Component subDisplayText = current.subText;
         boolean hasMainBox = !mainMeasureText.getString().isEmpty();
-        boolean hasSub  = subDisplayText != null && !subDisplayText.getString().isEmpty();
-        if (!hasMainBox && !hasSub) return;
+        boolean hasSub = subDisplayText != null && !subDisplayText.getString().isEmpty();
+        if (!hasMainBox && !hasSub) {
+            return;
+        }
         boolean hasMain = !mainDisplayText.getString().isEmpty();
-        boolean showCursor = current.typewriter && visibleChars < mainMeasureText.getString().length() && (tick / 6) % 2 == 0;
-        int textColor = normalizeColor(current.color != 0 ? current.color : 0xFFFFFFFF);
-        int mainColor = applyAlpha(textColor, alpha);
-        int subColor = current.color != 0
-                ? applyAlpha(mixColor(textColor, TEXT_SECONDARY, 0.42f), alpha * 0.86f)
-                : applyAlpha(TEXT_SECONDARY, alpha * 0.9f);
-        int mainWidth  = hasMainBox ? (int)(font.width(mainMeasureText) * mainScale) : 0;
-        int subWidth   = hasSub     ? (int)(font.width(subDisplayText) * subScale) : 0;
-        int maxWidth   = Math.max(mainWidth, subWidth);
-        int maxContentWidth = screenWidth - (isSmallFont ? 56 : 88);
-        if (maxWidth > maxContentWidth && maxContentWidth > 0) {
-            float widthScale = maxContentWidth / (float) maxWidth;
-            mainScale *= widthScale;
-            subScale *= widthScale;
-            mainWidth = hasMainBox ? (int)(font.width(mainMeasureText) * mainScale) : 0;
-            subWidth = hasSub ? (int)(font.width(subDisplayText) * subScale) : 0;
-            maxWidth = Math.max(mainWidth, subWidth);
+        boolean showCursor = !lowMotion
+                && current.typewriter
+                && visibleChars < mainMeasureText.getString().length()
+                && (tick / 6) % 2 == 0;
+
+        int maxContentWidth = Math.max(80, screenWidth - (isCompact ? 40 : 64));
+
+        // Strictly integer scale: 2 for center headline when it fits on one line, else 1 with clean word-wrap
+        int mainIntScale = (!isCompact && hasMainBox && font.width(mainMeasureText) * 2 <= maxContentWidth) ? 2 : 1;
+        List<FormattedCharSequence> wrappedMeasureMain = (hasMainBox && mainIntScale == 1)
+                ? font.split(mainMeasureText, maxContentWidth)
+                : Collections.emptyList();
+        List<FormattedCharSequence> wrappedDisplayMain = (hasMain && mainIntScale == 1)
+                ? font.split(mainDisplayText, maxContentWidth)
+                : Collections.emptyList();
+        List<FormattedCharSequence> wrappedSub = hasSub
+                ? font.split(subDisplayText, maxContentWidth)
+                : Collections.emptyList();
+
+        int mainBlockW = 0;
+        int mainBlockH = 0;
+        if (hasMainBox) {
+            if (mainIntScale == 2) {
+                mainBlockW = font.width(mainMeasureText) * 2;
+                mainBlockH = font.lineHeight * 2;
+            } else {
+                for (FormattedCharSequence line : wrappedMeasureMain) {
+                    mainBlockW = Math.max(mainBlockW, font.width(line));
+                }
+                int count = Math.max(1, wrappedMeasureMain.size());
+                mainBlockH = count * font.lineHeight + (count - 1) * 2;
+            }
         }
-        float mainHeight = hasMainBox ? (9f * mainScale) : 0;
-        float subHeight  = hasSub     ? (9f * subScale) : 0;
-        float gap        = hasMainBox && hasSub ? (isSmallFont ? 4f : 7f) : 0;
-        float totalHeight = mainHeight + gap + subHeight;
-        int paddingX = isSmallFont ? COMPACT_PADDING_X : CENTER_PADDING_X;
-        int paddingY = isSmallFont ? COMPACT_PADDING_Y : CENTER_PADDING_Y;
-        float centerX = screenWidth / 2f;
-        float baseY;
+
+        int subBlockW = 0;
+        int subBlockH = 0;
+        if (hasSub && !wrappedSub.isEmpty()) {
+            for (FormattedCharSequence line : wrappedSub) {
+                subBlockW = Math.max(subBlockW, font.width(line));
+            }
+            subBlockH = wrappedSub.size() * font.lineHeight + (wrappedSub.size() - 1) * 2;
+        }
+
+        int gap = (hasMainBox && hasSub) ? (isCompact ? 3 : 6) : 0;
+        int totalTextH = mainBlockH + gap + subBlockH;
+        int maxTextW = Math.max(mainBlockW, subBlockW);
+
+        int padX = isCompact ? COMPACT_PADDING_X : CENTER_PADDING_X;
+        int padY = isCompact ? COMPACT_PADDING_Y : CENTER_PADDING_Y;
+        int bgW = Math.min(screenWidth - 12, Math.max(40, maxTextW + padX * 2));
+        int bgH = Math.max(18, totalTextH + padY * 2);
+
+        int centerX = screenWidth / 2;
+        int bottomMaxPlaqueY = isBottomMode
+                ? computeBottomPlaqueMaxBottomY(screenHeight, MeetingHud.resolveBottomPromptTopY(screenHeight))
+                : screenHeight;
+        int baseTextY;
         if (isTopMode) {
-            baseY = TOP_MODE_Y;
+            baseTextY = Math.max(TOP_MODE_MIN_Y, TrainHudChrome.resolveStatusBarStartY(mc) + 6);
         } else if (isBottomMode) {
-            baseY = screenHeight - BOTTOM_MODE_MARGIN - totalHeight;
-        } else { baseY = screenHeight * 0.44f - totalHeight / 2f; }
-        float slideIn = isTopMode ? -12.0f : isBottomMode ? 12.0f : 10.0f;
-        float slideOut = isTopMode ? -6.0f : isBottomMode ? 6.0f : -8.0f;
-        float slide = (1.0f - intro) * slideIn + (1.0f - outro) * slideOut;
-        float panelScale = isSmallFont ? 1.0f : 0.96f + 0.04f * settle;
-        int bgW = Math.max(36, maxWidth + paddingX * 2);
-        int bgH = Math.max(18, Mth.ceil(totalHeight + paddingY * 2));
-        int bgX = -bgW / 2;
-        int bgY = -paddingY;
-        int accent = applyAlpha(textColor, alpha * (isSmallFont ? 0.42f : 0.55f));
-        var pose = guiGraphics.pose();
-        pose.pushPose();
-        pose.translate(centerX, baseY + slide, 0);
-        pose.scale(panelScale, panelScale, 1f);
-        if (current.showBackground) { drawPanel(guiGraphics, bgX, bgY, bgW, bgH, alpha, accent, isSmallFont); }
+            baseTextY = Math.max(24, (bottomMaxPlaqueY - bgH) + padY);
+        } else {
+            baseTextY = Math.max(24, Math.round(screenHeight * 0.43f - totalTextH * 0.5f));
+        }
+
+        int slidePx = 0;
+        if (!lowMotion) {
+            float slideIn = isTopMode ? -8.0f : (isBottomMode ? -6.0f : 6.0f);
+            float slideOut = isTopMode ? -4.0f : (isBottomMode ? -4.0f : -4.0f);
+            slidePx = Math.round((1.0f - intro) * slideIn + (1.0f - outro) * slideOut);
+        }
+
+        int textTopY = baseTextY + slidePx;
+        int bgX = centerX - bgW / 2;
+        int bgY = textTopY - padY;
+        if (isBottomMode && bgY + bgH > bottomMaxPlaqueY) {
+            bgY = bottomMaxPlaqueY - bgH;
+            textTopY = bgY + padY;
+        }
+
+        int baseTextColor = normalizeColor(current.color != 0 ? current.color : TrainHudChrome.TEXT_PRIMARY);
+        int mainColor = applyAlpha(baseTextColor, alpha);
+        int subColor = current.color != 0
+                ? applyAlpha(mixColor(baseTextColor, TrainHudChrome.TEXT_SECONDARY, 0.45f), alpha * 0.90f)
+                : applyAlpha(TrainHudChrome.TEXT_SECONDARY, alpha * 0.92f);
+
+        if (current.showBackground) {
+            drawNocturnalSubtitlePlaque(guiGraphics, bgX, bgY, bgW, bgH, alpha, baseTextColor, isCompact);
+        }
+
         if ((hasMain || showCursor) && textVisible(mainColor)) {
-            int typedWidth = hasMain ? font.width(mainDisplayText) : 0;
-            pose.pushPose();
-            pose.scale(mainScale, mainScale, 1f);
-            pose.translate(-typedWidth / 2f, 0f, 0f);
-            if (hasMain) { guiGraphics.drawString(font, mainDisplayText, 0, 0, mainColor, true); }
-            if (showCursor) { guiGraphics.drawString(font, TYPEWRITER_CURSOR, typedWidth + 1, 0, mainColor, true); }
-            pose.popPose();
+            if (mainIntScale == 2) {
+                int typedW = hasMain ? font.width(mainDisplayText) : 0;
+                int drawX = centerX - typedW;
+                guiGraphics.pose().pushPose();
+                guiGraphics.pose().translate(drawX, textTopY, 0.0f);
+                guiGraphics.pose().scale(2.0f, 2.0f, 1.0f);
+                if (hasMain) {
+                    TrainHudChrome.drawSafeString(guiGraphics, font, mainDisplayText, 0, 0, mainColor, true);
+                }
+                if (showCursor) {
+                    TrainHudChrome.drawSafeString(guiGraphics, font, TYPEWRITER_CURSOR, typedW + 1, 0, mainColor, true);
+                }
+                guiGraphics.pose().popPose();
+            } else {
+                int lineY = textTopY;
+                if (wrappedDisplayMain.isEmpty() && showCursor) {
+                    TrainHudChrome.drawSafeString(guiGraphics, font, TYPEWRITER_CURSOR, centerX - 1, lineY, mainColor, true);
+                }
+                for (int i = 0; i < wrappedDisplayMain.size(); i++) {
+                    FormattedCharSequence seq = wrappedDisplayMain.get(i);
+                    int lw = font.width(seq);
+                    int lx = centerX - lw / 2;
+                    guiGraphics.drawString(font, seq, lx, lineY, mainColor, true);
+                    if (showCursor && i == wrappedDisplayMain.size() - 1) {
+                        TrainHudChrome.drawSafeString(
+                                guiGraphics, font, TYPEWRITER_CURSOR, lx + lw + 1, lineY, mainColor, true);
+                    }
+                    lineY += font.lineHeight + 2;
+                }
+            }
         }
+
         if (hasSub && textVisible(subColor)) {
-            pose.pushPose();
-            pose.translate(0, mainHeight + gap, 0);
-            pose.scale(subScale, subScale, 1f);
-            pose.translate(-font.width(subDisplayText) / 2f, 0f, 0f);
-            guiGraphics.drawString(font, subDisplayText, 0, 0, subColor, true);
-            pose.popPose();
+            int subY = textTopY + mainBlockH + gap;
+            for (FormattedCharSequence seq : wrappedSub) {
+                int lw = font.width(seq);
+                guiGraphics.drawString(font, seq, centerX - lw / 2, subY, subColor, true);
+                subY += font.lineHeight + 2;
+            }
         }
-        pose.popPose();
     }
-    private void drawPanel(GuiGraphics guiGraphics, int x, int y, int w, int h, float alpha, int accent, boolean compact) {
-        int shadowAlpha = compact ? 56 : 72;
-        guiGraphics.fill(x + 2, y + 3, x + w + 2, y + h + 3, (int)(shadowAlpha * alpha) << 24);
-        guiGraphics.fillGradient(x, y, x + w, y + h, applyAlpha(PANEL_TOP, alpha * (compact ? 0.64f : 0.74f)),
-                applyAlpha(PANEL_BOTTOM, alpha * (compact ? 0.56f : 0.68f)));
-        guiGraphics.renderOutline(x, y, w, h, applyAlpha(PANEL_BORDER, alpha * 0.45f));
-        guiGraphics.fill(x + 2, y + 1, x + w - 2, y + 2, applyAlpha(0x55FFFFFF, alpha * 0.45f));
-        if (!compact) { guiGraphics.fill(x + 12, y + h - 2, x + w - 12, y + h - 1, accent); }
+
+    private void drawNocturnalSubtitlePlaque(
+            GuiGraphics g, int x, int y, int w, int h, float alpha, int baseAccent, boolean compact) {
+        int topBg = TrainHudChrome.withAlpha(
+                compact ? TrainHudChrome.activeSurfaceSubTop() : TrainHudChrome.activeSurfaceTop(), alpha);
+        int botBg = TrainHudChrome.withAlpha(
+                compact ? TrainHudChrome.activeSurfaceSubBottom() : TrainHudChrome.activeSurfaceBottom(), alpha);
+        int border = TrainHudChrome.withAlpha(TrainHudChrome.activeBrassDim(), alpha * 0.92f);
+        int corner = TrainHudChrome.withAlpha(TrainHudChrome.activeBrassHi(), alpha * 0.85f);
+
+        TrainHudChrome.drawChamferPlaque(g, x, y, w, h, topBg, botBg, border, corner);
+
+        if (!compact && w >= 40) {
+            int accentLine = applyAlpha(mixColor(baseAccent, TrainHudChrome.activeBrass(), 0.4f), alpha * 0.55f);
+            if ((accentLine >>> 24) >= 4) {
+                g.fill(x + 12, y + h - 2, x + w - 12, y + h - 1, accentLine);
+            }
+        }
     }
+
     private Component getMainDisplayText() {
-        if (current.mainText == null) return Component.empty();
-        if (!current.typewriter) return current.mainText;
+        if (current.mainText == null) {
+            return Component.empty();
+        }
+        if (!current.typewriter || SleeperModalChrome.isLowMotion()) {
+            return current.mainText;
+        }
         String full = current.mainText.getString();
         return Component.literal(full.substring(0, Math.min(visibleChars, full.length())));
     }
-    private static boolean textVisible(int color) { return ((color >> 24) & 0xFF) >= MIN_TEXT_ALPHA; }
+
+    private static boolean textVisible(int color) {
+        return (color >>> 24) >= MIN_TEXT_ALPHA;
+    }
+
     private static int applyAlpha(int color, float alpha) {
         color = normalizeColor(color);
-        int a = Mth.clamp((int)((color >> 24 & 0xFF) * alpha), 0, 255);
-        int r = (color >> 16) & 0xFF;
-        int g = (color >> 8)  & 0xFF;
-        int b =  color        & 0xFF;
-        return (a << 24) | (r << 16) | (g << 8) | b;
+        int a = Mth.clamp((int) (((color >>> 24) & 0xFF) * alpha), 0, 255);
+        return (a << 24) | (color & 0x00FFFFFF);
     }
+
     private static int normalizeColor(int color) {
-        if (color == 0) return 0xFFFFFFFF;
-        return (color & 0xFF000000) == 0 ? color | 0xFF000000 : color;
+        if (color == 0) {
+            return TrainHudChrome.TEXT_PRIMARY;
+        }
+        return (color & 0xFF000000) == 0 ? (color | 0xFF000000) : color;
     }
+
     private static int mixColor(int a, int b, float t) {
         a = normalizeColor(a);
         b = normalizeColor(b);
-        int ar = (a >> 16) & 0xFF;
-        int ag = (a >> 8) & 0xFF;
-        int ab = a & 0xFF;
-        int br = (b >> 16) & 0xFF;
-        int bg = (b >> 8) & 0xFF;
-        int bb = b & 0xFF;
+        int ar = (a >> 16) & 0xFF, ag = (a >> 8) & 0xFF, ab = a & 0xFF;
+        int br = (b >> 16) & 0xFF, bg = (b >> 8) & 0xFF, bb = b & 0xFF;
         int r = Mth.clamp((int) Mth.lerp(t, ar, br), 0, 255);
         int g = Mth.clamp((int) Mth.lerp(t, ag, bg), 0, 255);
         int blue = Mth.clamp((int) Mth.lerp(t, ab, bb), 0, 255);
         return 0xFF000000 | (r << 16) | (g << 8) | blue;
     }
+
     private static float easeOutCubic(float t) {
         float inv = 1.0f - t;
         return 1.0f - inv * inv * inv;
     }
+
     private static float easeInOutCubic(float t) {
-        if (t < 0.5f) { return 4.0f * t * t * t; }
+        if (t < 0.5f) {
+            return 4.0f * t * t * t;
+        }
         float inv = -2.0f * t + 2.0f;
         return 1.0f - (inv * inv * inv) / 2.0f;
     }
+
     public static class SubtitleEntry {
         public static final int POS_CENTER = 0;
-        public static final int POS_TOP    = 1;
+        public static final int POS_TOP = 1;
         public static final int POS_BOTTOM = 2;
+
         public final Component mainText;
         public final Component subText;
-        public final int       durationTicks;
-        public final int       fadeInTicks;
-        public final int       fadeOutTicks;
-        public final int       color;
-        public final boolean   typewriter;
-        public final int       screenPosition;
-        public final boolean   showBackground;
+        public final int durationTicks;
+        public final int fadeInTicks;
+        public final int fadeOutTicks;
+        public final int color;
+        public final boolean typewriter;
+        public final int screenPosition;
+        public final boolean showBackground;
+
         public SubtitleEntry(Component mainText, Component subText, int durationTicks, int fadeInTicks, int fadeOutTicks,
                              int color, boolean typewriter, int screenPosition) {
-            this(mainText, subText, durationTicks, fadeInTicks, fadeOutTicks, color, typewriter, screenPosition, true);
+            this(mainText, subText, durationTicks, DEFAULT_FADE_IN_TICKS, DEFAULT_FADE_OUT_TICKS, color, typewriter, screenPosition, true);
         }
+
         public SubtitleEntry(Component mainText, Component subText, int durationTicks, int fadeInTicks, int fadeOutTicks,
                              int color, boolean typewriter, int screenPosition, boolean showBackground) {
-            this.mainText       = mainText;
-            this.subText        = subText != null ? subText : Component.empty();
-            this.durationTicks  = Math.max(durationTicks, 20);
-            this.fadeInTicks    = Math.max(fadeInTicks, 1);
-            this.fadeOutTicks   = Math.max(fadeOutTicks, 1);
-            this.color          = color;
-            this.typewriter     = typewriter;
+            this.mainText = mainText;
+            this.subText = subText != null ? subText : Component.empty();
+            this.durationTicks = Math.max(durationTicks, 20);
+            this.fadeInTicks = Math.max(fadeInTicks, 1);
+            this.fadeOutTicks = Math.max(fadeOutTicks, 1);
+            this.color = color;
+            this.typewriter = typewriter;
             this.screenPosition = screenPosition;
             this.showBackground = showBackground;
         }
-        public int totalTicks() { return fadeInTicks + durationTicks + fadeOutTicks; }
+
+        public int totalTicks() {
+            return fadeInTicks + durationTicks + fadeOutTicks;
+        }
     }
 }

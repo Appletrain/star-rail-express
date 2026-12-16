@@ -151,9 +151,7 @@ public class StupidExpressClient implements ClientModInitializer {
                 return;
             DousedPlayerComponent ownComp = DousedPlayerComponent.KEY.getNullable(client.player);
             int dousedCount = ownComp == null ? 0 : ownComp.dousedCount;
-            long alivePlayers = client.player.level().players().stream()
-                    .filter(p -> !p.isSpectator() && !p.isCreative() && p.getHealth() > 0).count();
-            int requiredCount = (int) Math.ceil(alivePlayers * 0.3);
+            int requiredCount = ownComp == null ? 1 : ownComp.requiredCount;
             var font = client.font;
             int xBase = context.guiWidth() - 10;
             int yBase = context.guiHeight() - font.lineHeight - 10;

@@ -54,11 +54,10 @@ public class NRRulePredicateEvents {
     }
     private static void registerCollisionRules() {
         CollisionRules.cantCollide.add(CollisionRules.cacheable(a -> {
+            var ik = InsaneKillerPlayerComponent.KEY.getNullable(a);
+            if (ik != null && ik.isActive) { return true; }
             SRERole role = CollisionRuntimeCache.getPlayerRole(a);
-            if (role == ModRoles.INSANE_KILLER) {
-                var ik = InsaneKillerPlayerComponent.KEY.getNullable(a);
-                if (ik != null && ik.isActive) { return true; }
-            } else if (role == ModRoles.SALTED_FISH) {
+            if (role == ModRoles.SALTED_FISH) {
                 var sf = SaltedFishPlayerComponent.KEY.getNullable(a);
                 if (sf != null && sf.isActive()) { return true; }
             }
@@ -75,14 +74,13 @@ public class NRRulePredicateEvents {
                         || player.hasEffect(ModEffects.NO_COLLIDE)) { return true; }
                 WorldModifierComponent modifiers = CollisionRuntimeCache.getWorldModifiers(player);
                 if (modifiers != null && modifiers.isModifier(player.getUUID(), SEModifiers.FEATHER)) { return true; }
+                InsaneKillerPlayerComponent insaneKiller = InsaneKillerPlayerComponent.KEY.getNullable(player);
+                if (insaneKiller != null && insaneKiller.isActive) { return true; }
                 SRERole role = CollisionRuntimeCache.getPlayerRole(player);
                 if (role == ModRoles.NOSTALGIST) { return true; }
                 if (role == ModRoles.SALTED_FISH) {
                     var sf = SaltedFishPlayerComponent.KEY.getNullable(player);
                     if (sf != null && sf.isActive()) { return true; }
-                } else if (role == ModRoles.INSANE_KILLER) {
-                    InsaneKillerPlayerComponent insaneKiller = InsaneKillerPlayerComponent.KEY.getNullable(player);
-                    if (insaneKiller != null && insaneKiller.isActive) { return true; }
                 }
             }
             return false;

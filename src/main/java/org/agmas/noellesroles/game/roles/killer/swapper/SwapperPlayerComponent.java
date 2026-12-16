@@ -21,7 +21,6 @@ import org.agmas.noellesroles.ConfigWorldComponent;
 import org.agmas.noellesroles.component.ModComponents;
 import org.agmas.noellesroles.config.NoellesRolesConfig;
 import org.agmas.noellesroles.game.roles.killer.manipulator.InControlCCA;
-import org.agmas.noellesroles.game.roles.killer.manipulator.ManipulatorPlayerComponent;
 import org.agmas.noellesroles.game.roles.killer.nostalgist.NostalgistPlayerComponent;
 import org.agmas.noellesroles.game.roles.killer.warlock.WarlockDomainManager;
 import org.agmas.noellesroles.game.roles.killer.wraith_assassin.WraithAssassinPlayerComponent;
@@ -42,8 +41,6 @@ public class SwapperPlayerComponent implements RoleComponent, ServerTickingCompo
         if (target == null) { return true; }
         if (WarlockDomainManager.isInDomain(target.getUUID())) { return true; }
         if (InControlCCA.isControlledOrWandering(target)) { return true; }
-        ManipulatorPlayerComponent manip = ManipulatorPlayerComponent.KEY.getNullable(target);
-        if (manip != null && manip.isControlling) { return true; }
         NostalgistPlayerComponent nost = NostalgistPlayerComponent.KEY.getNullable(target);
         if ((nost != null && nost.isActiveBackWorld()) || target.hasEffect(ModEffects.NOSTALGIST_BACKWORLD)) { return true; }
         WraithAssassinPlayerComponent wraith = WraithAssassinPlayerComponent.KEY.getNullable(target);
@@ -84,7 +81,7 @@ public class SwapperPlayerComponent implements RoleComponent, ServerTickingCompo
         }
     }
     public void startSwap(UUID t1, UUID t2) {
-        if (t1 == null || t2 == null || t1.equals(t2)) { return; }
+        if (t1 == null || t2 == null || t1.equals(t2) || t1.equals(player.getUUID()) || t2.equals(player.getUUID())) { return; }
         SREGameWorldComponent gw = SREGameWorldComponent.KEY.get(player.level());
         if (gw == null || !gw.isRunning() || !gw.isRole(player, ModRoles.SWAPPER)
                 || !GameUtils.isPlayerAliveAndSurvival(player) || isSwapping) { return; }
@@ -195,7 +192,8 @@ public class SwapperPlayerComponent implements RoleComponent, ServerTickingCompo
         ConfigWorldComponent.onPlayerUsedSkill(sp);
     }
     private void performSwap() {
-        if (player.level().isClientSide || target1 == null || target2 == null || target1.equals(target2))
+        if (player.level().isClientSide || target1 == null || target2 == null || target1.equals(target2)
+                || target1.equals(player.getUUID()) || target2.equals(player.getUUID()))
             return;
         Player player1 = player.level().getPlayerByUUID(target1);
         Player player2 = player.level().getPlayerByUUID(target2);

@@ -75,14 +75,7 @@ public class EngineerCrowbarMixin {
                         SRE.REPLAY_MANAGER.recordItemUse(player.getUUID(),
                                 BuiltInRegistries.ITEM.getKey(context.getItemInHand().getItem()));
                     }
-                    int baseCooldown = GameConstants.ITEM_COOLDOWNS.getOrDefault(TMMItems.CROWBAR, 45 * 20);
-                    int cooldown;
-                    if (gameWorldComponent != null && gameWorldComponent.isRole(player, TMMRoles.LOOSE_END)) {
-                        cooldown = baseCooldown / 4;
-                    } else if (gameWorldComponent != null && gameWorldComponent.isRole(player, RedHouseRoles.FURANDORU)) {
-                        cooldown = baseCooldown / 6;
-                    } else { cooldown = baseCooldown; }
-                    player.getCooldowns().addCooldown(context.getItemInHand().getItem(), cooldown);
+                    player.getCooldowns().addCooldown(context.getItemInHand().getItem(), CrowbarItem.getCooldownTicks(player));
                 }
                 cir.setReturnValue(InteractionResult.SUCCESS);
             } else {
@@ -90,7 +83,7 @@ public class EngineerCrowbarMixin {
                         .getNearByLockPos(door.getBlockPos().above(), world));
                 if (lockEntityPos != null) {
                     LockEntityManager.getInstance().removeLockEntity(lockEntityPos);
-                    LockEntityManager.setDoorLocked(world, door, false);
+                    LockEntityManager.lockNearByDoors(door, world, false);
                 }
             }
         }

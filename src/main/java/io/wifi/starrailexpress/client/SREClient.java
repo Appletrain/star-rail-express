@@ -194,6 +194,7 @@ public class SREClient implements ClientModInitializer {
     private static boolean cachedCanRenderChatHud = true;
     private static boolean cachedShowDebugHud;
     private static boolean cachedRenderVanillaHud;
+    private static boolean cachedRenderVanillaChrome;
     private static boolean cachedLooseEndPenalty = false;
     private static SRERole cachedPlayerRole;
     private static long roleViewRevision = -1;
@@ -217,8 +218,10 @@ public class SREClient implements ClientModInitializer {
     public static boolean isInstinctToggleEnabled = false;
     public static boolean prevInstinctKeyDown = false;
     private static boolean prevInstinctEnabled = false;
-    public static float prevInstinctLightLevel = -.04f;
-    public static float instinctLightLevel = -.04f;
+    private static ResourceLocation lastInstinctRoleId = null;
+    private static int lastInstinctModeBucket = -1;
+    public static float prevInstinctLightLevel = InstinctPolicy.TRUE_DARKNESS_LIGHT_LEVEL;
+    public static float instinctLightLevel = InstinctPolicy.TRUE_DARKNESS_LIGHT_LEVEL;
     public static boolean canSeeBarrier() {
         Minecraft client = Minecraft.getInstance();
         if (client.player != null) {
@@ -315,7 +318,9 @@ public class SREClient implements ClientModInitializer {
         BlockEntityRenderers.register(TMMBlockEntities.HORN, HornBlockEntityRenderer::new);
         BlockEntityRenderers.register(TMMBlockEntities.ZIPLINE, ZiplineBlockEntityRenderer::new);
         AmbienceUtil.registerBackgroundAmbience(new BackgroundAmbience(TMMSounds.AMBIENT_PSYCHO_DRONE,
-                        player -> gameComponent != null && gameComponent.isPsychoActive(), 20));
+                        player -> gameComponent != null && (gameComponent.isPsychoActive()
+                                || (gameComponent.isRunning() && GameUtils.isPlayerAliveAndSurvival(player)
+                                    && gameComponent.hasAudioFlag(SREGameWorldComponent.AUDIO_FLAG_PHANTOM_DRONE))), 20));
         AmbienceUtil.registerBackgroundAmbience(new MyBackgroundAmbience(TMMSounds.AMBIENT_TRAIN_INSIDE, SoundSource.AMBIENT,
                 (player) -> gameComponent != null && GameUtils.isPlayerAliveAndSurvivalIgnoreShitSplit(player)
                         && gameComponent.isOutsideSoundsAvailable() && isTrainMoving() && !SRE.isSkyVisible(player)
@@ -397,6 +402,7 @@ public class SREClient implements ClientModInitializer {
             PLAYER_PSYCHO_CACHE.clear();
             resetInstinctState();
             SecurityMonitorBlock.resetClientState();
+            io.wifi.starrailexpress.client.gui.NocturnalBlackoutLighting.reset();
         });
         OptionLocker.overrideOption("gamma", 0d);
         if (getLockedRenderDistance(SREConfig.isUltraPerfMode()) != null) {
@@ -452,25 +458,56 @@ public class SREClient implements ClientModInitializer {
                     }
                 }
             }
+            refreshPlayerInstinctStateCache(player);
+            boolean gameRunningNow = gameComponent.isRunning();
+            ResourceLocation currentRoleId = cachedPlayerRole != null ? cachedPlayerRole.identifier() : null;
+            boolean spectatorForLight = isSpectatorForInstinctLight(player);
+            int currentModeBucket = player.isCreative() ? 2 : (spectatorForLight ? 1 : 0);
+            boolean contextChanged = gameRunningNow != prevGameRunning
+                    || !java.util.Objects.equals(currentRoleId, lastInstinctRoleId)
+                    || currentModeBucket != lastInstinctModeBucket;
+            if (contextChanged) {
+                resetInstinctState(player);
+                lastInstinctRoleId = currentRoleId;
+                lastInstinctModeBucket = currentModeBucket;
+                updateInstinctCache(client);
+            }
             prevInstinctLightLevel = instinctLightLevel;
             boolean isKeyDown = instinctKeybind != null && instinctKeybind.isDown();
-            boolean toggled = INSTINCT_KEY_LATCH.consumeRisingEdge(client, instinctKeybind);
-            if (toggled) {
-                isInstinctToggleEnabled = !isInstinctToggleEnabled;
+            boolean toggled;
+            if (!client.isWindowActive()) {
+                boolean keyHeld = instinctKeybind != null
+                        && (instinctKeybind.isDown() || ClientKeyEdgeGuard.isPhysicallyDown(client, instinctKeybind));
+                if (keyHeld) {
+                    INSTINCT_KEY_LATCH.suppressUntilRelease(instinctKeybind);
+                } else {
+                    ClientKeyEdgeGuard.drainClicks(instinctKeybind);
+                    INSTINCT_KEY_LATCH.reset();
+                }
+                isKeyDown = false;
+                toggled = false;
+            } else {
+                toggled = INSTINCT_KEY_LATCH.consumeRisingEdge(client, instinctKeybind);
             }
+            boolean canUseInstinct = resolveCanUseInstinct(player);
+            boolean aliveInSurvival = isPlayerAliveAndInSurvival();
+            boolean spectatingOrCreative = isPlayerSpectatingOrCreative();
+            boolean holdingSpecialItem = aliveInSurvival && !player.isSpectator() && !player.isCreative()
+                    && isHoldSpecialItem.test(player);
+            isInstinctToggleEnabled = InstinctPolicy.nextToggleState(
+                    isInstinctToggleEnabled, toggled, canUseInstinct, aliveInSurvival, spectatingOrCreative,
+                    holdingSpecialItem);
             prevInstinctKeyDown = isKeyDown;
             boolean instinctEnabledNow = SREClient.isInstinctEnabled();
             if (toggled || instinctEnabledNow != prevInstinctEnabled) {
                 updateInstinctCache(client);
             }
             prevInstinctEnabled = instinctEnabledNow;
-            if (instinctEnabledNow && SREClient.hasInstinctNightVision()) {
-                instinctLightLevel += .2f;
-            } else { instinctLightLevel -= .2f; }
-            float maxLightLevel = 0.75f;
-            if (player.isCreative())
-                maxLightLevel = 1f;
-            instinctLightLevel = Mth.clamp(instinctLightLevel, -.04f, maxLightLevel);
+            instinctLightLevel = InstinctPolicy.stepLightLevel(
+                    instinctLightLevel,
+                    instinctEnabledNow && SREClient.hasInstinctNightVision(),
+                    spectatorForLight,
+                    player.isCreative());
             if (gameComponent == null)
                 return;
             if (!prevGameRunning && gameComponent.isRunning()) { Minecraft.getInstance().player.getInventory().selected = 8; }
@@ -493,8 +530,7 @@ public class SREClient implements ClientModInitializer {
         });
         intervalTime = new Random().nextInt(0, 200);
         ClientTickEvents.END_CLIENT_TICK.register((client) -> {
-            {
-            }
+            io.wifi.starrailexpress.client.gui.NocturnalBlackoutLighting.onClientTick(client);
             if (client.level == null || gameComponent == null)
                 return;
             LocalPlayer player = client.player;
@@ -666,12 +702,12 @@ public class SREClient implements ClientModInitializer {
             });
         });
         ClientPlayNetworking.registerGlobalReceiver(OnGameFinishedPayload.TYPE, (payload, context) -> {
-            resetInstinctState();
+            context.client().execute(SREClient::resetInstinctState);
             MapStatusBarClientState.set(MapStatusBarType.NONE, 20, 20);
             OnGameFinishedClient.EVENT.invoker().gameFinished();
         });
         ClientPlayNetworking.registerGlobalReceiver(OnGameStartedPayload.TYPE, (payload, context) -> {
-            resetInstinctState();
+            context.client().execute(SREClient::resetInstinctState);
             MapStatusBarClientState.set(MapStatusBarType.NONE, 20, 20);
             OnGameStartedClient.EVENT.invoker().gameStarted();
         });
@@ -716,7 +752,10 @@ public class SREClient implements ClientModInitializer {
                         io.wifi.starrailexpress.client.gui.screen.gamemode.ClientRoleDraftState.handleSync(
                                 context.client(), payload)));
         ClientPlayNetworking.registerGlobalReceiver(PlayerDeathPayload.ID, (payload, context) -> {
-            NoellesrolesClient.isTaskInstinctEnabled = false;
+            context.client().execute(() -> {
+                NoellesrolesClient.isTaskInstinctEnabled = false;
+                resetInstinctState();
+            });
         });
         io.wifi.starrailexpress.client.network.EntityInteractionBlockClientNetwork.register();
         io.wifi.starrailexpress.client.network.MinigameQuestClientNetwork.register();
@@ -768,7 +807,6 @@ public class SREClient implements ClientModInitializer {
             net.exmo.sre.camera.client.AdvancedCameraDirector.renderOverlay(guiGraphics);
             net.exmo.sre.subtitle.client.SubtitleHUD.INSTANCE.render(guiGraphics, deltaTick.getGameTimeDeltaPartialTick(false));
             io.wifi.starrailexpress.client.hud.TimedGrenadeHUD.render(guiGraphics, deltaTick.getRealtimeDeltaTicks());
-            org.agmas.noellesroles.client.hud.MapStatusBarHudRenderer.render(guiGraphics);
         });
         LobbyPlayersRenderer.registerPauseScreenCredits();
         ClientPlayNetworking.registerGlobalReceiver(SyncWaypointsPacket.ID, SyncWaypointsPacket::handle);
@@ -841,12 +879,74 @@ public class SREClient implements ClientModInitializer {
         STATS_KEY_LATCH.suppressUntilRelease(statsKeybind);
     }
     private static void resetInstinctState() {
+        Minecraft client = Minecraft.getInstance();
+        resetInstinctState(client != null ? client.player : null);
+        lastInstinctRoleId = null;
+        lastInstinctModeBucket = -1;
+    }
+    private static void resetInstinctState(Player player) {
         isInstinctToggleEnabled = false;
         prevInstinctKeyDown = false;
         prevInstinctEnabled = false;
-        INSTINCT_KEY_LATCH.reset();
-        prevInstinctLightLevel = -.04f;
-        instinctLightLevel = -.04f;
+        Minecraft client = Minecraft.getInstance();
+        boolean keyHeld = instinctKeybind != null
+                && (instinctKeybind.isDown() || ClientKeyEdgeGuard.isPhysicallyDown(client, instinctKeybind));
+        if (keyHeld) {
+            INSTINCT_KEY_LATCH.suppressUntilRelease(instinctKeybind);
+        } else {
+            ClientKeyEdgeGuard.drainClicks(instinctKeybind);
+            INSTINCT_KEY_LATCH.reset();
+        }
+        float baseLight = InstinctPolicy.baseLightLevel(isSpectatorForInstinctLight(player));
+        prevInstinctLightLevel = baseLight;
+        instinctLightLevel = baseLight;
+    }
+    private static boolean isSpectatorForInstinctLight(Player player) {
+        if (player == null) { return false; }
+        if (gameComponent != null && player.level() != null) {
+            return GameUtils.isPlayerSpectator(player);
+        }
+        return player.isSpectator();
+    }
+    private static boolean resolveCanUseInstinct(Player player) {
+        if (player == null) { return false; }
+        if (SREClient.gameComponent != null) {
+            var role = SREClient.gameComponent.getRole(player);
+            return role != null && role.canUseInstinct();
+        }
+        return isKiller();
+    }
+    private static void refreshPlayerInstinctStateCache(LocalPlayer player) {
+        if (player == null) { return; }
+        cachedPlayerAliveAndInSurvival = GameUtils.isPlayerAliveAndSurvival(player);
+        cachedPlayerAliveAndInSurvivalIgnoreShitSplit = GameUtils.isPlayerAliveAndSurvivalIgnoreShitSplit(player);
+        cachedPlayerSpectatingOrCreative = GameUtils.isPlayerSpectatingOrCreative(player);
+        cachedPlayerCreative = player.isCreative();
+        cachedPlayerSpectator = player.isSpectator();
+        cachedPlayerRole = gameComponent != null ? gameComponent.getRole(player) : null;
+        cachedKiller = gameComponent != null && gameComponent.canUseKillerFeatures(player);
+    }
+    public static float getInterpolatedInstinctLightLevel(float partialTick) {
+        Minecraft client = Minecraft.getInstance();
+        LocalPlayer player = client != null ? client.player : null;
+        boolean spectator = isSpectatorForInstinctLight(player);
+        boolean creative = player != null && player.isCreative();
+        float minLight = InstinctPolicy.baseLightLevel(spectator);
+        float maxLight = InstinctPolicy.maxLightLevel(creative);
+        return Mth.clamp(Mth.lerp(partialTick, prevInstinctLightLevel, instinctLightLevel), minLight, maxLight);
+    }
+    public static boolean hasActiveInstinctLight() {
+        Minecraft client = Minecraft.getInstance();
+        LocalPlayer player = client != null ? client.player : null;
+        return InstinctPolicy.isLightAboveBaseline(
+                prevInstinctLightLevel, instinctLightLevel, isSpectatorForInstinctLight(player));
+    }
+    public static float getInstinctIrisNightVisionScale(float partialTick) {
+        Minecraft client = Minecraft.getInstance();
+        LocalPlayer player = client != null ? client.player : null;
+        boolean spectator = isSpectatorForInstinctLight(player);
+        boolean creative = player != null && player.isCreative();
+        return InstinctPolicy.irisNightVisionScale(getInterpolatedInstinctLightLevel(partialTick), spectator, creative);
     }
     private static void resetKeyLatches() {
         STATS_KEY_LATCH.reset();
@@ -856,7 +956,7 @@ public class SREClient implements ClientModInitializer {
         INSTINCT_KEY_LATCH.reset();
     }
     public static boolean hasInstinctNightVision() {
-        if (cachedPlayerSpectatingOrCreative) { return true; }
+        if (isPlayerSpectatingOrCreative()) { return true; }
         Minecraft client = Minecraft.getInstance();
         LocalPlayer player = client != null ? client.player : null;
         SRERole role = SREClient.gameComponent != null && player != null
@@ -916,6 +1016,7 @@ public class SREClient implements ClientModInitializer {
     public static boolean canRenderChatHud() { return cachedCanRenderChatHud; }
     public static boolean shouldShowDebugHud() { return cachedShowDebugHud; }
     public static boolean shouldRenderVanillaHud() { return cachedRenderVanillaHud; }
+    public static boolean shouldRenderVanillaChrome() { return cachedRenderVanillaChrome; }
     public static boolean getLooseEndPenalty() { return cachedLooseEndPenalty; }
     public static OptionalInt getCachedInstinctHighlightReadOnly(Entity target) {
         if (target == null) { return OptionalInt.empty(); }
@@ -973,17 +1074,12 @@ public class SREClient implements ClientModInitializer {
         final var client = Minecraft.getInstance();
         final var player = client != null ? client.player : null;
         if (player == null) { return false; }
-        boolean canUseInstinct = isKiller();
-        if (SREClient.gameComponent != null) {
-            var role = SREClient.gameComponent.getRole(player);
-            if (role != null) { canUseInstinct = role.canUseInstinct(); }
-        }
-        boolean holdingSpecialItem = isHoldSpecialItem.test(player);
-        if (player.isSpectator() || player.isCreative()) {
-            holdingSpecialItem = false;
-        }
+        boolean canUseInstinct = resolveCanUseInstinct(player);
+        boolean aliveInSurvival = isPlayerAliveAndInSurvival();
+        boolean holdingSpecialItem = aliveInSurvival && !player.isSpectator() && !player.isCreative()
+                && isHoldSpecialItem.test(player);
         return InstinctPolicy.isEnabled(isInstinctToggleEnabled, holdingSpecialItem, canUseInstinct,
-                isPlayerAliveAndInSurvival(), isPlayerSpectatingOrCreative());
+                aliveInSurvival, isPlayerSpectatingOrCreative());
     }
     public static Object getLockedRenderDistance(boolean ultraPerfMode) { return null; }
     private static boolean isHandHiddenByEvent(LocalPlayer player, ItemStack stack, boolean isMainHand) {
@@ -1032,7 +1128,8 @@ public class SREClient implements ClientModInitializer {
             }
         }
         cachedCanRenderChatHud = canRender;
-        cachedRenderVanillaHud = cachedRenderVanillaHud || isInLobby || player.isCreative();
+        cachedRenderVanillaHud = cachedRenderVanillaHud || isInLobby || (player != null && player.isCreative());
+        cachedRenderVanillaChrome = isInLobby || cachedPlayerCreative || cachedPlayerSpectator;
     }
     public static void stalkerKnifeInventoryTick(ItemStack itemStack, Level level, Entity entity, int i, boolean b) {
         Integer i1 = itemStack.get(SREDataComponentTypes.WEAPON_USED_TIME);

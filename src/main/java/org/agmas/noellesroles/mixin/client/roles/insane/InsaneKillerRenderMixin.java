@@ -58,7 +58,7 @@ public abstract class InsaneKillerRenderMixin
         if (abstractClientPlayer.isSpectator()
                 || !GameUtils.isPlayerAliveAndSurvival(abstractClientPlayer)
                 || gameWorld == null
-                || !gameWorld.isRole(abstractClientPlayer, ModRoles.INSANE_KILLER)) {
+                || !gameWorld.isRunning()) {
             insane$clearFakeBody(playerUuid, clientLevel);
             return;
         }

@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package org.agmas.noellesroles.game.roles.innocence.diviner;
+import java.util.LinkedHashMap;
+import java.util.Map;
 import io.wifi.starrailexpress.api.RoleComponent;
 import io.wifi.starrailexpress.api.SRERole;
 import io.wifi.starrailexpress.api.TMMRoles;
@@ -57,9 +59,8 @@ public class DivinerPlayerComponent implements RoleComponent, ServerTickingCompo
     private int channelTicks = 0;
     private Vec3 channelStartPos;
     private UUID channelBodyId;
-    private UUID pendingRevealKiller;
-    private boolean pendingRevealKillerAlive;
-    private boolean killerRevealed;
+    private record PendingClue(UUID killer, String victim) {}
+    private final Map<UUID, PendingClue> pendingClues = new LinkedHashMap<>();
     public DivinerPlayerComponent(Player player) { this.player = player; }
     @Override public Player getPlayer() { return player; }
     @Override public boolean shouldSyncWith(ServerPlayer p) { return p == this.player; }
@@ -67,8 +68,8 @@ public class DivinerPlayerComponent implements RoleComponent, ServerTickingCompo
         this.divinedCorpses.clear();
         this.gaveItem = false;
         cancelChannel();
-        this.pendingRevealKiller = null;
-        this.killerRevealed = false;
+        pendingClues.clear();
+        revealCheckTimer = 0;
         sync();
     }
     @Override public void clear() { init(); }
@@ -181,9 +182,8 @@ public class DivinerPlayerComponent implements RoleComponent, ServerTickingCompo
             killerAlive = (killer != null && killer.level() == sp.level()
                     && GameUtils.isPlayerAliveAndSurvival(killer));
         } else { killerAlive = false; }
-        this.pendingRevealKiller = killerAlive ? killerUuid : null;
-        this.pendingRevealKillerAlive = killerAlive;
-        this.killerRevealed = !killerAlive;
+        if (killerAlive) pendingClues.putIfAbsent(body.getUUID(),
+                new PendingClue(killerUuid, resolveDeadName(sp, body).getString()));
         MutableComponent aliveMsg = killerAlive
                 ? Component.translatable("message.noellesroles.diviner.killer_alive").withStyle(ChatFormatting.GREEN)
                 : Component.translatable("message.noellesroles.diviner.killer_dead").withStyle(ChatFormatting.GRAY);
@@ -246,28 +246,24 @@ public class DivinerPlayerComponent implements RoleComponent, ServerTickingCompo
     }
     private int revealCheckTimer = 0;
     private void tickReveal(ServerPlayer sp) {
-        if (pendingRevealKiller == null || killerRevealed) return;
-        revealCheckTimer++;
-        if (revealCheckTimer < REVEAL_CHECK_INTERVAL) return;
+        if (pendingClues.isEmpty() || ++revealCheckTimer < REVEAL_CHECK_INTERVAL) return;
         revealCheckTimer = 0;
-        if (sp.getServer() == null) return;
-        ServerPlayer killer = sp.getServer().getPlayerList().getPlayer(pendingRevealKiller);
-        if (killer == null || killer.level() != sp.level() || !GameUtils.isPlayerAliveAndSurvival(killer)) {
-            this.killerRevealed = true;
-            this.pendingRevealKiller = null;
-            sp.displayClientMessage(Component.translatable("message.noellesroles.diviner.killer_revealed_dead")
-                    .withStyle(ChatFormatting.GRAY), false);
-            return;
-        }
-        double dist = sp.position().distanceTo(killer.position());
-        if (dist <= REVEAL_RANGE) {
-            this.killerRevealed = true;
-            this.pendingRevealKiller = null;
-            Component killerDisplayName = killer.getDisplayName();
-            sp.displayClientMessage(Component.translatable("message.noellesroles.diviner.killer_revealed",
-                    killerDisplayName).withStyle(ChatFormatting.GOLD), false);
-            SRENetworkMessageUtils.sendTitleTime(sp, 8, 40, 20);
-            SRENetworkMessageUtils.sendTitle(sp, killerDisplayName);
+        var it = pendingClues.values().iterator();
+        while (it.hasNext()) {
+            PendingClue clue = it.next();
+            var killer = sp.serverLevel().getPlayerByUUID(clue.killer());
+            boolean alive = killer != null && GameUtils.isPlayerAliveAndSurvival(killer);
+            if (alive && sp.distanceToSqr(killer) > REVEAL_RANGE * REVEAL_RANGE) continue;
+            it.remove();
+            Component result = alive
+                    ? Component.translatable("message.noellesroles.diviner.killer_revealed", killer.getDisplayName())
+                    : Component.translatable("message.noellesroles.diviner.killer_revealed_dead");
+            sp.displayClientMessage(Component.translatable("message.noellesroles.diviner.case", clue.victim(), result)
+                    .withStyle(alive ? ChatFormatting.GOLD : ChatFormatting.GRAY), false);
+            if (alive) {
+                SRENetworkMessageUtils.sendTitleTime(sp, 8, 40, 20);
+                SRENetworkMessageUtils.sendTitle(sp, killer.getDisplayName());
+            }
         }
     }
     @Override public void serverTick() {
@@ -373,17 +369,28 @@ public class DivinerPlayerComponent implements RoleComponent, ServerTickingCompo
         }
     }
     @Override public void writeToNbt(CompoundTag tag, HolderLookup.Provider registryLookup) {
-        if (pendingRevealKiller != null) {
-            tag.putUUID("pendingRevealKiller", pendingRevealKiller);
-            tag.putBoolean("pendingRevealKillerAlive", pendingRevealKillerAlive);
-            tag.putBoolean("killerRevealed", killerRevealed);
-        }
+        var entries = new net.minecraft.nbt.ListTag();
+        pendingClues.forEach((body, clue) -> {
+            CompoundTag row = new CompoundTag();
+            row.putUUID("Body", body);
+            row.putUUID("Killer", clue.killer());
+            row.putString("Victim", clue.victim());
+            entries.add(row);
+        });
+        tag.put("PendingClues", entries);
     }
     @Override public void readFromNbt(CompoundTag tag, HolderLookup.Provider registryLookup) {
-        if (tag.hasUUID("pendingRevealKiller")) {
-            pendingRevealKiller = tag.getUUID("pendingRevealKiller");
-            pendingRevealKillerAlive = tag.getBoolean("pendingRevealKillerAlive");
-            killerRevealed = tag.getBoolean("killerRevealed");
+        pendingClues.clear();
+        var entries = tag.getList("PendingClues", 10);
+        for (int i = 0; i < entries.size(); i++) {
+            var row = entries.getCompound(i);
+            if (row.hasUUID("Body") && row.hasUUID("Killer")) {
+                pendingClues.put(row.getUUID("Body"), new PendingClue(row.getUUID("Killer"), row.getString("Victim")));
+            }
+        }
+        if (tag.hasUUID("pendingRevealKiller") && !tag.getBoolean("killerRevealed")) {
+            var id = tag.getUUID("pendingRevealKiller");
+            pendingClues.putIfAbsent(id, new PendingClue(id, "?"));
         }
     }
     @Override public void writeToSyncNbt(@NotNull CompoundTag tag, HolderLookup.Provider registryLookup) {

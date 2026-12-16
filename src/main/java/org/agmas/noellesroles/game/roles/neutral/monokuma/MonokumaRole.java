@@ -26,6 +26,7 @@ public class MonokumaRole extends CustomWinnerRole {
       return Noellesroles.id("textures/entity/custom_psycho/black_psycho.png");
     } else { return Noellesroles.id("textures/entity/custom_psycho/white_psycho.png"); }
   }
+  @Override public boolean hasCustomPsychoSkin() { return true; }
   @Override public void onKill(Player victim, boolean spawnBody, Player killer, ResourceLocation deathReason) {
     if (killer == null)
       return;

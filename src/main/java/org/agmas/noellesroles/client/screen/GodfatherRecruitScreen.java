@@ -3,6 +3,8 @@ package org.agmas.noellesroles.client.screen;
 
 import io.wifi.starrailexpress.api.SRERole;
 import io.wifi.starrailexpress.api.TMMRoles;
+import io.wifi.starrailexpress.client.gui.NocturnalUiMotion;
+import io.wifi.starrailexpress.client.gui.NocturnalUiMotion.ModalTransition;
 import io.wifi.starrailexpress.client.gui.SleeperModalChrome;
 import io.wifi.starrailexpress.client.gui.SleeperModalChrome.RoleModalLayout;
 import io.wifi.starrailexpress.client.gui.SleeperModalChrome.ScrollController;
@@ -42,8 +44,9 @@ public class GodfatherRecruitScreen extends Screen {
     private @Nullable SleeperButton cancelButton;
     private boolean searchNoMatch;
     private int focusedIndex = -1;
-    private long openedAtMs = -1L;
+    private boolean transitionInitialized = false;
 
+    private final ModalTransition modalTransition = new ModalTransition();
     private final ScrollController roleScroll = new ScrollController();
     private @Nullable RoleModalLayout layout;
 
@@ -51,12 +54,41 @@ public class GodfatherRecruitScreen extends Screen {
         super(Component.translatable("screen.noellesroles.godfather.recruit"));
     }
 
+    public ModalTransition modalTransition() {
+        return modalTransition;
+    }
+
+    public void seekModalTransitionForAudit(float normalizedPhase, boolean exiting) {
+        SleeperModalChrome.registerActiveTransition(modalTransition);
+        modalTransition.seekForAudit(normalizedPhase, exiting);
+    }
+
+    private void requestClose() {
+        if (searchWidget != null) {
+            searchWidget.setFocused(false);
+        }
+        setFocused(null);
+        if (SleeperModalChrome.isLowMotion()) {
+            onClose();
+            return;
+        }
+        if (modalTransition.isClosing()) {
+            modalTransition.forceFinishClose();
+            return;
+        }
+        modalTransition.beginClose(this::onClose, false);
+    }
+
     @Override
     protected void init() {
         super.init();
-        if (openedAtMs < 0L) {
-            openedAtMs = Util.getMillis();
+        if (!transitionInitialized) {
+            transitionInitialized = true;
+            if (!modalTransition.isAuditFrozen()) {
+                modalTransition.open(SleeperModalChrome.isLowMotion());
+            }
         }
+        SleeperModalChrome.registerActiveTransition(modalTransition);
         clearWidgets();
         searchWidget = null;
         cancelButton = null;
@@ -114,7 +146,7 @@ public class GodfatherRecruitScreen extends Screen {
         int btnX = layout.footer().x() + (layout.footer().w() - btnW) / 2;
         int btnY = layout.footer().bottom() - 17;
         if (cancelButton == null) {
-            cancelButton = new SleeperButton(btnX, btnY, btnW, 17, CommonComponents.GUI_CANCEL, false, btn -> onClose());
+            cancelButton = new SleeperButton(btnX, btnY, btnW, 17, CommonComponents.GUI_CANCEL, false, btn -> requestClose());
             addWidget(cancelButton);
         } else {
             cancelButton.setX(btnX);
@@ -149,7 +181,11 @@ public class GodfatherRecruitScreen extends Screen {
     @Override
     public void render(GuiGraphics g, int mouseX, int mouseY, float delta) {
         long now = Util.getMillis();
-        SleeperModalChrome.drawBackdrop(g, width, height, openedAtMs);
+        modalTransition.update(now, SleeperModalChrome.isLowMotion());
+        if (modalTransition.isCloseCompleted()) {
+            return;
+        }
+        SleeperModalChrome.drawBackdrop(g, width, height, modalTransition);
         if (layout == null) {
             return;
         }
@@ -163,70 +199,85 @@ public class GodfatherRecruitScreen extends Screen {
             headerTitle = Component.literal(title.getString() + " · " + target.getName().getString());
         }
 
-        SleeperModalChrome.drawModalFrame(g, font, layout.modal(), layout.closeBtn(), headerTitle, false, mouseX, mouseY);
-        if (layout.searchWell() != null && layout.searchClearHit() != null) {
-            SleeperModalChrome.drawSearchWell(g, font, layout.searchWell(), layout.searchClearHit(),
-                    searchWidget, searchNoMatch, mouseX, mouseY);
-        }
-        if (searchWidget != null) {
-            searchWidget.render(g, mouseX, mouseY, delta);
-        }
-        SleeperModalChrome.drawRecessedTray(g, layout.tray());
+        SleeperModalChrome.beginModalContent(g, modalTransition);
+        try {
+            SleeperModalChrome.drawModalFrame(g, font, layout.modal(), layout.closeBtn(), headerTitle, false, mouseX, mouseY);
+            if (layout.searchWell() != null && layout.searchClearHit() != null) {
+                SleeperModalChrome.drawSearchWell(g, font, layout.searchWell(), layout.searchClearHit(),
+                        searchWidget, searchNoMatch, mouseX, mouseY);
+            }
+            if (searchWidget != null && modalTransition.alpha() >= 0.08f) {
+                searchWidget.render(g, mouseX, mouseY, delta);
+            }
+            SleeperModalChrome.drawRecessedTray(g, layout.tray());
 
-        SleeperModalChrome.Rect vp = layout.viewport();
-        SRERole previewRole = null;
-        g.enableScissor(vp.x(), vp.y() - 2, vp.right(), vp.bottom() + 2);
-        if (filteredRoles.isEmpty()) {
-            String empty = Component.translatable("screen.noellesroles.search.empty").getString();
-            g.drawString(font, empty, vp.x() + (vp.w() - font.width(empty)) / 2,
-                    vp.y() + (vp.h() - 8) / 2, SleeperModalChrome.TEXT_MUTED, false);
-        } else {
-            for (int i = 0; i < filteredRoles.size(); i++) {
-                SRERole role = filteredRoles.get(i);
-                int x = layout.stubX(i);
-                int y = layout.stubY(i, roleScroll.offset());
-                if (y + SleeperModalChrome.ROLE_STUB_H < vp.y() - 2 || y > vp.bottom() + 2) {
-                    continue;
-                }
-                boolean mouseHov = vp.contains(mouseX, mouseY)
-                        && mouseX >= x && mouseX < x + SleeperModalChrome.ROLE_STUB_W
-                        && mouseY >= y && mouseY < y + SleeperModalChrome.ROLE_STUB_H;
-                boolean activeHov = mouseHov || i == focusedIndex;
-                if (i < hoverProgress.length) {
-                    hoverProgress[i] = SleeperModalChrome.isLowMotion()
-                            ? (activeHov ? 1.0f : 0.0f)
-                            : Mth.lerp(1.0f - (float) Math.exp(-20.0f * dt), hoverProgress[i], activeHov ? 1.0f : 0.0f);
-                }
-                float ht = i < hoverProgress.length ? hoverProgress[i] : 0.0f;
-                SleeperModalChrome.drawRoleStubCard(
-                        g, font, x, y, SleeperModalChrome.ROLE_STUB_W, SleeperModalChrome.ROLE_STUB_H,
-                        role, resolveRecruitLabel(role), activeHov, i == focusedIndex, ht
-                );
-                if (mouseHov) {
-                    previewRole = role;
+            SleeperModalChrome.Rect vp = layout.viewport();
+            SRERole previewRole = null;
+            SleeperModalChrome.enableModalScissor(g, vp.x(), vp.y() - 2, vp.right(), vp.bottom() + 2);
+            if (filteredRoles.isEmpty()) {
+                String empty = Component.translatable("screen.noellesroles.search.empty").getString();
+                NocturnalUiMotion.drawSafeString(g, font, empty,
+                        vp.x() + (vp.w() - font.width(empty)) / 2,
+                        vp.y() + (vp.h() - 8) / 2, SleeperModalChrome.TEXT_MUTED, false);
+            } else {
+                int visOrder = 0;
+                for (int i = 0; i < filteredRoles.size(); i++) {
+                    SRERole role = filteredRoles.get(i);
+                    int x = layout.stubX(i);
+                    int y = layout.stubY(i, roleScroll.offset());
+                    if (y + SleeperModalChrome.ROLE_STUB_H < vp.y() - 2 || y > vp.bottom() + 2) {
+                        continue;
+                    }
+                    boolean mouseHov = !modalTransition.isClosing()
+                            && vp.contains(mouseX, mouseY)
+                            && mouseX >= x && mouseX < x + SleeperModalChrome.ROLE_STUB_W
+                            && mouseY >= y && mouseY < y + SleeperModalChrome.ROLE_STUB_H;
+                    boolean activeHov = mouseHov || i == focusedIndex;
+                    if (i < hoverProgress.length) {
+                        hoverProgress[i] = SleeperModalChrome.isLowMotion()
+                                ? (activeHov ? 1.0f : 0.0f)
+                                : Mth.lerp(1.0f - (float) Math.exp(-20.0f * dt), hoverProgress[i], activeHov ? 1.0f : 0.0f);
+                    }
+                    float ht = i < hoverProgress.length ? hoverProgress[i] : 0.0f;
+                    boolean selected = i == focusedIndex;
+                    Component label = resolveRecruitLabel(role);
+                    SleeperModalChrome.renderStaggeredCard(g, modalTransition, visOrder++, () ->
+                            SleeperModalChrome.drawRoleStubCard(
+                                    g, font, x, y, SleeperModalChrome.ROLE_STUB_W, SleeperModalChrome.ROLE_STUB_H,
+                                    role, label, activeHov, selected, ht
+                            )
+                    );
+                    if (mouseHov) {
+                        previewRole = role;
+                    }
                 }
             }
-        }
-        g.disableScissor();
+            g.disableScissor();
 
-        if (previewRole == null && focusedIndex >= 0 && focusedIndex < filteredRoles.size()) {
-            previewRole = filteredRoles.get(focusedIndex);
-        }
-        SleeperModalChrome.drawVerticalScrollChrome(g, vp, layout.scrollbarRail(),
-                roleScroll.offset(), layout.maxScrollY(), layout.contentHeight(), mouseX, mouseY);
+            if (previewRole == null && focusedIndex >= 0 && focusedIndex < filteredRoles.size()) {
+                previewRole = filteredRoles.get(focusedIndex);
+            }
+            SleeperModalChrome.drawVerticalScrollChrome(g, vp, layout.scrollbarRail(),
+                    roleScroll.offset(), layout.maxScrollY(), layout.contentHeight(), mouseX, mouseY);
 
-        SleeperModalChrome.Rect previewStrip = new SleeperModalChrome.Rect(
-                layout.footer().x(), layout.footer().y(), layout.footer().w(), 15);
-        SleeperModalChrome.drawFooterPreviewBar(g, font, previewStrip, previewRole, null,
-                Component.translatable("screen.noellesroles.modal.hint.role_simple"));
+            SleeperModalChrome.Rect previewStrip = new SleeperModalChrome.Rect(
+                    layout.footer().x(), layout.footer().y(), layout.footer().w(), 15);
+            SleeperModalChrome.drawFooterPreviewBar(g, font, previewStrip, previewRole, null,
+                    Component.translatable("screen.noellesroles.modal.hint.role_simple"));
 
-        if (cancelButton != null) {
-            cancelButton.render(g, mouseX, mouseY, delta);
+            if (cancelButton != null) {
+                cancelButton.render(g, mouseX, mouseY, delta);
+            }
+        } finally {
+            SleeperModalChrome.endModalContent(g);
         }
     }
 
     @Override
     public boolean mouseScrolled(double mouseX, double mouseY, double scrollX, double scrollY) {
+        if (modalTransition.isClosing()) {
+            return true;
+        }
         if (layout != null) {
             double delta = scrollY != 0.0 ? scrollY : scrollX;
             float step = (SleeperModalChrome.ROLE_STUB_H + SleeperModalChrome.ROLE_GAP_Y) * 1.6f;
@@ -241,7 +292,14 @@ public class GodfatherRecruitScreen extends Screen {
     public boolean mouseClicked(double mx, double my, int btn) {
         if (btn == 0 && layout != null) {
             if (layout.closeBtn().contains(mx, my)) {
-                onClose();
+                requestClose();
+                return true;
+            }
+            if (cancelButton != null && cancelButton.isMouseOver(mx, my)) {
+                requestClose();
+                return true;
+            }
+            if (modalTransition.isClosing()) {
                 return true;
             }
             if (searchWidget != null && !searchWidget.getValue().isEmpty()
@@ -270,11 +328,14 @@ public class GodfatherRecruitScreen extends Screen {
                 }
             }
         }
-        return super.mouseClicked(mx, my, btn);
+        return !modalTransition.isClosing() && super.mouseClicked(mx, my, btn);
     }
 
     @Override
     public boolean mouseDragged(double mx, double my, int btn, double dx, double dy) {
+        if (modalTransition.isClosing()) {
+            return true;
+        }
         if (layout != null && roleScroll.mouseDraggedTrack(mx, my, layout.scrollbarRail(), false,
                 layout.viewport().h(), layout.contentHeight())) {
             return true;
@@ -294,7 +355,10 @@ public class GodfatherRecruitScreen extends Screen {
             return true;
         }
         if (keyCode == GLFW.GLFW_KEY_ESCAPE) {
-            onClose();
+            requestClose();
+            return true;
+        }
+        if (modalTransition.isClosing()) {
             return true;
         }
         if (keyCode == GLFW.GLFW_KEY_ENTER || keyCode == GLFW.GLFW_KEY_KP_ENTER) {

@@ -48,7 +48,7 @@ public class InGameHudMixin {
 
     @Unique
     private boolean tmm$shouldYieldBottomHudToInventory() {
-        return !SREClient.shouldRenderVanillaHud()
+        return !SREClient.shouldRenderVanillaChrome()
                 && this.minecraft.screen instanceof LimitedInventoryScreen;
     }
 
@@ -92,7 +92,7 @@ public class InGameHudMixin {
         if (AdvancedCameraDirector.shouldHideHudForCamera()) {
             return;
         }
-        if (SREClient.shouldRenderVanillaHud()) {
+        if (SREClient.shouldRenderVanillaChrome()) {
             original.call(context, tickCounter);
             return;
         }
@@ -104,14 +104,14 @@ public class InGameHudMixin {
 
     @WrapMethod(method = "renderPlayerHealth")
     private void tmm$removeStatusBars(GuiGraphics context, Operation<Void> original) {
-        if (SREClient.shouldRenderVanillaHud()) {
+        if (SREClient.shouldRenderVanillaChrome()) {
             original.call(context);
         }
     }
 
     @WrapMethod(method = "renderExperienceBar")
     private void tmm$removeExperienceBar(GuiGraphics context, int x, Operation<Void> original) {
-        if (SREClient.shouldRenderVanillaHud()) {
+        if (SREClient.shouldRenderVanillaChrome()) {
             original.call(context, x);
         }
     }
@@ -124,7 +124,7 @@ public class InGameHudMixin {
 
     @WrapMethod(method = "renderExperienceLevel")
     private void tmm$removeExperienceLevel(GuiGraphics context, DeltaTracker tickCounter, Operation<Void> original) {
-        if (SREClient.shouldRenderVanillaHud()) {
+        if (SREClient.shouldRenderVanillaChrome()) {
             original.call(context, tickCounter);
         }
     }
@@ -132,7 +132,7 @@ public class InGameHudMixin {
     @WrapOperation(method = "renderItemHotbar", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/gui/GuiGraphics;blitSprite(Lnet/minecraft/resources/ResourceLocation;IIII)V", ordinal = 0))
     private void tmm$overrideHotbarTexture(GuiGraphics instance, ResourceLocation texture, int x, int y, int width,
             int height, @NotNull Operation<Void> original) {
-        if (SREClient.shouldRenderVanillaHud()) {
+        if (SREClient.shouldRenderVanillaChrome()) {
             original.call(instance, texture, x, y, width, height);
             return;
         }
@@ -142,7 +142,7 @@ public class InGameHudMixin {
     @WrapOperation(method = "renderItemHotbar", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/gui/GuiGraphics;blitSprite(Lnet/minecraft/resources/ResourceLocation;IIII)V", ordinal = 1))
     private void tmm$overrideHotbarSelectionTexture(GuiGraphics instance, ResourceLocation texture, int x, int y,
             int width, int height, @NotNull Operation<Void> original) {
-        if (SREClient.shouldRenderVanillaHud()) {
+        if (SREClient.shouldRenderVanillaChrome()) {
             original.call(instance, texture, x, y, width, height);
             return;
         }
@@ -151,7 +151,7 @@ public class InGameHudMixin {
 
     @WrapMethod(method = "renderCameraOverlays")
     private void tmm$moveSleepOverlayToUnderUI(GuiGraphics context, DeltaTracker tickCounter, Operation<Void> original) {
-        if (SREClient.shouldRenderVanillaHud()) {
+        if (SREClient.shouldRenderVanillaChrome()) {
             original.call(context, tickCounter);
             return;
         }

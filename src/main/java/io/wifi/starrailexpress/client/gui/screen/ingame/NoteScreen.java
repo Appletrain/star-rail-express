@@ -1,135 +1,272 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package io.wifi.starrailexpress.client.gui.screen.ingame;
-import com.mojang.blaze3d.platform.Lighting;
-import io.wifi.starrailexpress.SRE;
+
 import io.wifi.starrailexpress.cca.SREPlayerNoteComponent;
+import io.wifi.starrailexpress.client.gui.NocturnalUiMotion;
+import io.wifi.starrailexpress.client.gui.NocturnalUiMotion.ModalTransition;
+import io.wifi.starrailexpress.client.gui.NocturnalUiMotion.VectorBatch;
+import io.wifi.starrailexpress.client.gui.SleeperModalChrome;
+import io.wifi.starrailexpress.client.gui.SleeperModalChrome.Rect;
+import io.wifi.starrailexpress.client.gui.SleeperModalChrome.SleeperButton;
 import io.wifi.starrailexpress.network.original.NoteEditPayload;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
+import net.minecraft.Util;
 import net.minecraft.client.gui.GuiGraphics;
-import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.font.TextFieldHelper;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.renderer.RenderType;
 import net.minecraft.network.chat.CommonComponents;
 import net.minecraft.network.chat.Component;
-import net.minecraft.util.CommonColors;
-import net.minecraft.world.item.DyeColor;
-import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
-import org.joml.Vector3f;
 import org.lwjgl.glfw.GLFW;
+
 import java.util.Arrays;
+
+/**
+ * 「乘员随身棉浆便笺夹 (Passenger Cotton-Rag Stationery Holder)」
+ *
+ * <p>移除 {@code 0.9765628F} 非整数文字缩放、8 倍像素放大的便条贴图及原版灰石按钮，
+ * 升级为 {@link SleeperModalChrome} 摩洛哥皮革黄铜夹板 + 陈年棉浆四行信笺 + {@code 1.0f} 锐利墨迹。</p>
+ */
 public class NoteScreen extends Screen {
+    private static final int PAPER_TOP = 0xFFF3E9D2;
+    private static final int PAPER_BOT = 0xFFE7D8B6;
+    private static final int PAPER_BORDER = 0xFF8A6D46;
+    private static final int PAPER_RULE = 0xFFCBB996;
+    private static final int INK_ACTIVE = 0xFF23180E;
+    private static final int INK_IDLE = 0xFF4A3724;
+
+    private final ModalTransition modalTransition = SleeperModalChrome.newModalTransition();
     private final String[] text = new String[]{"", "", "", ""};
     private int currentRow;
     private @Nullable TextFieldHelper selectionManager;
-    public NoteScreen() { super(Component.literal("Edit Note")); }
-    @Override protected void init() {
-        this.addRenderableWidget(Button.builder(Component.translatable("sre.gui.reset"), button -> this.resetEditing()).bounds(this.width / 2 - 100, this.height / 4 + 144, 98, 20).build());
-        this.addRenderableWidget(Button.builder(CommonComponents.GUI_DONE, button -> this.finishEditing()).bounds(this.width / 2 + 2, this.height / 4 + 144, 98, 20).build());
-        if (this.minecraft == null) return;
-        this.selectionManager = new TextFieldHelper(() -> this.text[this.currentRow], this::setCurrentRowMessage,
-                TextFieldHelper.createClipboardGetter(this.minecraft), TextFieldHelper.createClipboardSetter(this.minecraft),
+
+    private Rect panelRect;
+    private Rect closeBtnRect;
+    private Rect slipRect;
+
+    public NoteScreen() {
+        super(Component.translatable("screen.sre.note.title"));
+    }
+
+    private void computeLayout() {
+        boolean compact = this.height <= 285;
+        int panelW = Math.min(264, Math.max(220, this.width - 24));
+        int panelH = compact ? 168 : 180;
+        int safeTop = compact ? 8 : 16;
+        int safeBottom = Math.max(safeTop + 140, this.height - 28);
+        int panelX = (this.width - panelW) / 2;
+        int panelY = safeTop + Math.max(0, (safeBottom - safeTop - panelH) / 2);
+
+        this.panelRect = new Rect(panelX, panelY, panelW, panelH);
+        this.closeBtnRect = new Rect(panelX + panelW - 22, panelY + 5, 16, 16);
+        int padX = 14;
+        int slipTop = panelY + SleeperModalChrome.HEADER_HEIGHT + 8;
+        int slipH = panelH - SleeperModalChrome.HEADER_HEIGHT - 38;
+        this.slipRect = new Rect(panelX + padX, slipTop, panelW - padX * 2, slipH);
+    }
+
+    @Override
+    protected void init() {
+        super.init();
+        clearWidgets();
+        computeLayout();
+
+        int btnY = slipRect.bottom() + 6;
+        int halfW = (slipRect.w() - 8) / 2;
+        this.addRenderableWidget(new SleeperButton(
+                slipRect.x(), btnY, halfW, 19,
+                Component.translatable("sre.gui.reset"), false, button -> this.resetEditing()
+        ));
+        this.addRenderableWidget(new SleeperButton(
+                slipRect.x() + halfW + 8, btnY, slipRect.w() - halfW - 8, 19,
+                CommonComponents.GUI_DONE, true, button -> this.finishEditing()
+        ));
+
+        if (this.minecraft == null) {
+            return;
+        }
+        this.selectionManager = new TextFieldHelper(
+                () -> this.text[this.currentRow],
+                this::setCurrentRowMessage,
+                TextFieldHelper.createClipboardGetter(this.minecraft),
+                TextFieldHelper.createClipboardSetter(this.minecraft),
                 string -> this.minecraft.font.width(string) <= 90
         );
-        if (this.minecraft.player == null) return;
+        if (this.minecraft.player == null) {
+            return;
+        }
         SREPlayerNoteComponent component = SREPlayerNoteComponent.KEY.get(this.minecraft.player);
         System.arraycopy(component.text, 0, this.text, 0, Math.min(component.text.length, this.text.length));
     }
-    @Override public boolean keyPressed(int keyCode, int scanCode, int modifiers) {
-        if (this.selectionManager == null) return false;
+
+    @Override
+    public boolean keyPressed(int keyCode, int scanCode, int modifiers) {
+        if (this.selectionManager == null) {
+            return super.keyPressed(keyCode, scanCode, modifiers);
+        }
         if (keyCode == GLFW.GLFW_KEY_UP) {
-            this.currentRow = this.currentRow - 1 & 3;
+            this.currentRow = (this.currentRow - 1) & 3;
             this.selectionManager.setCursorToEnd();
             return true;
         }
         if (keyCode == GLFW.GLFW_KEY_DOWN || keyCode == GLFW.GLFW_KEY_ENTER || keyCode == GLFW.GLFW_KEY_KP_ENTER) {
-            this.currentRow = this.currentRow + 1 & 3;
+            this.currentRow = (this.currentRow + 1) & 3;
             this.selectionManager.setCursorToEnd();
             return true;
         }
         return this.selectionManager.keyPressed(keyCode) || super.keyPressed(keyCode, scanCode, modifiers);
     }
-    @Override public boolean charTyped(char chr, int modifiers) {
-        if (this.selectionManager != null) this.selectionManager.charTyped(chr);
+
+    @Override
+    public boolean charTyped(char chr, int modifiers) {
+        if (this.selectionManager != null) {
+            this.selectionManager.charTyped(chr);
+        }
         return true;
     }
-    @Override public void render(GuiGraphics context, int mouseX, int mouseY, float delta) {
-        super.render(context, mouseX, mouseY, delta);
-        Lighting.setupForFlatItems();
-        context.drawCenteredString(this.font, this.title, this.width / 2, 40, 16777215);
-        this.renderSign(context);
-        Lighting.setupFor3DItems();
-    }
-    @Override public void renderBackground(GuiGraphics context, int mouseX, int mouseY, float delta) {
-        this.renderTransparentBackground(context);
-    }
-    @Override public void onClose() { this.finishEditing(); }
-    @Override public void removed() {
-        ClientPlayNetworking.send(new NoteEditPayload(this.text[0], this.text[1], this.text[2], this.text[3]));
-    }
-    @Override public boolean isPauseScreen() { return false; }
-    protected Vector3f getTextScale() { return new Vector3f(0.9765628F, 0.9765628F, 0.9765628F); }
-    private void renderSign(@NotNull GuiGraphics context) {
-        context.pose().pushPose();
-        context.pose().translate((float) this.width / 2.0F, 90.0F, 50.0F);
-        this.renderSignText(context);
-        context.pose().popPose();
-    }
-    private void renderSignText(@NotNull GuiGraphics context) {
-        if (this.minecraft == null || this.minecraft.player == null || this.selectionManager == null) return;
-        context.pose().translate(0.0F, 0.0F, 4.0F);
-        Vector3f vector3f = this.getTextScale();
-        context.pose().scale(vector3f.x(), vector3f.y(), vector3f.z());
-        context.pose().pushPose();
-        float scale = 8f;
-        context.pose().scale(scale, scale, scale);
-        context.pose().translate(-8, -4, 0);
-        context.blitSprite(SRE.watheId("gui/note"), 0, 0, 16, 16);
-        context.pose().popPose();
-        context.pose().translate(0, 45, 0);
-        int i = DyeColor.BLACK.getTextColor();
-        boolean bl = this.minecraft != null && this.minecraft.player != null && this.minecraft.player.tickCount / 6 % 2 == 0;
-        int j = this.selectionManager.getCursorPos();
-        int k = this.selectionManager.getSelectionPos();
-        int l = 4 * 10 / 2;
-        int m = this.currentRow * 10 - l;
-        for (int n = 0; n < this.text.length; n++) {
-            String string = this.text[n];
-            if (string == null) continue;
-            if (this.font.isBidirectional()) string = this.font.bidirectionalShaping(string);
-            int o = -this.font.width(string) / 2;
-            context.drawString(this.font, string, o, n * 10 - l, i, false);
-            if (n != this.currentRow || j < 0 || !bl) continue;
-            int p = this.font.width(string.substring(0, Math.min(j, string.length())));
-            int q = p - this.font.width(string) / 2;
-            if (j >= string.length()) context.drawString(this.font, "_", q, m, i, false);
+
+    @Override
+    public boolean mouseClicked(double mouseX, double mouseY, int button) {
+        if (button == 0 && closeBtnRect != null && closeBtnRect.contains(mouseX, mouseY)) {
+            finishEditing();
+            return true;
         }
-        for (int nx = 0; nx < this.text.length; nx++) {
-            String string = this.text[nx];
-            if (string == null || nx != this.currentRow || j < 0) continue;
-            int o = this.font.width(string.substring(0, Math.min(j, string.length())));
-            int p = o - this.font.width(string) / 2;
-            if (bl && j < string.length()) context.fill(p, m - 1, p + 1, m + 10, CommonColors.BLACK | i);
-            if (k == j) continue;
-            int q = Math.min(j, k);
-            int r = Math.max(j, k);
-            int s = this.font.width(string.substring(0, q)) - this.font.width(string) / 2;
-            int t = this.font.width(string.substring(0, r)) - this.font.width(string) / 2;
-            int u = Math.min(s, t);
-            int v = Math.max(s, t);
-            context.fill(RenderType.guiTextHighlight(), u, m, v, m + 10, CommonColors.BLUE);
+        if (button == 0 && slipRect != null && slipRect.contains(mouseX, mouseY) && selectionManager != null) {
+            int lineStep = Math.max(16, (slipRect.h() - 20) / 4);
+            int clicked = (int) ((mouseY - (slipRect.y() + 14)) / lineStep);
+            if (clicked >= 0 && clicked < 4) {
+                this.currentRow = clicked;
+                this.selectionManager.setCursorToEnd();
+                return true;
+            }
+        }
+        return super.mouseClicked(mouseX, mouseY, button);
+    }
+
+    @Override
+    public void renderBackground(GuiGraphics context, int mouseX, int mouseY, float delta) {
+    }
+
+    @Override
+    public void render(GuiGraphics g, int mouseX, int mouseY, float delta) {
+        if (panelRect == null) {
+            computeLayout();
+        }
+        modalTransition.update(Util.getMillis(), SleeperModalChrome.isLowMotion());
+        SleeperModalChrome.drawBackdrop(g, this.width, this.height, modalTransition);
+        SleeperModalChrome.beginModalContent(g, modalTransition);
+        try {
+            SleeperModalChrome.drawModalFrame(
+                    g, this.font, panelRect, closeBtnRect, this.title, false, mouseX, mouseY
+            );
+
+            Rect s = slipRect;
+            VectorBatch geo = VectorBatch.begin(g);
+            // Brass top clip holding the cotton-rag note slip
+            int clipW = 44;
+            int clipX = s.x() + (s.w() - clipW) / 2;
+            geo.fillChamferGradientOctagon(s.x(), s.y(), s.w(), s.h(), 3.0f, PAPER_TOP, PAPER_BOT);
+            geo.strokeChamferOctagonRing(s.x(), s.y(), s.w(), s.h(), 3.0f, 1.0f, PAPER_BORDER, PAPER_BORDER, 0xFF6B5334);
+            geo.fillChamferGradientOctagon(clipX, s.y() - 3, clipW, 7, 2.0f, SleeperModalChrome.BRASS_HI, SleeperModalChrome.BRASS_DIM);
+            geo.strokeChamferOctagonRing(clipX, s.y() - 3, clipW, 7, 2.0f, 0.8f,
+                    SleeperModalChrome.BRASS_HI, SleeperModalChrome.BRASS, SleeperModalChrome.BRASS_DARK);
+            geo.end();
+
+            renderStationeryLines(g, s);
+            super.render(g, mouseX, mouseY, delta);
+        } finally {
+            SleeperModalChrome.endModalContent(g);
         }
     }
+
+    private void renderStationeryLines(GuiGraphics g, Rect s) {
+        int lineStep = Math.max(16, (s.h() - 20) / 4);
+        int centerX = s.x() + s.w() / 2;
+        boolean blink = SleeperModalChrome.isLowMotion() || ((Util.getMillis() / 360L) % 2L == 0L);
+
+        int cursorPos = selectionManager != null ? selectionManager.getCursorPos() : -1;
+        int selPos = selectionManager != null ? selectionManager.getSelectionPos() : -1;
+
+        for (int row = 0; row < 4; row++) {
+            int ruleY = s.y() + 14 + (row + 1) * lineStep - 3;
+            g.fill(s.x() + 16, ruleY, s.right() - 16, ruleY + 1, PAPER_RULE);
+
+            String raw = text[row] != null ? text[row] : "";
+            String shaped = this.font.isBidirectional() ? this.font.bidirectionalShaping(raw) : raw;
+            int textW = this.font.width(shaped);
+            int textX = centerX - textW / 2;
+            int textY = ruleY - 10;
+
+            if (row == currentRow) {
+                NocturnalUiMotion.drawSafeString(g, this.font, "\u25B8", s.x() + 7, textY, 0xFF8F3836, false);
+            }
+            NocturnalUiMotion.drawSafeString(
+                    g, this.font, shaped, textX, textY,
+                    row == currentRow ? INK_ACTIVE : INK_IDLE, false
+            );
+
+            if (row == currentRow && cursorPos >= 0) {
+                int clampedCur = Math.min(cursorPos, raw.length());
+                int curOffset = this.font.width(raw.substring(0, clampedCur));
+                int cx = textX + curOffset;
+                if (blink) {
+                    if (clampedCur >= raw.length()) {
+                        NocturnalUiMotion.drawSafeString(g, this.font, "_", cx, textY, INK_ACTIVE, false);
+                    } else {
+                        g.fill(cx, textY - 1, cx + 1, textY + 9, INK_ACTIVE);
+                    }
+                }
+                if (selPos != cursorPos && selPos >= 0) {
+                    int a = Math.min(cursorPos, selPos);
+                    int b = Math.max(cursorPos, selPos);
+                    int sx1 = textX + this.font.width(raw.substring(0, Math.min(a, raw.length())));
+                    int sx2 = textX + this.font.width(raw.substring(0, Math.min(b, raw.length())));
+                    g.fill(RenderType.guiTextHighlight(), Math.min(sx1, sx2), textY - 1, Math.max(sx1, sx2), textY + 9, 0x662952A3);
+                }
+            }
+        }
+    }
+
+    @Override
+    public void onClose() {
+        this.finishEditing();
+    }
+
+    @Override
+    public void removed() {
+        try {
+            if (this.minecraft != null && this.minecraft.getConnection() != null) {
+                ClientPlayNetworking.send(new NoteEditPayload(this.text[0], this.text[1], this.text[2], this.text[3]));
+            }
+        } catch (Throwable ignored) {
+        }
+    }
+
+    @Override
+    public boolean isPauseScreen() {
+        return false;
+    }
+
     private void setCurrentRowMessage(String message) {
         this.text[this.currentRow] = message;
-        if (this.minecraft == null || this.minecraft.player == null) return;
+        if (this.minecraft == null || this.minecraft.player == null) {
+            return;
+        }
         SREPlayerNoteComponent.KEY.get(this.minecraft.player).setNote(this.text[0], this.text[1], this.text[2], this.text[3]);
     }
+
     private void resetEditing() {
-        if (this.minecraft == null || this.minecraft.player == null) return;
         Arrays.fill(this.text, "");
+        if (this.minecraft == null || this.minecraft.player == null) {
+            return;
+        }
         SREPlayerNoteComponent.KEY.get(this.minecraft.player).setNote(this.text[0], this.text[1], this.text[2], this.text[3]);
     }
-    private void finishEditing() { if (this.minecraft != null) this.minecraft.setScreen(null); }
+
+    private void finishEditing() {
+        if (this.minecraft != null) {
+            this.minecraft.setScreen(null);
+        }
+    }
 }

@@ -33,6 +33,7 @@ public class RevolverItem extends SkinableItem implements HeldLikeRevolver {
     public RevolverItem(Properties settings) { super(settings.durability(4)); }
     @Override public InteractionResultHolder<ItemStack> use(@NotNull Level world, @NotNull Player user, InteractionHand hand) {
         ItemStack stack = user.getItemInHand(hand);
+        if (user.getCooldowns().isOnCooldown(this)) { return InteractionResultHolder.fail(stack); }
         if (world.isClientSide) {
             final var gameComponent = SREClient.gameComponent;
             if (gameComponent != null) {

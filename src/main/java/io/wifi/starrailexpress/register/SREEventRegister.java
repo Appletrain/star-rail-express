@@ -106,7 +106,6 @@ public class SREEventRegister {
             io.wifi.starrailexpress.game.ChunkSectionPaletteResetEngine.invalidateAll();
             io.wifi.starrailexpress.content.block_entity.EntityInteractionBlockEntity.clearTeleportRegistry();
             io.wifi.starrailexpress.content.block.SecurityMonitorBlock.clearServerSessions();
-            org.agmas.noellesroles.game.roles.killer.manipulator.RandomMoveData.randomMoveData.clear();
             org.agmas.noellesroles.content.item.ZeroOneFiveGunItem.clearRuntimeState();
             SREGameModes.GAME_MODES.values().forEach(mode -> mode.resetServerState());
         });
@@ -159,7 +158,6 @@ public class SREEventRegister {
             io.wifi.starrailexpress.api.RoleVisibilityService.get(handler.player.serverLevel()).disconnect(handler.player.getUUID());
             ServerPacketPreconditions.clearPlayerSessions(handler.player.getUUID());
             io.wifi.starrailexpress.content.block.SecurityMonitorBlock.clearServerSession(handler.player.getUUID());
-            org.agmas.noellesroles.game.roles.killer.manipulator.RandomMoveData.randomMoveData.remove(handler.player.getUUID());
             org.agmas.noellesroles.scene.SceneTaskManager.clear(handler.player.getUUID());
             SREGameWorldComponent.perPlayerDarknessTime.remove(handler.player.getUUID());
             SREGameWorldComponent gameWorldComponent = SREGameWorldComponent.KEY.get(handler.player.level());

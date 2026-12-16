@@ -35,7 +35,7 @@ public record NunchuckHitPayload(int targetId, int direction) implements CustomP
         if (!attacker.getMainHandItem().is(TMMItems.NUNCHUCK) && !attacker.getOffhandItem().is(TMMItems.NUNCHUCK)) { return; }
         if (target == null || target == attacker) { return; }
         double distance = attacker.distanceTo(target);
-        if (distance > NunchuckItem.ATTACK_RANGE) { return; }
+        if (distance > NunchuckItem.ATTACK_RANGE || !attacker.hasLineOfSight(target)) { return; }
         SREGameWorldComponent game = SREGameWorldComponent.KEY.get(attacker.level());
         final var role = game.getRole(attacker);
         if (role != null && !role.onGunHit(attacker, target)) { return; }
@@ -61,26 +61,21 @@ public record NunchuckHitPayload(int targetId, int direction) implements CustomP
         target.hurtMarked = true;
         target.hurt(attacker.level().damageSources().playerAttack(attacker), 1.0f);
         target.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN, 30, 1));
-        boolean targetNearBlock = NunchuckItem.isPlayerNearBlock(target);
+        boolean targetNearBlock = NunchuckItem.hitsWall(target, knockbackDir);
         SREPlayerNunchuckComponent targetComponent = SREPlayerNunchuckComponent.KEY.get(target);
         SREPlayerNunchuckComponent.HitRecord record = targetComponent.getHitRecord(attacker.getUUID());
-        boolean shouldKill = false;
-        if (record != null) {
-            if (record.hitCount >= 2 || record.nearBlock) {
-                shouldKill = true;
-            } else {
-                targetComponent.incrementHitCount(attacker.getUUID());
-                record.nearBlock = targetNearBlock;
-            }
-        } else { targetComponent.recordHit(attacker.getUUID(), direction_, targetNearBlock); }
-        if (shouldKill) {
+        if (!targetNearBlock && record == null) {
+            targetComponent.recordHit(attacker.getUUID(), direction_, false);
+        } else if (!targetNearBlock && record.hitCount < 2) {
+            targetComponent.incrementHitCount(attacker.getUUID());
+        } else {
             GameUtils.killPlayer(target, true, attacker, GameConstants.DeathReasons.NUNCHUCK);
             targetComponent.clearHitRecord(attacker.getUUID());
             if (!attacker.isCreative()) { attacker.getCooldowns().addCooldown(TMMItems.NUNCHUCK, KILL_COOLDOWN_TICKS); }
-        } else {
-            if (!attacker.isCreative() && shouldApplyCooldown) {
-                attacker.getCooldowns().addCooldown(TMMItems.NUNCHUCK, cooldownTicks);
-            }
+            return;
+        }
+        if (!attacker.isCreative() && shouldApplyCooldown) {
+            attacker.getCooldowns().addCooldown(TMMItems.NUNCHUCK, cooldownTicks);
         }
     }
     public static class Receiver implements ServerPlayNetworking.PlayPayloadHandler<NunchuckHitPayload> {

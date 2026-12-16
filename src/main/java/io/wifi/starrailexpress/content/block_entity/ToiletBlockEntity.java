@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package io.wifi.starrailexpress.content.block_entity;
+import io.wifi.starrailexpress.event.CanSeePoison;
+import net.minecraft.client.Minecraft;
 import io.wifi.starrailexpress.client.SREClient;
 import io.wifi.starrailexpress.index.TMMBlockEntities;
 import io.wifi.starrailexpress.index.TMMParticles;
@@ -64,7 +66,7 @@ public class ToiletBlockEntity extends BlockEntity {
     }
     public static <T extends BlockEntity> void clientTick(Level world, BlockPos pos, BlockState state, T t) {
         ToiletBlockEntity entity = (ToiletBlockEntity) t;
-        if (!SREClient.isKiller()) return;
+        if (!SREClient.isKiller() && !CanSeePoison.EVENT.invoker().visible(Minecraft.getInstance().player)) return;
         if (!entity.hasPoison()) return;
         if (world.getRandom().nextIntBetweenInclusive(0, 20) < 17) return;
         world.addParticle(TMMParticles.POISON, pos.getX() + 0.5f, pos.getY() + 0.5f, pos.getZ() + 0.5f, 0f, 0.05f, 0f

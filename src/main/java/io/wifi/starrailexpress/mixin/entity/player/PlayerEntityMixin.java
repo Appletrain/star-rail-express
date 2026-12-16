@@ -172,6 +172,8 @@ public abstract class PlayerEntityMixin extends LivingEntity implements PlayerSt
             }
         }
         if ((self.isSpectator() || self.isCreative()) || this.getMainHandItem().is(TMMItems.KNIFE)
+                || this.getMainHandItem().is(io.wifi.starrailexpress.index.tag.TMMItemTags.KNIVES)
+                || this.getMainHandItem().getItem() instanceof io.wifi.starrailexpress.content.item.KnifeItem
                 || this.getMainHandItem().getItem() instanceof SREItemProperties.LeftClickHurtable
                 || IsPlayerPunchable.EVENT.invoker().gotPunchable(target)
                 || AllowPlayerPunching.EVENT.invoker().allowPunching(self)) {

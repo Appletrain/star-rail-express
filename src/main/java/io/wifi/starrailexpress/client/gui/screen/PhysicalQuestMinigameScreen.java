@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package io.wifi.starrailexpress.client.gui.screen;
 import com.mojang.math.Axis;
+import io.wifi.starrailexpress.client.gui.NocturnalUiMotion;
+import io.wifi.starrailexpress.client.gui.TrainHudChrome;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.core.BlockPos;
@@ -19,10 +21,10 @@ public class PhysicalQuestMinigameScreen extends Screen {
         Kind(String id) { this.id = id; }
     }
     private static final int W = 430;
-    private static final int H = 270;
+    private static final int H = 258;
     private static final int HEADER_H = 24;
     private static final int WHITE = MinigameUI.WHITE;
-    private static final int YELLOW = 0xFFFFD166;
+    private static final int YELLOW = MinigameUI.YELLOW;
     private static final int GREEN = MinigameUI.GREEN;
     private static final int INTRO_TICKS = 7;
     private final Runnable onSuccess;
@@ -163,18 +165,14 @@ public class PhysicalQuestMinigameScreen extends Screen {
             birdFlying = false; birdX = l + W - 80; birdY = t + 100;
         }
     }
+    @Override public void renderBackground(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
+    }
     @Override public void render(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
-        super.render(g, mouseX, mouseY, partialTick);
+        MinigameUI.dim(g, width, height);
         int l = left(), t = top();
-        float intro = MinigameUI.easeOut((introTicks + partialTick) / INTRO_TICKS);
-        float scale = 0.82f + 0.18f * intro;
-        float cx = width / 2f, cy = t + H / 2f;
-        g.pose().pushPose();
-        g.pose().translate(cx, cy, 0);
-        g.pose().scale(scale, scale, 1f);
-        g.pose().translate(-cx, -cy, 0);
         MinigameUI.panel(g, l, t, l + W, t + H, HEADER_H);
-        g.drawCenteredString(font, title, width / 2, t + 8, WHITE);
+        MinigameUI.drawHeaderTitle(g, font, title, l, t, W, HEADER_H);
+        MinigameUI.drawCloseMicroButton(g, l + W - 21, t + 4, 16, mouseX, mouseY);
         switch (kind) {
             case EXTINGUISH -> renderExtinguish(g, l, t, mouseX, mouseY);
             case PACHINKO -> renderPachinko(g, l, t);
@@ -182,10 +180,11 @@ public class PhysicalQuestMinigameScreen extends Screen {
             case BALLOON_PUMP -> renderBalloon(g, l, t);
             case THROW_BALL -> renderThrowBall(g, l, t, mouseX, mouseY);
         }
-        g.pose().popPose();
+        super.render(g, mouseX, mouseY, partialTick);
         if (successTicks >= 0) {
-            g.fill(l, t, l + W, t + H, 0xAA102414);
-            g.drawCenteredString(font, Component.translatable("minigame.starrailexpress.common.done"), width / 2, t + 128, GREEN);
+            MinigameUI.roundRect(g, l + 4, t + HEADER_H + 2, l + W - 4, t + H - 4, 4, 0xC80B1A16);
+            String doneStr = "✔ " + TrainHudChrome.cleanPlainText(Component.translatable("minigame.starrailexpress.common.done"));
+            NocturnalUiMotion.drawSafeString(g, font, doneStr, width / 2 - font.width(doneStr) / 2, t + H / 2 - 4, GREEN, true);
         }
     }
     private void renderExtinguish(GuiGraphics g, int l, int t, int mx, int my) {
@@ -218,7 +217,7 @@ public class PhysicalQuestMinigameScreen extends Screen {
             }
         }
         MinigameUI.progressBar(g, l + 100, t + 232, 230, 10, fireSize, 0xFFFF6B22);
-        g.drawString(font, Component.translatable("minigame.starrailexpress.extinguish.hint"), l + 100, t + 250, 0xFF8899AA);
+        g.drawString(font, Component.translatable("minigame.starrailexpress.extinguish.hint"), l + 100, t + 240, MinigameUI.MUTED);
     }
     private void renderPachinko(GuiGraphics g, int l, int t) {
         g.drawString(font, score + " / 20", l + 20, t + 40, YELLOW);
@@ -235,8 +234,8 @@ public class PhysicalQuestMinigameScreen extends Screen {
         int[] scores = {5,10,15,15,10,5};
         for (int i = 0; i < scores.length; i++) {
             int sx = l + 30 + i * 58;
-            int sy = t + 238;
-            g.fill(sx, sy, sx + 48, sy + 20, 0xCC283040);
+            int sy = t + 228;
+            g.fill(sx, sy, sx + 48, sy + 20, 0xDD131F38);
             g.drawCenteredString(font, Component.literal(String.valueOf(scores[i])), sx + 24, sy + 6, YELLOW);
         }
         int tubeX = l + W - 68;
@@ -342,7 +341,7 @@ public class PhysicalQuestMinigameScreen extends Screen {
         g.fill(pMid - 3, hY + 10, pMid + 3, pTop + 28, 0xFFB8C0C8);
         g.fill(pX - 14, pTop + 44, pX, pTop + 50, 0xFF6A7A90);
         MinigameUI.progressBar(g, l + 90, t + 232, 220, 10, balloon, 0xFFFF5C8A);
-        g.drawString(font, Component.translatable("minigame.starrailexpress.balloon.hint"), l + 90, t + 250, 0xFF8899AA);
+        g.drawString(font, Component.translatable("minigame.starrailexpress.balloon.hint"), l + 90, t + 240, MinigameUI.MUTED);
     }
     private void renderThrowBall(GuiGraphics g, int l, int t, int mx, int my) {
         g.pose().pushPose();
@@ -388,6 +387,7 @@ public class PhysicalQuestMinigameScreen extends Screen {
     @Override public boolean mouseClicked(double mouseX, double mouseY, int button) {
         if (button != 0 || successTicks >= 0) return super.mouseClicked(mouseX, mouseY, button);
         int l = left(), t = top();
+        if (inRect(mouseX, mouseY, l + W - 21, t + 4, 16, 16)) { onClose(); return true; }
         switch (kind) {
             case EXTINGUISH -> {
                 extinguisherHeld = inRect(mouseX, mouseY, l + 320, t + 90, 60, 60);

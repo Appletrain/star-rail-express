@@ -1,5 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package org.agmas.noellesroles.game.roles.killer.warlock;
+import io.wifi.starrailexpress.api.TargetSelectionFilter;
+import io.wifi.starrailexpress.game.GameUtils;
+import net.minecraft.world.entity.projectile.ProjectileUtil;
+import net.minecraft.world.phys.EntityHitResult;
 import io.wifi.starrailexpress.api.RoleComponent;
 import io.wifi.starrailexpress.cca.SREGameWorldComponent;
 import io.wifi.starrailexpress.cca.SREPlayerMoodComponent;
@@ -76,6 +80,17 @@ public class WarlockPlayerComponent implements RoleComponent, ServerTickingCompo
         SREGameWorldComponent gameWorld = SREGameWorldComponent.KEY.get(player.level());
         return gameWorld != null && gameWorld.isRunning() && gameWorld.isRole(player, ModRoles.WARLOCK);
     }
+    public ServerPlayer aimedTarget(ServerPlayer caster) {
+        var hit = ProjectileUtil.getHitResultOnViewVector(caster,
+                entity -> entity instanceof ServerPlayer other && other != caster
+                        && GameUtils.isPlayerAliveAndSurvival(other), STEAL_RANGE);
+        if (!(hit instanceof EntityHitResult result) || !(result.getEntity() instanceof ServerPlayer target)
+                || !caster.hasLineOfSight(target) || TargetSelectionFilter.isServerTargetBlocked(caster, target.getUUID())) {
+            return null;
+        }
+        return target;
+    }
+
     public boolean trySteal(@Nullable ServerPlayer target) {
         if (!(player instanceof ServerPlayer sp) || !isActiveWarlock())
             return false;
@@ -85,7 +100,7 @@ public class WarlockPlayerComponent implements RoleComponent, ServerTickingCompo
             fail(sp, "message.noellesroles.warlock.steal_no_target");
             return false;
         }
-        if (sp.distanceTo(target) > STEAL_RANGE) {
+        if (target.level() != sp.level() || sp.distanceTo(target) > STEAL_RANGE || !sp.hasLineOfSight(target)) {
             fail(sp, "message.noellesroles.warlock.steal_too_far");
             return false;
         }
@@ -115,17 +130,20 @@ public class WarlockPlayerComponent implements RoleComponent, ServerTickingCompo
             return false;
         }
         ServerPlayer target = null;
-        if (crosshair != null && essences.contains(crosshair.getUUID())
+        if (crosshair != null && crosshair.level() == sp.level() && essences.contains(crosshair.getUUID())
+                && sp.distanceToSqr(crosshair) <= CURSE_AUTO_RANGE * CURSE_AUTO_RANGE
+                && !TargetSelectionFilter.isServerTargetBlocked(sp, crosshair.getUUID())
                 && io.wifi.starrailexpress.game.GameUtils.isPlayerAliveAndSurvival(crosshair)) {
             target = crosshair;
         } else {
             double best = CURSE_AUTO_RANGE * CURSE_AUTO_RANGE;
             for (UUID uuid : essences) {
                 ServerPlayer candidate = sp.server.getPlayerList().getPlayer(uuid);
-                if (candidate == null || !io.wifi.starrailexpress.game.GameUtils.isPlayerAliveAndSurvival(candidate))
+                if (candidate == null || candidate.level() != sp.level() || TargetSelectionFilter.isServerTargetBlocked(sp, uuid)
+                        || !GameUtils.isPlayerAliveAndSurvival(candidate))
                     continue;
                 double dist = sp.distanceToSqr(candidate);
-                if (dist < best) {
+                if (dist <= best) {
                     best = dist;
                     target = candidate;
                 }

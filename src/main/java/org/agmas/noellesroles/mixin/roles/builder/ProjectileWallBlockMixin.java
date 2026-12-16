@@ -16,7 +16,7 @@ public abstract class ProjectileWallBlockMixin {
         Projectile self = (Projectile) (Object) this;
         Level level = self.level();
         if (level.isClientSide) return;
-        if (self.isRemoved()) return;
+        if (self.isRemoved() || !BuilderWallPositions.hasWallsInLevel(level)) return;
         Vec3 currentPos = self.position();
         Vec3 delta = self.getDeltaMovement();
         Vec3 nextPos = currentPos.add(delta);

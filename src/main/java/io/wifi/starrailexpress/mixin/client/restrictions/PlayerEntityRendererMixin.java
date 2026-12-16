@@ -5,6 +5,8 @@ import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.mojang.blaze3d.vertex.PoseStack;
 import io.wifi.starrailexpress.SRE;
 import io.wifi.starrailexpress.api.SRERole;
+import io.wifi.starrailexpress.api.TMMRoles;
+import io.wifi.starrailexpress.cca.SREPlayerPsychoComponent;
 import io.wifi.starrailexpress.client.SREClient;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.AbstractClientPlayer;
@@ -44,8 +46,14 @@ public class PlayerEntityRendererMixin {
         if (SREClient.PLAYER_PSYCHO_CACHE.getOrDefault(abstractClientPlayerEntity.getUUID(), false)) {
             String suffix = isSLIM ? "_thin" : "";
             ResourceLocation texture = SRE.watheId("textures/entity/psycho" + suffix + ".png");
-            if (role != null) {
-                var res = role.getPsychoSkin(abstractClientPlayerEntity, isSLIM);
+            SRERole psychoRole = role;
+            SREPlayerPsychoComponent psychoComp = SREPlayerPsychoComponent.KEY.getNullable(abstractClientPlayerEntity);
+            if (psychoComp != null && psychoComp.psychoSkinRoleId != null) {
+                SRERole syncedRole = TMMRoles.ROLES.get(psychoComp.psychoSkinRoleId);
+                if (syncedRole != null) { psychoRole = syncedRole; }
+            }
+            if (psychoRole != null) {
+                var res = psychoRole.getPsychoSkin(abstractClientPlayerEntity, isSLIM);
                 if (res != null) { texture = res; }
             }
             cir.setReturnValue(texture);
@@ -68,8 +76,14 @@ public class PlayerEntityRendererMixin {
             if (SREClient.PLAYER_PSYCHO_CACHE.getOrDefault(client.player.getUUID(), false)) {
                 String suffix = isSLIM ? "_thin" : "";
                 ResourceLocation texture = SRE.watheId("textures/entity/psycho" + suffix + ".png");
-                if (role != null) {
-                    var res = role.getPsychoSkin(client.player, isSLIM);
+                SRERole psychoRole = role;
+                SREPlayerPsychoComponent psychoComp = SREPlayerPsychoComponent.KEY.getNullable(client.player);
+                if (psychoComp != null && psychoComp.psychoSkinRoleId != null) {
+                    SRERole syncedRole = TMMRoles.ROLES.get(psychoComp.psychoSkinRoleId);
+                    if (syncedRole != null) { psychoRole = syncedRole; }
+                }
+                if (psychoRole != null) {
+                    var res = psychoRole.getPsychoSkin(client.player, isSLIM);
                     if (res != null) { texture = res; }
                 }
                 return (texture);

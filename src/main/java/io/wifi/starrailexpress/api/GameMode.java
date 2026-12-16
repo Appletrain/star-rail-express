@@ -112,6 +112,11 @@ public abstract class GameMode {
     public boolean autoTriggerGameTrueStarted() { return true; }
     public boolean enableEnvironmentDetection() { return true; }
     public boolean enablePlayAreaDetections() { return true; }
+    public boolean isInOpeningSafeTime(ServerLevel level) {
+        if (this.safeTimeStarted <= 0 || level == null) { return false; }
+        int duration = SREConfig.instance().safeTimeCooldown * 20;
+        return duration > 0 && (level.getGameTime() - this.safeTimeStarted) < duration;
+    }
     public void tickServerSafeTimeChecker(ServerLevel serverWorld, SREGameWorldComponent gameCCA) {
         if (safeTimeStarted > 10) {
             if (serverWorld.getGameTime() - safeTimeStarted >= SREConfig.instance().safeTimeCooldown * 20) {
@@ -187,6 +192,14 @@ public abstract class GameMode {
                     forceDeath);
             if (c != null && c.isFalse() && (!forceDeath))
                 return;
+        }
+        if (!forceDeath && killer != null && killer != victim && victim.level() instanceof ServerLevel sl) {
+            if (killer.hasEffect(org.agmas.noellesroles.init.ModEffects.SAFE_TIME) || isInOpeningSafeTime(sl)) {
+                if (victim instanceof ServerPlayer serverVictim) {
+                    SRE.REPLAY_MANAGER.recordPlayerNotKilled(killer, serverVictim, deathReason);
+                }
+                return;
+            }
         }
         SREPlayerPsychoComponent psychocca = SREPlayerPsychoComponent.KEY.get(victim);
         if (killer != null && killer instanceof ServerPlayer serverPlayer) {

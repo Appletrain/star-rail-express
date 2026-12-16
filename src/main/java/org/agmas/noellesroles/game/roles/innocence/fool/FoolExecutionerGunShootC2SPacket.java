@@ -7,6 +7,7 @@ import io.wifi.starrailexpress.game.GameUtils;
 import io.wifi.starrailexpress.index.TMMSounds;
 import io.wifi.starrailexpress.network.PacketTracker;
 import io.wifi.starrailexpress.network.original.ShootMuzzleS2CPayload;
+import io.wifi.starrailexpress.util.WeaponRaycastUtils;
 import net.fabricmc.fabric.api.networking.v1.PlayerLookup;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
 import net.minecraft.network.FriendlyByteBuf;
@@ -46,8 +47,7 @@ public record FoolExecutionerGunShootC2SPacket(int targetId) implements CustomPa
                     || foundTarget == shooter
                     || foundTarget.level() != shooter.level()
                     || !GameUtils.isPlayerAliveAndSurvivalIgnoreShitSplit(foundTarget)
-                    || foundTarget.distanceToSqr(shooter) > 256.0D
-                    || !shooter.hasLineOfSight(foundTarget)) {
+                    || !WeaponRaycastUtils.hasWeaponLineOfSight(shooter.level(), shooter, foundTarget, 16.0D, false)) {
                 return;
             }
             if (!shooter.isCreative()) { shooter.getCooldowns().addCooldown(ModItems.EXECUTIONER_GUN, 5 * 20); }

@@ -274,9 +274,8 @@ public class LimitedInventoryScreen extends LimitedHandledScreen<InventoryMenu>
         }
     }
     public void initMenuSelections() {
-        menuButton = Button.builder(Component.translatable("screen.limited_inventory.button.menu"), (btn) -> {
-                    toggleViewMenu(!this.isMenuOpen);
-                }).bounds(width - menuButtonWidth, height - menuButtonHeight, menuButtonWidth, menuButtonHeight).build();
+        menuButton = GameMenuEntries.createQuickMenuToggleButton(
+                width, height, btn -> toggleViewMenu(!this.isMenuOpen));
         this.addRenderableWidget(menuButton);
         menuSelections.clear();
         menuSelections.addAll(GameMenuEntries.register(width, height, minecraft, this, this::toggleViewMenu));

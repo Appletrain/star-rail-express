@@ -61,7 +61,8 @@ public class TimeStopEffect extends MobEffect {
                         if (WorldModifierComponent.KEY.get(player.level()).isModifier(player, SEModifiers.SPLIT_PERSONALITY)) {
                         } else { canMovePlayers.add(player.getUUID()); }
                     } else {
-                        if (gameWorldComponent.isRole(player, RedHouseRoles.MAID_SAKUYA)) {
+                        if (gameWorldComponent.isRole(player, RedHouseRoles.MAID_SAKUYA)
+                                || gameWorldComponent.isRole(player, ModRoles.JOJO)) {
                             canMovePlayers.add(player.getUUID());
                         }
                         if (gameWorldComponent.isRole(player, ModRoles.CLOCKMAKER)) { canMovePlayers.add(player.getUUID()); }

@@ -101,7 +101,8 @@ public class MorphlingPlayerComponent implements RoleComponent, ServerTickingCom
                 || !GameUtils.isPlayerAliveAndSurvival(this.player)) {
             return false;
         }
-        if (this.morphTicks != 0 || player.level().getPlayerByUUID(id) == null) { return false; }
+        Player source = player.level().getPlayerByUUID(id);
+        if (this.morphTicks != 0 || source == null || !GameUtils.isPlayerAliveAndSurvival(source)) return false;
         if (player instanceof ServerPlayer) ConfigWorldComponent.onPlayerUsedSkill( (ServerPlayer) player);
         this.disguise = id;
         setMorphTicks(GameConstants.getInTicks(0, NoellesRolesConfig.HANDLER.instance().morphlingMorphDuration));

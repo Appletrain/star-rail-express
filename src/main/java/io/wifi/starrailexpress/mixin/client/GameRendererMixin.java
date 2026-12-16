@@ -2,10 +2,14 @@
 package io.wifi.starrailexpress.mixin.client;
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
+import io.wifi.starrailexpress.client.SREClient;
 import io.wifi.starrailexpress.client.gui.ScopeOverlayRenderer;
+import io.wifi.starrailexpress.compat.IrisHelper;
 import io.wifi.starrailexpress.util.AdventureUsable;
+import net.exmo.sre.EXSREClient;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.GameRenderer;
+import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Abilities;
 import org.spongepowered.asm.mixin.Final;
@@ -34,5 +38,14 @@ public class GameRendererMixin {
         }
         float advancedFov = net.exmo.sre.camera.client.AdvancedCameraDirector.getFovOverride(partialTick);
         if (advancedFov > 0f) { cir.setReturnValue((double) advancedFov); }
+    }
+    @Inject(method = "getNightVisionScale", at = @At("RETURN"), cancellable = true)
+    private static void sre$scaleInstinctIrisNightVision(LivingEntity entity, float partialTick, CallbackInfoReturnable<Float> cir) {
+        if (entity == null || !IrisHelper.isIrisShaderPackInUse()) {
+            return;
+        }
+        if (entity.getEffect(MobEffects.NIGHT_VISION) == EXSREClient.night_vision_cache_) {
+            cir.setReturnValue(SREClient.getInstinctIrisNightVisionScale(partialTick));
+        }
     }
 }

@@ -188,8 +188,7 @@ public class InfectedWinChecker {
             }
         }
         for (ServerPlayer p : level.players()) {
-            level.playSound(null, p.getX(), p.getY(), p.getZ(),
-                    SoundEvents.WITCH_CELEBRATE, SoundSource.MASTER, 1.0F, 1.0F);
+            p.playNotifySound(SoundEvents.WITCH_CELEBRATE, SoundSource.MASTER, 1.0F, 1.0F);
         }
         Component broadcast = Component.translatable("message.noellesroles.infected.time.triggered")
                 .withStyle(ChatFormatting.DARK_GREEN, ChatFormatting.BOLD);

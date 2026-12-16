@@ -348,6 +348,10 @@ class RoleReviewWaveFixesRegressionTest {
                 "roles.thief.DelayedCoinDisplayMixin",
                 "roles.thief.ThiefsHonorMixin",
                 "client.roles.manipulator.CameraMixin",
+                "client.roles.manipulator.KeyBindingMixin",
+                "client.roles.manipulator.ManipulatorControllerInputMixin",
+                "client.roles.manipulator.ManipulatorUseSuppressMixin",
+                "roles.manipulator.PlayerControlMixin",
                 "client.roles.morphling.SPClientTick")) {
             assertFalse(declared.contains(deleted), "Dead stub mixin still listed in noellesroles.mixins.json: " + deleted);
         }

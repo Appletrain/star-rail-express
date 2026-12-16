@@ -259,7 +259,8 @@ public class TouhouHandlers {
         }
       }
       for (var p : player.level().players()) {
-        if (!p.getUUID().equals(player.getUUID()) && (killer == null || !p.getUUID().equals(killer.getUUID()))) {
+        if (killer instanceof ServerPlayer && !killer.getUUID().equals(player.getUUID())
+            && !p.getUUID().equals(player.getUUID()) && !p.getUUID().equals(killer.getUUID())) {
           if (gameWorldComponent.isRole(p, THMiscRoles.TENSHI)) {
             if (!GameUtils.isPlayerAliveAndSurvival(p)) {
               continue;

@@ -47,7 +47,7 @@ public class PhantomMusicianPlayerComponent implements RoleComponent, ServerTick
     public static final int STALKER_SOUND_COST = 100;
     public int psychoSoundCooldown = 0;
     public static final int PSYCHO_SOUND_COOLDOWN = 5 * 60 * 20;
-    public static final int PSYCHO_SOUND_COST = 450;
+    public static final int PSYCHO_SOUND_COST = 350;
     public int psychoSoundPlayTimer = 0;
     public static final int PSYCHO_SOUND_PLAY_DURATION = 30 * 20;
     public int crowbarSoundCooldown = 0;
@@ -79,6 +79,8 @@ public class PhantomMusicianPlayerComponent implements RoleComponent, ServerTick
     @Override public void serverTick() {
         SREGameWorldComponent gameWorld = SREGameWorldComponent.KEY.get(player.level());
         if (!gameWorld.isRunning() || !gameWorld.isRole(player, ModRoles.PHANTOM_MUSICIAN)) { return; }
+        // The match-wide sound must expire even if the musician is swallowed.
+        if (psychoSoundPlayTimer > 0) psychoSoundPlayTimer--;
         if (!GameUtils.isPlayerAliveAndSurvival(player) || PelicanManager.isStashed(player)) { return; }
         passiveIncomeTimer++;
         if (passiveIncomeTimer >= PASSIVE_INCOME_INTERVAL) {
@@ -106,6 +108,7 @@ public class PhantomMusicianPlayerComponent implements RoleComponent, ServerTick
             revolverSoundCooldown--;
         if (stalkerSoundCooldown > 0)
             stalkerSoundCooldown--;
+        if (psychoSoundPlayTimer > 0) psychoSoundPlayTimer--;
         if (psychoSoundCooldown > 0)
             psychoSoundCooldown--;
         if (crowbarSoundCooldown > 0)

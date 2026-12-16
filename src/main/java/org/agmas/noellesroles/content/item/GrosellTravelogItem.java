@@ -78,8 +78,6 @@ public class GrosellTravelogItem extends Item {
                     .withStyle(ChatFormatting.DARK_PURPLE), true);
             player.level().playSound(null, player.blockPosition(), SoundEvents.EVOKER_CAST_SPELL,
                     SoundSource.PLAYERS, 1.0f, 0.8f);
-            int cooldown = NoellesRolesConfig.HANDLER.instance().grosellTravelogCooldownSeconds * 20;
-            player.getCooldowns().addCooldown(this, cooldown);
             return;
         }
         ServerPlayer target = raycastTarget(player);

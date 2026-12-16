@@ -66,7 +66,8 @@ public abstract class MorphlingScreenMixin extends LimitedHandledScreen<Inventor
     private List<PlayerInfo> morphling$getEligiblePlayers() {
         Minecraft client = Minecraft.getInstance();
         if (client.level == null || client.player == null) { return List.of(); }
-        return client.getConnection().getListedOnlinePlayers().stream().filter(a -> !java.util.Objects.equals(a.getProfile().getId(), player.getUUID()) )
+        return client.getConnection().getListedOnlinePlayers().stream().filter(a -> !java.util.Objects.equals(a.getProfile().getId(), player.getUUID())
+                && a.getGameMode() == net.minecraft.world.level.GameType.ADVENTURE)
                 .collect(Collectors.toList());
     }
     @Inject(method = "render", at = @At("HEAD"))

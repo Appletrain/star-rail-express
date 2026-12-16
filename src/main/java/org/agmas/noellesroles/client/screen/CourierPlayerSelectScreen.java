@@ -2,6 +2,8 @@
 package org.agmas.noellesroles.client.screen;
 
 import io.wifi.starrailexpress.api.TargetSelectionFilter;
+import io.wifi.starrailexpress.client.gui.NocturnalUiMotion;
+import io.wifi.starrailexpress.client.gui.NocturnalUiMotion.ModalTransition;
 import io.wifi.starrailexpress.client.gui.SleeperModalChrome;
 import io.wifi.starrailexpress.client.gui.SleeperModalChrome.PlayerModalLayout;
 import io.wifi.starrailexpress.client.gui.SleeperModalChrome.ScrollController;
@@ -45,8 +47,9 @@ public class CourierPlayerSelectScreen extends Screen {
     private @Nullable String searchContent;
     private boolean searchNoMatch;
     private int focusedIndex = -1;
-    private long openedAtMs = -1L;
+    private boolean transitionInitialized = false;
 
+    private final ModalTransition modalTransition = new ModalTransition();
     private final ScrollController playerScroll = new ScrollController();
     private @Nullable PlayerModalLayout layout;
 
@@ -61,12 +64,41 @@ public class CourierPlayerSelectScreen extends Screen {
         this.itemSlot = itemSlot;
     }
 
+    public ModalTransition modalTransition() {
+        return modalTransition;
+    }
+
+    public void seekModalTransitionForAudit(float normalizedPhase, boolean exiting) {
+        SleeperModalChrome.registerActiveTransition(modalTransition);
+        modalTransition.seekForAudit(normalizedPhase, exiting);
+    }
+
+    private void requestClose() {
+        if (searchWidget != null) {
+            searchWidget.setFocused(false);
+        }
+        setFocused(null);
+        if (SleeperModalChrome.isLowMotion()) {
+            onClose();
+            return;
+        }
+        if (modalTransition.isClosing()) {
+            modalTransition.forceFinishClose();
+            return;
+        }
+        modalTransition.beginClose(this::onClose, false);
+    }
+
     @Override
     protected void init() {
         super.init();
-        if (openedAtMs < 0L) {
-            openedAtMs = Util.getMillis();
+        if (!transitionInitialized) {
+            transitionInitialized = true;
+            if (!modalTransition.isAuditFrozen()) {
+                modalTransition.open(SleeperModalChrome.isLowMotion());
+            }
         }
+        SleeperModalChrome.registerActiveTransition(modalTransition);
         clearWidgets();
         searchWidget = null;
         allCandidates.clear();
@@ -168,7 +200,11 @@ public class CourierPlayerSelectScreen extends Screen {
     @Override
     public void render(GuiGraphics g, int mouseX, int mouseY, float delta) {
         long now = Util.getMillis();
-        SleeperModalChrome.drawBackdrop(g, width, height, openedAtMs);
+        modalTransition.update(now, SleeperModalChrome.isLowMotion());
+        if (modalTransition.isCloseCompleted()) {
+            return;
+        }
+        SleeperModalChrome.drawBackdrop(g, width, height, modalTransition);
         if (layout == null) {
             return;
         }
@@ -178,68 +214,83 @@ public class CourierPlayerSelectScreen extends Screen {
         float dt = lastHoverFrameMs < 0L ? 0.0f : Mth.clamp((now - lastHoverFrameMs) / 1000.0f, 0.0f, 0.1f);
         lastHoverFrameMs = now;
 
-        SleeperModalChrome.drawModalFrame(g, font, layout.modal(), layout.closeBtn(), title, false, mouseX, mouseY);
-        SleeperModalChrome.drawSearchWell(g, font, layout.searchWell(), layout.searchClearHit(),
-                searchWidget, searchNoMatch, mouseX, mouseY);
-        if (searchWidget != null) {
-            searchWidget.render(g, mouseX, mouseY, delta);
-        }
-        SleeperModalChrome.drawRecessedTray(g, layout.tray());
-
-        SleeperModalChrome.Rect vp = layout.viewport();
         PlayerEntry hoveredEntry = null;
-        String recipientBadge = Component.translatable("screen.noellesroles.modal.badge.recipient").getString();
+        SleeperModalChrome.beginModalContent(g, modalTransition);
+        try {
+            SleeperModalChrome.drawModalFrame(g, font, layout.modal(), layout.closeBtn(), title, false, mouseX, mouseY);
+            SleeperModalChrome.drawSearchWell(g, font, layout.searchWell(), layout.searchClearHit(),
+                    searchWidget, searchNoMatch, mouseX, mouseY);
+            if (searchWidget != null && modalTransition.alpha() >= 0.08f) {
+                searchWidget.render(g, mouseX, mouseY, delta);
+            }
+            SleeperModalChrome.drawRecessedTray(g, layout.tray());
 
-        g.enableScissor(vp.x(), vp.y() - 3, vp.right(), vp.bottom() + 2);
-        if (filteredCandidates.isEmpty()) {
-            String empty = Component.translatable("screen.noellesroles.search.empty").getString();
-            g.drawString(font, empty, vp.x() + (vp.w() - font.width(empty)) / 2,
-                    vp.y() + (vp.h() - 8) / 2, SleeperModalChrome.TEXT_MUTED, false);
-        } else {
-            for (int i = 0; i < filteredCandidates.size(); i++) {
-                PlayerEntry e = filteredCandidates.get(i);
-                int x = layout.cardX(i, playerScroll.offset());
-                int y = layout.cardY(i);
-                if (x + SleeperModalChrome.PLAYER_CARD_W < vp.x() || x > vp.right()) {
-                    continue;
-                }
-                boolean mouseHov = vp.contains(mouseX, mouseY)
-                        && mouseX >= x && mouseX < x + SleeperModalChrome.PLAYER_CARD_W
-                        && mouseY >= y && mouseY < y + SleeperModalChrome.PLAYER_CARD_H;
-                boolean activeHov = mouseHov || i == focusedIndex;
-                if (i < hoverProgress.length) {
-                    hoverProgress[i] = SleeperModalChrome.isLowMotion()
-                            ? (activeHov ? 1.0f : 0.0f)
-                            : Mth.lerp(1.0f - (float) Math.exp(-20.0f * dt), hoverProgress[i], activeHov ? 1.0f : 0.0f);
-                }
-                float lift = (i < hoverProgress.length && !SleeperModalChrome.isLowMotion())
-                        ? hoverProgress[i] * 2.0f : 0.0f;
-                int badgeColor = activeHov ? SleeperModalChrome.BRASS_HI : 0xFF7B859E;
-                SleeperModalChrome.drawPlayerCard(
-                        g, font, x, y, SleeperModalChrome.PLAYER_CARD_W, SleeperModalChrome.PLAYER_CARD_H,
-                        e.skin, e.name, recipientBadge, badgeColor, activeHov, i == focusedIndex, false, lift
-                );
-                if (mouseHov) {
-                    hoveredEntry = e;
+            SleeperModalChrome.Rect vp = layout.viewport();
+            String recipientBadge = Component.translatable("screen.noellesroles.modal.badge.recipient").getString();
+
+            SleeperModalChrome.enableModalScissor(g, vp.x(), vp.y() - 3, vp.right(), vp.bottom() + 2);
+            if (filteredCandidates.isEmpty()) {
+                String empty = Component.translatable("screen.noellesroles.search.empty").getString();
+                NocturnalUiMotion.drawSafeString(g, font, empty,
+                        vp.x() + (vp.w() - font.width(empty)) / 2,
+                        vp.y() + (vp.h() - 8) / 2, SleeperModalChrome.TEXT_MUTED, false);
+            } else {
+                int visOrder = 0;
+                for (int i = 0; i < filteredCandidates.size(); i++) {
+                    PlayerEntry e = filteredCandidates.get(i);
+                    int x = layout.cardX(i, playerScroll.offset());
+                    int y = layout.cardY(i);
+                    if (x + SleeperModalChrome.PLAYER_CARD_W < vp.x() || x > vp.right()) {
+                        continue;
+                    }
+                    boolean mouseHov = !modalTransition.isClosing()
+                            && vp.contains(mouseX, mouseY)
+                            && mouseX >= x && mouseX < x + SleeperModalChrome.PLAYER_CARD_W
+                            && mouseY >= y && mouseY < y + SleeperModalChrome.PLAYER_CARD_H;
+                    boolean activeHov = mouseHov || i == focusedIndex;
+                    if (i < hoverProgress.length) {
+                        hoverProgress[i] = SleeperModalChrome.isLowMotion()
+                                ? (activeHov ? 1.0f : 0.0f)
+                                : Mth.lerp(1.0f - (float) Math.exp(-20.0f * dt), hoverProgress[i], activeHov ? 1.0f : 0.0f);
+                    }
+                    float lift = (i < hoverProgress.length && !SleeperModalChrome.isLowMotion())
+                            ? hoverProgress[i] * 2.0f : 0.0f;
+                    int badgeColor = activeHov ? SleeperModalChrome.BRASS_HI : 0xFF7B859E;
+                    boolean selected = i == focusedIndex;
+                    SleeperModalChrome.renderStaggeredCard(g, modalTransition, visOrder++, () ->
+                            SleeperModalChrome.drawPlayerCard(
+                                    g, font, x, y, SleeperModalChrome.PLAYER_CARD_W, SleeperModalChrome.PLAYER_CARD_H,
+                                    e.skin, e.name, recipientBadge, badgeColor, activeHov, selected, false, lift
+                            )
+                    );
+                    if (mouseHov) {
+                        hoveredEntry = e;
+                    }
                 }
             }
-        }
-        g.disableScissor();
+            g.disableScissor();
 
-        if (layout.horizontalScroll()) {
-            SleeperModalChrome.drawHorizontalScrollChrome(g, font, vp, layout.progressRail(),
-                    playerScroll.offset(), layout.maxScrollX(), layout.contentWidth(), mouseX, mouseY);
+            if (layout.horizontalScroll()) {
+                SleeperModalChrome.drawHorizontalScrollChrome(g, font, vp, layout.progressRail(),
+                        playerScroll.offset(), layout.maxScrollX(), layout.contentWidth(), mouseX, mouseY);
+            }
+            SleeperModalChrome.drawFooterPreviewBar(g, font, layout.footer(), null, null,
+                    Component.translatable("screen.noellesroles.modal.hint.player"));
+        } finally {
+            SleeperModalChrome.endModalContent(g);
         }
-        SleeperModalChrome.drawFooterPreviewBar(g, font, layout.footer(), null, null,
-                Component.translatable("screen.noellesroles.modal.hint.player"));
 
-        if (hoveredEntry != null && !hoveredEntry.name.isEmpty()) {
+        if (!modalTransition.isClosing() && modalTransition.alpha() >= 0.85f
+                && hoveredEntry != null && !hoveredEntry.name.isEmpty()) {
             g.renderTooltip(font, Component.literal(hoveredEntry.name), mouseX, mouseY);
         }
     }
 
     @Override
     public boolean mouseScrolled(double mouseX, double mouseY, double scrollX, double scrollY) {
+        if (modalTransition.isClosing()) {
+            return true;
+        }
         if (layout != null && layout.horizontalScroll()) {
             double delta = Math.abs(scrollX) > Math.abs(scrollY) ? scrollX : scrollY;
             float step = (SleeperModalChrome.PLAYER_CARD_W + SleeperModalChrome.PLAYER_GAP_X) * 1.8f;
@@ -254,7 +305,10 @@ public class CourierPlayerSelectScreen extends Screen {
     public boolean mouseClicked(double mx, double my, int btn) {
         if (btn == 0 && layout != null) {
             if (layout.closeBtn().contains(mx, my)) {
-                onClose();
+                requestClose();
+                return true;
+            }
+            if (modalTransition.isClosing()) {
                 return true;
             }
             if (searchWidget != null && !searchWidget.getValue().isEmpty()
@@ -298,11 +352,14 @@ public class CourierPlayerSelectScreen extends Screen {
                 }
             }
         }
-        return super.mouseClicked(mx, my, btn);
+        return !modalTransition.isClosing() && super.mouseClicked(mx, my, btn);
     }
 
     @Override
     public boolean mouseDragged(double mx, double my, int btn, double dx, double dy) {
+        if (modalTransition.isClosing()) {
+            return true;
+        }
         if (layout != null && layout.horizontalScroll()
                 && playerScroll.mouseDraggedTrack(mx, my, layout.progressRail(), true,
                 layout.viewport().w(), layout.contentWidth())) {
@@ -323,7 +380,10 @@ public class CourierPlayerSelectScreen extends Screen {
             return true;
         }
         if (keyCode == GLFW.GLFW_KEY_ESCAPE) {
-            onClose();
+            requestClose();
+            return true;
+        }
+        if (modalTransition.isClosing()) {
             return true;
         }
         if (keyCode == GLFW.GLFW_KEY_ENTER || keyCode == GLFW.GLFW_KEY_KP_ENTER) {

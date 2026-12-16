@@ -28,6 +28,7 @@ public class PatrollerRevolverItem extends SkinableItem {
     public PatrollerRevolverItem(Item.Properties settings) { super(settings.durability(4)); }
     public InteractionResultHolder<ItemStack> use(@NotNull Level world, @NotNull Player user, InteractionHand hand) {
         ItemStack stack = user.getItemInHand(hand);
+        if (user.getCooldowns().isOnCooldown(this)) { return InteractionResultHolder.fail(stack); }
         if (world.isClientSide) {
             return handleClientUse(user, stack);
         } else {

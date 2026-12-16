@@ -29,7 +29,6 @@ public class MaChenXuEventHandler {
                             .withStyle(ChatFormatting.GOLD), true);
                     return false;
                 }
-                if (compc.otherworldActive) { return false; }
             }
             return true;
         });

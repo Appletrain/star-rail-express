@@ -1,0 +1,18 @@
+{
+  "replace": false,
+  "values": [
+    "trainmurdermystery:knife",
+    {
+      "id": "noellesroles:sp_knife",
+      "required": false
+    },
+    {
+      "id": "wofen:wofen_dagger",
+      "required": false
+    },
+    {
+      "id": "wofen:wofen_sabre",
+      "required": false
+    }
+  ]
+}

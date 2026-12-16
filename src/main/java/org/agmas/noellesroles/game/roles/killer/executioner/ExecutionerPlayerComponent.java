@@ -280,8 +280,9 @@ public class ExecutionerPlayerComponent implements RoleComponent, ServerTickingC
                     return TrueFalseResult.PASS;
                 }
                 ExecutionerPlayerComponent executionerPlayerComponent = ExecutionerPlayerComponent.KEY.get(player);
-                if (executionerPlayerComponent.target != null && executionerPlayerComponent.target.equals(target.getUUID())) {
-                    return TrueFalseResult.TRUE;
+                if (executionerPlayerComponent.target != null && executionerPlayerComponent.target.equals(target.getUUID())
+                        && player.getMainHandItem().is(TMMItems.REVOLVER)) {
+                    return TrueFalseResult.FALSE;
                 }
             }
             return TrueFalseResult.PASS;

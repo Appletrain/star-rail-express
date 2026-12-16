@@ -43,8 +43,12 @@ public class PuppeteerBodyKnifePayloadMixin {
         var knife = player.getMainHandItem();
         if (knife.getItem() instanceof org.agmas.noellesroles.content.item.FakeKnifeItem) return;
         if (knife.getItem() instanceof org.agmas.noellesroles.content.item.NinjaKnifeItem) return;
-        if (!(knife.getItem() instanceof io.wifi.starrailexpress.content.item.KnifeItem) && !knife.is(TMMItems.KNIFE)) return;
+        if (!(knife.getItem() instanceof io.wifi.starrailexpress.content.item.KnifeItem)
+                && !knife.is(TMMItems.KNIFE)
+                && !knife.is(io.wifi.starrailexpress.index.tag.TMMItemTags.KNIVES)) return;
         if (player.getCooldowns().isOnCooldown(knife.getItem()) || player.getCooldowns().isOnCooldown(TMMItems.KNIFE)) return;
+        if (!(player.serverLevel().getEntity(payload.target()) instanceof PuppeteerBodyEntity bodyEntity)
+                || bodyEntity.isRemoved()) return;
         boolean durabilityKnife = KillerKnifeDurability.isDurabilityModeEnabled(player.level())
                 && KillerKnifeDurability.isMarkedKnife(knife);
         if (durabilityKnife && KillerKnifeDurability.isDepleted(knife)) {
@@ -54,39 +58,36 @@ public class PuppeteerBodyKnifePayloadMixin {
         }
         var role = game.getRole(player);
         if (role == null || !role.onUseKnife(player)) return;
-        if (player.serverLevel().getEntity(payload.target()) instanceof PuppeteerBodyEntity bodyEntity
-                && !bodyEntity.isRemoved()) {
-            if (bodyEntity.distanceTo(player) > 4.25 || !player.hasLineOfSight(bodyEntity)) return;
-            bodyEntity.playerHurt(player, GameConstants.DeathReasons.PUPPETEER_KNIFE);
-            bodyEntity.playSound(TMMSounds.ITEM_KNIFE_STAB, 1.0f, 1.0f);
-            if (durabilityKnife && KillerKnifeDurability.consumeOne(knife, player)) {
-                player.displayClientMessage(
-                        Component.translatable("message.sre.knife.broken").withStyle(ChatFormatting.DARK_RED), true);
-            }
-            player.swing(InteractionHand.MAIN_HAND);
-            if (!player.isCreative()
-                    && !game.isRole(player, TMMRoles.LOOSE_END)
-                    && !game.isRole(player, SpecialGameModeRoles.SUPER_LOOSE_END)) {
-                int baseCooldown = GameConstants.ITEM_COOLDOWNS.getOrDefault(TMMItems.KNIFE, 600);
-                int cooldown = baseCooldown;
-                WorldModifierComponent modifiers = WorldModifierComponent.KEY.getNullable(player.serverLevel());
-                if (modifiers != null
-                        && modifiers.isModifier(player.getUUID(), TraitorAndModifiers.DESPERATE_FAITH)
-                        && TraitorAndModifiers.DESPERATE_FAITH_ACTIVATED.contains(player.getUUID())) {
-                    cooldown = Math.max(1, cooldown / 2);
-                }
-                player.getCooldowns().addCooldown(TMMItems.KNIFE, cooldown);
-                if (knife.getItem() == ModItems.THROWING_KNIFE) {
-                    player.getCooldowns().addCooldown(ModItems.THROWING_KNIFE, baseCooldown);
-                } else if (knife.getItem() == ModItems.STALKER_KNIFE || knife.getItem() == ModItems.STALKER_KNIFE_OFFHAND) {
-                    StalkerPlayerComponent stalkerComp = StalkerPlayerComponent.KEY.getNullable(player);
-                    boolean isThirdPhase = game.isRole(player, ModRoles.STALKER)
-                            && stalkerComp != null && stalkerComp.phase == 3;
-                    player.getCooldowns().addCooldown(knife.getItem(),
-                            isThirdPhase ? baseCooldown : Math.max(1, baseCooldown - 200));
-                }
-            }
-            ci.cancel();
+        if (bodyEntity.distanceTo(player) > 4.25 || !player.hasLineOfSight(bodyEntity)) return;
+        bodyEntity.playerHurt(player, GameConstants.DeathReasons.PUPPETEER_KNIFE);
+        bodyEntity.playSound(TMMSounds.ITEM_KNIFE_STAB, 1.0f, 1.0f);
+        if (durabilityKnife && KillerKnifeDurability.consumeOne(knife, player)) {
+            player.displayClientMessage(
+                    Component.translatable("message.sre.knife.broken").withStyle(ChatFormatting.DARK_RED), true);
         }
+        player.swing(InteractionHand.MAIN_HAND);
+        if (!player.isCreative()
+                && !game.isRole(player, TMMRoles.LOOSE_END)
+                && !game.isRole(player, SpecialGameModeRoles.SUPER_LOOSE_END)) {
+            int baseCooldown = GameConstants.ITEM_COOLDOWNS.getOrDefault(TMMItems.KNIFE, 600);
+            int cooldown = baseCooldown;
+            WorldModifierComponent modifiers = WorldModifierComponent.KEY.getNullable(player.serverLevel());
+            if (modifiers != null
+                    && modifiers.isModifier(player.getUUID(), TraitorAndModifiers.DESPERATE_FAITH)
+                    && TraitorAndModifiers.DESPERATE_FAITH_ACTIVATED.contains(player.getUUID())) {
+                cooldown = Math.max(1, cooldown / 2);
+            }
+            player.getCooldowns().addCooldown(TMMItems.KNIFE, cooldown);
+            if (knife.getItem() == ModItems.THROWING_KNIFE) {
+                player.getCooldowns().addCooldown(ModItems.THROWING_KNIFE, baseCooldown);
+            } else if (knife.getItem() == ModItems.STALKER_KNIFE || knife.getItem() == ModItems.STALKER_KNIFE_OFFHAND) {
+                StalkerPlayerComponent stalkerComp = StalkerPlayerComponent.KEY.getNullable(player);
+                boolean isThirdPhase = game.isRole(player, ModRoles.STALKER)
+                        && stalkerComp != null && stalkerComp.phase == 3;
+                player.getCooldowns().addCooldown(knife.getItem(),
+                        isThirdPhase ? baseCooldown : Math.max(1, baseCooldown - 200));
+            }
+        }
+        ci.cancel();
     }
 }

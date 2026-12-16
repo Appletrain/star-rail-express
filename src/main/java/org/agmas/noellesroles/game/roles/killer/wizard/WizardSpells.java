@@ -70,12 +70,6 @@ public final class WizardSpells {
         Vec3 detonation = start.add(dir.scale(range));
         for (double traveled = 0; traveled <= range; traveled += step) {
             Vec3 pos = start.add(dir.scale(traveled));
-            BlockPos bp = BlockPos.containing(pos);
-            BlockState state = level.getBlockState(bp);
-            if (!state.getCollisionShape(level, bp).isEmpty()) {
-                detonation = traveled > 0 ? pos.subtract(dir.scale(step)) : pos;
-                break;
-            }
             level.sendParticles(ParticleTypes.FLAME, pos.x, pos.y, pos.z, 3, 0.1, 0.1, 0.1, 0.0);
             boolean found = false;
             for (Player p : level.players()) {
@@ -110,9 +104,6 @@ public final class WizardSpells {
             if (p == caster || !GameUtils.isPlayerAliveAndSurvival(p)) { continue; }
             Vec3 targetCenter = p.position().add(0, p.getBbHeight() / 2, 0);
             if (targetCenter.distanceToSqr(center) <= r2) {
-                BlockHitResult los = level.clip(new ClipContext(
-                        center, p.getEyePosition(), ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, caster));
-                if (los.getType() == HitResult.Type.BLOCK) { continue; }
                 GameUtils.killPlayer(p, true, caster, Noellesroles.id("wizard_fireball"));
                 if (!GameUtils.isPlayerAliveAndSurvival(p)) {
                     killed++;

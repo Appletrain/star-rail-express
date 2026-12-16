@@ -4,7 +4,6 @@ import io.wifi.starrailexpress.api.SRERole;
 import io.wifi.starrailexpress.api.TMMRoles;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
-import org.agmas.noellesroles.utils.RoleUtils;
 import org.jetbrains.annotations.Nullable;
 import org.slf4j.LoggerFactory;
 import java.awt.*;
@@ -23,7 +22,11 @@ public class RoleAnnouncementTexts {
         if (id == null) { return null; }
         RoleAnnouncementText existing = ROLE_ANNOUNCEMENT_TEXTS.get(id);
         if (existing != null) { return existing; }
-        SRERole role = TMMRoles.getRole(id);
+        SRERole role = null;
+        try {
+            role = TMMRoles.getRole(id);
+        } catch (Throwable ignored) {
+        }
         int colour = role != null ? role.getColor() : 0xFFFFFF;
         return registerRoleAnnouncementText(id, new RoleAnnouncementText(id, colour));
     }
@@ -31,7 +34,10 @@ public class RoleAnnouncementTexts {
         if (id == null) { return null; }
         RoleAnnouncementText existing = ROLE_ANNOUNCEMENT_TEXTS.get(id);
         if (existing != null) { return existing; }
-        if (TMMRoles.getRole(id) != null) { return getOrCreate(id); }
+        try {
+            if (TMMRoles.getRole(id) != null) { return getOrCreate(id); }
+        } catch (Throwable ignored) {
+        }
         return null;
     }
     public static @Nullable RoleAnnouncementText getFromName(@Nullable String name) {
@@ -42,18 +48,25 @@ public class RoleAnnouncementTexts {
                 return t.getValue();
             }
         }
-        for (SRERole role : TMMRoles.ROLES.values()) {
-            if (role != null && role.identifier() != null
-                    && role.identifier().getPath().toLowerCase().equals(lower)) {
-                return getOrCreate(role.identifier());
+        try {
+            for (SRERole role : TMMRoles.ROLES.values()) {
+                if (role != null && role.identifier() != null
+                        && role.identifier().getPath().toLowerCase().equals(lower)) {
+                    return getOrCreate(role.identifier());
+                }
             }
+        } catch (Throwable ignored) {
         }
         return null;
     }
     static {
-        for (SRERole role : TMMRoles.ROLES.values()) {
-            ResourceLocation roleId = role.identifier();
-            registerRoleAnnouncementText(roleId, new RoleAnnouncementText(roleId, role.getColor()));
+        try {
+            for (SRERole role : TMMRoles.ROLES.values()) {
+                ResourceLocation roleId = role.identifier();
+                registerRoleAnnouncementText(roleId, new RoleAnnouncementText(roleId, role.getColor()));
+            }
+        } catch (Throwable ignored) {
+            // Headless JUnit environment where Fabric / TMMRoles are not bootstrapped
         }
     }
     public static final RoleAnnouncementText DEFAULT = registerRoleAnnouncementText(
@@ -85,9 +98,13 @@ public class RoleAnnouncementTexts {
         public RoleAnnouncementText(ResourceLocation id, int colour) {
             this.id = id;
             this.colour = colour;
-            var r = TMMRoles.getRole(id);
+            SRERole r = null;
+            try {
+                r = TMMRoles.getRole(id);
+            } catch (Throwable ignored) {
+            }
             if (r == null) {
-                this.roleText = RoleUtils.getRoleNameWithColor(id);
+                this.roleText = id != null ? Component.translatable("announcement.star.role." + id.getPath()) : null;
                 this.welcomeText = Component.translatable("announcement.star.welcome", this.roleText).withColor(0xF0F0F0);
                 this.premiseText = (count) -> Component
                         .translatable(count == 1 ? "announcement.star.premise" : "announcement.star.premises", count);
@@ -96,11 +113,12 @@ public class RoleAnnouncementTexts {
                 this.winText = Component.translatable("announcement.star.win." + this.id.getPath()).withColor(this.colour);
                 return;
             }
-            this.roleText = RoleUtils.getRoleNameWithColor(id);
+            final SRERole matchedRole = r;
+            this.roleText = matchedRole.getName().copy().withColor(matchedRole.color());
             this.welcomeText = Component.translatable("announcement.star.welcome", this.roleText).withColor(0xF0F0F0);
             this.premiseText = (count) -> Component
                     .translatable(count == 1 ? "announcement.star.premise" : "announcement.star.premises", count);
-            this.goalText = (count) -> r.getGoal().copy().withColor(this.colour);
+            this.goalText = (count) -> matchedRole.getGoal().copy().withColor(this.colour);
             this.winText = Component.translatable("announcement.star.win." + this.id.getPath()).withColor(this.colour);
         }
         public RoleAnnouncementText(String name, int colour) { this(ResourceLocation.tryParse(name), colour); }

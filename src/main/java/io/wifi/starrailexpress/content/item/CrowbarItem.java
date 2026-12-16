@@ -24,6 +24,22 @@ import net.minecraft.world.level.block.state.BlockState;
 import org.agmas.noellesroles.role.touhou.RedHouseRoles;
 public class CrowbarItem extends Item implements AdventureUsable, DoorCustomOpenItem {
     public CrowbarItem(Properties settings) { super(settings); }
+    public static int getCooldownTicks(Player player) {
+        int baseCooldown = GameConstants.ITEM_COOLDOWNS.getOrDefault(TMMItems.CROWBAR, 45 * 20);
+        if (player == null) {
+            return baseCooldown;
+        }
+        SREGameWorldComponent gameWorldComponent = SREGameWorldComponent.KEY.getNullable(player.level());
+        if (gameWorldComponent != null) {
+            if (gameWorldComponent.isRole(player, TMMRoles.LOOSE_END)) {
+                return baseCooldown / 4;
+            }
+            if (gameWorldComponent.isRole(player, RedHouseRoles.FURANDORU)) {
+                return baseCooldown / 6;
+            }
+        }
+        return baseCooldown;
+    }
     @Override public InteractionResult useOn(UseOnContext context) {
         Level world = context.getLevel();
         BlockPos lowerPos = context.getClickedPos();
@@ -35,7 +51,6 @@ public class CrowbarItem extends Item implements AdventureUsable, DoorCustomOpen
         }
         BlockState state = world.getBlockState(lowerPos);
         Player player = context.getPlayer();
-        var gameWorldComponent = SREGameWorldComponent.KEY.get(player.level());
         if (entity instanceof SmallDoorBlockEntity door && !door.isBlasted() && player != null) {
             world.playSound(null, context.getClickedPos(), TMMSounds.ITEM_CROWBAR_PRY, SoundSource.BLOCKS, 2.5f, 1f);
             player.swing(InteractionHand.MAIN_HAND, true);
@@ -43,19 +58,11 @@ public class CrowbarItem extends Item implements AdventureUsable, DoorCustomOpen
                 if (SRE.REPLAY_MANAGER != null) {
                     SRE.REPLAY_MANAGER.recordItemUse(player.getUUID(), BuiltInRegistries.ITEM.getKey(this));
                 }
-                if (gameWorldComponent.isRole(player, TMMRoles.LOOSE_END)) {
-                    player.getCooldowns().addCooldown(this,
-                            GameConstants.ITEM_COOLDOWNS.getOrDefault(TMMItems.CROWBAR, 45 * 20) / 4);
-                } else if (gameWorldComponent.isRole(player, RedHouseRoles.FURANDORU)) {
-                    player.getCooldowns().addCooldown(this,
-                            GameConstants.ITEM_COOLDOWNS.getOrDefault(TMMItems.CROWBAR, 45 * 20) / 6);
-                } else {
-                    player.getCooldowns().addCooldown(this, GameConstants.ITEM_COOLDOWNS.getOrDefault(TMMItems.CROWBAR, 45 * 20));
-                }
+                player.getCooldowns().addCooldown(this, getCooldownTicks(player));
             }
             if (state.getBlock() instanceof SmallDoorBlock sb) {
                 if (!sb.isOpen(state))
-                    sb.open(state, world, door, context.getClickedPos());
+                    sb.open(state, world, door, lowerPos);
             }
             door.blast();
             if (!world.isClientSide && SRE.REPLAY_MANAGER != null) {

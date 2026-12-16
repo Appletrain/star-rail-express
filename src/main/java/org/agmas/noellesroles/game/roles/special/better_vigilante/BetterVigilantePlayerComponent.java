@@ -69,8 +69,9 @@ public class BetterVigilantePlayerComponent implements RoleComponent, ServerTick
         ConfigWorldComponent.onPlayerUsedSkill(serverPlayer);
         RoleUtils.giveOrDropItem(player, new ItemStack(TMMItems.DERRINGER));
         RoleUtils.giveOrDropItem(player, new ItemStack(TMMItems.GRENADE));
-        player.level().playSound(null, player.blockPosition(), SoundEvents.TRIDENT_THUNDER.value(),
-                SoundSource.MASTER, 2.0F, 0.8F);
+        for (ServerPlayer recipient : serverPlayer.serverLevel().players()) {
+            recipient.playNotifySound(SoundEvents.TRIDENT_THUNDER.value(), SoundSource.MASTER, 1.0F, 0.8F);
+        }
         serverPlayer.displayClientMessage(Component.translatable("message.noellesroles.better_vigilante.last_stand_activated")
                         .withStyle(style -> style.withColor(0xFF0000).withBold(true)), true);
         this.sync();

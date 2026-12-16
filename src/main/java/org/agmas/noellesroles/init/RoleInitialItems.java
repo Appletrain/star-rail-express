@@ -79,6 +79,7 @@ public class RoleInitialItems {
     private static ItemStack normalizeInitialItemForRole(SRERole role, ItemStack stack) { return stack.copy(); }
     public static void initializeInitialItems() {
         INITIAL_ITEMS_MAP.clear();
+        INITIAL_ITEMS_MAP.put(TMMRoles.KILLER, List.of(TMMItems.KNIFE::getDefaultInstance));
         {
             List<Supplier<ItemStack>> items = new ArrayList<>();
             items.add(() -> TMMItems.BAT.getDefaultInstance());

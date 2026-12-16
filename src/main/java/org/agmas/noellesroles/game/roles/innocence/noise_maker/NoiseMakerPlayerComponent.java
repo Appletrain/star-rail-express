@@ -150,6 +150,7 @@ public class NoiseMakerPlayerComponent implements RoleComponent, ServerTickingCo
             for (Player target : serverPlayer.serverLevel().players()) {
                 if (target.equals(player) || !GameUtils.isPlayerAliveAndSurvival(target))
                     continue;
+                if (Math.abs(target.getY() - serverPlayer.getY()) > 2 || !serverPlayer.hasLineOfSight(target)) continue;
                 Vec3 to = new Vec3(target.getX() - serverPlayer.getX(), 0, target.getZ() - serverPlayer.getZ());
                 double dist = to.length();
                 if (dist > swRange || dist < 1.0e-4)

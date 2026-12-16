@@ -33,7 +33,7 @@ public class ManipulatorPlayerWidget extends Button {
             if (player != null) {
                 ManipulatorPlayerComponent manipulatorComp = ManipulatorPlayerComponent.KEY.getNullable(player);
                 SREAbilityPlayerComponent abilityComp = SREAbilityPlayerComponent.KEY.get(player);
-                if (manipulatorComp != null && abilityComp.cooldown <= 0 && !manipulatorComp.isControlling) {
+                if (manipulatorComp != null && abilityComp.cooldown <= 0) {
                     ClientPlayNetworking.send(new ManipulatorC2SPacket(targetPlayer.getProfile().getId()));
                 }
             }
@@ -54,7 +54,7 @@ public class ManipulatorPlayerWidget extends Button {
         ManipulatorPlayerComponent manipulatorComp = ManipulatorPlayerComponent.KEY.getNullable(player);
         if (manipulatorComp == null) return;
         SREAbilityPlayerComponent abilityComp = SREAbilityPlayerComponent.KEY.get(player);
-        boolean canControl = abilityComp.cooldown <= 0 && !manipulatorComp.isControlling && !player.hasEffect(ModEffects.SAFE_TIME);
+        boolean canControl = abilityComp.cooldown <= 0 && !player.hasEffect(ModEffects.SAFE_TIME);
         if (canControl) {
             super.renderWidget(context, mouseX, mouseY, delta);
             context.blitSprite(ShopEntry.Type.WEAPON.getTexture(), this.getX() - 7, this.getY() - 7, 30, 30);

@@ -25,21 +25,19 @@ public class RecorderPlayerComponent implements RoleComponent, ServerTickingComp
     public static final io.wifi.starrailexpress.api.SparseRoleSlotKey<RecorderPlayerComponent> KEY = ModComponents.RECORDER;
     private final Player player;
     private List<ResourceLocation> availableRoles = new ArrayList<>();
-    private Map<UUID, ResourceLocation> guesses = new HashMap<>();
+    private final GuessHistory history = new GuessHistory();
     private Map<UUID, String> startPlayers = new HashMap<>();
-    private int wrongGuessCount = 0;
     private int MAX_WRONG_GUESSES = 5;
     private boolean rolesInitialized = false;
     public int requiredCorrectCount = 0;
     public RecorderPlayerComponent(Player player) { this.player = player; }
     @Override public void init() {
-        this.guesses.clear();
+        history.clear();
         this.availableRoles.clear();
         this.startPlayers.clear();
-        this.wrongGuessCount = 0;
         this.rolesInitialized = false;
         this.MAX_WRONG_GUESSES = 5;
-        ModComponents.RECORDER.sync(this.player);
+        sync();
     }
     public void initRecorder() {
         int totalPlayers = SREGameWorldComponent.KEY.get(player.level()).getPlayerCount();
@@ -50,7 +48,7 @@ public class RecorderPlayerComponent implements RoleComponent, ServerTickingComp
     @Override public void clear() { this.init(); }
     public List<ResourceLocation> getAvailableRoles() { return availableRoles; }
     public boolean hasGuessed(UUID playerUUID) {
-        return this.guesses.containsKey(playerUUID) && this.guesses.get(playerUUID) != null;
+        return history.hasGuessed(playerUUID);
     }
     public Map<UUID, String> getStartPlayers() { return startPlayers; }
     public void setAvailableRoles(List<ResourceLocation> roles) {
@@ -77,7 +75,7 @@ public class RecorderPlayerComponent implements RoleComponent, ServerTickingComp
             return;
         if (!SREItemUtils.hasItem(serverPlayer, ModItems.WRITTEN_NOTE))
             return;
-        if (guesses.containsKey(targetUuid)) {
+        if (hasGuessed(targetUuid)) {
             serverPlayer.displayClientMessage(Component.translatable("message.noellesroles.recorder.already_guessed")
                             .withStyle(ChatFormatting.RED), true);
             return;
@@ -88,6 +86,7 @@ public class RecorderPlayerComponent implements RoleComponent, ServerTickingComp
             return;
         }
         boolean isCorrect = actualRole != null && actualRole.identifier().equals(roleId);
+        if (!history.record(targetUuid, roleId, isCorrect)) return;
         int playerCount = gameWorld.getPlayerCount();
         int cooldownSeconds;
         if (playerCount < 10) {
@@ -101,31 +100,29 @@ public class RecorderPlayerComponent implements RoleComponent, ServerTickingComp
         } else { cooldownSeconds = 15; }
         serverPlayer.getCooldowns().addCooldown(ModItems.WRITTEN_NOTE, cooldownSeconds * 20);
         if (isCorrect) {
-            guesses.put(targetUuid, roleId);
             sync();
             serverPlayer.displayClientMessage(Component.translatable("message.noellesroles.recorder.correct_guess")
                             .withStyle(ChatFormatting.GREEN), true);
             checkWinCondition();
         } else {
-            wrongGuessCount++;
             sync();
             serverPlayer.displayClientMessage(Component
-                            .translatable("message.noellesroles.recorder.wrong_guess", wrongGuessCount, MAX_WRONG_GUESSES)
+                            .translatable("message.noellesroles.recorder.wrong_guess", history.wrongGuessCount, MAX_WRONG_GUESSES)
                             .withStyle(ChatFormatting.RED), true);
-            if (wrongGuessCount >= MAX_WRONG_GUESSES) {
+            if (history.wrongGuessCount >= MAX_WRONG_GUESSES) {
                 GameUtils.killPlayer(player, true, null, Noellesroles.id("recorder_mistake"));
                 serverPlayer.displayClientMessage(Component.translatable("message.noellesroles.recorder.died_from_mistakes")
                                 .withStyle(ChatFormatting.DARK_RED, ChatFormatting.BOLD), false);
             }
         }
     }
-    public Map<UUID, ResourceLocation> getGuesses() { return guesses; }
-    public int getCorrectGuesses() { return guesses.size(); }
+    public Map<UUID, ResourceLocation> getGuesses() { return history.guesses; }
+    public int getCorrectGuesses() { return history.getCorrectGuesses(); }
     private void checkWinCondition() {
         if (!(player instanceof ServerPlayer))
             return;
         SREGameWorldComponent gameWorld = SREGameWorldComponent.KEY.get(player.level());
-        int correctGuesses = guesses.size();
+        int correctGuesses = history.getCorrectGuesses();
         var players = player.level().players();
         int totalPlayers = 0;
         for (Player pplayer : players) {
@@ -204,19 +201,7 @@ public class RecorderPlayerComponent implements RoleComponent, ServerTickingComp
     }
     @Override public void readFromSyncNbt(CompoundTag tag, HolderLookup.Provider registryLookup) {
         requiredCorrectCount = tag.contains("requiredCorrectCount") ? tag.getInt("requiredCorrectCount") : 10;
-        guesses.clear();
-        if (tag.contains("guesses")) {
-            CompoundTag guessesTag = tag.getCompound("guesses");
-            for (String key : guessesTag.getAllKeys()) {
-                try {
-                    UUID targetUuid = UUID.fromString(key);
-                    ResourceLocation roleId = ResourceLocation.tryParse(guessesTag.getString(key));
-                    if (roleId != null) { guesses.put(targetUuid, roleId); }
-                } catch (Exception e) {
-                    Noellesroles.LOGGER.warn("Failed to parse recorder guess UUID '{}' in sync NBT", key, e);
-                }
-            }
-        }
+        history.read(tag);
         startPlayers.clear();
         if (tag.contains("startPlayers")) {
             CompoundTag startPlayersTag = tag.getCompound("startPlayers");
@@ -233,28 +218,81 @@ public class RecorderPlayerComponent implements RoleComponent, ServerTickingComp
         MAX_WRONG_GUESSES = tag.contains("MAX_WRONG_GUESSES") ? tag.getInt("MAX_WRONG_GUESSES") : 5;
         if (MAX_WRONG_GUESSES < 1)
             MAX_WRONG_GUESSES = 5;
-        wrongGuessCount = tag.getInt("wrongGuessCount");
         rolesInitialized = tag.getBoolean("rolesInitialized");
     }
     @Override public void writeToSyncNbt(CompoundTag tag, HolderLookup.Provider registryLookup) {
-        CompoundTag guessesTag = new CompoundTag();
-        for (Map.Entry<UUID, ResourceLocation> entry : guesses.entrySet()) {
-            if (entry.getValue() != null) { guessesTag.putString(entry.getKey().toString(), entry.getValue().toString()); }
-        }
-        tag.put("guesses", guessesTag);
+        history.write(tag);
         CompoundTag startPlayersTag = new CompoundTag();
         for (Map.Entry<UUID, String> entry : startPlayers.entrySet()) {
             startPlayersTag.putString(entry.getKey().toString(), entry.getValue());
         }
         tag.put("startPlayers", startPlayersTag);
-        tag.putInt("wrongGuessCount", wrongGuessCount);
         tag.putInt("MAX_WRONG_GUESSES", MAX_WRONG_GUESSES);
         tag.putInt("requiredCorrectCount", requiredCorrectCount);
         tag.putBoolean("rolesInitialized", rolesInitialized);
     }
     @Override public Player getPlayer() { return player; }
     @Override public void writeToNbt(CompoundTag tag, HolderLookup.Provider registryLookup) {
+        writeToSyncNbt(tag, registryLookup);
     }
     @Override public void readFromNbt(CompoundTag tag, HolderLookup.Provider registryLookup) {
+        readFromSyncNbt(tag, registryLookup);
+    }
+
+    public static final class GuessHistory {
+        private final Map<UUID, ResourceLocation> guesses = new HashMap<>();
+        private final Set<UUID> attempted = new HashSet<>();
+        private int wrongGuessCount;
+
+        public boolean record(UUID target, ResourceLocation role, boolean correct) {
+            if (!attempted.add(target)) return false;
+            if (correct) guesses.put(target, role);
+            else wrongGuessCount++;
+            return true;
+        }
+
+        public boolean hasGuessed(UUID id) { return attempted.contains(id); }
+        public int getCorrectGuesses() { return guesses.size(); }
+
+        public void clear() {
+            guesses.clear();
+            attempted.clear();
+            wrongGuessCount = 0;
+        }
+
+        public void read(CompoundTag tag) {
+            guesses.clear();
+            if (tag.contains("guesses")) {
+                CompoundTag guessesTag = tag.getCompound("guesses");
+                for (String key : guessesTag.getAllKeys()) {
+                    try {
+                        UUID targetUuid = UUID.fromString(key);
+                        ResourceLocation roleId = ResourceLocation.tryParse(guessesTag.getString(key));
+                        if (roleId != null) { guesses.put(targetUuid, roleId); }
+                    } catch (Exception e) {
+                        Noellesroles.LOGGER.warn("Failed to parse recorder guess UUID '{}' in sync NBT", key, e);
+                    }
+                }
+            }
+            attempted.clear();
+            attempted.addAll(guesses.keySet());
+            CompoundTag attempts = tag.getCompound("attempted");
+            for (String key : attempts.getAllKeys()) {
+                if (attempts.hasUUID(key)) attempted.add(attempts.getUUID(key));
+            }
+            wrongGuessCount = tag.getInt("wrongGuessCount");
+        }
+
+        public void write(CompoundTag tag) {
+            CompoundTag guessesTag = new CompoundTag();
+            for (Map.Entry<UUID, ResourceLocation> entry : guesses.entrySet()) {
+                if (entry.getValue() != null) { guessesTag.putString(entry.getKey().toString(), entry.getValue().toString()); }
+            }
+            tag.put("guesses", guessesTag);
+            CompoundTag attempts = new CompoundTag();
+            for (UUID id : attempted) attempts.putUUID(id.toString(), id);
+            tag.put("attempted", attempts);
+            tag.putInt("wrongGuessCount", wrongGuessCount);
+        }
     }
 }

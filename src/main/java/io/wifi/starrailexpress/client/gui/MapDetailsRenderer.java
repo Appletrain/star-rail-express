@@ -1,273 +1,451 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package io.wifi.starrailexpress.client.gui;
+
 import io.wifi.starrailexpress.client.SREClient;
+import io.wifi.starrailexpress.client.gui.SleeperModalChrome.Rect;
 import io.wifi.starrailexpress.game.GameConstants;
 import io.wifi.starrailexpress.game.data.MapConfig;
 import io.wifi.utils.client.betterrender.FakeGuiGraphics;
+import io.wifi.utils.client.betterrender.OptimizedTextRenderer;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.locale.Language;
 import net.minecraft.network.chat.Component;
-import net.minecraft.network.chat.Style;
-import net.minecraft.util.FormattedCharSequence;
+import net.minecraft.util.Mth;
 import org.jetbrains.annotations.NotNull;
-import java.util.List;
+import org.jetbrains.annotations.Nullable;
+
+import java.util.Locale;
 import java.util.concurrent.atomic.AtomicReference;
+
+/**
+ * 「星夜快车 · 始发路线简报铭牌 (Route Departure Briefing Plaque)」
+ *
+ * <p>彻底移除遮挡半屏的 25% 上下纯黑电影黑边、逐像素噪点/扫描线/暗角循环及 {@code 1.2f / 0.9f / titlePulse}
+ * 非整数像素缩放；统一于 {@link FakeGuiGraphics} 20-TPS 缓存安全的 {@code 1.0f} 整数像素摩洛哥深蓝与古铜切角铭牌，
+ * 锚定于底部体力槽上方安全带（{@code bottomY = screenH - 46}），与 L2 {@code RoundWelcomeHudRenderer} 登车横幅及两侧 HUD 零碰撞。</p>
+ */
 public class MapDetailsRenderer {
     public static String mapId = "";
     public static String mapDescription = "";
     public static String mapAuthor = "";
+
+    public static final long DISPLAY_DURATION_MS = 9000L;
+    public static final long FADE_IN_DURATION_MS = 450L;
+    public static final long FADE_OUT_DURATION_MS = 750L;
+    public static final int BOTTOM_CLEARANCE_PX = 46;
+
+    private static final String DEFAULT_ROUTE_ARCHITECTS =
+            "allinTOKYO · canyuesama · haiman · wifi_left · guanzheqwq · biantwin";
+
     private static long displayStartTime = 0L;
-    private static final long DISPLAY_DURATION = 10000L;
-    private static final long FADE_DURATION = 1000L;
-    private static final int TITLE_COLOR = 0xFFFFFFFF;
-    private static final int AUTHOR_COLOR = 0xFFCCCCCC;
-    private static final int DESC_COLOR = 0xFFAAAAAA;
-    private static final float TITLE_SCALE = 2.0f;
-    private static final float AUTHOR_SCALE = 1.2f;
-    private static final float DESC_SCALE = 0.9f;
-    private static final int LEFT_MARGIN = 30;
-    private static final int TOP_MARGIN = 30;
-    private static final int LINE_SPACING = 5;
-    private static final float VIGNETTE_INTENSITY = 0.3f;
-    private static final int VIGNETTE_COLOR = 0x80000000;
-    private static final float MAX_BLACK_BAR_HEIGHT = 0.25f;
-    private static float currentBarHeightRatio = 0f;
-    private static float titleOffsetX = 0f;
-    private static float titlePulse = 0f;
-    private static float titleSlideX = 0f;
-    private static float authorSlideX = 0f;
+    private static volatile boolean auditPreviewActive = false;
+    private static boolean renderedThisTick = false;
+    private static volatile @Nullable String auditTitleOverride = null;
+    private static volatile @Nullable String auditDescOverride = null;
+    private static volatile @Nullable String auditAuthorOverride = null;
+
+    /**
+     * Pure layout calculator for the bottom-center Route Departure Briefing Plaque.
+     *
+     * <p>Guarantees zero overlap with L2's {@code RoundWelcomeHudRenderer} center boarding banner
+     * ({@code y <= 199} at {@code 640x360}, {@code y <= 154} at {@code 480x270}), bottom stamina bar
+     * ({@code y = screenH - 40}), bottom hotbar ({@code y = screenH - 22}), and left/right corner HUDs.</p>
+     */
+    public static Rect computeBriefingPlaqueBounds(
+            int screenWidth,
+            int screenHeight,
+            int row1ContentWidth,
+            int row2ContentWidth,
+            boolean hasThirdRow
+    ) {
+        int maxAllowedW = Math.max(176, Math.min(316, screenWidth - 188));
+        int desiredW = Math.max(192, Math.max(row1ContentWidth, row2ContentWidth) + 28);
+        int plaqueW = Math.min(maxAllowedW, desiredW);
+        boolean showThirdRow = hasThirdRow && screenHeight >= 310;
+        int plaqueH = showThirdRow ? 44 : 34;
+        int bottomY = Math.max(plaqueH + 12, screenHeight - BOTTOM_CLEARANCE_PX);
+        int topY = bottomY - plaqueH;
+        int leftX = (screenWidth - plaqueW) / 2;
+        return new Rect(leftX, topY, plaqueW, plaqueH);
+    }
+
+    /**
+     * Deterministic audit preview hook for {@code UiMasterAuditSelfTest} ({@code r08_13_map_details_briefing_plaque_640x360}).
+     * Forces the {@code 1.0f} chamfered Route Departure Briefing Plaque ({@code bottomY = screenH - 46})
+     * onto the HUD at steady {@code 1.0f} opacity without depending on map-area triggers or {@code welcomeTime}.
+     */
+    public static void setAuditPreviewBriefing(
+            boolean active,
+            @Nullable String routeTitle,
+            @Nullable String routeSubtitle
+    ) {
+        if (!active) {
+            clearAuditOverrides();
+            return;
+        }
+        auditPreviewActive = true;
+        if (mapId == null || mapId.isBlank()) {
+            mapId = "orient_express";
+        }
+        mapDescription = routeSubtitle != null ? routeSubtitle.trim() : "";
+        auditTitleOverride = (routeTitle != null && !routeTitle.isBlank())
+                ? routeTitle.trim()
+                : "东方快车 · 寒霜峡谷线";
+        auditDescOverride = routeSubtitle != null ? routeSubtitle.trim() : "";
+        auditAuthorOverride = null;
+        displayStartTime = System.currentTimeMillis() - 1500L;
+        markHudDirtySafe();
+    }
+
+    public static boolean isAuditPreviewBriefingActive() {
+        return auditPreviewActive;
+    }
+
+    public static void beginHudTick() {
+        renderedThisTick = false;
+    }
+
+    public static void renderAuditPreviewIfNotRenderedThisTick(
+            Font font,
+            @NotNull LocalPlayer player,
+            FakeGuiGraphics context,
+            float delta
+    ) {
+        if (auditPreviewActive && !renderedThisTick) {
+            renderHud(font, player, context, delta);
+        }
+    }
+
+    public static void setAuditPreviewRoute(
+            @Nullable String id,
+            @Nullable String titleOverride,
+            @Nullable String descOverride,
+            @Nullable String authorOverride
+    ) {
+        if (id == null || id.isBlank()) {
+            clearAuditOverrides();
+            return;
+        }
+        auditPreviewActive = true;
+        mapId = id.trim();
+        mapDescription = descOverride != null ? descOverride : "";
+        mapAuthor = authorOverride != null ? authorOverride : DEFAULT_ROUTE_ARCHITECTS;
+        auditTitleOverride = titleOverride;
+        auditDescOverride = descOverride;
+        auditAuthorOverride = authorOverride;
+        displayStartTime = System.currentTimeMillis() - 1500L;
+        markHudDirtySafe();
+    }
+
+    public static void clearAuditOverrides() {
+        boolean wasAudit = auditPreviewActive;
+        auditPreviewActive = false;
+        auditTitleOverride = null;
+        auditDescOverride = null;
+        auditAuthorOverride = null;
+        if (wasAudit) {
+            mapId = "";
+            mapDescription = "";
+            mapAuthor = "";
+        }
+        markHudDirtySafe();
+    }
+
+    public static void resetSessionState() {
+        auditPreviewActive = false;
+        auditTitleOverride = null;
+        auditDescOverride = null;
+        auditAuthorOverride = null;
+        mapId = "";
+        mapDescription = "";
+        mapAuthor = "";
+        displayStartTime = 0L;
+        renderedThisTick = false;
+        markHudDirtySafe();
+    }
+
+    private static void markHudDirtySafe() {
+        try {
+            OptimizedTextRenderer.INSTANCE.markTickDirty();
+        } catch (Throwable ignored) {
+        }
+    }
+
     public static void renderHud(Font font, @NotNull LocalPlayer player, FakeGuiGraphics context, float delta) {
-        if (mapId.isEmpty() || System.currentTimeMillis() - displayStartTime > DISPLAY_DURATION) {
-            if (!mapId.isEmpty()) { clearMapDetails(); }
+        if (!auditPreviewActive && (mapId == null || mapId.isEmpty())) {
             return;
         }
-        int screenWidth = context.guiWidth();
-        int screenHeight = context.guiHeight();
-        long elapsed = System.currentTimeMillis() - displayStartTime;
-        float alpha = 1.0f;
-        if (elapsed < FADE_DURATION) {
-            alpha = (float) elapsed / FADE_DURATION;
-        } else if (elapsed > DISPLAY_DURATION - FADE_DURATION) { alpha = (float) (DISPLAY_DURATION - elapsed) / FADE_DURATION; }
-        int alphaInt = (int) (alpha * 255);
-        if (alphaInt <= 0)
-            return;
-        updateAnimations(delta, elapsed);
-        updateBlackBarAnimation(elapsed);
-        context.pose().pushPose();
-        renderBlackBars(context, screenWidth, screenHeight, alphaInt);
-        renderFullscreenEffects(context, screenWidth, screenHeight, alphaInt);
-        AtomicReference<String> mapNameKey = new AtomicReference<>("map." + mapId + ".name");
-        AtomicReference<String> mapDescKey = new AtomicReference<>("map." + mapId + ".desc");
-        MapConfig.getInstance().getMaps().stream().filter(map -> map.id.equals(mapId)).findFirst().ifPresent(map -> {
-                    mapNameKey.set(map.displayName);
-                    mapDescKey.set(map.description);
-                });
-        String mapName = Language.getInstance().getOrDefault(mapNameKey.get());
-        if (mapName.equals(mapNameKey.get())) { mapName = mapId; }
-        String mapDesc = Language.getInstance().getOrDefault(mapDescKey.get());
-        renderTopLeftContent(context, font, mapName, mapDesc, alphaInt);
-        context.pose().popPose();
-    }
-    private static void updateAnimations(float delta, long elapsed) {
-        titleOffsetX = (float) Math.sin(elapsed * 0.001f) * 0.5f;
-        titlePulse = (float) Math.sin(elapsed * 0.002f) * 0.05f + 1.0f;
-        if (elapsed < FADE_DURATION) {
-            float t = (float) elapsed / FADE_DURATION;
-            float eased = 1f - (1f - t) * (1f - t);
-            titleSlideX = -40f * (1f - eased);
-            long authorDelay = 200;
-            float authorT = (FADE_DURATION > authorDelay)
-                    ? Math.max(0f, (float) (elapsed - authorDelay) / (FADE_DURATION - authorDelay))
-                    : 1f;
-            float authorEased = 1f - (1f - authorT) * (1f - authorT);
-            authorSlideX = -20f * (1f - authorEased);
+        String activeId = (mapId == null || mapId.isEmpty()) ? "orient_express" : mapId;
+        long now = System.currentTimeMillis();
+        long elapsed = now - displayStartTime;
+        if (!auditPreviewActive) {
+            if (elapsed < 0L) {
+                return;
+            }
+            if (elapsed > DISPLAY_DURATION_MS) {
+                clearMapDetails();
+                return;
+            }
+        }
+
+        renderedThisTick = true;
+        boolean lowMotion = SleeperModalChrome.isLowMotion();
+        float alpha;
+        int slideY = 0;
+        if (auditPreviewActive || lowMotion) {
+            alpha = 1.0f;
+        } else if (elapsed < FADE_IN_DURATION_MS) {
+            float u = Mth.clamp(elapsed / (float) FADE_IN_DURATION_MS, 0.0f, 1.0f);
+            float inv = 1.0f - u;
+            float eased = 1.0f - inv * inv * inv;
+            alpha = eased;
+            slideY = Math.round((1.0f - eased) * 4.0f);
+        } else if (elapsed > DISPLAY_DURATION_MS - FADE_OUT_DURATION_MS) {
+            float rem = (DISPLAY_DURATION_MS - elapsed) / (float) FADE_OUT_DURATION_MS;
+            alpha = Mth.clamp(rem, 0.0f, 1.0f);
         } else {
-            titleSlideX = 0f;
-            authorSlideX = 0f;
+            alpha = 1.0f;
         }
-    }
-    private static void updateBlackBarAnimation(long elapsed) {
-        if (elapsed > DISPLAY_DURATION) {
-            currentBarHeightRatio = 0f;
+
+        if (Math.round(alpha * 255.0f) < NocturnalUiMotion.MIN_RENDERABLE_TEXT_ALPHA) {
             return;
         }
-        if (elapsed < FADE_DURATION) {
-            float t = (float) elapsed / FADE_DURATION;
-            float eased = 1f - (1f - t) * (1f - t);
-            currentBarHeightRatio = MAX_BLACK_BAR_HEIGHT * eased;
-        } else { currentBarHeightRatio = MAX_BLACK_BAR_HEIGHT; }
-    }
-    private static void renderBlackBars(FakeGuiGraphics context, int screenWidth, int screenHeight, int alphaInt) {
-        if (currentBarHeightRatio <= 0f || alphaInt <= 0)
-            return;
-        int barHeight = (int) (screenHeight * currentBarHeightRatio);
-        int barColor = alphaInt << 24;
-        context.fill(0, 0, screenWidth, barHeight, barColor);
-        int bottomBarY = screenHeight - barHeight;
-        context.fill(0, bottomBarY, screenWidth, screenHeight, barColor);
-    }
-    private static void renderFullscreenEffects(FakeGuiGraphics context, int screenWidth, int screenHeight, int alpha) {
-        renderVignette(context, screenWidth, screenHeight, alpha);
-        renderFilmGrain(context, screenWidth, screenHeight, alpha);
-        renderScanlines(context, screenWidth, screenHeight, alpha);
-        renderVintageNoise(context, screenWidth, screenHeight, alpha);
-    }
-    private static void renderVignette(FakeGuiGraphics context, int screenWidth, int screenHeight, int alpha) {
-        int centerX = screenWidth / 2;
-        int centerY = screenHeight / 2;
-        int maxDistance = (int) Math.sqrt(centerX * centerX + centerY * centerY);
-        int vignetteAlpha = (int) (VIGNETTE_INTENSITY * alpha * 0.7f);
-        for (int radius = maxDistance; radius > maxDistance * 0.7; radius--) {
-            float distanceRatio = (float) (maxDistance - radius) / (maxDistance * 0.3f);
-            int circleAlpha = (int) (vignetteAlpha * distanceRatio * 0.3f);
-            int circleColor = (circleAlpha << 24) | 0x000000;
-            int left = centerX - radius;
-            int top = centerY - radius;
-            int right = centerX + radius;
-            int bottom = centerY + radius;
-            if (left < 0)
-                left = 0;
-            if (top < 0)
-                top = 0;
-            if (right > screenWidth)
-                right = screenWidth;
-            if (bottom > screenHeight)
-                bottom = screenHeight;
-            context.fill(left, top, right, top + 1, circleColor);
-            context.fill(left, bottom - 1, right, bottom, circleColor);
-            context.fill(left, top, left + 1, bottom, circleColor);
-            context.fill(right - 1, top, right, bottom, circleColor);
+
+        String resolvedTitle = resolveRouteTitle(activeId);
+        String resolvedDesc = resolveRouteDescription(activeId);
+        String resolvedMode = resolveActiveModeName();
+        String resolvedAuthor = resolveRouteAuthor();
+
+        String eyebrowPrefix = translateOrFallback("hud.sre.route_intro.prefix", "始发路线");
+        String leftHeader = resolvedTitle.startsWith(eyebrowPrefix)
+                ? resolvedTitle
+                : (eyebrowPrefix + " · " + resolvedTitle);
+        String rightBadge = !resolvedMode.isEmpty()
+                ? resolvedMode
+                : ("[" + activeId.toUpperCase(Locale.ROOT) + "]");
+
+        String row2Raw;
+        String row3Raw = "";
+        if (!resolvedDesc.isEmpty()) {
+            row2Raw = resolvedDesc;
+            if (!resolvedAuthor.isEmpty()) {
+                String archPrefix = translateOrFallback("hud.sre.route_intro.architect", "路线设计");
+                row3Raw = archPrefix + ": " + resolvedAuthor;
+            }
+        } else if (!resolvedAuthor.isEmpty()) {
+            String archPrefix = translateOrFallback("hud.sre.route_intro.architect", "路线设计");
+            row2Raw = archPrefix + ": " + resolvedAuthor;
+        } else {
+            String codePrefix = translateOrFallback("hud.sre.route_intro.code", "区段编号");
+            row2Raw = codePrefix + ": " + activeId.toUpperCase(Locale.ROOT);
+        }
+
+        int screenW = context.guiWidth();
+        int screenH = context.guiHeight();
+        int row1NeededW = 14 + font.width(leftHeader) + 12 + font.width(rightBadge);
+        int row2NeededW = Math.min(316, Math.max(font.width(row2Raw), font.width(row3Raw)));
+        boolean wantsThirdRow = !row3Raw.isEmpty();
+
+        Rect bounds = computeBriefingPlaqueBounds(screenW, screenH, row1NeededW, row2NeededW, wantsThirdRow);
+        int px = bounds.x();
+        int py = bounds.y() + slideY;
+        int pw = bounds.w();
+        int ph = bounds.h();
+        boolean hasThirdRow = ph >= 42 && !row3Raw.isEmpty();
+
+        int topBg = TrainHudChrome.withAlpha(0xDD111B31, alpha);
+        int botBg = TrainHudChrome.withAlpha(0xEA080E1B, alpha);
+        int borderCol = TrainHudChrome.withAlpha(TrainHudChrome.BRASS, alpha * 0.86f);
+        int cornerHi = TrainHudChrome.withAlpha(TrainHudChrome.BRASS_HI, alpha * 0.92f);
+
+        TrainHudChrome.drawChamferPlaque(context, px, py, pw, ph, topBg, botBg, borderCol, cornerHi);
+
+        // Top inner warm-brass hairline & horizontal divider under Row 1
+        int hairlineCol = TrainHudChrome.withAlpha(TrainHudChrome.BRASS_HI, alpha * 0.24f);
+        int dividerCol = TrainHudChrome.withAlpha(TrainHudChrome.BRASS_DIM, alpha * 0.42f);
+        if ((hairlineCol >>> 24) >= 4) {
+            context.fill(px + 3, py + 1, px + pw - 3, py + 2, hairlineCol);
+        }
+        if ((dividerCol >>> 24) >= 4) {
+            context.fill(px + 8, py + 17, px + pw - 8, py + 18, dividerCol);
+        }
+
+        int diamondCol = TrainHudChrome.withAlpha(TrainHudChrome.BRASS_HI, alpha);
+        TrainHudChrome.drawMicroDiamond(context, px + 8, py + 9, diamondCol);
+
+        // Row 1: Route Title (left) + GameMode / Route Code (right) at strict 1.0f integer scale
+        int badgeMaxW = Math.max(44, pw / 3);
+        String fitBadge = clipPlain(font, rightBadge, badgeMaxW);
+        int badgeW = font.width(fitBadge);
+        int badgeX = px + pw - 8 - badgeW;
+
+        int titleLeftX = px + 14;
+        int titleMaxW = Math.max(48, badgeX - titleLeftX - 8);
+        String fitHeader = clipPlain(font, leftHeader, titleMaxW);
+
+        int primaryCol = TrainHudChrome.withAlpha(TrainHudChrome.TEXT_PRIMARY, alpha);
+        int brassCol = TrainHudChrome.withAlpha(TrainHudChrome.BRASS_HI, alpha);
+        int secondaryCol = TrainHudChrome.withAlpha(TrainHudChrome.TEXT_SECONDARY, alpha);
+        int mutedCol = TrainHudChrome.withAlpha(TrainHudChrome.TEXT_MUTED, alpha);
+
+        TrainHudChrome.drawSafeString(context, font, fitHeader, titleLeftX, py + 5, primaryCol, true);
+        TrainHudChrome.drawSafeString(context, font, fitBadge, badgeX, py + 5, brassCol, true);
+
+        // Row 2 (& optional Row 3 on >= 310p viewports): strict 1.0f integer scale
+        int contentMaxW = Math.max(60, pw - 16);
+        String fitRow2 = clipPlain(font, row2Raw, contentMaxW);
+        TrainHudChrome.drawSafeString(context, font, fitRow2, px + 8, py + 21, secondaryCol, true);
+
+        if (hasThirdRow) {
+            String fitRow3 = clipPlain(font, row3Raw, contentMaxW);
+            TrainHudChrome.drawSafeString(context, font, fitRow3, px + 8, py + 32, mutedCol, false);
         }
     }
-    private static void renderFilmGrain(FakeGuiGraphics context, int screenWidth, int screenHeight, int alpha) {
-        long time = System.currentTimeMillis();
-        int grainAlpha = (int) (alpha * 0.1f);
-        for (int i = 0; i < 50; i++) {
-            float x = (float) ((time * 0.5 + i * 100) % screenWidth);
-            float y = (float) ((Math.sin(time * 0.001 + i) * 100 + i * 20) % screenHeight);
-            int grainColor = (grainAlpha << 24) | 0xFFFFFF;
-            context.fill((int) x, (int) y, (int) x + 1, (int) y + 1, grainColor);
+
+    private static String resolveRouteTitle(String id) {
+        if (auditTitleOverride != null && !auditTitleOverride.isBlank()) {
+            return auditTitleOverride.trim();
         }
-    }
-    private static void renderScanlines(FakeGuiGraphics context, int screenWidth, int screenHeight, int alpha) {
-        int lineAlpha = (int) (alpha * 0.05f);
-        for (int y = 0; y < screenHeight; y += 2) { context.fill(0, y, screenWidth, y + 1, (lineAlpha << 24) | 0x000000); }
-    }
-    private static void renderVintageNoise(FakeGuiGraphics context, int screenWidth, int screenHeight, int alpha) {
-        long time = System.currentTimeMillis();
-        java.util.Random random = new java.util.Random(time / 100);
-        int noiseCount = 30;
-        int noiseAlpha = (int) (alpha * 0.04f);
-        for (int i = 0; i < noiseCount; i++) {
-            int x = random.nextInt(screenWidth);
-            int y = random.nextInt(screenHeight);
-            int size = random.nextInt(2) + 1;
-            int noiseColor = (noiseAlpha << 24) | (random.nextBoolean() ? 0xFFFFFF : 0x000000);
-            context.fill(x, y, x + size, y + size, noiseColor);
+        AtomicReference<String> mapNameKey = new AtomicReference<>("map." + id + ".name");
+        try {
+            MapConfig cfg = MapConfig.getInstance();
+            if (cfg != null && cfg.getMaps() != null) {
+                cfg.getMaps().stream()
+                        .filter(map -> map != null && id.equals(map.id) && map.displayName != null)
+                        .findFirst()
+                        .ifPresent(map -> mapNameKey.set(map.displayName));
+            }
+        } catch (Throwable ignored) {
         }
+        try {
+            String localized = Language.getInstance().getOrDefault(mapNameKey.get());
+            if (localized != null && !localized.isBlank() && !localized.equals(mapNameKey.get())) {
+                return TrainHudChrome.cleanPlainText(Component.literal(localized));
+            }
+        } catch (Throwable ignored) {
+        }
+        return id;
     }
-    private static void renderTopLeftContent(FakeGuiGraphics context, Font font, String mapName, String mapDesc, int alpha) {
-        int currentY = TOP_MARGIN;
-        renderTitle(context, font, mapName, currentY, alpha);
-        currentY += (int) (font.lineHeight * TITLE_SCALE) + LINE_SPACING;
-        renderAuthor(context, font, currentY, alpha);
-        currentY += (int) (font.lineHeight * AUTHOR_SCALE) + LINE_SPACING;
-        if (!mapDesc.isEmpty() && !mapDesc.equals("map." + mapId + ".desc")) {
-            renderDescription(context, font, SREClient.gameComponent.gameMode.getName().getString() + "\n" + mapDesc,
-                    currentY, alpha);
-        } else { renderDescription(context, font, SREClient.gameComponent.gameMode.getName().getString(), currentY, alpha); }
-        renderMapId(context, font, alpha);
-    }
-    private static void renderTitle(FakeGuiGraphics context, Font font, String title, int y, int alpha) {
-        context.pose().pushPose();
-        int titleX = LEFT_MARGIN + (int) titleOffsetX + (int) titleSlideX;
-        context.pose().translate(titleX, y, 0);
-        float finalScale = TITLE_SCALE * titlePulse;
-        context.pose().scale(finalScale, finalScale, 1.0f);
-        int shadowColor = (alpha << 24) | 0x000000;
-        context.drawString(font, title, 1, 1, shadowColor, false);
-        int titleColor = (alpha << 24) | TITLE_COLOR;
-        context.drawString(font, title, 0, 0, titleColor, false);
-        context.pose().popPose();
-    }
-    private static void renderAuthor(FakeGuiGraphics context, Font font, int y, int alpha) {
-        context.pose().pushPose();
-        int authorX = LEFT_MARGIN + (int) authorSlideX;
-        context.pose().translate(authorX, y, 0);
-        context.pose().scale(AUTHOR_SCALE, AUTHOR_SCALE, 1.0f);
-        String author = "allinTOKYO canyuesama haiman wifi_left guanzheqwq biantwin";
-        int shadowColor = (alpha << 24) | 0x000000;
-        context.drawString(font, author, 1, 1, shadowColor, false);
-        int authorColor = (alpha << 24) | AUTHOR_COLOR;
-        context.drawString(font, author, 0, 0, authorColor, false);
-        context.pose().popPose();
-    }
-    private static void renderDescription(FakeGuiGraphics context, Font font, String description, int y, int alpha) {
-        int maxDescWidth = context.guiWidth() - LEFT_MARGIN - 20;
-        List<FormattedCharSequence> lines = font.split(Component.literal(description), maxDescWidth);
-        int linesToShow = Math.min(2, lines.size());
-        context.pose().pushPose();
-        int descX = LEFT_MARGIN + (int) authorSlideX;
-        context.pose().translate(descX, y, 0);
-        context.pose().scale(DESC_SCALE, DESC_SCALE, 1.0f);
-        for (int i = 0; i < linesToShow; i++) {
-            FormattedCharSequence line = lines.get(i);
-            if (i == linesToShow - 1 && lines.size() > linesToShow) {
-                String text = line.toString();
-                if (text.length() > 3) {
-                    text = text.substring(0, text.length() - 3) + "...";
-                    line = FormattedCharSequence.forward(text, Style.EMPTY);
+
+    private static String resolveRouteDescription(String id) {
+        if (auditDescOverride != null) {
+            return auditDescOverride.trim();
+        }
+        AtomicReference<String> mapDescKey = new AtomicReference<>(
+                (mapDescription != null && !mapDescription.isBlank()) ? mapDescription : ("map." + id + ".desc")
+        );
+        try {
+            MapConfig cfg = MapConfig.getInstance();
+            if (cfg != null && cfg.getMaps() != null) {
+                cfg.getMaps().stream()
+                        .filter(map -> map != null && id.equals(map.id) && map.description != null && !map.description.isBlank())
+                        .findFirst()
+                        .ifPresent(map -> mapDescKey.set(map.description));
+            }
+        } catch (Throwable ignored) {
+        }
+        String keyOrLiteral = mapDescKey.get();
+        if (keyOrLiteral == null || keyOrLiteral.isBlank()) {
+            return "";
+        }
+        try {
+            String localized = Language.getInstance().getOrDefault(keyOrLiteral);
+            if (localized != null && !localized.isBlank() && !localized.equals("map." + id + ".desc")) {
+                String clean = TrainHudChrome.cleanPlainText(Component.literal(localized))
+                        .replace('\n', ' ')
+                        .replace('\r', ' ')
+                        .trim();
+                if (!clean.equals(keyOrLiteral) || !keyOrLiteral.startsWith("map.")) {
+                    return clean;
                 }
             }
-            int shadowColor = (alpha << 24) | 0x000000;
-            context.drawString(font, line, 1, 1 + i * (font.lineHeight + LINE_SPACING), shadowColor, false);
-            int lineColor = (alpha << 24) | DESC_COLOR;
-            context.drawString(font, line, 0, 0 + i * (font.lineHeight + LINE_SPACING), lineColor, false);
+        } catch (Throwable ignored) {
         }
-        context.pose().popPose();
+        return "";
     }
-    private static void renderMapId(FakeGuiGraphics context, Font font, int alpha) {
-        int screenWidth = context.guiWidth();
-        int screenHeight = context.guiHeight();
-        String mapIdDisplay = "MAP: " + mapId;
-        int mapIdWidth = font.width(mapIdDisplay);
-        int mapIdX = screenWidth - mapIdWidth - 20;
-        int mapIdY = screenHeight - 30;
-        int shadowColor = (alpha << 24) | 0x000000;
-        context.drawString(font, mapIdDisplay, mapIdX + 1, mapIdY + 1, shadowColor, false);
-        int idColor = (alpha << 24) | 0x888888;
-        context.drawString(font, mapIdDisplay, mapIdX, mapIdY, idColor, false);
+
+    private static String resolveActiveModeName() {
+        try {
+            if (SREClient.gameComponent != null && SREClient.gameComponent.getGameMode() != null) {
+                Component modeName = SREClient.gameComponent.getGameMode().getName();
+                if (modeName != null) {
+                    return TrainHudChrome.cleanPlainText(modeName);
+                }
+            }
+        } catch (Throwable ignored) {
+        }
+        return "";
     }
+
+    private static String resolveRouteAuthor() {
+        if (auditAuthorOverride != null) {
+            return auditAuthorOverride.trim();
+        }
+        if (mapAuthor != null && !mapAuthor.isBlank()) {
+            return mapAuthor.trim().replace("  ", " ").replace(" ", " · ");
+        }
+        return DEFAULT_ROUTE_ARCHITECTS;
+    }
+
+    private static String translateOrFallback(String key, String fallback) {
+        try {
+            Language lang = Language.getInstance();
+            if (lang != null && lang.has(key)) {
+                return lang.getOrDefault(key);
+            }
+        } catch (Throwable ignored) {
+        }
+        return fallback;
+    }
+
+    private static String clipPlain(Font font, @Nullable String raw, int maxWidth) {
+        if (raw == null || raw.isEmpty() || maxWidth <= 0) {
+            return "";
+        }
+        if (font.width(raw) <= maxWidth) {
+            return raw;
+        }
+        String dots = "..";
+        int dw = font.width(dots);
+        if (maxWidth <= dw) {
+            return font.plainSubstrByWidth(raw, maxWidth);
+        }
+        return font.plainSubstrByWidth(raw, maxWidth - dw) + dots;
+    }
+
     public static void setMapDetails(String mapId, String mapDescription, String mapAuthor) {
-        MapDetailsRenderer.mapId = mapId;
-        MapDetailsRenderer.mapDescription = mapDescription;
+        clearAuditOverrides();
+        MapDetailsRenderer.mapId = mapId != null ? mapId : "";
+        MapDetailsRenderer.mapDescription = mapDescription != null ? mapDescription : "";
         MapDetailsRenderer.mapAuthor = mapAuthor != null ? mapAuthor : "";
-        displayStartTime = System.currentTimeMillis() + GameConstants.FADE_TIME / 20 * 1000;
-        titleOffsetX = 0f;
-        titlePulse = 1.0f;
-        titleSlideX = 0f;
-        authorSlideX = 0f;
-        currentBarHeightRatio = 0f;
+        displayStartTime = System.currentTimeMillis() + (GameConstants.FADE_TIME / 20L) * 1000L;
     }
-    public static void setMapDetails(String mapId, String mapDescription) { setMapDetails(mapId, mapDescription, ""); }
+
+    public static void setMapDetails(String mapId, String mapDescription) {
+        setMapDetails(mapId, mapDescription, "");
+    }
+
     public static void clearMapDetails() {
         mapId = "";
         mapDescription = "";
         mapAuthor = "";
-        currentBarHeightRatio = 0f;
-        titleSlideX = 0f;
-        authorSlideX = 0f;
+        clearAuditOverrides();
     }
+
     public static void triggerMapDetails(String mapId) {
-        AtomicReference<String> displayName = new AtomicReference<>(mapId);
         AtomicReference<String> description = new AtomicReference<>("");
         AtomicReference<String> author = new AtomicReference<>("");
-        MapConfig.getInstance().getMaps().stream().filter(map -> map.id.equals(mapId)).findFirst().ifPresent(map -> {
-                    displayName.set(map.displayName);
-                    description.set(map.description);
+        try {
+            MapConfig cfg = MapConfig.getInstance();
+            if (cfg != null && cfg.getMaps() != null) {
+                cfg.getMaps().stream().filter(map -> map != null && map.id.equals(mapId)).findFirst().ifPresent(map -> {
+                    description.set(map.description != null ? map.description : "");
                     author.set("allinTOKYO canyuesama haiman wifi_left guanzheqwq biantwin Luo_Ye_Ruo_Shui");
                 });
+            }
+        } catch (Throwable ignored) {
+        }
         setMapDetails(mapId, description.get(), author.get());
     }
 }

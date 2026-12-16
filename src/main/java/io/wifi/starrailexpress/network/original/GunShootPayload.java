@@ -18,6 +18,7 @@ import io.wifi.starrailexpress.util.BrokenGunDropUtils;
 import io.wifi.starrailexpress.util.SREItemUtils;
 import io.wifi.starrailexpress.util.Scheduler;
 import io.wifi.starrailexpress.util.TrueFalseResult;
+import io.wifi.starrailexpress.util.WeaponRaycastUtils;
 import net.fabricmc.fabric.api.networking.v1.PlayerLookup;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
 import net.minecraft.network.FriendlyByteBuf;
@@ -81,7 +82,7 @@ public record GunShootPayload(int target) implements CustomPacketPayload {
             Entity hitEntity = player.serverLevel().getEntity(payload.target());
             if (mainHandStack.is(TMMItemTags.GUNS) && hitEntity instanceof ServerPlayer target
                     && target != player && GameUtils.isPlayerAliveAndSurvivalIgnoreShitSplit(target)
-                    && target.distanceToSqr(player) < 30 * 30) {
+                    && WeaponRaycastUtils.hasWeaponLineOfSight(player.level(), player, target, 30.0D, false)) {
                 Item revolver = TMMItems.REVOLVER;
                 boolean isDerringer = mainHandStack.is(TMMItems.DERRINGER);
                 ResourceLocation deathReason = isDerringer ? GameConstants.DeathReasons.DERRINGER
@@ -140,8 +141,7 @@ public record GunShootPayload(int target) implements CustomPacketPayload {
                 OnRevolverUsed.EVENT.invoker().onPlayerShoot(player, null);
                 HorseDamageUtil.tryDamageHorse(hitEntity, player, 8.0F, 30.0);
                 if (hitEntity != null && !hitEntity.isRemoved()
-                        && hitEntity.distanceToSqr(player) <= 65.0 * 65.0
-                        && player.hasLineOfSight(hitEntity)) {
+                        && WeaponRaycastUtils.hasWeaponLineOfSight(player.level(), player, hitEntity, 65.0D, false)) {
                     io.wifi.starrailexpress.event.OnGunHitEntity.EVENT.invoker().onGunHit(player, hitEntity, mainHandStack);
                 }
             }

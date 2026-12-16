@@ -5,13 +5,11 @@ import io.wifi.starrailexpress.client.SREClient;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
 import net.minecraft.world.entity.player.Player;
-import org.agmas.noellesroles.game.roles.killer.manipulator.ManipulatorPlayerComponent;
 import org.agmas.noellesroles.game.roles.neutral.pelican.PelicanManager;
 import org.agmas.noellesroles.game.roles.special.better_vigilante.BetterVigilantePlayerComponent;
 import org.agmas.noellesroles.role.ModRoles;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
-import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
@@ -34,11 +32,6 @@ public abstract class InstinctMixin {
             cir.cancel();
             return;
         }
-        if (noellesroles$isPlayerBeingControlled(player)) {
-            cir.setReturnValue(false);
-            cir.cancel();
-            return;
-        }
         if (player.hasEffect(org.agmas.noellesroles.init.ModEffects.EERIE_DOMAIN)) {
             cir.setReturnValue(false);
             cir.cancel();
@@ -52,19 +45,5 @@ public abstract class InstinctMixin {
                 cir.cancel();
             }
         }
-    }
-    @Unique
-    private static boolean noellesroles$isPlayerBeingControlled(Player player) {
-        if (player == null)
-            return false;
-        for (Player otherPlayer : player.level().players()) {
-            SREGameWorldComponent gameWorldComponent = SREGameWorldComponent.KEY.get(otherPlayer.level());
-            if (gameWorldComponent.isRole(otherPlayer, ModRoles.MANIPULATOR)) {
-                ManipulatorPlayerComponent manipulatorComponent = ManipulatorPlayerComponent.KEY.getNullable(otherPlayer);
-                if (manipulatorComponent != null && manipulatorComponent.isControlling && manipulatorComponent.target != null &&
-                        manipulatorComponent.target.equals(player.getUUID())) { return true; }
-            }
-        }
-        return false;
     }
 }

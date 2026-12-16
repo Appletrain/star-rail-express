@@ -3,6 +3,8 @@ package org.agmas.noellesroles.client.screen;
 
 import io.wifi.starrailexpress.api.SRERole;
 import io.wifi.starrailexpress.api.TargetSelectionFilter;
+import io.wifi.starrailexpress.client.gui.NocturnalUiMotion;
+import io.wifi.starrailexpress.client.gui.NocturnalUiMotion.ModalTransition;
 import io.wifi.starrailexpress.client.gui.SleeperModalChrome;
 import io.wifi.starrailexpress.client.gui.SleeperModalChrome.PlayerModalLayout;
 import io.wifi.starrailexpress.client.gui.SleeperModalChrome.RoleFactionFilter;
@@ -53,8 +55,9 @@ public class ConspiratorScreen extends Screen {
     private final int[] factionCounts = new int[4];
     private boolean searchNoMatch = false;
     private int focusedIndex = -1;
-    private long openedAtMs = -1L;
+    private boolean transitionInitialized = false;
 
+    private final ModalTransition modalTransition = new ModalTransition();
     private final ScrollController playerScroll = new ScrollController();
     private final ScrollController roleScroll = new ScrollController();
     private @Nullable PlayerModalLayout playerLayout;
@@ -64,12 +67,41 @@ public class ConspiratorScreen extends Screen {
         super(Component.translatable("screen.noellesroles.conspirator.title"));
     }
 
+    public ModalTransition modalTransition() {
+        return modalTransition;
+    }
+
+    public void seekModalTransitionForAudit(float normalizedPhase, boolean exiting) {
+        SleeperModalChrome.registerActiveTransition(modalTransition);
+        modalTransition.seekForAudit(normalizedPhase, exiting);
+    }
+
+    private void requestClose() {
+        if (searchWidget != null) {
+            searchWidget.setFocused(false);
+        }
+        setFocused(null);
+        if (SleeperModalChrome.isLowMotion()) {
+            onClose();
+            return;
+        }
+        if (modalTransition.isClosing()) {
+            modalTransition.forceFinishClose();
+            return;
+        }
+        modalTransition.beginClose(this::onClose, false);
+    }
+
     @Override
     protected void init() {
         super.init();
-        if (openedAtMs < 0L) {
-            openedAtMs = Util.getMillis();
+        if (!transitionInitialized) {
+            transitionInitialized = true;
+            if (!modalTransition.isAuditFrozen()) {
+                modalTransition.open(SleeperModalChrome.isLowMotion());
+            }
         }
+        SleeperModalChrome.registerActiveTransition(modalTransition);
         clearWidgets();
         playerWidgets.clear();
         roleWidgets.clear();
@@ -128,7 +160,6 @@ public class ConspiratorScreen extends Screen {
         playerLayout = SleeperModalChrome.solvePlayerModalLayout(width, height, Math.max(players.size(), filtered.size()),
                 true, false, false);
         if (!filtered.isEmpty() && filtered.size() <= 8) {
-            // 过滤后 <= 8 人时使用当前过滤数量的居中托盘参数，同时保持主匣宽度稳定
             PlayerModalLayout sub = SleeperModalChrome.solvePlayerModalLayout(width, height, filtered.size(), true, false, false);
             if (sub.modal().w() <= playerLayout.modal().w()) {
                 int centeredStart = playerLayout.viewport().x()
@@ -242,6 +273,7 @@ public class ConspiratorScreen extends Screen {
         selectedPlayerName = "";
         searchContent = null;
         activeFaction = RoleFactionFilter.ALL;
+        modalTransition.retriggerStagger(SleeperModalChrome.isLowMotion());
         init();
     }
 
@@ -254,6 +286,7 @@ public class ConspiratorScreen extends Screen {
         this.phase = 1;
         this.searchContent = null;
         this.activeFaction = RoleFactionFilter.ALL;
+        modalTransition.retriggerStagger(SleeperModalChrome.isLowMotion());
         init();
     }
 
@@ -270,119 +303,139 @@ public class ConspiratorScreen extends Screen {
 
     @Override
     public void renderBackground(GuiGraphics g, int mouseX, int mouseY, float delta) {
-        // 由 SleeperModalChrome.drawBackdrop 统一绘制 35% 纯黑中性压暗底幕
     }
 
     @Override
     public void render(GuiGraphics g, int mouseX, int mouseY, float delta) {
         long now = Util.getMillis();
-        SleeperModalChrome.drawBackdrop(g, width, height, openedAtMs);
+        modalTransition.update(now, SleeperModalChrome.isLowMotion());
+        if (modalTransition.isCloseCompleted()) {
+            return;
+        }
+        SleeperModalChrome.drawBackdrop(g, width, height, modalTransition);
 
-        if (phase == 0 && playerLayout != null) {
-            playerScroll.update(now, playerLayout.maxScrollX(), SleeperModalChrome.isLowMotion(),
-                    SleeperModalChrome.PLAYER_CARD_W + SleeperModalChrome.PLAYER_GAP_X);
-            Component titleComp = Component.translatable("screen.noellesroles.conspirator.title");
-            SleeperModalChrome.drawModalFrame(g, font, playerLayout.modal(), playerLayout.closeBtn(),
-                    titleComp, false, mouseX, mouseY);
-            if (playerLayout.breadcrumb() != null) {
-                SleeperModalChrome.drawPhaseBreadcrumb(g, font, playerLayout.breadcrumb(), 0,
-                        Component.translatable("screen.noellesroles.modal.step.lock_crew"),
-                        Component.translatable("screen.noellesroles.modal.step.identify_role"),
-                        mouseX, mouseY);
-            }
-            SleeperModalChrome.drawSearchWell(g, font, playerLayout.searchWell(), playerLayout.searchClearHit(),
-                    searchWidget, searchNoMatch, mouseX, mouseY);
-            if (searchWidget != null) {
-                searchWidget.render(g, mouseX, mouseY, delta);
-            }
-            SleeperModalChrome.drawRecessedTray(g, playerLayout.tray());
-
-            SleeperModalChrome.Rect vp = playerLayout.viewport();
-            g.enableScissor(vp.x(), vp.y() - 3, vp.right(), vp.bottom() + 2);
-            if (playerWidgets.isEmpty()) {
-                String empty = Component.translatable("screen.noellesroles.search.empty").getString();
-                g.drawString(font, empty, vp.x() + (vp.w() - font.width(empty)) / 2,
-                        vp.y() + (vp.h() - 8) / 2, SleeperModalChrome.TEXT_MUTED, false);
-            } else {
-                for (int i = 0; i < playerWidgets.size(); i++) {
-                    ConspiratorPlayerWidget w = playerWidgets.get(i);
-                    w.setX(playerLayout.cardX(i, playerScroll.offset()));
-                    w.setY(playerLayout.cardY(i));
-                    w.setKeyboardFocused(i == focusedIndex);
-                    if (w.getX() + w.getWidth() >= vp.x() && w.getX() <= vp.right()) {
-                        w.render(g, mouseX, mouseY, delta);
-                    }
+        SleeperModalChrome.beginModalContent(g, modalTransition);
+        try {
+            if (phase == 0 && playerLayout != null) {
+                playerScroll.update(now, playerLayout.maxScrollX(), SleeperModalChrome.isLowMotion(),
+                        SleeperModalChrome.PLAYER_CARD_W + SleeperModalChrome.PLAYER_GAP_X);
+                Component titleComp = Component.translatable("screen.noellesroles.conspirator.title");
+                SleeperModalChrome.drawModalFrame(g, font, playerLayout.modal(), playerLayout.closeBtn(),
+                        titleComp, false, mouseX, mouseY);
+                if (playerLayout.breadcrumb() != null) {
+                    SleeperModalChrome.drawPhaseBreadcrumb(g, font, playerLayout.breadcrumb(), 0,
+                            Component.translatable("screen.noellesroles.modal.step.lock_crew"),
+                            Component.translatable("screen.noellesroles.modal.step.identify_role"),
+                            mouseX, mouseY);
                 }
-            }
-            g.disableScissor();
-
-            if (playerLayout.horizontalScroll()) {
-                SleeperModalChrome.drawHorizontalScrollChrome(g, font, vp, playerLayout.progressRail(),
-                        playerScroll.offset(), playerLayout.maxScrollX(), playerLayout.contentWidth(), mouseX, mouseY);
-            }
-            SleeperModalChrome.drawFooterPreviewBar(g, font, playerLayout.footer(), null, null,
-                    Component.translatable("screen.noellesroles.modal.hint.player"));
-
-            for (ConspiratorPlayerWidget w : playerWidgets) {
-                w.renderHoverTooltip(g, font, mouseX, mouseY);
-            }
-        } else if (phase == 1 && roleLayout != null) {
-            roleScroll.update(now, roleLayout.maxScrollY(), SleeperModalChrome.isLowMotion(), 0.0f);
-            Component titleComp = Component.translatable("screen.noellesroles.conspirator.select_role", selectedPlayerName);
-            SleeperModalChrome.drawModalFrame(g, font, roleLayout.modal(), roleLayout.closeBtn(),
-                    titleComp, true, mouseX, mouseY);
-            if (roleLayout.breadcrumb() != null) {
-                SleeperModalChrome.drawPhaseBreadcrumb(g, font, roleLayout.breadcrumb(), 1,
-                        Component.translatable("screen.noellesroles.modal.step.locked_crew", selectedPlayerName),
-                        Component.translatable("screen.noellesroles.modal.step.identify_role"),
-                        mouseX, mouseY);
-            }
-            if (roleLayout.searchWell() != null && roleLayout.searchClearHit() != null) {
-                SleeperModalChrome.drawSearchWell(g, font, roleLayout.searchWell(), roleLayout.searchClearHit(),
+                SleeperModalChrome.drawSearchWell(g, font, playerLayout.searchWell(), playerLayout.searchClearHit(),
                         searchWidget, searchNoMatch, mouseX, mouseY);
-            }
-            if (searchWidget != null) {
-                searchWidget.render(g, mouseX, mouseY, delta);
-            }
-            SleeperModalChrome.drawFactionCapsules(g, font, roleLayout.factionCapsules(),
-                    activeFaction, factionCounts, mouseX, mouseY);
-            SleeperModalChrome.drawRecessedTray(g, roleLayout.tray());
+                if (searchWidget != null && modalTransition.alpha() >= 0.08f) {
+                    searchWidget.render(g, mouseX, mouseY, delta);
+                }
+                SleeperModalChrome.drawRecessedTray(g, playerLayout.tray());
 
-            SleeperModalChrome.Rect vp = roleLayout.viewport();
-            SRERole previewRole = null;
-            g.enableScissor(vp.x(), vp.y() - 2, vp.right(), vp.bottom() + 2);
-            if (roleWidgets.isEmpty()) {
-                String empty = Component.translatable("screen.noellesroles.search.empty").getString();
-                g.drawString(font, empty, vp.x() + (vp.w() - font.width(empty)) / 2,
-                        vp.y() + (vp.h() - 8) / 2, SleeperModalChrome.TEXT_MUTED, false);
-            } else {
-                for (int i = 0; i < roleWidgets.size(); i++) {
-                    ConspiratorRoleWidget w = roleWidgets.get(i);
-                    w.setX(roleLayout.stubX(i));
-                    w.setY(roleLayout.stubY(i, roleScroll.offset()));
-                    w.setKeyboardFocused(i == focusedIndex);
-                    if (w.getY() + w.getHeight() >= vp.y() - 2 && w.getY() <= vp.bottom() + 2) {
-                        w.render(g, mouseX, mouseY, delta);
-                        if (w.isInsideClip(mouseX, mouseY) && w.isMouseOver(mouseX, mouseY)) {
-                            previewRole = w.role;
+                SleeperModalChrome.Rect vp = playerLayout.viewport();
+                SleeperModalChrome.enableModalScissor(g, vp.x(), vp.y() - 3, vp.right(), vp.bottom() + 2);
+                if (playerWidgets.isEmpty()) {
+                    String empty = Component.translatable("screen.noellesroles.search.empty").getString();
+                    NocturnalUiMotion.drawSafeString(g, font, empty,
+                            vp.x() + (vp.w() - font.width(empty)) / 2,
+                            vp.y() + (vp.h() - 8) / 2, SleeperModalChrome.TEXT_MUTED, false);
+                } else {
+                    int visOrder = 0;
+                    for (int i = 0; i < playerWidgets.size(); i++) {
+                        ConspiratorPlayerWidget w = playerWidgets.get(i);
+                        w.setX(playerLayout.cardX(i, playerScroll.offset()));
+                        w.setY(playerLayout.cardY(i));
+                        w.setKeyboardFocused(i == focusedIndex);
+                        if (w.getX() + w.getWidth() >= vp.x() && w.getX() <= vp.right()) {
+                            SleeperModalChrome.renderStaggeredCard(g, modalTransition, visOrder++,
+                                    () -> w.render(g, mouseX, mouseY, delta));
                         }
                     }
                 }
-            }
-            g.disableScissor();
+                g.disableScissor();
 
-            if (previewRole == null && focusedIndex >= 0 && focusedIndex < roleWidgets.size()) {
-                previewRole = roleWidgets.get(focusedIndex).role;
+                if (playerLayout.horizontalScroll()) {
+                    SleeperModalChrome.drawHorizontalScrollChrome(g, font, vp, playerLayout.progressRail(),
+                            playerScroll.offset(), playerLayout.maxScrollX(), playerLayout.contentWidth(), mouseX, mouseY);
+                }
+                SleeperModalChrome.drawFooterPreviewBar(g, font, playerLayout.footer(), null, null,
+                        Component.translatable("screen.noellesroles.modal.hint.player"));
+            } else if (phase == 1 && roleLayout != null) {
+                roleScroll.update(now, roleLayout.maxScrollY(), SleeperModalChrome.isLowMotion(), 0.0f);
+                Component titleComp = Component.translatable("screen.noellesroles.conspirator.select_role", selectedPlayerName);
+                SleeperModalChrome.drawModalFrame(g, font, roleLayout.modal(), roleLayout.closeBtn(),
+                        titleComp, true, mouseX, mouseY);
+                if (roleLayout.breadcrumb() != null) {
+                    SleeperModalChrome.drawPhaseBreadcrumb(g, font, roleLayout.breadcrumb(), 1,
+                            Component.translatable("screen.noellesroles.modal.step.locked_crew", selectedPlayerName),
+                            Component.translatable("screen.noellesroles.modal.step.identify_role"),
+                            mouseX, mouseY);
+                }
+                if (roleLayout.searchWell() != null && roleLayout.searchClearHit() != null) {
+                    SleeperModalChrome.drawSearchWell(g, font, roleLayout.searchWell(), roleLayout.searchClearHit(),
+                            searchWidget, searchNoMatch, mouseX, mouseY);
+                }
+                if (searchWidget != null && modalTransition.alpha() >= 0.08f) {
+                    searchWidget.render(g, mouseX, mouseY, delta);
+                }
+                SleeperModalChrome.drawFactionCapsules(g, font, roleLayout.factionCapsules(),
+                        activeFaction, factionCounts, mouseX, mouseY);
+                SleeperModalChrome.drawRecessedTray(g, roleLayout.tray());
+
+                SleeperModalChrome.Rect vp = roleLayout.viewport();
+                SRERole previewRole = null;
+                SleeperModalChrome.enableModalScissor(g, vp.x(), vp.y() - 2, vp.right(), vp.bottom() + 2);
+                if (roleWidgets.isEmpty()) {
+                    String empty = Component.translatable("screen.noellesroles.search.empty").getString();
+                    NocturnalUiMotion.drawSafeString(g, font, empty,
+                            vp.x() + (vp.w() - font.width(empty)) / 2,
+                            vp.y() + (vp.h() - 8) / 2, SleeperModalChrome.TEXT_MUTED, false);
+                } else {
+                    int visOrder = 0;
+                    for (int i = 0; i < roleWidgets.size(); i++) {
+                        ConspiratorRoleWidget w = roleWidgets.get(i);
+                        w.setX(roleLayout.stubX(i));
+                        w.setY(roleLayout.stubY(i, roleScroll.offset()));
+                        w.setKeyboardFocused(i == focusedIndex);
+                        if (w.getY() + w.getHeight() >= vp.y() - 2 && w.getY() <= vp.bottom() + 2) {
+                            SleeperModalChrome.renderStaggeredCard(g, modalTransition, visOrder++,
+                                    () -> w.render(g, mouseX, mouseY, delta));
+                            if (!modalTransition.isClosing()
+                                    && w.isInsideClip(mouseX, mouseY) && w.isMouseOver(mouseX, mouseY)) {
+                                previewRole = w.role;
+                            }
+                        }
+                    }
+                }
+                g.disableScissor();
+
+                if (previewRole == null && focusedIndex >= 0 && focusedIndex < roleWidgets.size()) {
+                    previewRole = roleWidgets.get(focusedIndex).role;
+                }
+                SleeperModalChrome.drawVerticalScrollChrome(g, vp, roleLayout.scrollbarRail(),
+                        roleScroll.offset(), roleLayout.maxScrollY(), roleLayout.contentHeight(), mouseX, mouseY);
+                SleeperModalChrome.drawFooterPreviewBar(g, font, roleLayout.footer(), previewRole, null,
+                        Component.translatable("screen.noellesroles.modal.hint.role"));
             }
-            SleeperModalChrome.drawVerticalScrollChrome(g, vp, roleLayout.scrollbarRail(),
-                    roleScroll.offset(), roleLayout.maxScrollY(), roleLayout.contentHeight(), mouseX, mouseY);
-            SleeperModalChrome.drawFooterPreviewBar(g, font, roleLayout.footer(), previewRole, null,
-                    Component.translatable("screen.noellesroles.modal.hint.role"));
+        } finally {
+            SleeperModalChrome.endModalContent(g);
+        }
+
+        if (phase == 0 && !modalTransition.isClosing() && modalTransition.alpha() >= 0.85f) {
+            for (ConspiratorPlayerWidget w : playerWidgets) {
+                w.renderHoverTooltip(g, font, mouseX, mouseY);
+            }
         }
     }
 
     @Override
     public boolean mouseScrolled(double mouseX, double mouseY, double scrollX, double scrollY) {
+        if (modalTransition.isClosing()) {
+            return true;
+        }
         long now = Util.getMillis();
         if (phase == 0 && playerLayout != null && playerLayout.horizontalScroll()) {
             double delta = Math.abs(scrollX) > Math.abs(scrollY) ? scrollX : scrollY;
@@ -405,7 +458,10 @@ public class ConspiratorScreen extends Screen {
         if (btn == 0) {
             if (phase == 0 && playerLayout != null) {
                 if (playerLayout.closeBtn().contains(mx, my)) {
-                    onClose();
+                    requestClose();
+                    return true;
+                }
+                if (modalTransition.isClosing()) {
                     return true;
                 }
                 if (searchWidget != null && !searchWidget.getValue().isEmpty()
@@ -438,6 +494,9 @@ public class ConspiratorScreen extends Screen {
                     }
                 }
             } else if (phase == 1 && roleLayout != null) {
+                if (modalTransition.isClosing()) {
+                    return true;
+                }
                 if (roleLayout.closeBtn().contains(mx, my)) {
                     returnToPhaseZero();
                     return true;
@@ -474,11 +533,14 @@ public class ConspiratorScreen extends Screen {
                 }
             }
         }
-        return super.mouseClicked(mx, my, btn);
+        return !modalTransition.isClosing() && super.mouseClicked(mx, my, btn);
     }
 
     @Override
     public boolean mouseDragged(double mx, double my, int btn, double dx, double dy) {
+        if (modalTransition.isClosing()) {
+            return true;
+        }
         if (phase == 0 && playerLayout != null && playerLayout.horizontalScroll()) {
             if (playerScroll.mouseDraggedTrack(mx, my, playerLayout.progressRail(), true,
                     playerLayout.viewport().w(), playerLayout.contentWidth())) {
@@ -506,11 +568,14 @@ public class ConspiratorScreen extends Screen {
             return true;
         }
         if (keyCode == GLFW.GLFW_KEY_ESCAPE) {
-            if (phase == 1) {
+            if (phase == 1 && !modalTransition.isClosing()) {
                 returnToPhaseZero();
                 return true;
             }
-            onClose();
+            requestClose();
+            return true;
+        }
+        if (modalTransition.isClosing()) {
             return true;
         }
         if (phase == 1 && keyCode == GLFW.GLFW_KEY_TAB) {

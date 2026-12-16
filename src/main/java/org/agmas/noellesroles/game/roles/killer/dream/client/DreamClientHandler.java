@@ -45,18 +45,8 @@ public class DreamClientHandler {
         });
     }
     public static boolean isAnyDreamBerserk() {
-        Minecraft client = Minecraft.getInstance();
-        if (client == null || client.level == null || io.wifi.starrailexpress.client.SREClient.gameComponent == null
-                || !io.wifi.starrailexpress.client.SREClient.gameComponent.isRunning()) {
-            return false;
-        }
-        for (Player p : client.level.players()) {
-            if (io.wifi.starrailexpress.client.SREClient.gameComponent.isRole(p, org.agmas.noellesroles.role.ModRoles.DREAM)
-                    && io.wifi.starrailexpress.game.GameUtils.isPlayerAliveAndSurvival(p)
-                    && DreamPlayerComponent.isBerserk(p)) {
-                return true;
-            }
-        }
-        return false;
+        var game = io.wifi.starrailexpress.client.SREClient.gameComponent;
+        return game != null && game.isRunning()
+                && game.hasAudioFlag(io.wifi.starrailexpress.cca.SREGameWorldComponent.AUDIO_FLAG_DREAM_BERSERK);
     }
 }

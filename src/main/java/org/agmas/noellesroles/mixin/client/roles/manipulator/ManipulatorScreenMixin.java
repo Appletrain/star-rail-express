@@ -2,7 +2,6 @@
 package org.agmas.noellesroles.mixin.client.roles.manipulator;
 import io.wifi.starrailexpress.client.gui.screen.ingame.LimitedHandledScreen;
 import io.wifi.starrailexpress.client.gui.screen.ingame.LimitedInventoryScreen;
-import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.multiplayer.PlayerInfo;
@@ -16,7 +15,6 @@ import org.agmas.noellesroles.client.PlayerPaginationHelper;
 import org.agmas.noellesroles.client.RoleScreenHelper;
 import org.agmas.noellesroles.client.widget.ManipulatorPlayerWidget;
 import org.agmas.noellesroles.game.roles.killer.manipulator.ManipulatorPlayerComponent;
-import org.agmas.noellesroles.packet.ManipulatorControlInputC2SPacket;
 import org.agmas.noellesroles.role.ModRoles;
 import org.spongepowered.asm.mixin.Final;
 import org.spongepowered.asm.mixin.Mixin;
@@ -87,10 +85,6 @@ public abstract class ManipulatorScreenMixin extends LimitedHandledScreen<Invent
     }
     @Inject(method = "init", at = @At("HEAD"))
     private void manipulator$onInit(CallbackInfo ci) {
-        if (player != null && ModRoles.MANIPULATOR != null) {
-            ManipulatorPlayerComponent comp = ManipulatorPlayerComponent.KEY.getNullable(player);
-            if (comp != null && comp.isControlling) { ClientPlayNetworking.send(new ManipulatorControlInputC2SPacket(0, 0f, 0f, true)); }
-        }
         if (manipulator$roleScreenHelper != null) { manipulator$roleScreenHelper.getPaginationHelper().clearManagedWidgets(this); }
         manipulator$getRoleScreenHelper().onInit(this);
     }

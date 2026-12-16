@@ -26,8 +26,7 @@ public abstract class KeyBindingMixin {
         if (player == null)
             return false;
         final var options = instance.options;
-        if (SREClient.gameComponent != null && SREClient.gameComponent.isRunning() && SREClient.isPlayerAliveAndInSurvival()
-                && SREClient.gameComponent.isRole(player, ModRoles.INSANE_KILLER)) {
+        if (SREClient.gameComponent != null && SREClient.gameComponent.isRunning() && SREClient.isPlayerAliveAndInSurvival()) {
             final var insaneKillerPlayerComponent = InsaneKillerPlayerComponent.KEY.getNullable(player);
             if (insaneKillerPlayerComponent != null && insaneKillerPlayerComponent.isActive) {
                 if (this.same(options.keyUse)) { return true; }

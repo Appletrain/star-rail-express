@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package io.wifi.starrailexpress.network.gamemode;
 
-import io.wifi.starrailexpress.SRE;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
@@ -22,7 +22,7 @@ public record RoleDraftSyncS2CPayload(
         List<String> candidateRoleIds
 ) implements CustomPacketPayload {
 
-    public static final Type<RoleDraftSyncS2CPayload> ID = new Type<>(SRE.id("role_draft_sync"));
+    public static final Type<RoleDraftSyncS2CPayload> ID = new Type<>(ResourceLocation.fromNamespaceAndPath("starrailexpress", "role_draft_sync"));
     public static final StreamCodec<FriendlyByteBuf, RoleDraftSyncS2CPayload> CODEC =
             CustomPacketPayload.codec(RoleDraftSyncS2CPayload::write, RoleDraftSyncS2CPayload::read);
 

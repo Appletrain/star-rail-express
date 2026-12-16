@@ -796,6 +796,9 @@ public abstract class SRERole extends SREAbstractInfoClass {
         ResourceLocation texture = SRE.watheId("textures/entity/psycho" + suffix + ".png");
         return texture;
     }
+    public boolean hasCustomPsychoSkin() {
+        return false;
+    }
     public int getRoleType() { return PlayerRoleWeightManager.getRoleType(this); }
     public boolean canSeeBodyName() {
         return this.bodyNameVisibility;

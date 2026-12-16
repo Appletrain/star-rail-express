@@ -39,7 +39,7 @@ public class ModEntities {
     public static final EntityType<ThrowingKnifeEntity> THROWING_KNIFE = Registry.register(BuiltInRegistries.ENTITY_TYPE,
             ResourceLocation.fromNamespaceAndPath(Noellesroles.MOD_ID, "throwing_knife"),
             FabricEntityTypeBuilder.<ThrowingKnifeEntity>create(MobCategory.MISC, ThrowingKnifeEntity::new)
-                    .dimensions(EntityDimensions.fixed(0.2F, 0.2F)).trackRangeBlocks(4).trackedUpdateRate(10).build());
+                    .dimensions(EntityDimensions.fixed(0.2F, 0.2F)).trackRangeBlocks(64).trackedUpdateRate(1).build());
     @SuppressWarnings("deprecation")
     public static final EntityType<FlyingAxeEntity> FLYING_AXE = Registry.register(BuiltInRegistries.ENTITY_TYPE,
             ResourceLocation.fromNamespaceAndPath(Noellesroles.MOD_ID, "flying_axe"),

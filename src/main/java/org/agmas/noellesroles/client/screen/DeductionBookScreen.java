@@ -1,120 +1,164 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package org.agmas.noellesroles.client.screen;
+
+import io.wifi.starrailexpress.client.gui.NocturnalUiMotion;
+import io.wifi.starrailexpress.client.gui.NocturnalUiMotion.ModalTransition;
+import io.wifi.starrailexpress.client.gui.NocturnalUiMotion.VectorBatch;
+import io.wifi.starrailexpress.client.gui.SleeperModalChrome;
+import io.wifi.starrailexpress.client.gui.SleeperModalChrome.Rect;
+import io.wifi.starrailexpress.client.gui.SleeperModalChrome.SleeperButton;
+import io.wifi.starrailexpress.client.gui.TrainHudChrome;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
-import net.minecraft.ChatFormatting;
-import net.minecraft.client.GameNarrator;
+import net.minecraft.Util;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.screens.Screen;
-import net.minecraft.client.gui.screens.inventory.PageButton;
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.ResourceLocation;
 import org.agmas.noellesroles.game.roles.innocence.great_detective.DetectiveClue;
 import org.agmas.noellesroles.game.roles.innocence.great_detective.GreatDetectivePlayerComponent;
 import org.agmas.noellesroles.packet.GreatDetectiveRevealC2SPacket;
+import org.lwjgl.glfw.GLFW;
+
 import java.util.List;
 import java.util.UUID;
+
+/**
+ * 「大侦探刑侦推理手账 (Great Detective Deduction Casebook)」
+ *
+ * <p>移除拉伸贴图 {@code deduction_book.png}、原版 {@code PageButton} 与非整数文字缩放
+ * （{@code 1.3f / 0.95f / 0.9f / 0.85f}），统一为 {@link SleeperModalChrome} 摩洛哥皮套黄铜外框 +
+ * 陈年棉浆刑侦内页 + {@code 1.0f} 整数像素排版。</p>
+ */
 public class DeductionBookScreen extends Screen {
-    private static final ResourceLocation BOOK_TEXTURE = ResourceLocation.parse("noellesroles:textures/gui/deduction_book.png");
-    private static final int ORIG_IMG_WIDTH = 300;
-    private static final int ORIG_IMG_HEIGHT = 200;
-    private static final int CONTENT_REL_X = 30;
-    private static final int CONTENT_REL_Y = 55;
-    private static final int CONTENT_REL_WIDTH = 240;
-    private static final int CONTENT_REL_HEIGHT = 110;
-    private static final int TITLE_REL_Y = 20;
-    private static final int SUSPECT_REL_Y = 40;
-    private static final int PAGE_BTN_REL_X = 248;
-    private static final int PAGE_BTN_REL_Y = 174;
-    private static final int FOOTER_REL_Y = 172;
-    private static final int SCREEN_MARGIN = 20;
+    private static final int PAPER_TOP = 0xFFF3E9D2;
+    private static final int PAPER_BOT = 0xFFE7D8B6;
+    private static final int PAPER_BORDER = 0xFF8A6D46;
+    private static final int PAPER_RULE = 0xFFCBB996;
+    private static final int INK_TITLE = 0xFF3A2716;
+    private static final int INK_BODY = 0xFF2B1F14;
+    private static final int INK_MUTED = 0xFF6E5840;
+
+    private final ModalTransition modalTransition = SleeperModalChrome.newModalTransition();
     private int page = 0;
-    private boolean targetBtnVisible = false;
-    private int targetBtnX;
-    private int targetBtnY;
-    private int targetBtnW;
-    private int targetBtnH;
     private UUID currentKiller = null;
-    private int bookX, bookY, bookWidth, bookHeight;
-    private int contentX, contentY, contentWidth, contentHeight;
-    private int titleY, suspectY, footerY;
-    private float scale;
-    private PageButton backButton;
-    private PageButton forwardButton;
-    public DeductionBookScreen() { super(GameNarrator.NO_TITLE); }
+
+    private Rect panelRect;
+    private Rect closeBtnRect;
+    private Rect pageSheetRect;
+    private Button backButton;
+    private Button forwardButton;
+    private Button revealButton;
+
+    public DeductionBookScreen() {
+        super(Component.translatable("screen.noellesroles.great_detective.title"));
+    }
+
     private GreatDetectivePlayerComponent component() {
-        if (minecraft == null || minecraft.player == null) { return null; }
+        if (minecraft == null || minecraft.player == null) {
+            return null;
+        }
         return GreatDetectivePlayerComponent.KEY.getNullable(minecraft.player);
     }
-    @Override protected void init() {
+
+    private void computeLayout() {
+        boolean compact = this.height <= 285 || this.width <= 500;
+        int panelW = Math.min(compact ? 324 : 352, Math.max(260, this.width - 20));
+        int safeTop = compact ? 8 : 16;
+        int safeBottom = Math.max(safeTop + 175, this.height - 28);
+        int panelH = Math.min(compact ? 210 : 228, safeBottom - safeTop);
+        int panelX = (this.width - panelW) / 2;
+        int panelY = safeTop + Math.max(0, (safeBottom - safeTop - panelH) / 2);
+
+        this.panelRect = new Rect(panelX, panelY, panelW, panelH);
+        this.closeBtnRect = new Rect(panelX + panelW - 22, panelY + 5, 16, 16);
+        int padX = compact ? 10 : 12;
+        int sheetTop = panelY + SleeperModalChrome.HEADER_HEIGHT + (compact ? 5 : 6);
+        int sheetH = panelH - SleeperModalChrome.HEADER_HEIGHT - (compact ? 34 : 38);
+        this.pageSheetRect = new Rect(panelX + padX, sheetTop, panelW - padX * 2, Math.max(104, sheetH));
+    }
+
+    @Override
+    protected void init() {
         super.init();
-        calculateBookSize();
-        createButtons();
+        clearWidgets();
+        computeLayout();
         clampPage();
+        createButtons();
     }
-    @Override public void resize(Minecraft minecraft, int width, int height) {
+
+    @Override
+    public void resize(Minecraft minecraft, int width, int height) {
         super.resize(minecraft, width, height);
-        calculateBookSize();
-        this.clearWidgets();
-        createButtons();
+        clearWidgets();
+        computeLayout();
         clampPage();
+        createButtons();
     }
-    private void calculateBookSize() {
-        int availW = width - 2 * SCREEN_MARGIN;
-        int availH = height - 2 * SCREEN_MARGIN;
-        double ratio = (double) ORIG_IMG_WIDTH / ORIG_IMG_HEIGHT;
-        int w, h;
-        if (availW / (double) availH > ratio) {
-            h = availH;
-            w = (int) (h * ratio);
-        } else {
-            w = availW;
-            h = (int) (w / ratio);
-        }
-        bookWidth = w;
-        bookHeight = h;
-        bookX = (width - w +15) / 2;
-        bookY = (height - h) / 2;
-        scale = (float) bookWidth / ORIG_IMG_WIDTH;
-        contentX = (int) (bookX + CONTENT_REL_X * scale);
-        contentY = (int) (bookY + CONTENT_REL_Y * scale);
-        contentWidth = (int) (CONTENT_REL_WIDTH * scale);
-        contentHeight = (int) (CONTENT_REL_HEIGHT * scale);
-        titleY = (int) (bookY + TITLE_REL_Y * scale);
-        suspectY = (int) (bookY + SUSPECT_REL_Y * scale);
-        footerY = (int) (bookY + FOOTER_REL_Y * scale);
-    }
+
     private void createButtons() {
-        int btnX = (int) (bookX + PAGE_BTN_REL_X * scale);
-        int btnY = (int) (bookY + PAGE_BTN_REL_Y * scale);
-        int leftX = btnX - 28;
-        int rightX = btnX;
-        this.backButton = this.addRenderableWidget(new PageButton(leftX, btnY, false, b -> pageBack(), true));
-        this.forwardButton = this.addRenderableWidget(new PageButton(rightX, btnY, true, b -> pageForward(), true));
+        boolean compact = this.height <= 285;
+        int btnH = compact ? 18 : 20;
+        int btnY = pageSheetRect.bottom() + (compact ? 4 : 6);
+
+        this.backButton = this.addRenderableWidget(new SleeperButton(
+                pageSheetRect.x(), btnY, 44, btnH,
+                Component.literal("<"), false, b -> pageBack()
+        ));
+        this.forwardButton = this.addRenderableWidget(new SleeperButton(
+                pageSheetRect.right() - 44, btnY, 44, btnH,
+                Component.literal(">"), false, b -> pageForward()
+        ));
+        int midW = Math.max(96, pageSheetRect.w() - 104);
+        this.revealButton = this.addRenderableWidget(new SleeperButton(
+                pageSheetRect.x() + (pageSheetRect.w() - midW) / 2, btnY, midW, btnH,
+                Component.translatable("screen.noellesroles.great_detective.target_situation"),
+                true, b -> triggerReveal()
+        ));
         updateButtonVisibility();
     }
+
+    private void triggerReveal() {
+        if (currentKiller != null) {
+            ClientPlayNetworking.send(new GreatDetectiveRevealC2SPacket(currentKiller));
+        }
+    }
+
     private void updateButtonVisibility() {
         List<UUID> killers = getKillerList();
-        if (backButton != null)
-            backButton.visible = page > 0;
-        if (forwardButton != null)
-            forwardButton.visible = page < killers.size() - 1;
+        if (backButton != null) {
+            backButton.active = page > 0;
+        }
+        if (forwardButton != null) {
+            forwardButton.active = page < killers.size() - 1;
+        }
+        GreatDetectivePlayerComponent comp = component();
+        boolean canReveal = false;
+        if (comp != null && !killers.isEmpty() && page >= 0 && page < killers.size()) {
+            UUID k = killers.get(page);
+            List<DetectiveClue> clues = comp.getClues(k);
+            canReveal = clues.size() >= 3 && !comp.hasRevealedDistance(k);
+        }
+        if (revealButton != null) {
+            revealButton.visible = canReveal;
+            revealButton.active = canReveal;
+        }
     }
+
     private void clampPage() {
         List<UUID> killers = getKillerList();
         if (killers.isEmpty()) {
             page = 0;
         } else {
-            if (page < 0)
-                page = 0;
-            if (page >= killers.size())
-                page = killers.size() - 1;
+            page = Math.max(0, Math.min(page, killers.size() - 1));
         }
     }
+
     private List<UUID> getKillerList() {
         GreatDetectivePlayerComponent comp = component();
         return comp == null ? List.of() : comp.getKillerOrder();
     }
+
     private void pageForward() {
         List<UUID> killers = getKillerList();
         if (page < killers.size() - 1) {
@@ -122,120 +166,135 @@ public class DeductionBookScreen extends Screen {
             updateButtonVisibility();
         }
     }
+
     private void pageBack() {
         if (page > 0) {
             page--;
             updateButtonVisibility();
         }
     }
-    @Override public void renderBackground(GuiGraphics guiGraphics, int mouseX, int mouseY, float partialTick) {
-        guiGraphics.blit(BOOK_TEXTURE, bookX, bookY, bookWidth, bookHeight, 0, 0, ORIG_IMG_WIDTH, ORIG_IMG_HEIGHT,
-                ORIG_IMG_WIDTH, ORIG_IMG_HEIGHT);
+
+    @Override
+    public void renderBackground(GuiGraphics guiGraphics, int mouseX, int mouseY, float partialTick) {
     }
-    @Override public boolean isPauseScreen() { return false; }
-    @Override public void render(GuiGraphics g, int mouseX, int mouseY, float delta) {
-        super.render(g, mouseX, mouseY, delta);
-        targetBtnVisible = false;
-        currentKiller = null;
-        Component titleComp = Component.translatable("screen.noellesroles.great_detective.title");
-        drawScaledCentered(g, titleComp, titleY, 1.3f, 0xFFD4A344);
-        GreatDetectivePlayerComponent comp = component();
-        List<UUID> killers = getKillerList();
-        if (killers.isEmpty()) {
-            Component emptyText = Component.translatable("screen.noellesroles.great_detective.empty")
-                    .withStyle(ChatFormatting.GRAY);
-            drawScaledCentered(g, emptyText, suspectY + (int) (16 * scale), 1.0f, 0xFF888888);
-            return;
-        }
-        clampPage();
-        UUID killer = killers.get(page);
-        currentKiller = killer;
-        Component suspectLabel = Component.translatable("screen.noellesroles.great_detective.suspect", page + 1, killers.size());
-        drawScaledCentered(g, suspectLabel, suspectY, 1.0f, 0xFFEEDDAA);
-        List<DetectiveClue> clues = comp.getClues(killer);
-        int lineY = contentY;
-        int lineHeight = (int) (9 * scale);
-        for (DetectiveClue clue : clues) {
-            Component line = Component.literal("\u276F ").withStyle(ChatFormatting.DARK_GRAY)
-                    .append(DeductionClueText.render(clue));
-            drawContentLine(g, line, lineY, 0xFFCCBB99);
-            lineY += lineHeight;
-        }
-        if (clues.size() >= 3) {
-            if (comp.hasRevealedDistance(killer)) {
-                int dist = comp.getRevealedDistance(killer);
-                Component distText;
-                int distColor;
-                if (dist < 0) {
-                    distText = Component.translatable("screen.noellesroles.great_detective.distance_unknown");
-                    distColor = 0xFFCC4444;
-                } else {
-                    distText = Component.translatable("screen.noellesroles.great_detective.distance", dist);
-                    distColor = 0xFF44CCCC;
-                }
-                drawScaledCentered(g, distText, footerY, 0.9f, distColor);
-            } else {
-                Component btn = Component.translatable("screen.noellesroles.great_detective.target_situation");
-                int btnW = font.width(btn);
-                float btnScale = 0.95f;
-                int scaledW = (int) (btnW * btnScale);
-                int scaledFH = (int) (font.lineHeight * btnScale);
-                targetBtnX = (int) (bookX + bookWidth / 2.0f - scaledW / 2.0f);
-                targetBtnY = (int) (footerY - scaledFH / 2.0f);
-                targetBtnW = scaledW;
-                targetBtnH = scaledFH;
-                targetBtnVisible = true;
-                boolean hover = mouseX >= targetBtnX && mouseX <= targetBtnX + scaledW
-                        && mouseY >= targetBtnY && mouseY <= targetBtnY + scaledFH;
-                g.pose().pushPose();
-                g.pose().translate(bookX + bookWidth / 2.0f, footerY, 0);
-                g.pose().scale(btnScale, btnScale, 1.0f);
-                int color = hover ? 0xFF66FF66 : 0xFFCCDDAA;
-                g.drawCenteredString(font, btn, 0, 0, color);
-                g.pose().popPose();
-            }
-        } else {
-            Component needMore = Component.translatable("screen.noellesroles.great_detective.need_more", 3 - clues.size());
-            drawScaledCentered(g, needMore, footerY, 0.85f, 0xFF997766);
-        }
-    }
-    private void drawContentLine(GuiGraphics g, Component text, int screenY, int color) {
-        if (text.getString().isEmpty())
-            return;
-        g.pose().pushPose();
-        g.pose().translate(contentX, screenY, 0);
-        g.pose().scale(scale, scale, 1.0f);
-        g.drawString(font, text, 0, 0, color, false);
-        g.pose().popPose();
-    }
-    private void drawScaledCentered(GuiGraphics g, Component text, int screenY, float relScale, int color) {
-        String raw = text.getString();
-        if (raw.isEmpty())
-            return;
-        g.pose().pushPose();
-        g.pose().translate(bookX + bookWidth / 2.0f, screenY, 0);
-        g.pose().scale(scale * relScale, scale * relScale, 1.0f);
-        g.drawCenteredString(font, text, 0, 0, color);
-        g.pose().popPose();
-    }
-    @Override public boolean mouseClicked(double mouseX, double mouseY, int button) {
-        if (super.mouseClicked(mouseX, mouseY, button))
-            return true;
-        if (button == 0 && targetBtnVisible && currentKiller != null && mouseX >= targetBtnX && mouseX <= targetBtnX + targetBtnW
-                && mouseY >= targetBtnY && mouseY <= targetBtnY + targetBtnH) {
-            ClientPlayNetworking.send(new GreatDetectiveRevealC2SPacket(currentKiller));
-            return true;
-        }
+
+    @Override
+    public boolean isPauseScreen() {
         return false;
     }
-    @Override public boolean keyPressed(int keyCode, int scanCode, int modifiers) {
-        if (super.keyPressed(keyCode, scanCode, modifiers))
+
+    @Override
+    public void render(GuiGraphics g, int mouseX, int mouseY, float delta) {
+        if (panelRect == null) {
+            computeLayout();
+        }
+        clampPage();
+        updateButtonVisibility();
+
+        modalTransition.update(Util.getMillis(), SleeperModalChrome.isLowMotion());
+        SleeperModalChrome.drawBackdrop(g, this.width, this.height, modalTransition);
+        SleeperModalChrome.beginModalContent(g, modalTransition);
+        try {
+            SleeperModalChrome.drawModalFrame(
+                    g, this.font, panelRect, closeBtnRect, this.title, false, mouseX, mouseY
+            );
+
+            Rect s = pageSheetRect;
+            VectorBatch geo = VectorBatch.begin(g);
+            geo.fillChamferGradientOctagon(s.x(), s.y(), s.w(), s.h(), 3.0f, PAPER_TOP, PAPER_BOT);
+            geo.strokeChamferOctagonRing(s.x(), s.y(), s.w(), s.h(), 3.0f, 1.0f, PAPER_BORDER, PAPER_BORDER, 0xFF6B5334);
+            geo.rect(s.x() + 14, s.y() + 5, s.x() + 15, s.bottom() - 5, 0x889E4442);
+            geo.end();
+
+            GreatDetectivePlayerComponent comp = component();
+            List<UUID> killers = getKillerList();
+            currentKiller = null;
+
+            if (killers.isEmpty() || comp == null) {
+                String emptyStr = TrainHudChrome.cleanPlainText(
+                        Component.translatable("screen.noellesroles.great_detective.empty"));
+                NocturnalUiMotion.drawSafeString(
+                        g, this.font, emptyStr,
+                        s.x() + (s.w() - this.font.width(emptyStr)) / 2,
+                        s.y() + (s.h() - 8) / 2,
+                        INK_MUTED, false
+                );
+            } else {
+                UUID killer = killers.get(page);
+                currentKiller = killer;
+
+                String suspectStr = TrainHudChrome.cleanPlainText(
+                        Component.translatable("screen.noellesroles.great_detective.suspect", page + 1, killers.size()));
+                NocturnalUiMotion.drawSafeString(g, this.font, suspectStr, s.x() + 20, s.y() + 8, INK_TITLE, false);
+                g.fill(s.x() + 18, s.y() + 19, s.right() - 10, s.y() + 20, PAPER_RULE);
+
+                List<DetectiveClue> clues = comp.getClues(killer);
+                int lineY = s.y() + 25;
+                for (DetectiveClue clue : clues) {
+                    if (lineY > s.bottom() - 24) {
+                        break;
+                    }
+                    String clueText = "\u25C6 " + TrainHudChrome.cleanPlainText(DeductionClueText.render(clue));
+                    for (var wrapped : this.font.split(Component.literal(clueText), s.w() - 30)) {
+                        if (lineY > s.bottom() - 22) {
+                            break;
+                        }
+                        g.drawString(this.font, wrapped, s.x() + 20, lineY,
+                                NocturnalUiMotion.modulateArgb(INK_BODY), false);
+                        lineY += 11;
+                    }
+                    lineY += 2;
+                }
+
+                // Bottom status line inside stationery page
+                if (clues.size() >= 3 && comp.hasRevealedDistance(killer)) {
+                    int dist = comp.getRevealedDistance(killer);
+                    Component distComp = dist < 0
+                            ? Component.translatable("screen.noellesroles.great_detective.distance_unknown")
+                            : Component.translatable("screen.noellesroles.great_detective.distance", dist);
+                    String distStr = TrainHudChrome.cleanPlainText(distComp);
+                    int distCol = dist < 0 ? 0xFF9E3836 : 0xFF28694B;
+                    NocturnalUiMotion.drawSafeString(
+                            g, this.font, distStr,
+                            s.x() + (s.w() - this.font.width(distStr)) / 2,
+                            s.bottom() - 14, distCol, false
+                    );
+                } else if (clues.size() < 3) {
+                    String needStr = TrainHudChrome.cleanPlainText(
+                            Component.translatable("screen.noellesroles.great_detective.need_more", 3 - clues.size()));
+                    NocturnalUiMotion.drawSafeString(
+                            g, this.font, needStr,
+                            s.x() + (s.w() - this.font.width(needStr)) / 2,
+                            s.bottom() - 14, INK_MUTED, false
+                    );
+                }
+            }
+
+            super.render(g, mouseX, mouseY, delta);
+        } finally {
+            SleeperModalChrome.endModalContent(g);
+        }
+    }
+
+    @Override
+    public boolean mouseClicked(double mouseX, double mouseY, int button) {
+        if (button == 0 && closeBtnRect != null && closeBtnRect.contains(mouseX, mouseY)) {
+            onClose();
             return true;
-        if (keyCode == 263 || keyCode == 266) {
+        }
+        return super.mouseClicked(mouseX, mouseY, button);
+    }
+
+    @Override
+    public boolean keyPressed(int keyCode, int scanCode, int modifiers) {
+        if (super.keyPressed(keyCode, scanCode, modifiers)) {
+            return true;
+        }
+        if (keyCode == GLFW.GLFW_KEY_LEFT || keyCode == GLFW.GLFW_KEY_PAGE_UP) {
             pageBack();
             return true;
         }
-        if (keyCode == 262 || keyCode == 267) {
+        if (keyCode == GLFW.GLFW_KEY_RIGHT || keyCode == GLFW.GLFW_KEY_PAGE_DOWN) {
             pageForward();
             return true;
         }

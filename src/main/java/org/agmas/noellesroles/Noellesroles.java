@@ -114,6 +114,7 @@ public class Noellesroles implements ModInitializer {
         HSRConstants.init();
         ModRoles.init();
         org.agmas.noellesroles.game.roles.innocence.magician.MagicianPlayerComponent.registerVisibility();
+        org.agmas.noellesroles.init.NRInstinctVisibility.register();
         SingerPlayerComponent.registerCleanup();
         AbilityHandler.registerExtensions();
         NRModifiers.init();

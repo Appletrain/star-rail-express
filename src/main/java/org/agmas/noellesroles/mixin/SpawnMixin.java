@@ -21,7 +21,15 @@ public class SpawnMixin {
                 if (gameWorldComponent.isRunning()) {
                     ci.cancel();
                     player.setHealth(20.0F);
-                    GameUtils.killPlayer(player, false, player.getLastAttacker() instanceof Player killerPlayer ? killerPlayer : null, GameConstants.DeathReasons.FELL_OUT_OF_TRAIN);
+                    Player killerPlayer = player.getLastAttacker() instanceof Player kp ? kp : null;
+                    if (killerPlayer != null && killerPlayer != player
+                            && player.level() instanceof net.minecraft.server.level.ServerLevel sl) {
+                        if (killerPlayer.hasEffect(org.agmas.noellesroles.init.ModEffects.SAFE_TIME)
+                                || gameWorldComponent.getModeRuntime().isInOpeningSafeTime(sl)) {
+                            return;
+                        }
+                    }
+                    GameUtils.killPlayer(player, false, killerPlayer, GameConstants.DeathReasons.FELL_OUT_OF_TRAIN);
                 }
             }
         }

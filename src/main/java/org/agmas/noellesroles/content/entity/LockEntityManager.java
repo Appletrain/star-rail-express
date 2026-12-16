@@ -123,12 +123,18 @@ public class LockEntityManager {
             currentKeyName = "";
         if (trapped) {
             doorEntity.setKeyName("locked:" + currentKeyName);
+            if (world != null && !world.isClientSide) {
+                doorEntity.sync();
+            }
         } else {
             if (LockEntityManager.getInstance().getLockEntity(
                     LockEntityManager.getInstance().getNearByLockPos(doorEntity.getBlockPos().above(), world)) == null) {
                 int index = currentKeyName.indexOf("locked:");
                 if (index != -1) {
                     doorEntity.setKeyName(currentKeyName.substring(0, index) + currentKeyName.substring(index + 7));
+                    if (world != null && !world.isClientSide) {
+                        doorEntity.sync();
+                    }
                 }
             }
         }

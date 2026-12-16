@@ -944,24 +944,25 @@ public final class ChunkSectionPaletteResetEngine {
         BlockState state = chunk.getBlockState(pos);
         Block block = state.getBlock();
         BlockState next = state;
+        DoorBlockEntity doorBeToSync = null;
+        boolean syncDoorCloseEvent = false;
+        boolean syncNonDoorBe = false;
         if (block instanceof LockableButtonBlock) {
-            if (chunk.getBlockEntity(pos, LevelChunk.EntityCreationType.IMMEDIATE) instanceof LockableButtonBlockEntity be) {
-                be.setBlasted(false);
-                be.setJammed(0);
-                be.setOpen(false);
-                be.setKeyName(normalizeKeyName(be.getKeyName()));
-                be.setChanged();
+            LockableButtonBlockEntity buttonBe = chunk.getBlockEntity(pos, LevelChunk.EntityCreationType.IMMEDIATE) instanceof LockableButtonBlockEntity be ? be : null;
+            boolean beChanged = buttonBe != null && buttonBe.resetForNewRound();
+            next = state.setValue(LockableButtonBlock.POWERED, false).setValue(LockableButtonBlock.ACTIVE, true);
+            if (buttonBe != null && (beChanged || next != state)) {
+                doorBeToSync = buttonBe;
             }
-            next = state.setValue(LockableButtonBlock.POWERED, false);
         } else if (block instanceof SmallDoorBlock) {
             if (state.getValue(SmallDoorBlock.HALF) == DoubleBlockHalf.LOWER
                     && chunk.getBlockEntity(pos, LevelChunk.EntityCreationType.IMMEDIATE) instanceof SmallDoorBlockEntity be) {
-                be.setBlasted(false);
-                be.setJammed(0);
-                be.setOpen(false);
-                be.setKeyName(normalizeKeyName(be.getKeyName()));
-                be.setChanged();
+                boolean beChanged = be.resetForNewRound();
                 next = state.setValue(SmallDoorBlock.OPEN, false).setValue(SmallDoorBlock.POWERED, false);
+                if (beChanged || next != state) {
+                    doorBeToSync = be;
+                    syncDoorCloseEvent = true;
+                }
             } else {
                 next = state.setValue(SmallDoorBlock.OPEN, false);
             }
@@ -975,6 +976,7 @@ public final class ChunkSectionPaletteResetEngine {
             if (chunk.getBlockEntity(pos, LevelChunk.EntityCreationType.IMMEDIATE) instanceof TrimmedBedBlockEntity be) {
                 be.setHasScorpion(false, null);
                 be.setChanged();
+                syncNonDoorBe = true;
             }
             next = state.setValue(TrimmedBedBlock.OCCUPIED, false);
         } else if (block instanceof FoodPlatterBlock) {
@@ -989,6 +991,7 @@ public final class ChunkSectionPaletteResetEngine {
             if (chunk.getBlockEntity(pos, LevelChunk.EntityCreationType.IMMEDIATE) instanceof SprinklerBlockEntity be) {
                 be.setPowered(false);
                 be.setChanged();
+                syncNonDoorBe = true;
             }
             next = state.setValue(SprinklerBlock.POWERED, false);
         } else if (block instanceof LightBlockInterface) {
@@ -1006,6 +1009,7 @@ public final class ChunkSectionPaletteResetEngine {
             if (be != null) {
                 arbi.onResetBlockEntity(level, next, be, pos);
                 be.setChanged();
+                syncNonDoorBe = true;
             }
         }
         if (next != state) {
@@ -1014,14 +1018,18 @@ public final class ChunkSectionPaletteResetEngine {
                 level.getLightEngine().checkBlock(pos);
             }
         }
+        if (doorBeToSync != null) {
+            doorBeToSync.sync();
+            if (syncDoorCloseEvent) {
+                doorBeToSync.syncBlockEvent(1, 0);
+            }
+        } else if (syncNonDoorBe) {
+            level.sendBlockUpdated(pos, next, next, Block.UPDATE_CLIENTS);
+        }
     }
 
-    private static String normalizeKeyName(String keyName) {
-        if (keyName == null || keyName.endsWith(":")) {
-            return "";
-        }
-        int colon = keyName.lastIndexOf(':');
-        return colon >= 0 ? keyName.substring(colon + 1) : keyName;
+    static String normalizeKeyName(String keyName) {
+        return DoorBlockEntity.normalizeKeyName(keyName);
     }
 
     public static boolean isResettableBlock(ServerLevel level, BlockState state, BlockEntity be) {

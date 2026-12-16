@@ -1,11 +1,20 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package org.agmas.noellesroles.client.screen;
+
 import io.wifi.starrailexpress.api.SRERole;
+import io.wifi.starrailexpress.client.gui.NocturnalUiMotion;
+import io.wifi.starrailexpress.client.gui.NocturnalUiMotion.ModalTransition;
+import io.wifi.starrailexpress.client.gui.NocturnalUiMotion.VectorBatch;
+import io.wifi.starrailexpress.client.gui.SleeperModalChrome;
+import io.wifi.starrailexpress.client.gui.SleeperModalChrome.Rect;
+import io.wifi.starrailexpress.client.gui.SleeperModalChrome.SleeperButton;
+import io.wifi.starrailexpress.client.gui.TrainHudChrome;
 import io.wifi.starrailexpress.client.util.PinYinUtils;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.minecraft.ChatFormatting;
+import net.minecraft.Util;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.AbstractWidget;
@@ -23,15 +32,28 @@ import net.minecraft.util.Mth;
 import net.minecraft.world.entity.player.Player;
 import org.agmas.noellesroles.Noellesroles;
 import org.agmas.noellesroles.client.widget.SelectedRoleIntroTextWidget;
+import org.agmas.noellesroles.client.widget.custom_button.ModernButton;
 import org.agmas.noellesroles.game.roles.neutral.gambler.GamblerPlayerComponent;
 import org.agmas.noellesroles.packet.GamblerSelectRoleC2SPacket;
 import org.agmas.noellesroles.utils.RoleUtils;
+
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
+
+/**
+ * 「赌徒命运押注选角台 (Gambler Fate Wager Console)」
+ *
+ * <p>升级至 {@link SleeperModalChrome} 午夜摩洛哥深蓝皮革 + 双层 45° 拉丝黄铜切角外框 + 内凹拼音搜索槽 +
+ * 穿孔黄铜筹码塔罗角色卡（消除亚像素浮点卡片缩放与原版灰石按钮），完整适配 {@code 480x270}。</p>
+ */
 @Environment(EnvType.CLIENT)
 public class GamblerScreen extends Screen {
     private final GamblerPlayerComponent component;
+    private final ModalTransition modalTransition = SleeperModalChrome.newModalTransition();
     private final List<SRERole> availableRoles = new ArrayList<>();
+    private final List<RoleCardWidget> roleCardWidgets = new ArrayList<>();
+
     private SRERole selectedRole;
     private int CARDS_PER_ROW = 5;
     private int ROWS_PER_PAGE = 1;
@@ -39,28 +61,28 @@ public class GamblerScreen extends Screen {
     private EditBox searchWidget = null;
     private String searchContent = null;
     private int totalPages = 0;
-    private static final int marginBottomY = 32;
-    private List<RoleCardWidget> roleCardWidgets = new ArrayList<>();
-    private int CARD_WIDTH = 60;
-    private int CARD_HEIGHT = 80;
-    private int CARD_SPACING_X = 15;
-    private int CARD_SPACING_Y = 15;
+    private int CARD_WIDTH = 72;
+    private int CARD_HEIGHT = 86;
+    private int CARD_SPACING_X = 10;
+    private int CARD_SPACING_Y = 10;
     private int currentRolePage = 0;
     private Button prevPageButton;
     private Button nextPageButton;
     private SelectedRoleIntroTextWidget selectedRoleIntroWidget;
-    private void onRoleSearch(String text) {
-        if (text.isEmpty()) {
-            searchContent = null;
-        } else { searchContent = text; }
-        currentRolePage = 0;
-        totalPages = 0;
-        refreshRoleSelection();
-    }
+
+    private Rect panelRect;
+    private Rect closeBtnRect;
+    private Rect searchWellRect;
+    private Rect searchEditRect;
+    private Rect searchClearRect;
+    private boolean noSearchMatches = false;
+
     public GamblerScreen(Player player) {
         super(Component.translatable("gui.noellesroles.gambler.title"));
-        this.component = GamblerPlayerComponent.KEY.getNullable(player);
-        if (component == null) { return; }
+        this.component = player != null ? GamblerPlayerComponent.KEY.getNullable(player) : null;
+        if (component == null) {
+            return;
+        }
         for (ResourceLocation roleId : component.availableRoles) {
             for (SRERole role : Noellesroles.getAllRoles()) {
                 if (role.identifier().equals(roleId)) {
@@ -78,145 +100,185 @@ public class GamblerScreen extends Screen {
             }
         }
     }
+
+    private void onRoleSearch(String text) {
+        this.searchContent = (text == null || text.isEmpty()) ? null : text;
+        this.currentRolePage = 0;
+        this.totalPages = 0;
+        refreshRoleSelection();
+    }
+
+    private void computeLayout() {
+        boolean compact = this.height <= 285 || this.width <= 500;
+        int safeTop = compact ? 6 : 14;
+        int safeBottom = Math.max(safeTop + 196, this.height - (compact ? 24 : 28));
+        int panelW = Math.min(compact ? 428 : 496, Math.max(320, this.width - 16));
+        int panelH = Math.min(compact ? 236 : 272, safeBottom - safeTop);
+        int panelX = (this.width - panelW) / 2;
+        int panelY = safeTop + Math.max(0, (safeBottom - safeTop - panelH) / 2);
+
+        this.panelRect = new Rect(panelX, panelY, panelW, panelH);
+        this.closeBtnRect = new Rect(panelX + panelW - 22, panelY + 5, 16, 16);
+
+        int searchW = Math.min(compact ? 228 : 280, panelW - 96);
+        int searchX = panelX + 14;
+        int searchY = panelY + SleeperModalChrome.HEADER_HEIGHT + (compact ? 5 : 7);
+        this.searchWellRect = new Rect(searchX, searchY, searchW, SleeperModalChrome.SEARCH_HEIGHT);
+        this.searchEditRect = new Rect(
+                searchWellRect.x() + SleeperModalChrome.SEARCH_TEXT_LEFT_INSET,
+                searchWellRect.y() + 5,
+                Math.max(48, searchWellRect.w() - SleeperModalChrome.SEARCH_TEXT_LEFT_INSET - 18),
+                10
+        );
+        this.searchClearRect = new Rect(searchWellRect.right() - 16, searchWellRect.y() + 2, 14, 14);
+    }
+
     private void initRoleSelection() {
         if (availableRoles.isEmpty()) {
             onClose();
             return;
         }
+        computeLayout();
+        boolean compact = this.height <= 285 || this.width <= 500;
+
         if (selectedRoleIntroWidget != null) {
             this.removeWidget(selectedRoleIntroWidget);
             selectedRoleIntroWidget = null;
         }
+
         List<SRERole> filteredRoles = new ArrayList<>();
         for (SRERole role : availableRoles) {
             String roleName = RoleUtils.getRoleName(role).getString();
-            if (searchContent == null || roleName.toLowerCase().contains(searchContent.toLowerCase())
-                    || role.identifier().toString().contains(searchContent.toLowerCase()) || PinYinUtils.contains(searchContent, roleName)) {
+            String lowerSearch = searchContent != null ? searchContent.toLowerCase(Locale.ROOT) : null;
+            if (lowerSearch == null
+                    || roleName.toLowerCase(Locale.ROOT).contains(lowerSearch)
+                    || role.identifier().toString().toLowerCase(Locale.ROOT).contains(lowerSearch)
+                    || PinYinUtils.contains(searchContent, roleName)) {
                 filteredRoles.add(role);
             }
         }
+        this.noSearchMatches = filteredRoles.isEmpty() && searchContent != null && !searchContent.isEmpty();
+
         CARDS_PER_ROW = 5;
         ROWS_PER_PAGE = 1;
         CARDS_PER_PAGE = CARDS_PER_ROW * ROWS_PER_PAGE;
-        CARD_WIDTH = 100;
-        CARD_HEIGHT = 120;
-        CARD_SPACING_X = 15;
-        CARD_SPACING_Y = 15;
-        boolean isSmallUI = false;
-        if (this.height <= 400)
-            isSmallUI = true;
-        if (isSmallUI) {
-            CARD_WIDTH = 60;
-            CARD_HEIGHT = 60;
-        }
+        CARD_SPACING_X = compact ? 8 : 10;
+        CARD_SPACING_Y = 8;
+        int availGridW = panelRect.w() - 28;
+        CARD_WIDTH = Math.min(compact ? 72 : 84, (availGridW - (CARDS_PER_ROW - 1) * CARD_SPACING_X) / CARDS_PER_ROW);
+        CARD_HEIGHT = compact ? 92 : 114;
+
         totalPages = (int) Math.ceil(filteredRoles.size() / (double) CARDS_PER_PAGE);
-        if (totalPages > 0) {
-            currentRolePage = Mth.clamp(currentRolePage, 0, totalPages - 1);
-        } else { currentRolePage = 0; }
+        currentRolePage = totalPages > 0 ? Mth.clamp(currentRolePage, 0, totalPages - 1) : 0;
+
         int startIndex = currentRolePage * CARDS_PER_PAGE;
         int endIndex = Math.min(startIndex + CARDS_PER_PAGE, filteredRoles.size());
         int totalCardsWidth = CARDS_PER_ROW * CARD_WIDTH + (CARDS_PER_ROW - 1) * CARD_SPACING_X;
-        int totalCardsHeight = ROWS_PER_PAGE * CARD_HEIGHT + (ROWS_PER_PAGE - 1) * CARD_SPACING_Y;
-        int startX = (width - totalCardsWidth) / 2;
-        int startY = (height - totalCardsHeight) / 2 - (isSmallUI ? 20 : 30);
-        for (RoleCardWidget widget : roleCardWidgets) { this.removeWidget(widget); }
+        int startX = panelRect.x() + (panelRect.w() - totalCardsWidth) / 2;
+        int startY = searchWellRect.bottom() + (compact ? 7 : 10);
+
+        for (RoleCardWidget widget : roleCardWidgets) {
+            this.removeWidget(widget);
+        }
         roleCardWidgets.clear();
         for (int i = startIndex; i < endIndex; i++) {
             SRERole role = filteredRoles.get(i);
-            int indexOnPage = i - startIndex;
-            int col = indexOnPage % CARDS_PER_ROW;
-            int row = indexOnPage / CARDS_PER_ROW;
+            int col = (i - startIndex) % CARDS_PER_ROW;
             int x = startX + col * (CARD_WIDTH + CARD_SPACING_X);
-            int y = startY + row * (CARD_HEIGHT + CARD_SPACING_Y);
-            RoleCardWidget card = new RoleCardWidget(x, y, CARD_WIDTH, CARD_HEIGHT, role, i);
+            RoleCardWidget card = new RoleCardWidget(x, startY, CARD_WIDTH, CARD_HEIGHT, role);
             roleCardWidgets.add(card);
             addRenderableWidget(card);
         }
-        int buttonWidth = 80;
-        int buttonHeight = 25;
-        int buttonY = startY + totalCardsHeight + (isSmallUI ? 10 : 20);
-        if (prevPageButton != null) { this.removeWidget(prevPageButton); }
-        if (nextPageButton != null) { this.removeWidget(nextPageButton); }
-        prevPageButton = Button.builder(Component.translatable("screen.noellesroles.gambler.prev_page"), button -> {
+
+        int btnW = compact ? 74 : 84;
+        int btnH = compact ? 18 : 20;
+        int btnY = startY + CARD_HEIGHT + (compact ? 6 : 9);
+        if (prevPageButton != null) {
+            this.removeWidget(prevPageButton);
+        }
+        if (nextPageButton != null) {
+            this.removeWidget(nextPageButton);
+        }
+        prevPageButton = new SleeperButton(
+                panelRect.x() + panelRect.w() / 2 - btnW - 14, btnY, btnW, btnH,
+                Component.translatable("screen.noellesroles.gambler.prev_page"), false, button -> {
                     if (currentRolePage > 0) {
                         currentRolePage--;
                         refreshRoleSelection();
                     }
-                }).bounds(width / 2 - buttonWidth - 30, buttonY, buttonWidth, buttonHeight).build();
+                });
         prevPageButton.active = currentRolePage > 0;
         addRenderableWidget(prevPageButton);
-        nextPageButton = Button.builder(Component.translatable("screen.noellesroles.gambler.next_page"), button -> {
+
+        nextPageButton = new SleeperButton(
+                panelRect.x() + panelRect.w() / 2 + 14, btnY, btnW, btnH,
+                Component.translatable("screen.noellesroles.gambler.next_page"), false, button -> {
                     if (currentRolePage < totalPages - 1) {
                         currentRolePage++;
                         refreshRoleSelection();
                     }
-                }).bounds(width / 2 + 30, buttonY, buttonWidth, buttonHeight).build();
+                });
         nextPageButton.active = currentRolePage < totalPages - 1;
         addRenderableWidget(nextPageButton);
-        if (selectedRoleIntroWidget == null) {
-            selectedRoleIntroWidget = createRoleIntroWidget(isSmallUI);
-            addRenderableWidget(selectedRoleIntroWidget);
-        }
-        int searchWidth = isSmallUI ? 200 : 400;
-        int searchX = (width - searchWidth) / 2;
-        int searchY = startY - (isSmallUI ? 30 : 50);
+
+        selectedRoleIntroWidget = createRoleIntroWidget(compact, btnY + btnH + (compact ? 4 : 6));
+        addRenderableWidget(selectedRoleIntroWidget);
+
         if (searchWidget == null) {
-            searchWidget = new EditBox(font, searchX, searchY, searchWidth, 20, Component.nullToEmpty(""));
-            searchWidget.setHint(Component.translatable("screen.noellesroles.search.placeholder")
-                    .withStyle(ChatFormatting.GRAY));
-            searchWidget.setEditable(true);
+            searchWidget = SleeperModalChrome.createSearchEditBox(
+                    font,
+                    searchEditRect,
+                    Component.translatable("screen.noellesroles.search.placeholder")
+            );
             searchWidget.setResponder(this::onRoleSearch);
             addRenderableWidget(searchWidget);
         } else {
-            searchWidget.setPosition(searchX, searchY);
-            searchWidget.setWidth(searchWidth);
+            searchWidget.setPosition(searchEditRect.x(), searchEditRect.y());
+            searchWidget.setWidth(searchEditRect.w());
             this.removeWidget(searchWidget);
             this.addRenderableWidget(searchWidget);
         }
-        if (filteredRoles.isEmpty() && searchContent != null && !searchContent.isEmpty()) {
-            searchWidget.setTextColor(0xFFAA0000);
-        } else { searchWidget.setTextColor(0xFFFFFFFF); }
+        searchWidget.setTextColor(noSearchMatches
+                ? SleeperModalChrome.TEXT_DANGER_SOFT
+                : SleeperModalChrome.TEXT_CHAMPAGNE);
     }
+
     private void refreshRoleSelection() {
         roleCardWidgets.forEach(this::removeWidget);
-        if (prevPageButton != null)
+        if (prevPageButton != null) {
             removeWidget(prevPageButton);
-        if (nextPageButton != null)
+        }
+        if (nextPageButton != null) {
             removeWidget(nextPageButton);
+        }
         roleCardWidgets.clear();
         initRoleSelection();
     }
+
     public void onRoleSelected(SRERole role) {
-        if (minecraft == null || minecraft.player == null)
+        if (minecraft == null || minecraft.player == null || role == null) {
             return;
+        }
         this.selectedRole = role;
-        if (this.selectedRole == null)
-            return;
         ClientPlayNetworking.send(new GamblerSelectRoleC2SPacket(this.selectedRole.identifier()));
         onClose();
     }
-    @Override protected void init() {
+
+    @Override
+    protected void init() {
         super.init();
         initRoleSelection();
     }
-    private SelectedRoleIntroTextWidget createRoleIntroWidget(boolean isSmallUI) {
+
+    private SelectedRoleIntroTextWidget createRoleIntroWidget(boolean compact, int topY) {
         var widget = new SelectedRoleIntroTextWidget(Component.nullToEmpty(""), font);
         if (selectedRole != null) {
             MutableComponent selectedText = Component.translatable("gui.noellesroles.gambler.selected",
-                    RoleUtils.getRoleName(selectedRole).withColor(selectedRole.getColor())).withStyle(ChatFormatting.GREEN);
+                    RoleUtils.getRoleName(selectedRole).withColor(selectedRole.getColor())).withStyle(ChatFormatting.GOLD);
             MutableComponent introTip = Component.translatable("gui.noellesroles.gambler.selected.intro")
                     .withStyle(ChatFormatting.GRAY);
-            int widgetWidthSelText = font.width(selectedText);
-            int widgetWidthIntroTip = font.width(introTip);
-            int widgetWidth = 0;
-            if (!isSmallUI) {
-                selectedText = selectedText.append("\n");
-                widgetWidth = Math.max(widgetWidthSelText, widgetWidthIntroTip);
-            } else {
-                selectedText = selectedText.append(" ");
-                widgetWidth = (widgetWidthSelText + widgetWidthIntroTip) + font.width(Component.literal(" "));
-            }
-            selectedText = selectedText.append(introTip);
+            selectedText = selectedText.append(" ").append(introTip);
+
             MutableComponent roleDescription = Component.translatable("screen.noellesroles.gambler.selected_desc",
                             RoleUtils.getRoleName(selectedRole).withColor(selectedRole.getColor()),
                             RoleUtils.getRoleDescription(selectedRole).withStyle(ChatFormatting.WHITE))
@@ -224,169 +286,185 @@ public class GamblerScreen extends Screen {
             widget.setTooltip(Tooltip.create(roleDescription));
             widget.setMessage(selectedText);
             widget.setCentered(true);
-            widget.setHeight(font.lineHeight * 2);
-            widget.setWidth(Math.max(200, widgetWidth));
-            widget.setX(width / 2 - widget.getWidth() / 2);
-            widget.setY(height - font.lineHeight - marginBottomY - widget.getHeight() - 10);
+            widget.setHeight(font.lineHeight + 2);
+            int maxW = panelRect.w() - 28;
+            widget.setWidth(Math.min(maxW, Math.max(180, font.width(selectedText))));
+            widget.setX(panelRect.x() + (panelRect.w() - widget.getWidth()) / 2);
+            widget.setY(Math.min(topY, panelRect.bottom() - (compact ? 24 : 26)));
         }
         return widget;
     }
-    @Override public void render(GuiGraphics guiGraphics, int mouseX, int mouseY, float partialTick) {
-        super.render(guiGraphics, mouseX, mouseY, partialTick);
-        guiGraphics.drawCenteredString(font, this.title, width / 2, 30, 0xFFFFFF);
-        if (totalPages > 0) {
-            Component pageInfo = Component.translatable("screen.noellesroles.gambler.page_info", currentRolePage + 1, totalPages)
-                    .withStyle(ChatFormatting.YELLOW);
-            guiGraphics.drawCenteredString(font, pageInfo, width / 2, 60, 0xFFFFFF);
-        }
-        Component hint = Component.translatable("screen.noellesroles.gambler.hint").withStyle(ChatFormatting.GRAY);
-        guiGraphics.drawCenteredString(font, hint, width / 2, height - 30, 0x888888);
+
+    @Override
+    public void renderBackground(GuiGraphics guiGraphics, int mouseX, int mouseY, float partialTick) {
     }
-    @Override public void renderBackground(GuiGraphics guiGraphics, int mouseX, int mouseY, float partialTick) {
-        int topColor = 0xFF1A1A2E;
-        int bottomColor = 0xFF16213E;
-        guiGraphics.fillGradient(0, 0, width, height, topColor, bottomColor);
-        if (minecraft != null && minecraft.level != null) {
-            long time = minecraft.level.getGameTime();
-            for (int i = 0; i < 20; i++) {
-                float x = (float) ((time * 0.5 + i * 50) % width);
-                float y = (float) ((Math.sin(time * 0.02 + i) * 20 + height / 2 + i * 10) % height);
-                float size = 2 + (float) Math.sin(time * 0.1 + i) * 1;
-                int alpha = Mth.clamp((int) (100 + 155 * Math.sin(time * 0.05 + i)), 0, 255);
-                int starColor = (alpha << 24) | 0xFFFFFF;
-                guiGraphics.fill((int) x, (int) y, (int) (x + size), (int) (y + size), starColor);
+
+    @Override
+    public boolean mouseClicked(double mouseX, double mouseY, int button) {
+        if (button == 0 && closeBtnRect != null && closeBtnRect.contains(mouseX, mouseY)) {
+            onClose();
+            return true;
+        }
+        if (button == 0 && searchContent != null && !searchContent.isEmpty()
+                && searchClearRect != null && searchClearRect.contains(mouseX, mouseY)) {
+            if (searchWidget != null) {
+                searchWidget.setValue("");
             }
+            return true;
         }
-        int titleBgY = 20;
-        int titleBgHeight = 40;
-        guiGraphics.fillGradient(0, titleBgY, width, titleBgY + titleBgHeight, 0x80000000, 0x00000000);
+        return super.mouseClicked(mouseX, mouseY, button);
     }
+
+    @Override
+    public void render(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
+        if (panelRect == null) {
+            computeLayout();
+        }
+        long nowMs = Util.getMillis();
+        modalTransition.update(nowMs, SleeperModalChrome.isLowMotion());
+        SleeperModalChrome.drawBackdrop(g, this.width, this.height, modalTransition);
+        SleeperModalChrome.beginModalContent(g, modalTransition);
+        try {
+            SleeperModalChrome.drawModalFrame(
+                    g, this.font, panelRect, closeBtnRect, this.title, false, mouseX, mouseY
+            );
+
+            SleeperModalChrome.drawSearchWell(
+                    g, this.font, searchWellRect, searchClearRect, searchWidget, noSearchMatches, mouseX, mouseY
+            );
+
+            if (totalPages > 0) {
+                String pageInfo = TrainHudChrome.cleanPlainText(
+                        Component.translatable("screen.noellesroles.gambler.page_info", currentRolePage + 1, totalPages));
+                NocturnalUiMotion.drawSafeString(
+                        g, font, pageInfo,
+                        panelRect.right() - 14 - font.width(pageInfo),
+                        searchWellRect.y() + 5,
+                        SleeperModalChrome.BRASS_HI, false
+                );
+            }
+
+            String hint = SleeperModalChrome.truncatePlain(
+                    font,
+                    TrainHudChrome.cleanPlainText(Component.translatable("screen.noellesroles.gambler.hint")),
+                    panelRect.w() - 28
+            );
+            NocturnalUiMotion.drawSafeString(
+                    g, font, hint,
+                    panelRect.x() + (panelRect.w() - font.width(hint)) / 2,
+                    panelRect.bottom() - 13,
+                    SleeperModalChrome.TEXT_MUTED, false
+            );
+
+            super.render(g, mouseX, mouseY, partialTick);
+        } finally {
+            SleeperModalChrome.endModalContent(g);
+        }
+    }
+
     private class RoleCardWidget extends AbstractWidget {
         private final SRERole role;
-        private boolean hovered;
-        private float hoverAnimation = 0f;
-        public RoleCardWidget(int x, int y, int width, int height, SRERole role, int index) {
+        private float hoverAnimation = 0.0f;
+
+        public RoleCardWidget(int x, int y, int width, int height, SRERole role) {
             super(x, y, width, height, RoleUtils.getRoleName(role));
             this.role = role;
             Component tooltip = Component.translatable("screen.noellesroles.gambler.click_to_select",
-                            RoleUtils.getRoleName(role).withColor(role.getColor()),
-                            RoleUtils.getRoleDescription(role).withStyle(ChatFormatting.WHITE)).withStyle(ChatFormatting.GOLD);
+                    RoleUtils.getRoleName(role).withColor(role.getColor()),
+                    RoleUtils.getRoleDescription(role).withStyle(ChatFormatting.WHITE)).withStyle(ChatFormatting.GOLD);
             this.setTooltip(Tooltip.create(tooltip));
         }
-        @Override public void renderWidget(GuiGraphics guiGraphics, int mouseX, int mouseY, float partialTick) {
-            this.hovered = isMouseOver(mouseX, mouseY);
-            float targetHover = hovered ? 1f : 0f;
-            hoverAnimation = Mth.lerp(0.2f, hoverAnimation, targetHover);
-            int renderX = getX();
-            int renderY = getY();
-            int renderWidth = width;
-            int renderHeight = height;
-            if (hoverAnimation > 0) {
-                float scale = 1 + hoverAnimation * 0.1f;
-                renderWidth = (int) (width * scale);
-                renderHeight = (int) (height * scale);
-                renderX = getX() - (renderWidth - width) / 2;
-                renderY = getY() - (renderHeight - height) / 2;
-            }
-            drawCardBackground(guiGraphics, renderX, renderY, renderWidth, renderHeight);
-            drawRoleIcon(guiGraphics, renderX, renderY, renderWidth, renderHeight);
-            drawRoleName(guiGraphics, renderX, renderY, renderWidth, renderHeight);
-            drawCardEffects(guiGraphics, renderX, renderY, renderWidth, renderHeight);
-        }
-        private void drawCardBackground(GuiGraphics guiGraphics, int x, int y, int width, int height) {
-            int topColor = 0xFF2D3047;
-            int bottomColor = 0xFF1C1E2E;
-            if (hoverAnimation > 0) {
-                topColor = blendColors(topColor, 0xFF3D4077, hoverAnimation);
-                bottomColor = blendColors(bottomColor, 0xFF2C2E5E, hoverAnimation);
-            }
-            guiGraphics.fill(x, y, x + width, y + height, 0xFF000000);
-            guiGraphics.fill(x + 1, y + 1, x + width - 1, y + height - 1, topColor);
-            int gradientHeight = height / 3;
-            for (int i = 0; i < gradientHeight; i++) {
-                float progress = (float) i / gradientHeight;
-                int color = blendColors(topColor, bottomColor, progress);
-                guiGraphics.fill(x + 1, y + height - gradientHeight + i - 1,
-                        x + width - 1, y + height - gradientHeight + i, color);
-            }
-        }
-        private void drawRoleIcon(GuiGraphics guiGraphics, int x, int y, int width, int height) {
-            int iconSize = Math.min(width, height) / 2;
-            int iconX = x + (width - iconSize) / 2;
-            int iconY = y + height / 4 - iconSize / 4;
-            guiGraphics.fill(iconX - 2, iconY - 2, iconX + iconSize + 2, iconY + iconSize + 2, 0x80000000);
-            int iconColor = getRoleColor();
-            guiGraphics.fill(iconX, iconY, iconX + iconSize, iconY + iconSize, iconColor);
-            guiGraphics.renderOutline(iconX, iconY, iconSize, iconSize, 0xFFFFFFFF);
-            String rawName = getMessage().getString();
+
+        @Override
+        public void renderWidget(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
+            boolean hovered = isMouseOver(mouseX, mouseY);
+            boolean selected = role.equals(selectedRole);
+            float target = hovered ? 1.0f : 0.0f;
+            hoverAnimation = SleeperModalChrome.isLowMotion() ? target : Mth.lerp(0.24f, hoverAnimation, target);
+
+            // Strict integer-pixel lift (zero fractional pose scaling!)
+            int liftY = Math.round(hoverAnimation * 2.0f);
+            int rx = getX();
+            int ry = getY() - liftY;
+            int rw = this.width;
+            int rh = this.height;
+
+            int accent = ModernButton.calibrateSemanticAccent(getRoleColor());
+            int topBg = selected ? 0xF422355E : (hovered ? 0xF01C2C4F : 0xEC121C33);
+            int botBg = selected ? 0xF813203C : (hovered ? 0xF4101A32 : 0xF2090F1E);
+            int borderHi = selected ? SleeperModalChrome.BRASS_HI
+                    : (hovered ? SleeperModalChrome.BRASS : SleeperModalChrome.BRASS_DIM);
+            int borderLo = selected ? SleeperModalChrome.BRASS : SleeperModalChrome.BRASS_DARK;
+
+            VectorBatch card = VectorBatch.begin(g);
+            card.fillChamferGradientOctagon(rx, ry, rw, rh, 3.0f, topBg, botBg);
+            card.strokeChamferOctagonRing(rx, ry, rw, rh, 3.0f, 1.0f, borderHi, borderHi, borderLo);
+            card.rect(rx + 3, ry + 2, rx + rw - 3, ry + 5, accent);
+            card.end();
+
+            // Brass emblem medallion
+            int iconSize = Math.min(rw - 18, rh / 3 + 4);
+            int iconX = rx + (rw - iconSize) / 2;
+            int iconY = ry + 11;
+            VectorBatch medallion = VectorBatch.begin(g);
+            medallion.fillChamferGradientOctagon(iconX, iconY, iconSize, iconSize, 3.0f,
+                    (accent & 0x00FFFFFF) | 0x44000000, 0xCC060A14);
+            medallion.strokeChamferOctagonRing(iconX, iconY, iconSize, iconSize, 3.0f, 1.0f,
+                    accent, borderHi, SleeperModalChrome.BRASS_DARK);
+            medallion.end();
+
+            String rawName = TrainHudChrome.cleanPlainText(getMessage());
             String initial = rawName.isEmpty() ? "?" : rawName.substring(0, 1);
-            int textX = iconX + iconSize / 2 - font.width(initial) / 2;
-            int textY = iconY + iconSize / 2 - font.lineHeight / 2;
-            guiGraphics.drawString(font, initial, textX, textY, 0xFFFFFF, true);
-        }
-        private void drawRoleName(GuiGraphics guiGraphics, int x, int y, int width, int height) {
-            int nameBarY = y + height * 2 / 3;
-            int nameBarHeight = height / 3;
-            guiGraphics.fill(x, nameBarY, x + width, y + height, 0x80000000);
-            Component name = getMessage();
-            List<FormattedCharSequence> wrappedName = font.split(name, width - 10);
-            int nameY = nameBarY + (nameBarHeight - wrappedName.size() * font.lineHeight) / 2;
-            for (FormattedCharSequence line : wrappedName) {
-                int lineWidth = font.width(line);
-                int lineX = x + (width - lineWidth) / 2;
-                guiGraphics.drawString(font, line, lineX, nameY, 0xFFFFFF, true);
+            NocturnalUiMotion.drawSafeString(
+                    g, font, initial,
+                    iconX + (iconSize - font.width(initial)) / 2,
+                    iconY + (iconSize - font.lineHeight) / 2 + 1,
+                    SleeperModalChrome.TEXT_CHAMPAGNE, true
+            );
+
+            // Lower velvet title plate
+            int nameBarY = ry + rh - Math.max(26, rh / 3);
+            g.fill(rx + 2, nameBarY, rx + rw - 2, ry + rh - 2, 0x99060A14);
+            g.fill(rx + 4, nameBarY, rx + rw - 4, nameBarY + 1, 0x558A6A35);
+
+            List<FormattedCharSequence> wrapped = font.split(Component.literal(rawName), rw - 10);
+            int maxLines = Math.min(2, wrapped.size());
+            int nameY = nameBarY + ((ry + rh - 2 - nameBarY) - maxLines * font.lineHeight) / 2;
+            for (int i = 0; i < maxLines; i++) {
+                FormattedCharSequence line = wrapped.get(i);
+                g.drawString(font, line, rx + (rw - font.width(line)) / 2, nameY,
+                        selected ? SleeperModalChrome.BRASS_HI : SleeperModalChrome.TEXT_CHAMPAGNE, true);
                 nameY += font.lineHeight;
             }
-            if (role.equals(selectedRole)) {
-                int checkSize = 8;
-                int checkX = x + width - checkSize - 5;
-                int checkY = nameBarY + 5;
-                guiGraphics.fill(checkX, checkY, checkX + checkSize, checkY + checkSize, 0xFF00FF00);
-                guiGraphics.drawCenteredString(font, "✓", checkX + checkSize / 2, checkY - 1, 0x000000);
+
+            if (selected) {
+                TrainHudChrome.drawMicroDiamond(g, rx + rw - 8, ry + 10, SleeperModalChrome.BRASS_HI);
             }
         }
-        private void drawCardEffects(GuiGraphics guiGraphics, int x, int y, int width, int height) {
-            int borderColor = 0xFF444488;
-            if (hoverAnimation > 0) { borderColor = blendColors(borderColor, 0xFF8888FF, hoverAnimation); }
-            guiGraphics.renderOutline(x, y, width, height, borderColor);
-            if (hoverAnimation > 0) {
-                int glowColor = (int) (hoverAnimation * 100) << 24 | 0x8888FF;
-                for (int i = 1; i <= 3; i++) {
-                    guiGraphics.renderOutline(x - i, y - i, width + i * 2, height + i * 2, glowColor);
-                }
-            }
-            int topBarHeight = 5;
-            guiGraphics.fill(x + 1, y + 1, x + width - 1, y + topBarHeight, getRoleColor());
-        }
+
         private int getRoleColor() {
-            switch (role.identifier().getPath()) {
-                case "knight":
-                    return 0xFF4A90E2;
-                default:
-                    return role.getColor();
+            if ("knight".equals(role.identifier().getPath())) {
+                return 0xFF4A90E2;
             }
+            return role.getColor();
         }
-        private int blendColors(int color1, int color2, float ratio) {
-            int r1 = (color1 >> 16) & 0xFF;
-            int g1 = (color1 >> 8) & 0xFF;
-            int b1 = color1 & 0xFF;
-            int r2 = (color2 >> 16) & 0xFF;
-            int g2 = (color2 >> 8) & 0xFF;
-            int b2 = color2 & 0xFF;
-            int r = (int) (r1 + (r2 - r1) * ratio);
-            int g = (int) (g1 + (g2 - g1) * ratio);
-            int b = (int) (b1 + (b2 - b1) * ratio);
-            return (0xFF << 24) | (r << 16) | (g << 8) | b;
+
+        @Override
+        public void onClick(double mouseX, double mouseY) {
+            GamblerScreen.this.onRoleSelected(role);
         }
-        @Override public void onClick(double mouseX, double mouseY) { GamblerScreen.this.onRoleSelected(role); }
-        @Override protected void updateWidgetNarration(NarrationElementOutput narrationElementOutput) {
+
+        @Override
+        protected void updateWidgetNarration(NarrationElementOutput narrationElementOutput) {
             narrationElementOutput.add(NarratedElementType.TITLE, getMessage());
             if (role.equals(selectedRole)) {
                 narrationElementOutput.add(NarratedElementType.HINT,
                         Component.translatable("screen.noellesroles.gambler.narration.selected"));
             }
         }
-        @Override public boolean mouseClicked(double mouseX, double mouseY, int button) {
+
+        @Override
+        public boolean mouseClicked(double mouseX, double mouseY, int button) {
             if (this.active && this.visible && this.isValidClickButton(button) && this.clicked(mouseX, mouseY)) {
                 this.playDownSound(Minecraft.getInstance().getSoundManager());
                 this.onClick(mouseX, mouseY);
@@ -395,7 +473,14 @@ public class GamblerScreen extends Screen {
             return false;
         }
     }
-    @Override public boolean keyPressed(int keyCode, int scanCode, int modifiers) {
+
+    @Override
+    public boolean keyPressed(int keyCode, int scanCode, int modifiers) {
+        if (searchWidget != null && searchWidget.isFocused()) {
+            if (searchWidget.keyPressed(keyCode, scanCode, modifiers)) {
+                return true;
+            }
+        }
         if (keyCode == 265) {
             navigateCards(-CARDS_PER_ROW);
             return true;
@@ -416,9 +501,11 @@ public class GamblerScreen extends Screen {
         }
         return super.keyPressed(keyCode, scanCode, modifiers);
     }
+
     private void navigateCards(int delta) {
-        if (roleCardWidgets.isEmpty())
+        if (roleCardWidgets.isEmpty()) {
             return;
+        }
         int currentIndex = -1;
         for (int i = 0; i < roleCardWidgets.size(); i++) {
             if (roleCardWidgets.get(i).role.equals(selectedRole)) {
@@ -428,17 +515,23 @@ public class GamblerScreen extends Screen {
         }
         int newIndex = currentIndex + delta;
         if (newIndex < 0) {
-            if (prevPageButton.isActive()) {
+            if (prevPageButton != null && prevPageButton.isActive()) {
                 prevPageButton.onClick(0, 0);
                 newIndex = roleCardWidgets.size() - 1;
-            } else { newIndex = 0; }
+            } else {
+                newIndex = 0;
+            }
         }
         if (newIndex >= roleCardWidgets.size()) {
-            if (nextPageButton.isActive()) {
+            if (nextPageButton != null && nextPageButton.isActive()) {
                 newIndex = 0;
                 nextPageButton.onClick(0, 0);
-            } else { newIndex = roleCardWidgets.size() - 1; }
+            } else {
+                newIndex = roleCardWidgets.size() - 1;
+            }
         }
-        if (newIndex >= 0 && newIndex < roleCardWidgets.size()) { selectedRole = roleCardWidgets.get(newIndex).role; }
+        if (newIndex >= 0 && newIndex < roleCardWidgets.size()) {
+            selectedRole = roleCardWidgets.get(newIndex).role;
+        }
     }
 }

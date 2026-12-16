@@ -49,16 +49,10 @@ public class LighterItem extends Item {
             return InteractionResultHolder.pass(stack);
         }
         var alivePlayers = serverLevel.getPlayers(GameUtils::isPlayerAliveAndSurvival);
-        var dousedCountComponent = DousedPlayerComponent.KEY.getNullable(serverPlayer);
-        long aliveDousedCount = alivePlayers.stream().filter(p -> {
-            DousedPlayerComponent dc = DousedPlayerComponent.KEY.getNullable(p);
-            return dc != null && dc.getDoused();
-        }).count();
-        if (dousedCountComponent != null && dousedCountComponent.dousedCount != (int) aliveDousedCount) {
-            dousedCountComponent.dousedCount = (int) aliveDousedCount;
-            dousedCountComponent.sync();
-        }
-        int requiredDoused = Math.max(1, (int) (alivePlayers.size() * 0.3));
+        var dousedCountComponent = DousedPlayerComponent.KEY.get(serverPlayer);
+        dousedCountComponent.refreshCounts(alivePlayers);
+        int aliveDousedCount = dousedCountComponent.dousedCount;
+        int requiredDoused = dousedCountComponent.requiredCount;
         if (aliveDousedCount >= requiredDoused) {
             int burnTicks = Math.max(20, StupidExpress.CONFIG.rolesSection.arsonistSection.burnDurationSeconds * 20);
             for (ServerPlayer target : alivePlayers) {

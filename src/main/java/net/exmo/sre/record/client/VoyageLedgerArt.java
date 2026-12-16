@@ -8,6 +8,7 @@ import com.mojang.blaze3d.vertex.DefaultVertexFormat;
 import com.mojang.blaze3d.vertex.MeshData;
 import com.mojang.blaze3d.vertex.Tesselator;
 import com.mojang.blaze3d.vertex.VertexFormat;
+import io.wifi.starrailexpress.client.gui.NocturnalUiMotion;
 import io.wifi.starrailexpress.client.gui.SleeperModalChrome;
 import io.wifi.starrailexpress.client.gui.TrainHudChrome;
 import net.minecraft.Util;
@@ -33,7 +34,8 @@ import java.util.Locale;
  * for {@link MatchRecordsScreen} ("Star-Night Express · Voyage Ledger & Incident Logbook").
  *
  * <p>100% procedural immediate-mode geometry ({@code DefaultVertexFormat.POSITION_COLOR}),
- * zero texture-atlas consumption, strict 1.0x integer-pixel typography, and full
+ * exact {@link NocturnalUiMotion#CHAMFER_INSET_K} mitered 45-degree borders, Level -1 guilloche
+ * security wells, zero texture-atlas consumption, strict 1.0x integer-pixel typography, and full
  * {@link SleeperModalChrome#isLowMotion()} compatibility.</p>
  */
 public final class VoyageLedgerArt {
@@ -117,6 +119,14 @@ public final class VoyageLedgerArt {
             case 5 -> INK_VIGILANTE;
             default -> INK_UNKNOWN;
         };
+    }
+
+    /**
+     * Lifts dark custom role/faction inks via HSL hue-preserving brightening while keeping
+     * vivid chroma ({@code 0.68..0.88}) so deep killer crimson never turns into pastel pink.
+     */
+    public static int brightenFactionInk(int rgbOrArgb) {
+        return NocturnalUiMotion.liftColorHsl(rgbOrArgb, 0.54f, 0.68f, 0.88f);
     }
 
     public static int resolveWinnerAccent(@Nullable String winningTeam, @Nullable Component winningTitle) {
@@ -229,6 +239,11 @@ public final class VoyageLedgerArt {
                 if (s <= 0.72f && v >= 0.45f) {
                     yield c;
                 }
+                if (v < 0.45f && s >= 0.55f) {
+                    // Preserve hue & vintage chroma on dark faction colors (e.g. deep killer crimson) via HSL lift
+                    int lifted = NocturnalUiMotion.liftColorHsl(c, 0.52f, 0.45f, 0.54f) & 0x00FFFFFF;
+                    yield lifted;
+                }
                 float[] hsv = rgbToHsv(r, g, b);
                 if (hsv[1] > 0.72f) {
                     hsv[1] = Math.min(0.68f, 0.60f + (hsv[1] - 0.72f) * 0.28f);
@@ -263,7 +278,7 @@ public final class VoyageLedgerArt {
             }
         }
         float s = max <= 1.0e-5f ? 0.0f : (d / max);
-        return new float[] { h, s, max };
+        return new float[]{h, s, max};
     }
 
     private static int hsvToRgb(float h, float s, float v) {
@@ -368,10 +383,8 @@ public final class VoyageLedgerArt {
             float inv = 1.0f - t;
             fade = 1.0f - inv * inv * inv;
         }
-        int alpha = Math.round(BACKDROP_DIM_ALPHA * fade);
-        if (alpha > 0) {
-            g.fill(0, 0, screenW, screenH, alpha << 24);
-        }
+        NocturnalUiMotion.drawDitheredBackdrop(
+                g, screenW, screenH, (BACKDROP_DIM_ALPHA / 255.0f) * fade, (0x24 / 255.0f) * fade);
     }
 
     public static void drawLedgerShell(
@@ -391,7 +404,8 @@ public final class VoyageLedgerArt {
         boolean compactHeight = h < 220;
         if (lowMotion) {
             float down = compactHeight ? 1.8f : 2.5f;
-            geo.chamferOctagonV(x - 1.5f, y + 1.5f, w + 3.0f, h + down, c + 1.0f, 0x36000000, 0x36000000);
+            geo.chamferOctagonV(x - 1.5f, y + 1.5f, w + 3.0f, h + down,
+                    NocturnalUiMotion.outerChamfer(c, 1.5f), 0x36000000, 0x36000000);
         } else {
             int steps = compactHeight ? 3 : 4;
             float stepScale = compactHeight ? 1.2f : 1.7f;
@@ -400,15 +414,16 @@ public final class VoyageLedgerArt {
                 int sa = Math.round(30.0f * (steps + 1 - i) / (float) steps);
                 int sc = sa << 24;
                 geo.chamferOctagonV(x - sp * 0.45f, y + sp * 0.45f + 0.8f, w + sp * 0.9f, h + sp * 0.45f,
-                        c + sp * 0.35f, sc, sc);
+                        NocturnalUiMotion.outerChamfer(c, sp * 0.45f), sc, sc);
             }
         }
 
         // 2) Main high-opacity (>= 95.7%) deep midnight-sapphire casket plate
         geo.chamferOctagonV(x, y, w, h, c, SHELL_TOP, SHELL_BOTTOM);
 
-        // 3) Single-layer top obsidian nameplate header (~26px)
-        geo.topCrownOctagonV(x + 1.0f, y + 1.0f, w - 2.0f, headerH - 1.0f, Math.max(1.2f, c - 0.8f),
+        // 3) Single-layer top obsidian nameplate header (~26px) with exact inner chamfer
+        float crownC = NocturnalUiMotion.innerChamfer(c, 1.0f);
+        geo.topCrownOctagonV(x + 1.0f, y + 1.0f, w - 2.0f, headerH - 1.0f, crownC,
                 HEADER_BG_TOP, HEADER_BG_BOT);
         geo.rectV(x + 2.0f, y + headerH, x + w - 2.0f, y + headerH + 12.0f, SHELL_SHEEN, 0x00121C32);
 
@@ -419,19 +434,22 @@ public final class VoyageLedgerArt {
         geo.rect(x + 7.0f, hy + 1.35f, x + w - 7.0f, hy + 1.95f, 0x508A6A35);
         geo.diamond(x + w * 0.5f, hy + 0.2f, 2.6f, 2.4f, BRASS_HI);
 
-        // 4) Integrated bottom action dock (~28px)
+        // 4) Integrated bottom action dock (~28px) with exact inner chamfer
         float dy = y + h - dockH;
-        geo.bottomCrownOctagonV(x + 1.0f, dy, w - 2.0f, dockH - 1.0f, Math.max(1.2f, c - 0.8f),
+        geo.bottomCrownOctagonV(x + 1.0f, dy, w - 2.0f, dockH - 1.0f, crownC,
                 DOCK_BG_TOP, DOCK_BG_BOT);
         geo.rect(x + 3.0f, dy - 0.5f, x + w - 3.0f, dy + 0.4f, 0x888A6A35);
         geo.rect(x + 6.0f, dy + 0.4f, x + w - 6.0f, dy + 1.2f, 0x44000000);
 
-        // 5) 45-degree octagonal double brushed-brass border
-        geo.chamferOutline(x, y, w, h, c, 1.15f, BRASS, BRASS_HI, BRASS_DIM);
-        geo.chamferOutline(x + 2.4f, y + 2.4f, w - 4.8f, h - 4.8f, Math.max(1.5f, c - 1.5f), 0.65f,
-                BRASS_INNER, BRASS_INNER, BRASS_INNER);
+        // 5) Exact CHAMFER_INSET_K 45-degree octagonal dual antique brushed-brass border
+        geo.chamferOutline(x, y, w, h, c, 1.15f, BRASS, BRASS_HI, BRASS_DARK);
+        float innerInset = 2.4f;
+        geo.chamferOutline(
+                x + innerInset, y + innerInset, w - innerInset * 2.0f, h - innerInset * 2.0f,
+                NocturnalUiMotion.innerChamfer(c, innerInset), 0.70f,
+                BRASS_INNER, BRASS_INNER, 0x4C47371F);
 
-        // 6) 4 corner Art Deco stepped brass flourishes & diamond micro-rivets
+        // 6) 4 corner Art Deco stepped brass flourishes & seated diamond micro-rivets
         drawCornerRivetFlourish(geo, x + 5.4f, y + 5.4f, 1.0f, 1.0f);
         drawCornerRivetFlourish(geo, x + w - 5.4f, y + 5.4f, -1.0f, 1.0f);
         drawCornerRivetFlourish(geo, x + 5.4f, y + h - 5.4f, 1.0f, -1.0f);
@@ -441,26 +459,27 @@ public final class VoyageLedgerArt {
     }
 
     private static void drawCornerRivetFlourish(Batch geo, float ox, float oy, float dx, float dy) {
-        int hi = 0xCCEAD096;
+        int hi = dy > 0.0f ? BRASS_HI : BRASS;
         int mid = 0x8AA88344;
         geo.line(ox, oy + dy * 2.8f, ox, oy + dy * 9.8f, 0.8f, mid);
         geo.line(ox + dx * 2.8f, oy, ox + dx * 9.8f, oy, 0.8f, mid);
         geo.line(ox + dx * 2.1f, oy + dy * 4.2f, ox + dx * 2.1f, oy + dy * 7.6f, 0.6f, BRASS_INNER);
         geo.line(ox + dx * 4.2f, oy + dy * 2.1f, ox + dx * 7.6f, oy + dy * 2.1f, 0.6f, BRASS_INNER);
-        geo.diamond(ox + dx * 2.2f, oy + dy * 2.2f, 1.5f, 1.5f, hi);
+        geo.diamond(ox + dx * 2.2f, oy + dy * 2.2f + 0.35f, 1.9f, 1.9f, BRASS_DARK);
+        geo.diamond(ox + dx * 2.2f, oy + dy * 2.2f, 1.4f, 1.4f, hi);
     }
 
     public static void drawRecessedWell(GuiGraphics g, int x, int y, int w, int h, boolean rightPane) {
         int top = rightPane ? WELL_RIGHT_TOP : WELL_LEFT_TOP;
         int bot = rightPane ? WELL_RIGHT_BOT : WELL_LEFT_BOT;
+        float chamfer = 3.0f;
         Batch geo = Batch.begin(g);
-        geo.chamferOctagonV(x, y, w, h, 3.0f, top, bot);
-        geo.rectV(x + 3.0f, y + 0.8f, x + w - 3.0f, y + 3.2f, 0x5E000000, 0x00000000);
-        geo.rectH(x + 0.8f, y + 3.0f, x + 2.8f, y + h - 3.0f, 0x42000000, 0x00000000);
-        for (int ly = y + 10; ly < y + h - 8; ly += 12) {
-            geo.rect(x + 5.0f, ly, x + w - 5.0f, ly + 0.55f, 0x0AD0A658);
-        }
-        geo.chamferOutline(x, y, w, h, 3.0f, 0.8f, WELL_BORDER, WELL_BORDER, WELL_BORDER);
+        geo.chamferOctagonV(x, y, w, h, chamfer, top, bot);
+        geo.appendGuillocheWaves(x, y, w, h, NocturnalUiMotion.GUILLOCHE_BRASS_INK);
+        float ic = NocturnalUiMotion.innerChamfer(chamfer, 0.8f);
+        geo.rectV(x + 0.8f + ic, y + 0.8f, x + w - 0.8f - ic, y + 3.2f, 0x5E000000, 0x00000000);
+        geo.rectH(x + 0.8f, y + 0.8f + ic, x + 2.8f, y + h - 0.8f - ic, 0x42000000, 0x00000000);
+        geo.chamferOutline(x, y, w, h, chamfer, 0.85f, WELL_BORDER, 0x4247371F, 0x5E8A6A35);
         geo.end();
     }
 
@@ -478,7 +497,7 @@ public final class VoyageLedgerArt {
         Batch geo = Batch.begin(g);
         geo.chamferOctagonV(x, y, w, h, chamfer, bgTop, bgBot);
         if ((borderArgb >>> 24) > 0) {
-            geo.chamferOutline(x, y, w, h, chamfer, 0.75f, borderArgb, borderArgb, borderArgb);
+            geo.chamferOutline(x, y, w, h, chamfer, 0.78f, borderArgb, borderArgb, borderArgb);
         }
         geo.end();
     }
@@ -515,20 +534,24 @@ public final class VoyageLedgerArt {
                     bot = hl ? 0xF81A2A4D : 0xF4121E39;
                     bdrTop = BRASS_HI;
                     bdrSide = hl ? BRASS_HI : BRASS;
-                    bdrBot = hl ? BRASS : BRASS_DIM;
+                    bdrBot = hl ? BRASS_DIM : BRASS_DARK;
                     txt = hl ? BRASS_HI : TEXT_CHAMPAGNE;
                 }
                 case DANGER -> {
                     top = hl ? 0xF058202A : 0xE63D151D;
                     bot = hl ? 0xF4391219 : 0xEC260B11;
-                    bdrTop = bdrSide = bdrBot = hl ? 0xFFFF8892 : INK_KILLER;
+                    int crimsonRim = brightenFactionInk(INK_KILLER);
+                    bdrTop = hl ? 0xFFFF98A0 : crimsonRim;
+                    bdrSide = hl ? crimsonRim : INK_KILLER;
+                    bdrBot = 0xFF6B222A;
                     txt = hl ? TEXT_CHAMPAGNE : 0xFFF2B6BC;
                 }
                 case ICON -> {
                     top = hl ? 0xE6263861 : 0xB80E162B;
                     bot = hl ? 0xEE172442 : 0xCC090E1C;
                     bdrTop = hl ? BRASS_HI : 0xAA8A6A35;
-                    bdrSide = bdrBot = hl ? BRASS : 0x888A6A35;
+                    bdrSide = hl ? BRASS : 0x888A6A35;
+                    bdrBot = hl ? BRASS_DIM : 0x6647371F;
                     txt = hl ? BRASS_HI : TEXT_SILVER_BLUE;
                 }
                 default -> {
@@ -536,21 +559,30 @@ public final class VoyageLedgerArt {
                     bot = hl ? 0xF214203C : 0xEA0C1325;
                     bdrTop = hl ? BRASS_HI : BRASS;
                     bdrSide = hl ? BRASS : 0x998A6A35;
-                    bdrBot = hl ? BRASS_DIM : 0x778A6A35;
+                    bdrBot = hl ? BRASS_DIM : BRASS_DARK;
                     txt = hl ? TEXT_CHAMPAGNE : TEXT_SILVER_BLUE;
                 }
             }
         }
 
         float c = style == ButtonStyle.ICON ? 2.2f : 2.8f;
+        float bdrThickness = hl ? 1.05f : 0.85f;
         Batch geo = Batch.begin(g);
         geo.chamferOctagonV(x, y, w, h, c, top, bot);
         if (active) {
             int specAlpha = hl ? 0x42 : 0x22;
-            geo.rect(x + c, y + 0.9f, x + w - c, y + 1.65f, withAlpha(BRASS_HI, specAlpha));
+            float ic = NocturnalUiMotion.innerChamfer(c, bdrThickness);
+            geo.rect(x + bdrThickness + ic, y + bdrThickness, x + w - bdrThickness - ic, y + bdrThickness + 0.75f,
+                    withAlpha(BRASS_HI, specAlpha));
         }
-        geo.chamferOutline(x, y, w, h, c, hl ? 1.0f : 0.8f, bdrSide, bdrTop, bdrBot);
+        geo.chamferOutline(x, y, w, h, c, bdrThickness, bdrSide, bdrTop, bdrBot);
         if (style == ButtonStyle.PRIMARY && active && w >= 58) {
+            if (h >= 16) {
+                float inset = 1.9f;
+                geo.chamferOutline(x + inset, y + inset, w - inset * 2.0f, h - inset * 2.0f,
+                        NocturnalUiMotion.innerChamfer(c, inset), 0.55f,
+                        BRASS_INNER, BRASS_INNER, 0x3847371F);
+            }
             geo.diamond(x + 6.0f, y + h * 0.5f, 1.6f, 1.6f, bdrTop);
             geo.diamond(x + w - 6.0f, y + h * 0.5f, 1.6f, 1.6f, bdrTop);
         }
@@ -560,7 +592,7 @@ public final class VoyageLedgerArt {
         String shown = truncate(font, label, Math.max(6, maxTextW));
         int tx = x + (w - font.width(shown)) / 2;
         int ty = y + (h - 8) / 2;
-        g.drawString(font, shown, tx, ty, txt, active && style != ButtonStyle.ICON);
+        NocturnalUiMotion.drawSafeString(g, font, shown, tx, ty, txt, active && style != ButtonStyle.ICON);
     }
 
     public static void drawHeaderRailWings(
@@ -669,12 +701,12 @@ public final class VoyageLedgerArt {
         String shown = truncate(font, bodyText, availW);
         int tx = textLeft + Math.max(0, (availW - font.width(shown)) / 2);
         int ty = y + (h - 8) / 2;
-        g.drawString(font, shown, tx, ty, txt, expandedActive);
+        NocturnalUiMotion.drawSafeString(g, font, shown, tx, ty, txt, expandedActive);
 
         if (keyBadge != null) {
             int kx = keyX + (keyW - font.width(keyBadge)) / 2;
             int ky = keyY + (keyH - 8) / 2;
-            g.drawString(font, keyBadge, kx, ky,
+            NocturnalUiMotion.drawSafeString(g, font, keyBadge, kx, ky,
                     expandedActive ? BRASS_HI : (hovered ? BRASS_HI : BRASS), false);
         }
     }
@@ -748,6 +780,7 @@ public final class VoyageLedgerArt {
 
     public static final class Batch {
         private final Matrix4f pose;
+        private final float alphaMul;
         private float[] pos = new float[256];
         private int[] col = new int[128];
         private int count;
@@ -755,6 +788,7 @@ public final class VoyageLedgerArt {
         private Batch(GuiGraphics g) {
             g.flush();
             this.pose = new Matrix4f(g.pose().last().pose());
+            this.alphaMul = NocturnalUiMotion.currentUiAlpha();
         }
 
         public static Batch begin(GuiGraphics g) {
@@ -792,13 +826,16 @@ public final class VoyageLedgerArt {
         }
 
         private void v(float x, float y, int argb) {
+            int modulated = alphaMul >= 0.999f
+                    ? argb
+                    : ((Mth.clamp(Math.round(((argb >>> 24) & 0xFF) * alphaMul), 0, 255) << 24) | (argb & 0x00FFFFFF));
             if (count == col.length) {
                 col = Arrays.copyOf(col, col.length * 2);
                 pos = Arrays.copyOf(pos, pos.length * 2);
             }
             pos[count * 2] = x;
             pos[count * 2 + 1] = y;
-            col[count++] = argb;
+            col[count++] = modulated;
         }
 
         public void quad(float x0, float y0, int c0, float x1, float y1, int c1,
@@ -842,10 +879,16 @@ public final class VoyageLedgerArt {
         }
 
         public void hollowDiamond(float cx, float cy, float rx, float ry, float width, int c) {
-            line(cx, cy - ry, cx + rx, cy, width, c);
-            line(cx + rx, cy, cx, cy + ry, width, c);
-            line(cx, cy + ry, cx - rx, cy, width, c);
-            line(cx - rx, cy, cx, cy - ry, width, c);
+            float irx = Math.max(0.0f, rx - width * 1.4142135f);
+            float iry = Math.max(0.0f, ry - width * 1.4142135f);
+            if (irx <= 0.05f || iry <= 0.05f) {
+                diamond(cx, cy, rx, ry, c);
+                return;
+            }
+            quad(cx, cy - ry, c, cx + rx, cy, c, cx + irx, cy, c, cx, cy - iry, c);
+            quad(cx + rx, cy, c, cx, cy + ry, c, cx, cy + iry, c, cx + irx, cy, c);
+            quad(cx, cy + ry, c, cx - rx, cy, c, cx - irx, cy, c, cx, cy + iry, c);
+            quad(cx - rx, cy, c, cx, cy - ry, c, cx, cy - iry, c, cx - irx, cy, c);
         }
 
         public void triangleRight(float xLeft, float cy, float w, float halfH, int c) {
@@ -866,8 +909,8 @@ public final class VoyageLedgerArt {
         }
 
         public void chamferOctagonV(float x, float y, float w, float h, float c, int top, int bot) {
-            float k = Math.min(c, Math.min(w, h) * 0.48f);
-            if (k <= 0.1f) {
+            float k = Math.max(0.0f, Math.min(c, Math.min(w, h) * 0.49f));
+            if (k <= 0.05f) {
                 rectV(x, y, x + w, y + h, top, bot);
                 return;
             }
@@ -879,21 +922,21 @@ public final class VoyageLedgerArt {
         }
 
         public void topCrownOctagonV(float x, float y, float w, float h, float c, int top, int bot) {
-            float k = Math.min(c, Math.min(w * 0.45f, h * 0.85f));
+            float k = Math.max(0.0f, Math.min(c, Math.min(w * 0.48f, h * 0.90f)));
             int upper = TrainHudChrome.lerpColor(top, bot, k / Math.max(1.0f, h));
             quad(x + k, y, top, x + w - k, y, top, x + w, y + k, upper, x, y + k, upper);
             quad(x, y + k, upper, x + w, y + k, upper, x + w, y + h, bot, x, y + h, bot);
         }
 
         public void bottomCrownOctagonV(float x, float y, float w, float h, float c, int top, int bot) {
-            float k = Math.min(c, Math.min(w * 0.45f, h * 0.85f));
+            float k = Math.max(0.0f, Math.min(c, Math.min(w * 0.48f, h * 0.90f)));
             int lower = TrainHudChrome.lerpColor(top, bot, (h - k) / Math.max(1.0f, h));
             quad(x, y, top, x + w, y, top, x + w, y + h - k, lower, x, y + h - k, lower);
             quad(x, y + h - k, lower, x + w, y + h - k, lower, x + w - k, y + h, bot, x + k, y + h, bot);
         }
 
         public void leftSpine(float x, float y, float w, float h, float c, int top, int bot) {
-            float k = Math.min(c, Math.min(w, h * 0.45f));
+            float k = Math.max(0.0f, Math.min(c, Math.min(w, h * 0.48f)));
             int upper = TrainHudChrome.lerpColor(top, bot, k / Math.max(1.0f, h));
             int lower = TrainHudChrome.lerpColor(top, bot, (h - k) / Math.max(1.0f, h));
             quad(x + k, y, top, x + w, y, top, x + w, y + k, upper, x, y + k, upper);
@@ -901,64 +944,86 @@ public final class VoyageLedgerArt {
             quad(x, y + h - k, lower, x + w, y + h - k, lower, x + w, y + h, bot, x + k, y + h, bot);
         }
 
+        public void appendGuillocheWaves(float x, float y, float w, float h, int primaryWaveArgb) {
+            float marginX = Math.max(5.0f, Math.min(w * 0.25f, 7.0f));
+            float xStart = x + marginX;
+            float xEnd = x + w - marginX;
+            if (xEnd - xStart < 14.0f || h < 14.0f) {
+                return;
+            }
+            float pitchY = 11.5f;
+            float segW = 9.0f;
+            float amp = 1.05f;
+            float freq = 0.21f;
+            int row = 0;
+            for (float baseY = y + 9.0f; baseY < y + h - 7.0f; baseY += pitchY, row++) {
+                float phaseOffset = (row & 1) * 1.5707964f;
+                float curX = xStart;
+                while (curX < xEnd - 0.5f) {
+                    float nextX = Math.min(xEnd, curX + segW);
+                    float y0a = baseY + amp * Mth.sin((curX - xStart) * freq + phaseOffset);
+                    float y1a = baseY + amp * Mth.sin((nextX - xStart) * freq + phaseOffset);
+                    line(curX, y0a, nextX, y1a, 0.55f, primaryWaveArgb);
+                    if ((row & 1) == 0) {
+                        float y0b = baseY - amp * 0.78f * Mth.sin((curX - xStart) * freq + phaseOffset + 0.65f);
+                        float y1b = baseY - amp * 0.78f * Mth.sin((nextX - xStart) * freq + phaseOffset + 0.65f);
+                        line(curX, y0b, nextX, y1b, 0.45f, NocturnalUiMotion.GUILLOCHE_STEEL_INK);
+                    }
+                    curX = nextX;
+                }
+            }
+        }
+
+        /**
+         * True outer-to-inner 8-quad mitered octagon ring using {@link NocturnalUiMotion#innerChamfer(float, float)}.
+         */
         public void chamferOutline(float x, float y, float w, float h, float c, float thickness,
                                    int sideColor, int topColor, int botColor) {
             if (thickness <= 1.0e-4f || w <= 0.0f || h <= 0.0f) {
                 return;
             }
-            float k = Math.min(c, Math.min(w, h) * 0.48f);
-            float hT = thickness * 0.5f;
-            // Watertight mitered 8-quad octagonal ring: zero corner overlaps, zero corner notches
-            float tanHalf45 = 0.41421356f; // sqrt(2) - 1; (1 - tanHalf45) = 2 - sqrt(2) = 0.58578644f
-            float miterShift = (1.0f - tanHalf45) * hT;
-
-            float ox0 = x - hT;
-            float oy0 = y - hT;
-            float ox1 = x + w + hT;
-            float oy1 = y + h + hT;
-            float ok = Math.max(0.0f, Math.min(k + miterShift, Math.min(ox1 - ox0, oy1 - oy0) * 0.49f));
-
-            float ix0 = x + hT;
-            float iy0 = y + hT;
-            float ix1 = x + w - hT;
-            float iy1 = y + h - hT;
-            if (ix1 <= ix0 || iy1 <= iy0) {
-                chamferOctagonV(ox0, oy0, ox1 - ox0, oy1 - oy0, ok, topColor, botColor);
+            float c0 = Math.max(0.0f, Math.min(c, Math.min(w, h) * 0.49f));
+            float iw = w - 2.0f * thickness;
+            float ih = h - 2.0f * thickness;
+            if (iw <= 0.0f || ih <= 0.0f) {
+                chamferOctagonV(x, y, w, h, c0, topColor, botColor);
                 return;
             }
-            float ik = Math.max(0.0f, Math.min(k - miterShift, Math.min(ix1 - ix0, iy1 - iy0) * 0.49f));
+            float ix = x + thickness;
+            float iy = y + thickness;
+            float c1 = Math.min(NocturnalUiMotion.innerChamfer(c0, thickness), Math.min(iw, ih) * 0.49f);
 
-            float p0x = ox0 + ok, p0y = oy0;
-            float p1x = ox1 - ok, p1y = oy0;
-            float p2x = ox1,      p2y = oy0 + ok;
-            float p3x = ox1,      p3y = oy1 - ok;
-            float p4x = ox1 - ok, p4y = oy1;
-            float p5x = ox0 + ok, p5y = oy1;
-            float p6x = ox0,      p6y = oy1 - ok;
-            float p7x = ox0,      p7y = oy0 + ok;
+            float ox0 = x, ox1 = x + w;
+            float oy0 = y, oy1 = y + h;
+            float ix0 = ix, ix1 = ix + iw;
+            float iy0 = iy, iy1 = iy + ih;
 
-            float q0x = ix0 + ik, q0y = iy0;
-            float q1x = ix1 - ik, q1y = iy0;
-            float q2x = ix1,      q2y = iy0 + ik;
-            float q3x = ix1,      q3y = iy1 - ik;
-            float q4x = ix1 - ik, q4y = iy1;
-            float q5x = ix0 + ik, q5y = iy1;
-            float q6x = ix0,      q6y = iy1 - ik;
-            float q7x = ix0,      q7y = iy0 + ik;
+            float p0x = ox0 + c0, p0y = oy0;
+            float p1x = ox1 - c0, p1y = oy0;
+            float p2x = ox1,      p2y = oy0 + c0;
+            float p3x = ox1,      p3y = oy1 - c0;
+            float p4x = ox1 - c0, p4y = oy1;
+            float p5x = ox0 + c0, p5y = oy1;
+            float p6x = ox0,      p6y = oy1 - c0;
+            float p7x = ox0,      p7y = oy0 + c0;
 
-            // Top edge & upper chamfers
+            float q0x = ix0 + c1, q0y = iy0;
+            float q1x = ix1 - c1, q1y = iy0;
+            float q2x = ix1,      q2y = iy0 + c1;
+            float q3x = ix1,      q3y = iy1 - c1;
+            float q4x = ix1 - c1, q4y = iy1;
+            float q5x = ix0 + c1, q5y = iy1;
+            float q6x = ix0,      q6y = iy1 - c1;
+            float q7x = ix0,      q7y = iy0 + c1;
+
             quad(p0x, p0y, topColor, p1x, p1y, topColor, q1x, q1y, topColor, q0x, q0y, topColor);
             quad(p1x, p1y, topColor, p2x, p2y, sideColor, q2x, q2y, sideColor, q1x, q1y, topColor);
-            // Right edge
-            quad(p2x, p2y, sideColor, p3x, p3y, sideColor, q3x, q3y, sideColor, q2x, q2y, sideColor);
-            // Lower-right chamfer & bottom edge
-            quad(p3x, p3y, sideColor, p4x, p4y, botColor, q4x, q4y, botColor, q3x, q3y, sideColor);
+            quad(p2x, p2y, sideColor, p3x, p3y, botColor, q3x, q3y, botColor, q2x, q2y, sideColor);
+            quad(p3x, p3y, botColor, p4x, p4y, botColor, q4x, q4y, botColor, q3x, q3y, botColor);
             quad(p4x, p4y, botColor, p5x, p5y, botColor, q5x, q5y, botColor, q4x, q4y, botColor);
-            // Lower-left chamfer & left edge
             quad(p5x, p5y, botColor, p6x, p6y, sideColor, q6x, q6y, sideColor, q5x, q5y, botColor);
-            quad(p6x, p6y, sideColor, p7x, p7y, sideColor, q7x, q7y, sideColor, q6x, q6y, sideColor);
-            // Upper-left chamfer
-            quad(p7x, p7y, sideColor, p0x, p0y, topColor, q0x, q0y, topColor, q7x, q7y, sideColor);
+            quad(p6x, p6y, sideColor, p7x, p7y, topColor, q7x, q7y, topColor, q6x, q6y, sideColor);
+            quad(p7x, p7y, topColor, p0x, p0y, topColor, q0x, q0y, topColor, q7x, q7y, topColor);
         }
     }
 }
