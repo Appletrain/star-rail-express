@@ -1,6 +1,7 @@
 package io.wifi.starrailexpress.api;
 
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
@@ -22,6 +23,9 @@ public interface RoundRules {
         private Binding() {}
     }
     default void filterModifiers(CompoundTag tag, ServerPlayer recipient) {}
+    record ModifierRound(UUID serverId, long roundId, String dimension) {}
+    /** Null in the lobby or without a host. SRE then scopes grants to the world's cleanup cycle. */
+    default ModifierRound modifierRound(ServerLevel level) { return null; }
     default boolean allowNunchuck(Player target) { return true; }
     default boolean hideBody(UUID body) { return false; }
     default boolean knifeDurability(boolean fallback) { return fallback; }

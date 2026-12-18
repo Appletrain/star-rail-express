@@ -35,16 +35,22 @@ public class ChangeModifierCommand {
     if (!game.isRunning()) {
       context.getSource().sendFailure(Component.translatable("commands.changemodifier.player.notification.failed.nostart"));
     }
-    var modifiers = worldModifierComponent.getModifiers(targetPlayer.getUUID());
+    var uuid = targetPlayer.getUUID();
+    boolean tracked = WorldModifierComponent.tracked(modifier);
+    boolean granted = worldModifierComponent.hasAdminModifier(uuid, modifier);
     final MutableComponent feedbackText;
-    if (modifiers.contains(modifier) && type == -1 || type == 0) {
-      ModifierRemoved.EVENT.invoker().removeModifier(targetPlayer, modifier);
-      worldModifierComponent.removeModifier(targetPlayer.getUUID(), modifier);
+    if (granted && type == -1 || type == 0) {
+      if (!tracked) ModifierRemoved.EVENT.invoker().removeModifier(targetPlayer, modifier);
+      worldModifierComponent.setAdminModifier(uuid, modifier, false);
+      if (tracked && granted && !worldModifierComponent.isModifier(uuid, modifier)) {
+        ModifierRemoved.EVENT.invoker().removeModifier(targetPlayer, modifier);
+      }
       feedbackText = Component.translatable("commands.changemodifier.player.notification.remove",
           targetPlayer.getName(), modifier.getName());
-    } else if (!modifiers.contains(modifier) && type == -1 || type == 1) {
-      worldModifierComponent.addModifier(targetPlayer.getUUID(), modifier);
-      ModifierAssigned.EVENT.invoker().assignModifier(targetPlayer, modifier);
+    } else if (!granted && type == -1 || type == 1) {
+      boolean present = worldModifierComponent.isModifier(uuid, modifier);
+      worldModifierComponent.setAdminModifier(uuid, modifier, true);
+      if (!tracked || !present) ModifierAssigned.EVENT.invoker().assignModifier(targetPlayer, modifier);
       feedbackText = Component.translatable("commands.changemodifier.player.notification.add",
           targetPlayer.getName(), modifier.getName());
     } else {

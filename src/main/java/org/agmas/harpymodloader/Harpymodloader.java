@@ -62,8 +62,7 @@ public class Harpymodloader implements ModInitializer {
         RoundCleanup.register(ResourceLocation.fromNamespaceAndPath(MOD_ID, "modifiers"), (world, stage) -> {
             if (stage != RoundCleanup.Stage.FINISH_WORLD) return;
             var modifiers = WorldModifierComponent.KEY.get(world);
-            modifiers.modifiers.clear();
-            modifiers.sync();
+            modifiers.clearForRound();
         });
         ServerLifecycleEvents.SERVER_STARTED.register((minecraftServer -> {
             refreshRoles();

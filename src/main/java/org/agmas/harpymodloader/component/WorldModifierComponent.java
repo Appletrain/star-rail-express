@@ -2,7 +2,11 @@
 package org.agmas.harpymodloader.component;
 
 import io.wifi.starrailexpress.api.RoundRules;
+import io.wifi.starrailexpress.api.RoundRules.ModifierRound;
+import org.agmas.harpymodloader.component.ModifierSources.Grant;
+import org.agmas.harpymodloader.component.ModifierSources.Key;
 import net.minecraft.network.RegistryFriendlyByteBuf;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 
 import io.wifi.starrailexpress.util.SRETrackedMaps;
@@ -31,6 +35,10 @@ public class WorldModifierComponent implements AutoSyncedComponent, ServerTickin
             .getOrCreate(ResourceLocation.fromNamespaceAndPath(Harpymodloader.MOD_ID, "modifier"), WorldModifierComponent.class);
 
     private final Level world;
+    private static final ResourceLocation GIANT = ResourceLocation.parse("western_cowboy:gigantism");
+    private final ModifierSources sources = new ModifierSources();
+    private final UUID worldId = UUID.randomUUID();
+    private long generation;
     private final SRETrackedMaps.ModifierStore<SREModifier> modifierStore = new SRETrackedMaps.ModifierStore<>();
     public HashMap<UUID, HashSet<SREModifier>> modifiers = this.modifierStore.map();
 
@@ -80,26 +88,16 @@ public class WorldModifierComponent implements AutoSyncedComponent, ServerTickin
         if (players == null || players.isEmpty()) {
             return;
         }
-        synchronized (this.modifiers) {
-            for (UUID player : players) {
-                if (player != null) {
-                    getModifiers(player).add(modifier);
-                }
-            }
+        boolean changed = false;
+        for (UUID player : players) {
+            if (player != null) changed |= update(player, modifier, ModifierSources.LEGACY, true);
         }
-        this.sync();
+        if (changed || !tracked(modifier)) sync();
     }
 
     public void removeModifier(UUID player, SREModifier modifier, boolean sync) {
-        synchronized (this.modifiers) {
-            HashSet<SREModifier> pp = this.modifiers.get(player);
-            if (pp != null && pp.remove(modifier)) {
-                this.modifierStore.markMutated();
-            }
-        }
-        if (sync) {
-            this.sync();
-        }
+        boolean changed = update(player, modifier, ModifierSources.LEGACY, false);
+        if (sync && (changed || !tracked(modifier))) sync();
     }
 
     public void removeModifier(Player player, SREModifier modifier) {
@@ -111,23 +109,116 @@ public class WorldModifierComponent implements AutoSyncedComponent, ServerTickin
     }
 
     public void addModifier(UUID player, SREModifier modifier, boolean sync) {
-        synchronized (this.modifiers) {
-            if (getModifiers(player).add(modifier)) {
-                this.modifierStore.markMutated();
-            }
-        }
-        if (sync) {
-            this.sync();
-        }
+        boolean changed = update(player, modifier, ModifierSources.LEGACY, true);
+        if (sync && (changed || !tracked(modifier))) sync();
     }
 
     public void addModifier(UUID player, SREModifier modifier) {
         this.addModifier(player, modifier, true);
     }
 
+    public static boolean tracked(SREModifier modifier) {
+        return modifier != null && GIANT.equals(modifier.identifier());
+    }
+
+    private ServerLevel serverWorld() {
+        if (!(world instanceof ServerLevel level) || !level.getServer().isSameThread()) {
+            throw new IllegalStateException("Modifier grants require the server thread");
+        }
+        return level;
+    }
+
+    private Key key(UUID player, SREModifier modifier) {
+        if (!tracked(modifier)) throw new IllegalArgumentException("Modifier does not support grants");
+        return new Key(currentRound(), player, modifier.identifier());
+    }
+
+    private ModifierRound currentRound() {
+        ServerLevel level = serverWorld();
+        ModifierRound round = RoundRules.active().modifierRound(level);
+        return round != null ? round : new ModifierRound(worldId, generation, level.dimension().location().toString());
+    }
+
+    private boolean update(UUID player, SREModifier modifier, Grant source, boolean add) {
+        synchronized (modifiers) {
+            Set<SREModifier> held = modifiers.get(player);
+            if (tracked(modifier)) {
+                Key key = key(player, modifier);
+                boolean effective = held != null && held.contains(modifier);
+                if (add ? !sources.claim(key, source, effective) : !sources.release(key, source, effective)) return false;
+            }
+            return add ? getModifiers(player).add(modifier) : held != null && held.remove(modifier);
+        }
+    }
+
+    /** Reuse the same id for retries. The return value reports an effective addition. */
+    public boolean claimModifier(UUID player, SREModifier modifier, ResourceLocation provider, UUID grant) {
+        if (!tracked(modifier)) throw new IllegalArgumentException("Modifier does not support grants");
+        boolean added = update(player, modifier, new Grant(provider, grant), true);
+        if (added) sync();
+        return added;
+    }
+
+    public boolean hasModifierClaim(UUID player, SREModifier modifier, ResourceLocation provider, UUID grant) {
+        return sources.has(key(player, modifier), new Grant(provider, grant));
+    }
+
+    public void releaseModifier(UUID player, SREModifier modifier, ResourceLocation provider, UUID grant) {
+        if (!tracked(modifier)) throw new IllegalArgumentException("Modifier does not support grants");
+        if (update(player, modifier, new Grant(provider, grant), false)) sync();
+    }
+
+    public boolean hasAdminModifier(UUID player, SREModifier modifier) {
+        return tracked(modifier) ? sources.has(key(player, modifier), ModifierSources.ADMIN) : isModifier(player, modifier);
+    }
+
+    public void setAdminModifier(UUID player, SREModifier modifier, boolean add) {
+        if (update(player, modifier, ModifierSources.ADMIN, add) || !tracked(modifier)) sync();
+    }
+
+    /** Trusted policy overrides only. Ordinary removals must release their own grant. */
+    public void clearModifier(UUID player, SREModifier modifier) {
+        serverWorld();
+        synchronized (modifiers) {
+            if (tracked(modifier)) sources.clear(key(player, modifier));
+            Set<SREModifier> held = modifiers.get(player);
+            if (held == null || !held.remove(modifier)) return;
+        }
+        sync();
+    }
+
+    /** Batch assignment sends a single sync at the end. Keep grants already made in this round. */
+    public void beginRandomAssignment() {
+        serverWorld();
+        synchronized (modifiers) {
+            for (var entry : modifiers.entrySet()) {
+                entry.getValue().removeIf(modifier -> !tracked(modifier)
+                        || !sources.keepForAssignment(key(entry.getKey(), modifier)));
+            }
+            sources.discardPreviousRounds(currentRound());
+            modifiers.values().removeIf(Set::isEmpty);
+            modifierStore.markMutated();
+        }
+    }
+
+    public void assignRandomModifier(UUID player, SREModifier modifier) {
+        update(player, modifier, ModifierSources.RANDOM, true);
+    }
+
+    public void clearForRound() {
+        serverWorld();
+        synchronized (modifiers) {
+            generation++;
+            sources.clear();
+            modifiers.clear();
+        }
+        sync();
+    }
+
     @Override
     public void readFromNbt(CompoundTag nbtCompound, HolderLookup.Provider wrapperLookup) {
         synchronized (this.modifiers) {
+            this.sources.clear();
             this.modifiers.clear();
             for (SREModifier modifier : HMLModifiers.MODIFIERS) {
                 ArrayList<UUID> uuids = this.uuidListFromNbt(nbtCompound, modifier.identifier().toString());

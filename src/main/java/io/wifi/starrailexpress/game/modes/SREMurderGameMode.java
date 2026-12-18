@@ -182,7 +182,7 @@ public class SREMurderGameMode extends GameMode {
         var current = GameLifecycleManager.assignmentGuard(serverWorld);
         if (!current.getAsBoolean()) return;
         WorldModifierComponent worldModifierComponent = WorldModifierComponent.KEY.get(serverWorld);
-        worldModifierComponent.getModifiers().clear();
+        worldModifierComponent.beginRandomAssignment();
         Map<UUID, List<SREModifier>> tempModifierAssignments = new HashMap<>();
         int maxModifiersPerPlayer = Math.max(0, HarpyModLoaderConfig.HANDLER.instance().modifierMaximum);
         var allModifiers = new ArrayList<>(HMLModifiers.MODIFIERS);
@@ -236,7 +236,7 @@ public class SREMurderGameMode extends GameMode {
                 if (p == null) {
                     continue;
                 }
-                worldModifierComponent.addModifier(playerUuid, mod, false);
+                worldModifierComponent.assignRandomModifier(playerUuid, mod);
                 ModifierAssigned.EVENT.invoker().assignModifier(p, mod);
                 if (!current.getAsBoolean()) return;
             }

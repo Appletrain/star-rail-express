@@ -166,8 +166,7 @@ public class SREEvilWarGameMode extends GameMode {
         Harpymodloader.refreshRoles();
         gameWorldComponent.clearRoleMap();
         WorldModifierComponent modifierComp = WorldModifierComponent.KEY.get(serverWorld);
-        modifierComp.getModifiers().clear();
-        modifierComp.sync();
+        modifierComp.clearForRound();
 
         this.matchStartTick = serverWorld.getGameTime();
         this.poisonousPillHoldTicks.clear();

@@ -366,6 +366,12 @@ class org/agmas/harpymodloader/component/WorldModifierComponent public java/lang
   method removeModifier public (Ljava/util/UUID;Lorg/agmas/harpymodloader/modifiers/SREModifier;)V - -
   method addModifier public (Ljava/util/UUID;Lorg/agmas/harpymodloader/modifiers/SREModifier;Z)V - -
   method addModifier public (Ljava/util/UUID;Lorg/agmas/harpymodloader/modifiers/SREModifier;)V - -
+  method claimModifier public (Ljava/util/UUID;Lorg/agmas/harpymodloader/modifiers/SREModifier;Lnet/minecraft/resources/ResourceLocation;Ljava/util/UUID;)Z - -
+  method hasModifierClaim public (Ljava/util/UUID;Lorg/agmas/harpymodloader/modifiers/SREModifier;Lnet/minecraft/resources/ResourceLocation;Ljava/util/UUID;)Z - -
+  method releaseModifier public (Ljava/util/UUID;Lorg/agmas/harpymodloader/modifiers/SREModifier;Lnet/minecraft/resources/ResourceLocation;Ljava/util/UUID;)V - -
+  method hasAdminModifier public (Ljava/util/UUID;Lorg/agmas/harpymodloader/modifiers/SREModifier;)Z - -
+  method setAdminModifier public (Ljava/util/UUID;Lorg/agmas/harpymodloader/modifiers/SREModifier;Z)V - -
+  method clearModifier public (Ljava/util/UUID;Lorg/agmas/harpymodloader/modifiers/SREModifier;)V - -
   method sync public ()V - -
   method getInstance public,static (Lnet/minecraft/world/level/Level;)Lorg/agmas/harpymodloader/component/WorldModifierComponent; - -
 

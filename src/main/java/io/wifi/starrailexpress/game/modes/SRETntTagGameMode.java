@@ -99,8 +99,7 @@ public class SRETntTagGameMode extends GameMode {
         Harpymodloader.refreshRoles();
         gameWorldComponent.clearRoleMap();
         WorldModifierComponent modifierComp = WorldModifierComponent.KEY.get(serverWorld);
-        modifierComp.getModifiers().clear();
-        modifierComp.sync();
+        modifierComp.clearForRound();
 
         lastTransferTick.clear();
         roundActive = false;

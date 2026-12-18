@@ -60,8 +60,7 @@ public class SRESuperLooseEndGameMode extends GameMode {
         Harpymodloader.refreshRoles();
         gameWorldComponent.clearRoleMap();
         WorldModifierComponent modifierComp = WorldModifierComponent.KEY.get(serverWorld);
-        modifierComp.getModifiers().clear();
-        modifierComp.sync();
+        modifierComp.clearForRound();
 
         for (ServerPlayer player : players) {
             gameWorldComponent.addRole(player, SpecialGameModeRoles.SUPER_LOOSE_END, false);
