@@ -29,7 +29,7 @@ public class SRERoleWorldComponent implements AutoSyncedComponent {
             SRERoleWorldComponent.class);
     private final Level world;
     HashMap<String, SRERole> pathToRole = new HashMap<>();
-    private final HashMap<UUID, SRERole> roles = new SRETrackedMaps.TrackedRoleMap<>();
+    private final SRETrackedMaps.TrackedRoleMap<SRERole> roles = new SRETrackedMaps.TrackedRoleMap<>();
     public static final int VIEW_VERSION = 2;
     private final RoleVisibilityService visibility;
     private final Set<UUID> teammates = new HashSet<>();
@@ -56,6 +56,10 @@ public class SRERoleWorldComponent implements AutoSyncedComponent {
     public @Nullable Integer getInstinctColorOverride(UUID target) { return target == null ? null : instinctColors.get(target); }
     public boolean incompatibleView() { return incompatibleView; }
     public long viewRevision() { return viewRevision; }
+    /** Server-local assignment generation, including silent role writes. Zero means unassigned. */
+    public long assignmentSequence(UUID player) {
+        return world instanceof ServerLevel ? roles.assignmentSequence(player) : 0L;
+    }
     public void addRole(Player player, SRERole role) {
         if (player == null) { return; }
         this.addRole(player.getUUID(), role);

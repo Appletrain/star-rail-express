@@ -227,9 +227,23 @@ public final class SRETrackedMaps {
     }
 
     public static final class TrackedRoleMap<R> extends HashMap<UUID, R> {
+        // Local to the world. Never rewind on clear or an old callback can match a re-assignment.
+        private long sequence;
+        private final Map<UUID, Long> assignments = new HashMap<>();
+
+        public long assignmentSequence(UUID player) {
+            return get(player) == null ? 0L : assignments.getOrDefault(player, 0L);
+        }
+
+        private void assigned(UUID player, R role) {
+            if (role == null) assignments.remove(player);
+            else assignments.put(player, ++sequence);
+        }
+
         @Override
         public R put(UUID key, R value) {
             R prev = super.put(key, value);
+            assigned(key, value);
             if (prev != value) {
                 CollisionRuntimeCache.bumpEpoch();
             }
@@ -240,6 +254,7 @@ public final class SRETrackedMaps {
         public R putIfAbsent(UUID key, R value) {
             R prev = super.putIfAbsent(key, value);
             if (prev == null && value != null) {
+                assigned(key, value);
                 CollisionRuntimeCache.bumpEpoch();
             }
             return prev;
@@ -249,6 +264,7 @@ public final class SRETrackedMaps {
         public void putAll(Map<? extends UUID, ? extends R> m) {
             if (!m.isEmpty()) {
                 super.putAll(m);
+                m.forEach(this::assigned);
                 CollisionRuntimeCache.bumpEpoch();
             }
         }
@@ -256,6 +272,7 @@ public final class SRETrackedMaps {
         @Override
         public R remove(Object key) {
             R prev = super.remove(key);
+            assignments.remove(key);
             if (prev != null) {
                 CollisionRuntimeCache.bumpEpoch();
             }
@@ -266,6 +283,7 @@ public final class SRETrackedMaps {
         public boolean remove(Object key, Object value) {
             boolean removed = super.remove(key, value);
             if (removed) {
+                assignments.remove(key);
                 CollisionRuntimeCache.bumpEpoch();
             }
             return removed;
@@ -274,6 +292,7 @@ public final class SRETrackedMaps {
         @Override
         public R replace(UUID key, R value) {
             R prev = super.replace(key, value);
+            if (containsKey(key)) assigned(key, value);
             if (prev != value) {
                 CollisionRuntimeCache.bumpEpoch();
             }
@@ -282,6 +301,7 @@ public final class SRETrackedMaps {
 
         @Override
         public void clear() {
+            assignments.clear();
             if (!super.isEmpty()) {
                 super.clear();
                 CollisionRuntimeCache.bumpEpoch();

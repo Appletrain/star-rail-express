@@ -76,6 +76,33 @@ class WorldTickOptimizationTest {
     }
 
     @Test
+    void assignmentSequenceIsPlayerScopedAndNeverReusedAfterClearing() {
+        var roles = new SRETrackedMaps.TrackedRoleMap<String>();
+        UUID id = UUID.randomUUID();
+        assertEquals(0L, roles.assignmentSequence(id));
+        roles.put(id, "A");
+        long first = roles.assignmentSequence(id);
+        assertTrue(first > 0L);
+        roles.put(UUID.randomUUID(), "B");
+        roles.putIfAbsent(id, "B");
+        assertEquals(first, roles.assignmentSequence(id));
+        roles.put(id, "B");
+        roles.put(id, "A");
+        long second = roles.assignmentSequence(id);
+        assertTrue(second > first);
+        roles.put(id, "A");
+        assertTrue(roles.assignmentSequence(id) > second);
+        roles.remove(id);
+        assertEquals(0L, roles.assignmentSequence(id));
+        roles.putIfAbsent(id, "A");
+        long third = roles.assignmentSequence(id);
+        assertTrue(third > second);
+        roles.clear();
+        roles.put(id, "A");
+        assertTrue(roles.assignmentSequence(id) > third);
+    }
+
+    @Test
     void roleWorldComponentUsesTrackedRoleMapAndBumpsEpochOnSameTickMutations() throws Exception {
         String resource = "io/wifi/starrailexpress/cca/SRERoleWorldComponent.class";
         try (InputStream in = SRERoleWorldComponent.class.getClassLoader().getResourceAsStream(resource)) {
