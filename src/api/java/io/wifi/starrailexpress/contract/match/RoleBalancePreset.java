@@ -1,5 +1,6 @@
 package io.wifi.starrailexpress.contract.match;
 
+import net.fabricmc.fabric.api.util.TriState;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.player.Player;
@@ -8,6 +9,12 @@ import net.minecraft.world.entity.player.Player;
 public interface RoleBalancePreset {
     enum Role { MERCENARY, STALKER, BLOOD_FEUDIST, BETTER_VIGILANTE, EXECUTIONER, UNDEAD_LORD, EXAMPLER, NINJA }
     record Benefits(int progress, boolean enabled) {}
+    /** Production capability. DEFAULT preserves the native three-way event result. */
+    default boolean providesGunDropRule() { return false; }
+    default TriState decideGunDrop(boolean hit, boolean executionTarget, boolean frenzy, TriState original) {
+        return original;
+    }
+
     boolean assigned(Player player, Role role);
     boolean activeExampler(Player victim, Player examiner);
     boolean contractAttack(Player killer, Player victim);

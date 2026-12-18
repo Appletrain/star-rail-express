@@ -8,6 +8,7 @@ import io.wifi.starrailexpress.cca.SREPlayerPsychoComponent;
 import io.wifi.starrailexpress.cca.SREPlayerShopComponent;
 import io.wifi.starrailexpress.contract.match.RoleBalancePreset;
 import io.wifi.starrailexpress.contract.match.RoleBalancePreset.Role;
+import net.fabricmc.fabric.api.util.TriState;
 import io.wifi.starrailexpress.util.TrueFalseResult;
 import net.minecraft.ChatFormatting;
 import net.minecraft.network.chat.Component;
@@ -54,9 +55,34 @@ public final class ProductionBalance {
         var state = ExecutionerPlayerComponent.KEY.peek(shooter);
         return victim != null && state != null && victim.getUUID().equals(state.target);
     }
+    public static void checkGunDropProvider() {
+        if (enabled() && (preset == null || !preset.providesGunDropRule())) {
+            io.wifi.starrailexpress.SRE.LOGGER.error("PRODUCTION_V5 missing executioner gun drop rule. "
+                    + "Install or update vanilla_override, or restart with CLASSIC. Keeping legacy behavior.");
+        }
+    }
+
+    private static TrueFalseResult legacyGunDrop(boolean target, boolean inFrenzy) {
+        return target || inFrenzy ? TrueFalseResult.FALSE : TrueFalseResult.TRUE;
+    }
+
     public static TrueFalseResult gunDrop(Player shooter, Player victim, TrueFalseResult fallback) {
         if (!active(shooter, Role.EXECUTIONER)) return fallback;
-        return executionTarget(shooter, victim) || frenzy(shooter) ? TrueFalseResult.FALSE : TrueFalseResult.TRUE;
+        boolean target = executionTarget(shooter, victim);
+        boolean inFrenzy = frenzy(shooter);
+        if (!preset.providesGunDropRule() || Boolean.getBoolean("starrailexpress.legacyGunDrop")) {
+            return legacyGunDrop(target, inFrenzy);
+        }
+        var original = switch (fallback) {
+            case TRUE -> TriState.TRUE;
+            case FALSE -> TriState.FALSE;
+            case PASS -> TriState.DEFAULT;
+        };
+        return switch (preset.decideGunDrop(victim != null, target, inFrenzy, original)) {
+            case TRUE -> TrueFalseResult.TRUE;
+            case FALSE -> TrueFalseResult.FALSE;
+            case DEFAULT -> TrueFalseResult.PASS;
+        };
     }
     public static boolean payExamFee(Player student, Player examiner, boolean allowClassic) {
         boolean modified = preset != null && preset.activeExampler(student, examiner);

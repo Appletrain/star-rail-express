@@ -121,6 +121,7 @@ public class SREEventRegister {
             }
         });
         ServerLifecycleEvents.SERVER_STARTED.register(server -> {
+            io.wifi.starrailexpress.game.ProductionBalance.checkGunDropProvider();
             SRE.SERVER = server;
             SRE.isLobby = SREConfig.instance().isLobby;
             VoteManager.init(server);
