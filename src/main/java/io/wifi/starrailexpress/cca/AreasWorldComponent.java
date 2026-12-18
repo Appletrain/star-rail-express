@@ -128,6 +128,9 @@ public class AreasWorldComponent implements AutoSyncedComponent {
     AABB resetPasteArea = new AABB(0, 0, 0, 0, 0, 0);
     int roomCount = 1;
     Map<Integer, Vec3> roomPositions = new HashMap<>();
+    // Distinguish successive edits even when loading or creating the same name.
+    private long mapRevision;
+    public long getMapRevision() { return mapRevision; }
     public String mapName = null;
     public String mapDisplayName = null;
     public final HashSet<String> availableMinigameIds = new HashSet<>();
@@ -180,6 +183,7 @@ public class AreasWorldComponent implements AutoSyncedComponent {
         initializeDefaultRoomPositions();
     }
     public void copyMapFrom(AreasWorldComponent source) {
+        mapRevision++;
         mapName = source.mapName;
         mapDisplayName = source.mapDisplayName;
         areasSettings = source.areasSettings;
@@ -271,6 +275,8 @@ public class AreasWorldComponent implements AutoSyncedComponent {
         this.sceneAssetRemoteUrl = tag.contains("sceneAssetRemoteUrl") ? tag.getString("sceneAssetRemoteUrl") : "";
         this.sceneAssetTrusted = tag.contains("sceneAssetTrusted") && tag.getBoolean("sceneAssetTrusted");
         this.sceneDisplayOffset = getVec3dFromNbt(tag, "sceneDisplayOffset");
+        this.mapRevision = tag.getLong("mapRevision");
+        if (tag.contains("roomCount")) { this.roomCount = tag.getInt("roomCount"); }
         this.mapName = tag.contains("mapName") && !tag.getString("mapName").isBlank()
                 ? tag.getString("mapName")
                 : null;
@@ -323,6 +329,7 @@ public class AreasWorldComponent implements AutoSyncedComponent {
         writeVec3dToNbt(tag, this.sceneDisplayOffset, "sceneDisplayOffset");
         if (this.mapName != null) { tag.putString("mapName", this.mapName); }
         if (this.mapDisplayName != null) { tag.putString("displayName", this.mapDisplayName); }
+        tag.putLong("mapRevision", this.mapRevision);
         tag.putInt("roomCount", this.roomCount);
         var disabledRolesList = new net.minecraft.nbt.ListTag();
         if (this.disabledRoles != null) {

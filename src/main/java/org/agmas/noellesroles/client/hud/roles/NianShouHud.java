@@ -3,6 +3,7 @@ package org.agmas.noellesroles.client.hud.roles;
 import net.minecraft.client.Minecraft;
 import net.minecraft.network.chat.MutableComponent;
 import org.agmas.noellesroles.client.event.RoleHudRenderCallback;
+import static org.agmas.noellesroles.client.hud.SkillHudPanel.SKILLS;
 import org.agmas.noellesroles.game.roles.neutral.nian_shou.NianShouPlayerComponent;
 import org.agmas.noellesroles.role.ModRoles;
 public class NianShouHud {
@@ -13,12 +14,9 @@ public class NianShouHud {
             if (nianShouComponent == null)
                 return;
             int redPacketCount = nianShouComponent.getRedPacketCount();
-            var font = client.font;
-            int x = guiGraphics.guiWidth() - 10;
-            int y = guiGraphics.guiHeight() - 30 - org.agmas.noellesroles.client.hud.CommonClientHudRenderer.BOTTOM_RIGHT_HUD_LIFT;
             MutableComponent text = net.minecraft.network.chat.Component
                     .translatable("hud.noellesroles.nianshou.red_packets", redPacketCount);
-            guiGraphics.drawString(font, text, x - font.width(text), y, 0xFFD700, true);
+            SKILLS.line(text, 0xFFD700);
         });
     }
 }

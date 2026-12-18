@@ -5,14 +5,15 @@ import io.wifi.starrailexpress.cca.SREPlayerPoisonComponent;
 import io.wifi.starrailexpress.game.GameUtils;
 import net.minecraft.ChatFormatting;
 import net.minecraft.network.chat.Component;
-import net.minecraft.server.level.ServerLevel;
+import net.minecraft.sounds.SoundSource;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResultHolder;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
-import net.minecraft.world.entity.projectile.ProjectileUtil;
+import net.minecraft.world.entity.projectile.Snowball;
+import org.agmas.noellesroles.init.ModEffects;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.UseAnim;
@@ -40,63 +41,84 @@ public class ToxinItem extends Item {
         user.startUsingItem(hand);
         return InteractionResultHolder.consume(itemStack);
     }
+    private static final int FLIGHT_TICKS = 20;
+
+    @Override
     public void releaseUsing(ItemStack stack, Level world, LivingEntity user, int remainingUseTicks) {
-        if (!user.isSpectator()) {
-            if (remainingUseTicks < this.getUseDuration(stack, user) - 6 && user instanceof Player) {
-                Player attacker = (Player) user;
-                if (!world.isClientSide) {
-                    HitResult collision = getToxinTarget(attacker);
-                    if (collision instanceof EntityHitResult) {
-                        EntityHitResult entityHitResult = (EntityHitResult) collision;
-                        Entity target1 = entityHitResult.getEntity();
-                        if (user instanceof ServerPlayer player) {
-                            if (target1 instanceof Player target && (double) target.distanceTo(player) <= (double) 3.0F) {
-                                ((SREPlayerPoisonComponent) SREPlayerPoisonComponent.KEY.get(target))
-                                        .setPoisonTicks(HSRConstants.toxinPoisonTime, player.getUUID());
-                                world.playSound(null, target.getX(), target.getY(), target.getZ(),
-                                        NRSounds.SYRINGE_STAB, net.minecraft.sounds.SoundSource.PLAYERS, 0.15F, 1.0F);
-                                player.swing(InteractionHand.MAIN_HAND);
-                                if (ToxinDurability.consumeOne(stack)) {
-                                    player.displayClientMessage(Component.translatable("message.noellesroles.toxin.depleted")
-                                            .withStyle(ChatFormatting.DARK_RED), true);
-                                }
-                                if (!player.isCreative()) {
-                                    if (player.level() instanceof ServerLevel slevel) {
-                                        var gameComponent = SREGameWorldComponent.KEY.get(player.level());
-                                        slevel.players().forEach((pl) -> {
-                                            if (pl.distanceToSqr(player) <= 100) {
-                                                if (gameComponent.isRole(pl, ModRoles.DOCTOR)) {
-                                                    pl.displayClientMessage(Component
-                                                            .translatable("message.noellesroles.doctor.someone_toxin")
-                                                            .withStyle(ChatFormatting.YELLOW), true);
-                                                }
-                                            }
-                                        });
-                                    }
-                                    player.getCooldowns().addCooldown(ModItems.TOXIN,
-                                            (Integer) ModItems.ITEM_COOLDOWNS.get(ModItems.TOXIN));
-                                }
-                            }
-                        }
-                    }
-                    return;
-                }
-            }
+        int charge = getUseDuration(stack, user) - remainingUseTicks;
+        if (!(user instanceof ServerPlayer shooter) || charge <= 6 || !canFire(shooter)
+                || shooter.getCooldowns().isOnCooldown(this) || ToxinDurability.isDepleted(stack)) return;
+
+        var dart = new Dart(shooter, stack);
+        dart.shootFromRotation(shooter, shooter.getXRot(), shooter.getYRot(), 0,
+                2.0F * Math.min(charge / 10.0F, 1.0F), 0);
+        // One dart in flight at a time. Only a successful hit starts the full cooldown.
+        if (world.addFreshEntity(dart) && !shooter.isCreative()) {
+            shooter.getCooldowns().addCooldown(this, FLIGHT_TICKS);
         }
     }
-    public static HitResult getToxinTarget(Player user) {
-        return ProjectileUtil.getHitResultOnViewVector(user, (entity) -> {
-            boolean var10000;
-            if (entity instanceof Player player) {
-                if (GameUtils.isPlayerAliveAndSurvival(player)) {
-                    var10000 = true;
-                    return var10000;
-                }
-            }
-            var10000 = false;
-            return var10000;
-        }, (double) 3.0F);
+
+    private static boolean canFire(ServerPlayer player) {
+        return player.isAlive() && !player.isRemoved() && GameUtils.isPlayerAliveAndSurvival(player)
+                && SREGameWorldComponent.KEY.get(player.level()).isRunning() && !player.hasEffect(ModEffects.SAFE_TIME);
     }
-    public UseAnim getUseAnimation(ItemStack stack) { return UseAnim.SPEAR; }
-    public int getUseDuration(ItemStack stack, LivingEntity user) { return 72000; }
+
+    // Use vanilla thrown-item tracking. Hits never invoke snowball damage or knockback.
+    private static final class Dart extends Snowball {
+        private final ItemStack weapon;
+
+        Dart(ServerPlayer shooter, ItemStack weapon) {
+            super(shooter.level(), shooter);
+            this.weapon = weapon;
+            setItem(weapon.copyWithCount(1));
+        }
+
+        @Override public boolean shouldBeSaved() { return false; }
+
+        @Override public void tick() {
+            if (tickCount >= FLIGHT_TICKS || !(getOwner() instanceof ServerPlayer shooter)
+                    || shooter.level() != level() || !canFire(shooter)) {
+                discard();
+                return;
+            }
+            super.tick();
+        }
+
+        @Override protected boolean canHitEntity(Entity entity) {
+            return entity instanceof Player player && player != getOwner()
+                    && GameUtils.isPlayerAliveAndSurvival(player) && super.canHitEntity(entity);
+        }
+
+        @Override protected void onHit(HitResult hit) {
+            if (hit instanceof EntityHitResult collision && collision.getEntity() instanceof Player target
+                    && !target.hasEffect(ModEffects.SAFE_TIME) && getOwner() instanceof ServerPlayer shooter
+                    && !weapon.isEmpty() && !ToxinDurability.isDepleted(weapon)
+                    && (shooter.getOffhandItem() == weapon || shooter.getInventory().items.stream().anyMatch(i -> i == weapon))) {
+                poison(shooter, target, weapon);
+            }
+            discard();
+        }
+    }
+
+    private static void poison(ServerPlayer shooter, Player target, ItemStack stack) {
+        SREPlayerPoisonComponent.KEY.get(target).setPoisonTicks(HSRConstants.toxinPoisonTime, shooter.getUUID());
+        target.level().playSound(null, target.getX(), target.getY(), target.getZ(),
+                NRSounds.SYRINGE_STAB, SoundSource.PLAYERS, 0.15F, 1.0F);
+        if (ToxinDurability.consumeOne(stack)) {
+            shooter.displayClientMessage(Component.translatable("message.noellesroles.toxin.depleted")
+                    .withStyle(ChatFormatting.DARK_RED), true);
+        }
+        if (shooter.isCreative()) return;
+        var game = SREGameWorldComponent.KEY.get(shooter.level());
+        for (var other : shooter.serverLevel().players()) {
+            if (other.distanceToSqr(shooter) <= 100 && game.isRole(other, ModRoles.DOCTOR)) {
+                other.displayClientMessage(Component.translatable("message.noellesroles.doctor.someone_toxin")
+                        .withStyle(ChatFormatting.YELLOW), true);
+            }
+        }
+        shooter.getCooldowns().addCooldown(ModItems.TOXIN, ModItems.ITEM_COOLDOWNS.get(ModItems.TOXIN));
+    }
+
+    @Override public UseAnim getUseAnimation(ItemStack stack) { return UseAnim.BOW; }
+    @Override public int getUseDuration(ItemStack stack, LivingEntity user) { return 72000; }
 }

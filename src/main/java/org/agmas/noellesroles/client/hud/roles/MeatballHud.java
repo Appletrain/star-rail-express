@@ -8,6 +8,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.entity.player.Player;
 import org.agmas.noellesroles.client.event.RoleHudRenderCallback;
+import static org.agmas.noellesroles.client.hud.SkillHudPanel.SKILLS;
 import org.agmas.noellesroles.component.ModComponents;
 import org.agmas.noellesroles.game.roles.innocence.meatball.MeatballPlayerComponent;
 import org.agmas.noellesroles.role.ModRoles;
@@ -21,26 +22,20 @@ public class MeatballHud {
             MeatballPlayerComponent component = ModComponents.MEATBALL.getNullable(client.player);
             if (component == null) { return; }
             int bounty = component.getBounty();
-            int screenWidth = client.getWindow().getGuiScaledWidth();
-            int screenHeight = client.getWindow().getGuiScaledHeight();
-            int bountyY = screenHeight - 25 - org.agmas.noellesroles.client.hud.CommonClientHudRenderer.BOTTOM_RIGHT_HUD_LIFT;
-            int bountyX = screenWidth - 120;
-            int statusX = screenWidth - 160;
-            int statusY = bountyY - 12;
             Player player = client.player;
             if (isNearModDoor(player)) {
                 Component nearDoorText = Component.translatable("hud.noellesroles.meatball.near_door")
                         .withStyle(ChatFormatting.RED, ChatFormatting.BOLD);
-                guiGraphics.drawString(client.font, nearDoorText, statusX, statusY, 0xFF5555);
+                SKILLS.line(nearDoorText, 0xFF5555);
             }
             if (bounty > 0) {
                 Component bountyText = Component.translatable("hud.noellesroles.meatball.bounty", bounty)
                         .withStyle(ChatFormatting.GOLD);
-                guiGraphics.drawString(client.font, bountyText, bountyX, bountyY, 0xFFFFFF);
+                SKILLS.line(bountyText, 0xFFFFFF);
             } else {
                 Component noBountyText = Component.translatable("hud.noellesroles.meatball.no_bounty")
                         .withStyle(ChatFormatting.GRAY);
-                guiGraphics.drawString(client.font, noBountyText, bountyX, bountyY, 0xAAAAAA);
+                SKILLS.line(noBountyText, 0xAAAAAA);
             }
         });
     }

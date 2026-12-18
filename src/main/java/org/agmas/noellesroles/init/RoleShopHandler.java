@@ -1989,12 +1989,10 @@ public class RoleShopHandler {
             ShopContent.customEntries.put(ModRoles.YOULU_ID, YOULU_SHOP);
         }
         {
-            var TRAITOR_SHOP = new ArrayList<ShopEntry>();
-            TRAITOR_SHOP.add(new ShopEntry(Items.BARRIER.getDefaultInstance(), Integer.MAX_VALUE, ShopEntry.Type.TOOL) {
-                @Override public boolean canDisplay(@NotNull Player player) { return false; }
-                @Override public boolean canBuy(@NotNull Player player) { return false; }
-            });
-            ShopContent.customEntries.put(TraitorAndModifiers.TRAITOR.identifier(), TRAITOR_SHOP);
+            // Rebel converts to Traitor. Only inherit the standard instant blackout purchase.
+            var traitorShop = ShopContent.getDefaultKnifeEntries();
+            traitorShop.removeIf(entry -> !entry.stack().is(TMMItems.BLACKOUT));
+            ShopContent.customEntries.put(TraitorAndModifiers.TRAITOR.identifier(), traitorShop);
         }
         {
             var WIZARD_SHOP = new ArrayList<ShopEntry>();

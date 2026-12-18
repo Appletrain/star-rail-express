@@ -8,6 +8,7 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.network.chat.Component;
 import org.agmas.noellesroles.client.NoellesrolesClient;
 import org.agmas.noellesroles.client.event.RoleHudRenderCallback;
+import static org.agmas.noellesroles.client.hud.SkillHudPanel.SKILLS;
 import org.agmas.noellesroles.role.ModRoles;
 import java.awt.*;
 @Environment(EnvType.CLIENT)
@@ -21,11 +22,6 @@ public class CommanderHudRender {
                 var comc = SREAbilityPlayerComponent.KEY.maybeGet(client.player).orElse(null);
                 if (comc == null)
                     return;
-                int screenWidth = guiGraphics.guiWidth();
-                int screenHeight = guiGraphics.guiHeight();
-                var font = client.font;
-                int yOffset = screenHeight - 14 - org.agmas.noellesroles.client.hud.CommonClientHudRenderer.BOTTOM_RIGHT_HUD_LIFT - font.lineHeight * 3;
-                int xOffset = screenWidth - 10;
                 var channelText = Component.translatable("message.commander.channel.normal").withStyle(ChatFormatting.GREEN);
                 var channelTip = Component.translatable("message.commander.channel.normal.tip").withStyle(ChatFormatting.WHITE);
                 var bindTip = Component.translatable("message.commander.channel.normal.tip.bind", NoellesrolesClient.abilityBind
@@ -33,17 +29,16 @@ public class CommanderHudRender {
                         .withStyle(ChatFormatting.GRAY);
                 if (comc.status == 1) {
                     channelText = Component.translatable("message.commander.channel.killer").withStyle(ChatFormatting.RED);
-                    channelTip = Component.translatable("message.commander.channel.killer.tip2").withStyle(ChatFormatting.WHITE);
-                    guiGraphics.drawString(font, channelTip, xOffset - font.width(channelTip), yOffset + 4 + font.lineHeight * 2,
-                            Color.WHITE.getRGB());
                     channelTip = Component.translatable("message.commander.channel.killer.tip").withStyle(ChatFormatting.WHITE);
                 }
-                guiGraphics.drawString(font, bindTip, xOffset - font.width(bindTip),
-                        yOffset - 2 - font.lineHeight, Color.WHITE.getRGB());
+                SKILLS.line(bindTip, Color.WHITE.getRGB());
                 var text = Component.translatable("message.commander.channel.tip", channelText).withStyle(ChatFormatting.GOLD);
-                guiGraphics.drawString(font, text, xOffset - font.width(text), yOffset, Color.WHITE.getRGB());
-                guiGraphics.drawString(font, channelTip, xOffset - font.width(channelTip), yOffset + 2 + font.lineHeight,
-                        Color.WHITE.getRGB());
+                SKILLS.line(text, Color.WHITE.getRGB());
+                SKILLS.line(channelTip, Color.WHITE.getRGB());
+                if (comc.status == 1) {
+                    SKILLS.line(Component.translatable("message.commander.channel.killer.tip2")
+                            .withStyle(ChatFormatting.WHITE), Color.WHITE.getRGB());
+                }
                 return;
             }
         });

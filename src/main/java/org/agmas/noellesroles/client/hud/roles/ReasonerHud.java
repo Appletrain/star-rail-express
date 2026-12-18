@@ -4,6 +4,7 @@ import io.wifi.starrailexpress.client.SREClient;
 import net.minecraft.client.Minecraft;
 import net.minecraft.network.chat.Component;
 import org.agmas.noellesroles.client.event.RoleHudRenderCallback;
+import static org.agmas.noellesroles.client.hud.SkillHudPanel.SKILLS;
 import org.agmas.noellesroles.component.ModComponents;
 import org.agmas.noellesroles.game.roles.neutral.reasoner.ReasonerPlayerComponent;
 import org.agmas.noellesroles.role.ModRoles;
@@ -15,16 +16,12 @@ public final class ReasonerHud {
             ReasonerPlayerComponent comp = ModComponents.REASONER.getNullable(player);
             if (comp == null) return;
             int solved = comp.getSolvedCount();
-            int x = context.guiWidth() - 100;
-            int y = context.guiHeight() - 23 - org.agmas.noellesroles.client.hud.CommonClientHudRenderer.BOTTOM_RIGHT_HUD_LIFT;
-            var font = Minecraft.getInstance().font;
             if (!comp.isCompassGiven()) {
                 int remainTicks = comp.getCompassRemainingTicks();
                 int secs = (int) Math.ceil(remainTicks / 20.0f);
-                context.drawString(font, Component.translatable("hud.noellesroles.reasoner.compass", secs), x, y, 0xFF7FD4E0);
-                y -= font.lineHeight + 2;
+                SKILLS.above(Component.translatable("hud.noellesroles.reasoner.compass", secs), 0xFF7FD4E0);
             }
-            context.drawString(font, Component.translatable("hud.noellesroles.reasoner.progress", solved, 5), x, y, 0xFFD4B25C);
+            SKILLS.above(Component.translatable("hud.noellesroles.reasoner.progress", solved, 5), 0xFFD4B25C);
         });
     }
 }

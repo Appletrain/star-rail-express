@@ -112,6 +112,12 @@ public class MagicianPlayerComponent implements RoleComponent, ServerTickingComp
         SREGameWorldComponent.KEY.get(player.level()).syncRoles();
     }
     @Override public void serverTick() {
+        // Assignment may precede the switch out of spectator mode. Retry until assigned.
+        if (disguiseRoleId == null && player instanceof ServerPlayer serverPlayer
+                && SREGameWorldComponent.KEY.get(serverPlayer.level()).getGameStatus()
+                        == SREGameWorldComponent.GameStatus.ACTIVE) {
+            startDisguiseRandomRole();
+        }
     }
     @Override public void readFromSyncNbt(@NotNull CompoundTag tag, HolderLookup.Provider registryLookup) {
         if (tag.contains("DisguiseRoleId")) {

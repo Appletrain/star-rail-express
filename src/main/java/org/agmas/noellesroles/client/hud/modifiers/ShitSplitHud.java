@@ -1,49 +1,33 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package org.agmas.noellesroles.client.hud.modifiers;
 import io.wifi.starrailexpress.client.SREClient;
-import io.wifi.utils.client.betterrender.FakeGuiGraphics;
 import net.minecraft.ChatFormatting;
-import net.minecraft.client.DeltaTracker;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.Font;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.world.entity.player.Player;
 import org.agmas.noellesroles.client.event.CommonHudRenderCallback;
 import pro.fazeclan.river.stupid_express.modifier.split_personality.cca.SplitPersonalityComponent;
+import static org.agmas.noellesroles.client.hud.SkillHudPanel.SKILLS;
 public class ShitSplitHud {
     public static void register() {
-        CommonHudRenderCallback.EVENT.register((context, deltaTracker) -> {
-            var client = Minecraft.getInstance();
-            var font = client.font;
-            splitPersonalityHud(font, client.player, context, deltaTracker);
-        });
+        CommonHudRenderCallback.EVENT.register((context, deltaTracker) -> splitPersonalityHud(Minecraft.getInstance().player));
     }
-    private static void splitPersonalityHud(Font renderer, LocalPlayer player, FakeGuiGraphics context,
-            DeltaTracker tickCounter) {
-        var clientPlayer = Minecraft.getInstance().player;
+    private static void splitPersonalityHud(LocalPlayer clientPlayer) {
         if (clientPlayer == null)
             return;
         var component = SplitPersonalityComponent.KEY.getNullable(clientPlayer);
         if (component == null || component.getMainPersonality() == null || component.getSecondPersonality() == null) { return; }
         if (SREClient.isPlayerSpectatingOrCreative() && component.isDeath()) { return; }
-        context.pose().pushPose();
-        int screenWidth = context.guiWidth();
-        int screenHeight = context.guiHeight();
-        int x = screenWidth - 200;
-        int y = screenHeight - 120;
-        context.drawString(renderer, Component.translatable("announcement.star.modifier.stupid_express.split_personality"),
-                x, y, 0xFFFF55);
-        renderPersonalityStatus(context, renderer, component, clientPlayer, x, y + 12);
-        renderSwitchTimer(context, renderer, component, x, y + 35);
-        renderRevivalTimer(context, renderer, component, x, y + 50);
-        renderOtherPersonalityInfo(context, renderer, component, clientPlayer, x, y + 65);
-        renderChoiceStatus(context, renderer, component, x, y + 80);
-        context.pose().popPose();
+        SKILLS.line(Component.translatable("announcement.star.modifier.stupid_express.split_personality"), 0xFFFF55);
+        renderPersonalityStatus(component);
+        renderSwitchTimer(component);
+        renderRevivalTimer(component);
+        renderOtherPersonalityInfo(component, clientPlayer);
+        renderChoiceStatus(component);
     }
-    private static void renderPersonalityStatus(FakeGuiGraphics context, Font renderer, SplitPersonalityComponent component,
-            LocalPlayer currentPlayer, int x, int y) {
+    private static void renderPersonalityStatus(SplitPersonalityComponent component) {
         MutableComponent statusText;
         int color;
         if (component.isCurrentlyActive()) {
@@ -55,10 +39,9 @@ public class ShitSplitHud {
                     .translatable("hud.stupid_express.split_personality.spec").withStyle(ChatFormatting.DARK_GRAY));
             color = 0x888888;
         }
-        context.drawString(renderer, statusText, x, y, color);
+        SKILLS.line(statusText, color);
     }
-    private static void renderSwitchTimer(FakeGuiGraphics context, Font renderer, SplitPersonalityComponent component,
-            int x, int y) {
+    private static void renderSwitchTimer(SplitPersonalityComponent component) {
         long remaining = component.canSwitch() ? 0 : (1200 - (component.getBaseTickCounter())) / 20;
         if (remaining < 0)
             remaining = 0;
@@ -67,11 +50,10 @@ public class ShitSplitHud {
                     .translatable("hud.stupid_express.split_personality.switch_cooldown", remaining,
                             Component.keybind("key.stupid_express.switch_personality").withStyle(ChatFormatting.AQUA))
                     .withStyle(ChatFormatting.BLUE);
-            context.drawString(renderer, timerText, x, y, 0x99BBFF);
+            SKILLS.line(timerText, 0x99BBFF);
         }
     }
-    private static void renderRevivalTimer(FakeGuiGraphics context, Font renderer, SplitPersonalityComponent component,
-            int x, int y) {
+    private static void renderRevivalTimer(SplitPersonalityComponent component) {
         if (component.getTemporaryRevivalStartTick() <= 0)
             return;
         long remaining = (component.getTemporaryRevivalStartTick()) / 20;
@@ -79,10 +61,9 @@ public class ShitSplitHud {
             remaining = 0;
         MutableComponent timerText = Component.translatable("hud.stupid_express.split_personality.death_countdown",
                         Component.literal(remaining + "").withStyle(ChatFormatting.WHITE)).withStyle(ChatFormatting.GREEN);
-        context.drawString(renderer, timerText, x, y, 0x55FF55);
+        SKILLS.line(timerText, 0x55FF55);
     }
-    private static void renderOtherPersonalityInfo(FakeGuiGraphics context, Font renderer,
-            SplitPersonalityComponent component, LocalPlayer currentPlayer, int x, int y) {
+    private static void renderOtherPersonalityInfo(SplitPersonalityComponent component, LocalPlayer currentPlayer) {
         var clientLevel = currentPlayer.level();
         Player otherPersonality = component.isMainPersonality()
                 ? clientLevel.getPlayerByUUID(component.getSecondPersonality())
@@ -93,11 +74,10 @@ public class ShitSplitHud {
                     : Component.translatable("hud.stupid_express.split_personality.incontrol").withStyle(ChatFormatting.YELLOW);
             MutableComponent otherText = Component.translatable("hud.stupid_express.split_personality.partner_with_argu",
                     otherPersonality.getName(), otherStatus.withStyle(ChatFormatting.GRAY));
-            context.drawString(renderer, otherText, x, y, 0xAAAAAA);
+            SKILLS.line(otherText, 0xAAAAAA);
         }
     }
-    private static void renderChoiceStatus(FakeGuiGraphics context, Font renderer, SplitPersonalityComponent component,
-            int x, int y) {
+    private static void renderChoiceStatus(SplitPersonalityComponent component) {
         MutableComponent choiceText;
         int choiceColor;
         if (component.isMainPersonality()) {
@@ -123,6 +103,6 @@ public class ShitSplitHud {
                             ? 0x00FF00
                             : 0xFF0000;
         }
-        context.drawString(renderer, choiceText, x, y, choiceColor);
+        SKILLS.line(choiceText, choiceColor);
     }
 }

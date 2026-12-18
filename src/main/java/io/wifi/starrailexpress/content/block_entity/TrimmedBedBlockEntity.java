@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package io.wifi.starrailexpress.content.block_entity;
 import io.wifi.starrailexpress.event.CanSeePoison;
+import net.fabricmc.api.EnvType;
+import net.fabricmc.api.Environment;
 import net.minecraft.client.Minecraft;
 import io.wifi.starrailexpress.client.SREClient;
 import io.wifi.starrailexpress.index.TMMBlockEntities;
@@ -37,6 +39,7 @@ public class TrimmedBedBlockEntity extends BlockEntity {
             level.sendBlockUpdated(worldPosition, getBlockState(), getBlockState(), 3);
         }
     }
+    @Environment(EnvType.CLIENT)
     public static <T extends BlockEntity> void clientTick(Level world, BlockPos pos, BlockState state, T t) {
         TrimmedBedBlockEntity entity = (TrimmedBedBlockEntity) t;
         if (!SREClient.isKiller() && !CanSeePoison.EVENT.invoker().visible(Minecraft.getInstance().player)) return;

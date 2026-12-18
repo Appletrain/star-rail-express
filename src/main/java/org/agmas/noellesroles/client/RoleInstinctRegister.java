@@ -221,7 +221,9 @@ public class RoleInstinctRegister {
         RoleInstinctEvents.OBSERVER_HIGHLIGHT_EVENT.register(ModRoles.JOJO_ID, (client, viewer, target, isInstinctEnabled) -> {
                     if (target instanceof Player targetPlayer && GameUtils.isPlayerAliveAndSurvival(targetPlayer)) {
                         if (targetPlayer.distanceTo(viewer) <= 3) {
-                            if (SREClient.gameComponent.isRole(targetPlayer, ModRoles.DIO)) {
+                            if (SREClient.gameComponent.isRole(targetPlayer, ModRoles.DIO)
+                                    || Integer.valueOf(ModRoles.DIO.color()).equals(
+                                            SREClient.gameComponent.getInstinctColorOverride(targetPlayer.getUUID()))) {
                                 if (viewer.hasEffect(ModEffects.SKILL_BANED))
                                     return TrueFalseAndCustomResult.pass();
                                 return TrueFalseAndCustomResult.custom(ModRoles.DIO.color());
@@ -362,20 +364,6 @@ public class RoleInstinctRegister {
                         return TrueFalseAndCustomResult.custom(ModRoles.PUPPETEER.color());
                     if (comp.isPuppeteerMarked && SREClient.isPlayerAliveAndInSurvivalIgnoreShitSplit() && comp.phase >= 1)
                         return TrueFalseAndCustomResult.pass();
-                    return TrueFalseAndCustomResult.pass();
-                });
-        RoleInstinctEvents.OBSERVER_HIGHLIGHT_EVENT.register(ModRoles.WRAITH_ASSASSIN_ID,
-                (client, viewer, target, isInstinctEnabled) -> {
-                    if (!isInstinctEnabled)
-                        return TrueFalseAndCustomResult.pass();
-                    if (target instanceof Player targetPlayer && targetPlayer != viewer
-                            && SREClient.isPlayerAliveAndInSurvival()) {
-                        int san = Math.round(SREPlayerMoodComponent.KEY.get(targetPlayer).getMood() * 100.0f);
-                        if (san < 10)
-                            return TrueFalseAndCustomResult.custom(0x2C8DFF);
-                        if (san < 30)
-                            return TrueFalseAndCustomResult.custom(0xFFD84A);
-                    }
                     return TrueFalseAndCustomResult.pass();
                 });
         RoleInstinctEvents.OBSERVER_HIGHLIGHT_EVENT.register(ModRoles.RECORDER_ID,

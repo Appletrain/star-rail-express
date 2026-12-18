@@ -88,6 +88,20 @@ public final class RoleVisibilityGameTest implements FabricGameTest {
                     && !normalWire.tag.toString().contains(target.getUUID().toString()), "Unrelated identity sent");
             helper.assertTrue(teamWire.view().isVisibleTeammate(target.getUUID()) && teamWire.view().getRole(target) == ModRoles.BOMBER
                     && teamWire.view().getRole(normal) == null, "Wrong ally visibility");
+            game.addRole(target, ModRoles.GHOST);
+            helper.assertTrue(teamWire.view().isInstinctHidden(target.getUUID())
+                    && teamWire.view().getRole(target) == null, "Ghost leaked to killer instinct");
+            var clock = io.wifi.starrailexpress.cca.SREGameTimeComponent.KEY.get(world);
+            int previousTime = clock.getTime();
+            try {
+                clock.setTime(GameConstants.getFurandoruSafeLine());
+                game.addRole(target, org.agmas.noellesroles.role.touhou.RedHouseRoles.FURANDORU);
+                helper.assertTrue(teamWire.view().isInstinctHidden(target.getUUID()), "Furandoru visible at safe line");
+            } finally {
+                clock.setTime(previousTime);
+            }
+            game.addRole(target, ModRoles.BOMBER);
+            helper.assertTrue(!teamWire.view().isInstinctHidden(target.getUUID()), "Stale instinct after role change");
             game.addRole(ally, ModRoles.JESTER);
             helper.assertTrue(teamWire.view().isVisibleTeammate(target.getUUID()) && teamWire.view().getRole(target) == null
                     && !teamWire.tag.toString().contains(ModRoles.BOMBER.identifier().toString()), "Faction-only view sent real role");

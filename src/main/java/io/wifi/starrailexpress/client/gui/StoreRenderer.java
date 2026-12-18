@@ -3,7 +3,6 @@ package io.wifi.starrailexpress.client.gui;
 
 import io.wifi.starrailexpress.api.SRERole;
 import io.wifi.starrailexpress.cca.SREGameWorldComponent;
-import io.wifi.starrailexpress.cca.SREPlayerShopComponent;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.player.LocalPlayer;
@@ -22,7 +21,7 @@ public class StoreRenderer {
             return;
         }
         boolean showCoin = role != null && role.canSeeCoin();
-        int balance = showCoin ? SREPlayerShopComponent.KEY.get(player).balance : 0;
+        int balance = showCoin ? TrainHudChrome.walletBalance(player) : 0;
         if (showCoin && view.getTarget() != balance) {
             offsetDelta = balance > view.getTarget() ? .6f : -.6f;
             view.setTarget(balance);

@@ -6,6 +6,7 @@ import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
 import net.minecraft.network.chat.Component;
 import org.agmas.noellesroles.client.event.RoleHudRenderCallback;
+import static org.agmas.noellesroles.client.hud.SkillHudPanel.SKILLS;
 import org.agmas.noellesroles.game.roles.neutral.musician_phantom.PhantomMusicianPlayerComponent;
 import org.agmas.noellesroles.role.ModRoles;
 public class PhantomMusicianHud {
@@ -17,9 +18,6 @@ public class PhantomMusicianHud {
             PhantomMusicianPlayerComponent comp = PhantomMusicianPlayerComponent.KEY.getNullable(client.player);
             if (comp == null) return;
             SREPlayerShopComponent shop = SREPlayerShopComponent.KEY.get(client.player);
-            int screenRight = context.guiWidth();
-            int drawY = context.guiHeight();
-            var font = client.font;
             Component line;
             int color = ModRoles.PHANTOM_MUSICIAN.color();
             if (comp.teleportCooldown > 0) {
@@ -33,8 +31,7 @@ public class PhantomMusicianHud {
                 line = Component.translatable("hud.noellesroles.musician_phantom.teleport_no_coin")
                         .withStyle(ChatFormatting.GOLD);
             }
-            drawY -= font.wordWrapHeight(line, 999999);
-            context.drawString(font, line, screenRight - font.width(line), drawY, color);
+            SKILLS.line(line, color);
         });
     }
 }

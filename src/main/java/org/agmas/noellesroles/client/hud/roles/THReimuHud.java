@@ -2,12 +2,12 @@
 package org.agmas.noellesroles.client.hud.roles;
 import org.agmas.noellesroles.client.NoellesrolesClient;
 import org.agmas.noellesroles.client.event.RoleHudRenderCallback;
+import static org.agmas.noellesroles.client.hud.SkillHudPanel.SKILLS;
 import org.agmas.noellesroles.role.touhou.THMiscRoles;
 import io.wifi.starrailexpress.cca.SREAbilityPlayerComponent;
 import io.wifi.starrailexpress.client.SREClient;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.Font;
 import net.minecraft.network.chat.Component;
 public class THReimuHud {
     public static void register() {
@@ -15,9 +15,6 @@ public class THReimuHud {
             Minecraft client = Minecraft.getInstance();
             if (client.player == null || SREClient.isPlayerSpectator())
                 return;
-            Font font = client.font;
-            int x = context.guiWidth() - 10;
-            int y = context.guiHeight() - 20 - org.agmas.noellesroles.client.hud.CommonClientHudRenderer.BOTTOM_RIGHT_HUD_LIFT;
             var abilityCCA = SREAbilityPlayerComponent.KEY.get(client.player);
             Component text = Component.translatable("skill.noellesroles.reimu.tip",
                     NoellesrolesClient.abilityBind.getTranslatedKeyMessage()).withStyle(ChatFormatting.GREEN);
@@ -28,7 +25,7 @@ public class THReimuHud {
                 text = Component.translatable("skill.noellesroles.reimu.cooldown", abilityCCA.cooldown / 20)
                         .withStyle(ChatFormatting.RED);
             }
-            context.drawString(font, text, x - font.width(text), y, 0xFFFFFF);
+            SKILLS.line(text, 0xFFFFFF);
         });
     }
 }

@@ -1,7 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package io.wifi.starrailexpress.client.gui.screen.map_dev.modules;
 import io.wifi.starrailexpress.client.gui.screen.map_dev.*;
+import io.wifi.starrailexpress.client.SREClient;
 import net.minecraft.client.gui.components.EditBox;
+import net.minecraft.client.gui.components.Tooltip;
 import net.minecraft.network.chat.Component;
 import org.agmas.noellesroles.client.widget.custom_button.ModernButton;
 import org.agmas.noellesroles.client.widget.custom_button.ModernButton.AccentSide;
@@ -12,7 +14,8 @@ public class RoomsModule implements TabModule {
         int y = 0, gap = 10, bh = 22, fw = 60;
         int leftX = layout.leftColumnX();
         EditBox roomCountBox = new EditBox(layout.font, leftX, y, fw, bh, Component.empty());
-        roomCountBox.setValue("0");
+        var areas = SREClient.areaComponent;
+        roomCountBox.setValue(Integer.toString(areas == null ? 1 : Math.max(1, areas.getRoomCount())));
         roomCountBox.setMaxLength(20);
         placements.add(new WidgetPlacement(roomCountBox, y));
         placements.add(new WidgetPlacement(ModernButton.builder(Component.translatable("sre.map_helper.set_room_count"), b -> {
@@ -22,7 +25,8 @@ public class RoomsModule implements TabModule {
                 }).bounds(leftX + fw + gap, y, layout.columnWidth(1, 0) - fw - gap, bh).accentBar(AccentSide.LEFT).build(), y));
         int row2 = y + bh + gap;
         EditBox roomIdBox = new EditBox(layout.font, leftX, row2, fw, bh, Component.empty());
-        roomIdBox.setValue("0");
+        roomIdBox.setValue("1");
+        roomIdBox.setTooltip(Tooltip.create(Component.translatable("sre.map_helper.room_hint")));
         roomIdBox.setMaxLength(20);
         placements.add(new WidgetPlacement(roomIdBox, row2));
         placements.add(new WidgetPlacement(ModernButton.builder(Component.translatable("sre.map_helper.add_to_room"), b -> {

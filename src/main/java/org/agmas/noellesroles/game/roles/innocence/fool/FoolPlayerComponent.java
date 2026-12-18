@@ -128,6 +128,9 @@ public class FoolPlayerComponent implements RoleComponent {
         return true;
     }
     public boolean hasActiveHeretic(long currentTick) { return hereticTarget != null; }
+    public boolean isCurrentHeretic(Player target) {
+        return hasActiveHeretic(player.level().getGameTime()) && target.getUUID().equals(hereticTarget);
+    }
     public void setHeretic(UUID target, long endTick) {
         this.hereticTarget = target;
         this.hereticEndTick = endTick;

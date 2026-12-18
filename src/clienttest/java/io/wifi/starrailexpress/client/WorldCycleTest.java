@@ -102,6 +102,7 @@ public final class WorldCycleTest implements ClientModInitializer {
                 var server = client.getSingleplayerServer();
                 check(RoundTextRenderer.lastRole.isEmpty() && SREGameWorldComponent.KEY.get(client.level).getRoles().isEmpty(),
                         "Previous role view on join");
+                if (visit == 0) MapHelperClientTest.run(client);
                 serverCheck = server.submit(() -> startVote(server, map));
                 advance(Step.VOTE);
             }
@@ -109,7 +110,9 @@ public final class WorldCycleTest implements ClientModInitializer {
                 if (!(client.screen instanceof VoteScreen screen)) return;
                 check(ClientVoteCache.getTitle().getString().equals(map), "Wrong vote title");
                 check(!ClientVoteCache.hasVoted(), "Previous connection already voted in " + map);
-                check(screen.mouseClicked(screen.width / 2.0, 100, 0) && ClientVoteCache.hasVoted(), "Vote failed");
+                var ballot = VoteScreen.solveBallotLayout(screen.width, screen.height);
+                check(screen.mouseClicked(ballot.viewport().x() + ballot.cardW() / 2.0,
+                        ballot.viewport().y() + ballot.cardH() / 2.0, 0) && ClientVoteCache.hasVoted(), "Vote failed");
                 advance(Step.RESULT);
             }
             case RESULT -> {

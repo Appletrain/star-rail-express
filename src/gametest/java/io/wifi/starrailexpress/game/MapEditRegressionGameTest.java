@@ -1,5 +1,6 @@
 package io.wifi.starrailexpress.game;
 
+import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import io.wifi.starrailexpress.SRE;
 import io.wifi.starrailexpress.api.AreasSettings;
 import io.wifi.starrailexpress.cca.AreasWorldComponent;
@@ -9,6 +10,7 @@ import io.wifi.starrailexpress.content.block.VentHatchBlock;
 import io.wifi.starrailexpress.index.TMMBlocks;
 import net.fabricmc.fabric.api.gametest.v1.FabricGameTest;
 import net.minecraft.core.BlockPos;
+import net.minecraft.nbt.CompoundTag;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.server.level.ServerLevel;
@@ -70,6 +72,12 @@ public final class MapEditRegressionGameTest implements FabricGameTest {
             }
         }
 
+        int edit(String args) throws CommandSyntaxException {
+            var server = world.getServer();
+            return server.getCommands().getDispatcher().execute("sre:area_manager " + args,
+                    server.createCommandSourceStack().withLevel(world));
+        }
+
         void command(String command) {
             var server = world.getServer();
             server.getCommands().performPrefixedCommand(server.createCommandSourceStack().withLevel(world), command);
@@ -84,6 +92,79 @@ public final class MapEditRegressionGameTest implements FabricGameTest {
             original.forEach(world::setBlockAndUpdate);
             areas.copyMapFrom(saved);
         }
+    }
+
+    @GameTest(template = EMPTY_STRUCTURE, batch = "map_helper_fresh")
+    public void blankMapClearsOldGeometryAndProtectsSavedFile(GameTestHelper helper) throws Exception {
+        try (var f = new Fixture(helper, "fresh")) {
+            var a = f.areas;
+            String name = a.mapName;
+            var defaults = new AreasWorldComponent(f.world);
+            f.edit("set spawnPos 41.5 70.0 67.5 0 0");
+            f.edit("set roomCount 3");
+            f.edit("set roomPositions add 2 22 33 44");
+            a.setSceneId("previous");
+            a.gameModes.add("previous");
+            a.mapDisplayName = "previous";
+            helper.assertTrue(f.edit("map save " + name + " force") == 1, "Fixture save failed");
+            long revision = a.getMapRevision();
+            helper.assertTrue(f.edit("create_new \"../bad\"") == 0 && a.getSpawnPos() != null,
+                    "Invalid name destroyed current map");
+            helper.assertTrue(f.edit("create_new " + name) == 1 && a.getMapRevision() != revision,
+                    "New map with identical name retained selection revision");
+            helper.assertTrue(a.getSpawnPos() == null && a.getRoomCount() == 1 && a.getRoomPosition(2) == null
+                    && a.getResetTemplateArea().equals(defaults.getResetTemplateArea())
+                    && a.getResetPasteArea().equals(defaults.getResetPasteArea()) && a.getSceneId().isEmpty()
+                    && a.mapDisplayName == null && a.gameModes.isEmpty(), "Old map leaked into blank map");
+            helper.assertTrue(f.edit("map save " + name + " force") == 0, "Saved a map without spawn");
+            helper.assertTrue(f.edit("map load " + name) == 1 && a.getSpawnPos().pos.x == 41.5
+                    && a.getRoomPosition(2) != null, "Rejected overwrite damaged the original map");
+        }
+        helper.succeed();
+    }
+
+    @GameTest(template = EMPTY_STRUCTURE, batch = "map_helper_data")
+    public void roomsItemsAndSettingsRoundTrip(GameTestHelper helper) throws Exception {
+        try (var f = new Fixture(helper, "data")) {
+            var a = f.areas;
+            String name = a.mapName;
+            helper.assertTrue(f.edit("create_new") == 1 && "new_area".equals(a.mapName), "Legacy new command");
+            f.edit("set spawnPos 1.5 70.0 2.5 0 0");
+            f.edit("set roomCount 3");
+            helper.assertTrue(f.edit("set roomPositions add 0 11 22 33") == 0 && a.getRoomPosition(0) == null
+                    && f.edit("set roomPositions add 4 11 22 33") == 0 && a.getRoomPosition(4) == null,
+                    "Accepted out-of-range room");
+            f.edit("set roomPositions add 3 11 22 33");
+            helper.assertTrue(f.edit("set roomCount 2") == 0 && a.getRoomCount() == 3, "Lost room on shrink");
+            var server = f.world.getServer();
+            server.getCommands().getDispatcher().execute(MapInitialItems.command("minecraft:diamond,2,minecraft:bread,5"),
+                    server.createCommandSourceStack().withLevel(f.world));
+            try {
+                f.edit("set initialItems [\"minecraft:bread;1\",42]");
+                helper.fail("Malformed list accepted");
+            } catch (CommandSyntaxException expected) {
+                helper.assertTrue(a.areasSettings.initialItems.size() == 2, "Invalid replacement mutated list");
+            }
+            f.edit("set meetingDiscussSeconds 73");
+            helper.assertTrue(f.edit("map save " + name + " force") == 1, "Save failed");
+            f.edit("create_new");
+            helper.assertTrue(f.edit("map load " + name) == 1 && a.getRoomPosition(3) != null
+                    && a.areasSettings.initialItems.equals(List.of("minecraft:diamond;2", "minecraft:bread;5")),
+                    "Saved rooms/items did not round-trip");
+            var remote = new AreasWorldComponent(f.world);
+            var tag = new CompoundTag();
+            a.writeToSyncNbt(tag, f.world.registryAccess());
+            remote.readFromSyncNbt(tag, f.world.registryAccess());
+            helper.assertTrue(remote.getRoomCount() == 3 && remote.getMapRevision() == a.getMapRevision()
+                    && remote.areasSettings.meetingDiscussSeconds == 73
+                    && remote.areasSettings.initialItems.equals(a.areasSettings.initialItems), "Incomplete client sync");
+            a.setRoomPosition(0, Vec3.ZERO);
+            helper.assertTrue(f.edit("map save " + name + " force") == 0, "Silently discarded legacy room 0");
+            f.edit("set roomPositions remove 0");
+            f.edit("set roomPositions remove 3");
+            helper.assertTrue(f.edit("set roomCount 2") == 1, "Could not shrink after removing position");
+        }
+        helper.succeed();
     }
 
     @GameTest(template = EMPTY_STRUCTURE, batch = "map_edit_lease")

@@ -7,6 +7,7 @@ import org.agmas.harpymodloader.component.WorldModifierComponent;
 import org.agmas.noellesroles.client.event.CommonHudRenderCallback;
 import pro.fazeclan.river.stupid_express.constants.SEModifiers;
 import pro.fazeclan.river.stupid_express.modifier.refugee.cca.RefugeeComponent;
+import static org.agmas.noellesroles.client.hud.SkillHudPanel.SKILLS;
 public abstract class RefugeeHud {
     public static void register() {
         CommonHudRenderCallback.EVENT.register((context, deltaTracker) -> {
@@ -25,12 +26,7 @@ public abstract class RefugeeHud {
             int secondsRemaining = (int) ((ticksRemaining + 19) / 20);
             Component text = Component.translatable("gui.stupid_express.refugee.revival", secondsRemaining);
             int color = 0x55ff55;
-            int screenWidth = client.getWindow().getGuiScaledWidth();
-            int screenHeight = client.getWindow().getGuiScaledHeight();
-            int textWidth = client.font.width(text);
-            int x = screenWidth - textWidth - 10;
-            int y = screenHeight - 20;
-            context.drawString(client.font, text, x, y, color);
+            SKILLS.line(text, color);
         });
     }
 }

@@ -38,12 +38,17 @@ class Overhaul500VerificationTest {
 
         // Issued token -> consumed once, replay rejected
         ServerPacketPreconditions.issueForcedProblemSet(playerA, 100L, 400L);
+        assertTrue(ServerPacketPreconditions.hasPendingForcedProblemSet(playerA, 200L));
+        assertFalse(ServerPacketPreconditions.hasPendingForcedProblemSet(playerB, 200L));
         assertFalse(ServerPacketPreconditions.consumeForcedProblemSet(playerB, 200L));
         assertTrue(ServerPacketPreconditions.consumeForcedProblemSet(playerA, 300L));
+        assertFalse(ServerPacketPreconditions.hasPendingForcedProblemSet(playerA, 300L));
         assertFalse(ServerPacketPreconditions.consumeForcedProblemSet(playerA, 301L));
 
         // Expired token -> rejected
         ServerPacketPreconditions.issueForcedProblemSet(playerA, 100L, 200L);
+        assertTrue(ServerPacketPreconditions.hasPendingForcedProblemSet(playerA, 300L));
+        assertFalse(ServerPacketPreconditions.hasPendingForcedProblemSet(playerA, 301L));
         assertFalse(ServerPacketPreconditions.consumeForcedProblemSet(playerA, 305L));
     }
 

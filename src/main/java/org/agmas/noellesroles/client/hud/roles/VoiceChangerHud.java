@@ -4,6 +4,7 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.effect.MobEffect;
 import org.agmas.noellesroles.client.event.RoleHudRenderCallback;
+import static org.agmas.noellesroles.client.hud.SkillHudPanel.SKILLS;
 import org.agmas.noellesroles.game.roles.neutral.voice_changer.VoiceChangerPlayerComponent;
 import org.agmas.noellesroles.role.ModRoles;
 public class VoiceChangerHud {
@@ -17,8 +18,7 @@ public class VoiceChangerHud {
             int level = vc.currentVoiceLevel + 1;
             Component line = Component.translatable("tip.voice_changer",
                     Component.translatable(effect.getDescriptionId()), level);
-            int drawY = context.guiHeight() - client.font.wordWrapHeight(line, 999999) - 8;
-            context.drawString(client.font, line, context.guiWidth() - client.font.width(line), drawY, 0xADD8E6);
+            SKILLS.line(line, 0xADD8E6);
         });
     }
 }

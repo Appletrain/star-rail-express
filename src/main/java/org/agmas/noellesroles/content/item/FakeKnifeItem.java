@@ -2,6 +2,7 @@
 package org.agmas.noellesroles.content.item;
 import io.wifi.starrailexpress.content.item.KnifeItem;
 import io.wifi.starrailexpress.index.TMMSounds;
+import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResultHolder;
 import net.minecraft.world.entity.LivingEntity;
@@ -16,11 +17,18 @@ public class FakeKnifeItem extends KnifeItem {
     public InteractionResultHolder<ItemStack> use(Level world, @NotNull Player user, InteractionHand hand) {
         ItemStack itemStack = user.getItemInHand(hand);
         user.startUsingItem(hand);
-        user.playSound(TMMSounds.ITEM_KNIFE_PREPARE, 1.0F, 1.0F);
+        if (!world.isClientSide) {
+            world.playSound(null, user.getX(), user.getY(), user.getZ(),
+                    TMMSounds.ITEM_KNIFE_PREPARE, SoundSource.PLAYERS, 1.0F, 1.0F);
+        }
         return InteractionResultHolder.consume(itemStack);
     }
     public UseAnim getUseAnimation(ItemStack stack) { return UseAnim.SPEAR; }
     public int getUseDuration(ItemStack stack, LivingEntity user) { return 72000; }
     @Override public void releaseUsing(ItemStack stack, Level world, LivingEntity user, int remainingUseTicks) {
+        if (!world.isClientSide && !user.isSpectator() && getUseDuration(stack, user) - remainingUseTicks > 8) {
+            world.playSound(null, user.getX(), user.getY(), user.getZ(),
+                    TMMSounds.ITEM_KNIFE_STAB, SoundSource.PLAYERS, 1.0F, 1.0F);
+        }
     }
 }

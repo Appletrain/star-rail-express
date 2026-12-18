@@ -589,6 +589,18 @@ Register once per common initializer, never per world. Duplicate IDs within a re
 
 ## 商店系统 / Shop System
 
+### 局内金币显示与转移 / Coin display and transfers
+
+依赖这组接口的附属在 `fabric.mod.json` 的 `depends` 中加入 `"starrailexpress_coin_api": "*"`。两个 API 均位于 `io.wifi.starrailexpress.api`。
+
+| 场景 | 接入方式 |
+| --- | --- |
+| 显示金币 | 客户端初始化时调用 `CoinDisplayApi.registerMask(predicate)`。任一规则命中即隐藏。钱包调用 `TrainHudChrome.walletBalance(player)`，文字用 `CoinDisplayApi.getDisplayedBalance(player)`，空值时隐藏数字及精确差额。 |
+| 购买、技能和代币 | 继续读取实际货币和有效价格。显示遮蔽只影响金币 UI。 |
+| 阻止外部扣款或存入存折 | 注册 `CoinOperationApi.BEFORE_DEBIT`，参数依次为操作、付款玩家、发起玩家。返回 true 时停止分发并取消操作。 |
+| 新的强制转移入口 | 服务端验证目标后，在移动物品、扣款或给另一方入账前调用一次 `CoinOperationApi.isBlocked(operation, owner, initiator)`。 |
+| 提取存款 | `CoinOperationApi.AFTER_WITHDRAWAL` 在取款入账、存折消耗后提供玩家和实取金额，供收入加成逻辑排除本金。 |
+
 ### ShopEntry — 商店条目
 
 **包 / Package:** `io.wifi.starrailexpress.util`

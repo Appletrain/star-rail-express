@@ -6,6 +6,7 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.effect.MobEffects;
 import org.agmas.noellesroles.client.event.RoleHudRenderCallback;
+import static org.agmas.noellesroles.client.hud.SkillHudPanel.SKILLS;
 import org.agmas.noellesroles.init.ModEffects;
 import org.agmas.noellesroles.role.ModRoles;
 public class PhantomHud {
@@ -18,9 +19,6 @@ public class PhantomHud {
                 return;
             var ability = SREAbilityPlayerComponent.KEY.get(client.player);
             int cooldownTicks = ability.cooldown;
-            var font = client.font;
-            int screenWidth = context.guiWidth();
-            int screenHeight = context.guiHeight();
             Component skillName = Component.translatable("skill.noellesroles.phantom.invisibility");
             Component skillLine;
             int skillColor;
@@ -33,14 +31,12 @@ public class PhantomHud {
                         Component.translatable("hud.sre.skill.cooldown", String.format("%.1f", cooldownTicks / 20.0F)));
                 skillColor = 0xFFFF7755;
             }
-            int baseY = screenHeight - font.lineHeight - 12 - org.agmas.noellesroles.client.hud.CommonClientHudRenderer.BOTTOM_RIGHT_HUD_LIFT;
-            context.drawString(font, skillLine, screenWidth - font.width(skillLine) - 12, baseY, skillColor);
+            SKILLS.above(skillLine, skillColor);
             var invisibility = client.player.getEffect(MobEffects.INVISIBILITY);
             if (invisibility == null || invisibility.getDuration() <= 0) { return; }
             Component line = Component.translatable("tip.phantom.activing", invisibility.getDuration() / 20,
                     Component.keybind("key.noellesroles.ability"));
-            int drawY = baseY - font.lineHeight - 2;
-            context.drawString(font, line, context.guiWidth() - font.width(line) - 12, drawY, 0xFFAA4444);
+            SKILLS.above(line, 0xFFAA4444);
         });
     }
 }

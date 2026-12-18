@@ -6,6 +6,7 @@ import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
 import net.minecraft.network.chat.Component;
 import org.agmas.noellesroles.client.event.RoleHudRenderCallback;
+import static org.agmas.noellesroles.client.hud.SkillHudPanel.SKILLS;
 import org.agmas.noellesroles.game.roles.innocence.return_traveler.ReturnTravelerPlayerComponent;
 import org.agmas.noellesroles.role.ModRoles;
 import java.awt.Color;
@@ -22,7 +23,6 @@ public class ReturnTravelerHudRenderer {
                 return;
             var component = ReturnTravelerPlayerComponent.KEY.getNullable(client.player);
             if (component == null) return;
-            var font = client.font;
             int srvCd = component.oldFerryCooldown;
             long nowMs = System.currentTimeMillis();
             if (lastMs == 0L) lastMs = nowMs;
@@ -33,14 +33,10 @@ public class ReturnTravelerHudRenderer {
                 lastServerCd = srvCd;
             } else { clientCdTicks = Math.max(0f, clientCdTicks - dtTicks); }
             boolean oldFerry = component.currentMode == ReturnTravelerPlayerComponent.MODE_OLD_FERRY;
-            int rightX = graphics.guiWidth() - 30;
-            int footerY = graphics.guiHeight() - 30;
-            int y = footerY - 40;
             int white = Color.WHITE.getRGB();
             Component title = Component.translatable("message.noellesroles.return_traveler.hud.title")
                     .withStyle(ChatFormatting.GRAY);
-            graphics.drawString(font, title, rightX - font.width(title), y, white);
-            y += font.lineHeight + 3;
+            SKILLS.line(title, white);
             Component ofState;
             if (clientCdTicks > 0) {
                 int secs = (int) Math.ceil(clientCdTicks / 20.0f);
@@ -54,8 +50,7 @@ public class ReturnTravelerHudRenderer {
                             .withStyle(oldFerry ? ChatFormatting.YELLOW : ChatFormatting.DARK_GRAY))
                     .append(Component.translatable("message.noellesroles.return_traveler.hud.old_ferry")
                             .withStyle(ChatFormatting.GOLD)).append(Component.literal(": ")).append(ofState);
-            graphics.drawString(font, ofLine, rightX - font.width(ofLine), y, white);
-            y += font.lineHeight + 3;
+            SKILLS.line(ofLine, white);
             Component ltState = component.lastTrainUsed
                     ? Component.translatable("message.noellesroles.return_traveler.hud.used").withStyle(ChatFormatting.RED)
                     : Component.translatable("message.noellesroles.return_traveler.hud.ready").withStyle(ChatFormatting.GREEN);
@@ -63,7 +58,7 @@ public class ReturnTravelerHudRenderer {
                             .withStyle(!oldFerry ? ChatFormatting.YELLOW : ChatFormatting.DARK_GRAY))
                     .append(Component.translatable("message.noellesroles.return_traveler.hud.last_train")
                             .withStyle(ChatFormatting.AQUA)).append(Component.literal(": ")).append(ltState);
-            graphics.drawString(font, ltLine, rightX - font.width(ltLine), y, white);
+            SKILLS.line(ltLine, white);
         });
     }
 }

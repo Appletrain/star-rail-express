@@ -8,6 +8,7 @@ import io.wifi.starrailexpress.cca.SREGameTimeComponent;
 import io.wifi.starrailexpress.game.GameConstants;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import org.agmas.noellesroles.game.roles.killer.wraith_assassin.WraithAssassinPlayerComponent;
 import org.agmas.noellesroles.role.ModRoles;
 import org.agmas.noellesroles.role.touhou.RedHouseRoles;
 import org.agmas.noellesroles.utils.RoleUtils;
@@ -57,10 +58,16 @@ public final class NRInstinctVisibility {
             }
         }
         // Furandoru hidden from killer instinct while gameTime >= safe line
-        if (viewerRole.isKillerTeam() && viewerRole.canUseInstinct()
+        if (viewerRole.isKillerTeam()
                 && RoleUtils.compareRole(targetRole, RedHouseRoles.FURANDORU)
                 && SREGameTimeComponent.KEY.get(level).getTime() >= GameConstants.getFurandoruSafeLine()) {
             return InstinctOverride.hide();
+        }
+        // Anonymous targets have no client-side role, so getMood() there defaults to full SAN.
+        if (RoleUtils.compareRole(viewerRole, ModRoles.WRAITH_ASSASSIN)) {
+            int san = WraithAssassinPlayerComponent.getSan(target);
+            if (san < 10) return InstinctOverride.color(0xFF2C8DFF);
+            if (san < 30) return InstinctOverride.color(0xFFFFD84A);
         }
         // Commander sees vigilante-team targets within 5 blocks in blue
         if (RoleUtils.compareRole(viewerRole, ModRoles.COMMANDER)
@@ -68,6 +75,12 @@ public final class NRInstinctVisibility {
                 && targetRole.isVigilanteTeam()
                 && target.distanceTo(viewer) <= 5.0F) {
             return InstinctOverride.color(COMMANDER_POLICE_BLUE);
+        }
+        // Publish only the permitted proximity highlight, without disclosing the role.
+        if (RoleUtils.compareRole(viewerRole, ModRoles.JOJO)
+                && RoleUtils.compareRole(targetRole, ModRoles.DIO)
+                && viewer.distanceToSqr(target) <= 9.0D && !viewer.hasEffect(ModEffects.SKILL_BANED)) {
+            return InstinctOverride.color(ModRoles.DIO.color());
         }
         // DIO highlights JOJO in cyan
         if (RoleUtils.compareRole(viewerRole, ModRoles.DIO)

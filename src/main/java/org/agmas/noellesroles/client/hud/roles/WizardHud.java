@@ -7,13 +7,12 @@ import io.wifi.starrailexpress.client.SREClient;
 import io.wifi.starrailexpress.client.gui.TrainHudChrome;
 import net.exmo.sre.camera.client.AdvancedCameraDirector;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.Font;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.Mth;
 import org.agmas.noellesroles.Noellesroles;
 import org.agmas.noellesroles.client.event.RoleHudRenderCallback;
-import org.agmas.noellesroles.client.hud.CommonClientHudRenderer;
+import static org.agmas.noellesroles.client.hud.SkillHudPanel.SKILLS;
 import org.agmas.noellesroles.client.hud.MapStatusBarHudRenderer;
 import org.agmas.noellesroles.config.NoellesRolesConfig;
 import org.agmas.noellesroles.game.roles.killer.wizard.WizardPlayerComponent;
@@ -56,7 +55,6 @@ public class WizardHud {
                 return;
             }
 
-            Font font = client.font;
             int screenWidth = context.guiWidth();
             int screenHeight = context.guiHeight();
 
@@ -97,32 +95,10 @@ public class WizardHud {
 
             String manaStr = TrainHudChrome.cleanPlainText(manaText);
             String stateStr = spellState != null ? TrainHudChrome.cleanPlainText(spellState.text()) : "";
-            int manaW = font.width(manaStr);
-            int stateW = stateStr.isEmpty() ? 0 : font.width(stateStr);
-            int padX = 6;
-            int padY = 4;
-            int rows = stateStr.isEmpty() ? 1 : 2;
-            int plaqueW = Math.max(manaW, stateW) + padX * 2;
-            int plaqueH = padY * 2 + rows * font.lineHeight + (rows - 1) * 2;
-            int plaqueX = screenWidth - plaqueW - 6;
-            int plaqueY = screenHeight - plaqueH - 18 - CommonClientHudRenderer.BOTTOM_RIGHT_HUD_LIFT;
-
-            TrainHudChrome.drawChamferPlaque(
-                    context, plaqueX, plaqueY, plaqueW, plaqueH,
-                    TrainHudChrome.activeSurfaceSubTop(),
-                    TrainHudChrome.activeSurfaceSubBottom(),
-                    TrainHudChrome.activeBrassDim(),
-                    TrainHudChrome.activeBrass());
-
-            int cy = plaqueY + padY;
-            int rightX = plaqueX + plaqueW - padX;
             if (!stateStr.isEmpty() && spellState != null) {
-                TrainHudChrome.drawSafeString(
-                        context, font, stateStr, rightX - stateW, cy, spellState.color(), true);
-                cy += font.lineHeight + 2;
+                SKILLS.line(Component.literal(stateStr), spellState.color());
             }
-            TrainHudChrome.drawSafeString(
-                    context, font, manaStr, rightX - manaW, cy, TrainHudChrome.TEXT_PRIMARY, true);
+            SKILLS.line(Component.literal(manaStr), TrainHudChrome.TEXT_PRIMARY);
         });
     }
 

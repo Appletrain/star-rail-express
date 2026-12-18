@@ -2,7 +2,6 @@
 package io.wifi.starrailexpress.client.gui.screen;
 
 import io.wifi.starrailexpress.cca.SREPlayerMinigameTaskComponent;
-import io.wifi.starrailexpress.cca.SREPlayerShopComponent;
 import io.wifi.starrailexpress.client.gui.NocturnalUiMotion;
 import io.wifi.starrailexpress.client.gui.NocturnalUiMotion.ModalTransition;
 import io.wifi.starrailexpress.client.gui.NocturnalUiMotion.Spring1D;
@@ -495,7 +494,7 @@ public class TicketOfficeShopScreen extends Screen {
         if (auditBalanceOverride != null && this.currency == ShopEntry.Currency.MONEY) {
             coinBalance = Math.max(0, auditBalanceOverride);
         } else if (player != null) {
-            coinBalance = Math.max(0, SREPlayerShopComponent.KEY.get(player).balance);
+            coinBalance = Math.max(0, TrainHudChrome.walletBalance(player));
         } else {
             coinBalance = 0;
         }

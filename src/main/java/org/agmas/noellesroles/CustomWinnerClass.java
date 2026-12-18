@@ -11,7 +11,6 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.item.Items;
 import org.agmas.noellesroles.component.ModComponents;
 import org.agmas.noellesroles.game.roles.neutral.candlebearer.CandleBearerPlayerComponent;
-import org.agmas.noellesroles.game.roles.neutral.cuckoo.CuckooPlayerComponent;
 import org.agmas.noellesroles.game.roles.neutral.doomedsinner.DoomedSinnerPlayerComponent;
 import org.agmas.noellesroles.game.roles.neutral.pelican.PelicanManager;
 import org.agmas.noellesroles.game.roles.neutral.pelican.PelicanPlayerComponent;
@@ -111,10 +110,6 @@ public class CustomWinnerClass {
                     && winStatus != WinStatus.LOVERS
                     && ReasonerPlayerComponent.checkReasonerVictory(serverLevel)) {
                 return WinStatus.CUSTOM;
-            }
-            if (winStatus.equals(WinStatus.PASSENGERS) || winStatus.equals(WinStatus.KILLERS) || winStatus.equals(WinStatus.TIME)
-                    || winStatus.equals(WinStatus.NIAN_SHOU)) {
-                if (CuckooPlayerComponent.checkCuckooVictory(serverLevel)) { return WinStatus.CUSTOM; }
             }
             if (winStatus.equals(WinStatus.TIME) || winStatus.equals(WinStatus.PASSENGERS)
                     || winStatus.equals(WinStatus.LOOSE_END)) {

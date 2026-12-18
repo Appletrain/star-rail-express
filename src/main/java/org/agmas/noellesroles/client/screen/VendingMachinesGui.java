@@ -2,7 +2,6 @@
 package org.agmas.noellesroles.client.screen;
 
 import io.wifi.starrailexpress.cca.SREPlayerMinigameTaskComponent;
-import io.wifi.starrailexpress.cca.SREPlayerShopComponent;
 import io.wifi.starrailexpress.client.gui.NocturnalUiMotion;
 import io.wifi.starrailexpress.client.gui.NocturnalUiMotion.ModalTransition;
 import io.wifi.starrailexpress.client.gui.NocturnalUiMotion.Spring1D;
@@ -686,7 +685,7 @@ public class VendingMachinesGui extends AbstractPixelScreen {
         if (player == null) {
             return;
         }
-        int coinBalance = Math.max(0, SREPlayerShopComponent.KEY.get(player).balance);
+        int coinBalance = Math.max(0, TrainHudChrome.walletBalance(player));
         int tokens = Math.max(0, SREPlayerMinigameTaskComponent.KEY.get(player).getTokens());
         boolean anyTokenItem = false;
         for (VendingGoods entry : this.goods) {

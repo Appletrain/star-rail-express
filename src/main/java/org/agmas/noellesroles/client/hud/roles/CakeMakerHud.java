@@ -4,6 +4,7 @@ import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
 import net.minecraft.network.chat.Component;
 import org.agmas.noellesroles.client.event.RoleHudRenderCallback;
+import static org.agmas.noellesroles.client.hud.SkillHudPanel.SKILLS;
 import org.agmas.noellesroles.component.ModComponents;
 import org.agmas.noellesroles.role.ModRoles;
 public final class CakeMakerHud {
@@ -13,16 +14,13 @@ public final class CakeMakerHud {
             if (client.player == null) return;
             var comp = ModComponents.CAKE_MAKER.getNullable(client.player);
             if (comp == null) return;
-            int x = context.guiWidth() - 10;
-            int y = context.guiHeight() - 10 - org.agmas.noellesroles.client.hud.CommonClientHudRenderer.BOTTOM_RIGHT_HUD_LIFT - client.font.lineHeight;
-            var font = client.font;
             if (comp.cooldown > 0) {
                 int seconds = (comp.cooldown + 19) / 20;
                 var text = Component.translatable("hud.cake_maker.cooldown", seconds).withStyle(ChatFormatting.RED);
-                context.drawString(font, text, x - font.width(text), y, 0xFF5555);
+                SKILLS.line(text, 0xFF5555);
             } else {
                 var text = Component.translatable("hud.cake_maker.ready").withStyle(ChatFormatting.GREEN);
-                context.drawString(font, text, x - font.width(text), y, 0x55FF55);
+                SKILLS.line(text, 0x55FF55);
             }
         });
     }

@@ -366,6 +366,9 @@ public class MaChenXuPlayerComponent implements RoleComponent, ServerTickingComp
     }
     private double getFearRange() { return (stage >= 1 && stage <= 4) ? STAGE_RANGE[stage] : 0; }
     private double getBaseErosion() { return (stage >= 1 && stage <= 4) ? STAGE_EROSION[stage] : 0; }
+    private boolean canDrainSan(Player target) {
+        return !player.hasEffect(ModEffects.SAFE_TIME) && !target.hasEffect(ModEffects.SAFE_TIME);
+    }
     private void processErosion() {
         if (player.hasEffect(ModEffects.SAFE_TIME))
             return;
@@ -385,7 +388,7 @@ public class MaChenXuPlayerComponent implements RoleComponent, ServerTickingComp
                 continue;
             if (isKiller(target))
                 continue;
-            if (target.hasEffect(ModEffects.SAFE_TIME) && !target.hasEffect(ModEffects.GHOST_CURSE))
+            if (!canDrainSan(target))
                 continue;
             double distance = playerPos.distanceTo(target.position());
             double prox;
@@ -721,7 +724,7 @@ public class MaChenXuPlayerComponent implements RoleComponent, ServerTickingComp
                 continue;
             if (!GameUtils.isPlayerAliveAndSurvival(nearby) || isKiller(nearby))
                 continue;
-            if (playerPos.distanceTo(nearby.position()) <= range) { SREPlayerMoodComponent.KEY.get(nearby).addMood(-0.1f); }
+            if (canDrainSan(nearby) && playerPos.distanceTo(nearby.position()) <= range) { SREPlayerMoodComponent.KEY.get(nearby).addMood(-0.1f); }
         }
         return true;
     }
@@ -884,7 +887,7 @@ public class MaChenXuPlayerComponent implements RoleComponent, ServerTickingComp
                 for (Player target : player.level().players()) {
                     if (target.equals(player) || !GameUtils.isPlayerAliveAndSurvival(target) || isKiller(target))
                         continue;
-                    if (target.hasEffect(ModEffects.SAFE_TIME) && !target.hasEffect(ModEffects.GHOST_CURSE))
+                    if (!canDrainSan(target))
                         continue;
                     if (playerPos.distanceTo(target.position()) > fearRange) {
                         SREPlayerMoodComponent.KEY.get(target).addMood(-((float) TURBID_RAIN_SAN_LOSS / 100));
@@ -1007,8 +1010,10 @@ public class MaChenXuPlayerComponent implements RoleComponent, ServerTickingComp
             target.addEffect(new MobEffectInstance(MobEffects.BLINDNESS, VEIL_DEBUFF_TICKS, 0, false, false, true));
             target.addEffect(new MobEffectInstance(MobEffects.CONFUSION, VEIL_DEBUFF_TICKS, 0, false, false, true));
             target.addEffect(new MobEffectInstance(MobEffects.DARKNESS, VEIL_DEBUFF_TICKS, 0, false, false, false));
-            SREPlayerMoodComponent.KEY.get(target).addMood(-((float) VEIL_SAN_LOSS / 100));
-            sanGain += VEIL_SAN_LOSS;
+            if (canDrainSan(target)) {
+                SREPlayerMoodComponent.KEY.get(target).addMood(-((float) VEIL_SAN_LOSS / 100));
+                sanGain += VEIL_SAN_LOSS;
+            }
             if (target instanceof ServerPlayer targetSp) {
                 targetSp.connection.send(new ClientboundSetTitlesAnimationPacket(3, 40, 10));
                 targetSp.connection.send(new ClientboundSetTitleTextPacket(
@@ -1075,8 +1080,10 @@ public class MaChenXuPlayerComponent implements RoleComponent, ServerTickingComp
             if (target.position().distanceTo(effigyPos) > EFFIGY_TRIGGER_RANGE)
                 continue;
             effigyTriggered.add(target.getUUID());
-            SREPlayerMoodComponent.KEY.get(target).addMood(-((float) EFFIGY_SAN_LOSS / 100));
-            sanGain += EFFIGY_SAN_LOSS;
+            if (canDrainSan(target)) {
+                SREPlayerMoodComponent.KEY.get(target).addMood(-((float) EFFIGY_SAN_LOSS / 100));
+                sanGain += EFFIGY_SAN_LOSS;
+            }
             target.addEffect(new MobEffectInstance(MobEffects.GLOWING, EFFIGY_GLOW_TICKS, 0, false, false, true));
             target.addEffect(new MobEffectInstance(MobEffects.CONFUSION, 60, 0, false, false, true));
             if (target instanceof ServerPlayer targetSp) {
@@ -1168,8 +1175,10 @@ public class MaChenXuPlayerComponent implements RoleComponent, ServerTickingComp
                 continue;
             double t = dist / WAIL_RANGE;
             int san = (int) Math.round(WAIL_SAN_MIN + (WAIL_SAN_MAX - WAIL_SAN_MIN) * (1.0 - t));
-            SREPlayerMoodComponent.KEY.get(target).addMood(-((float) san / 100));
-            sanGain += san;
+            if (canDrainSan(target)) {
+                SREPlayerMoodComponent.KEY.get(target).addMood(-((float) san / 100));
+                sanGain += san;
+            }
             target.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN, WAIL_SLOW_TICKS, 1, false, false, true));
             if (target instanceof ServerPlayer targetSp) {
                 targetSp.displayClientMessage(
@@ -1257,8 +1266,10 @@ public class MaChenXuPlayerComponent implements RoleComponent, ServerTickingComp
         target.teleportTo(dest.x, dest.y, dest.z);
         target.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN, SEIZE_ROOT_TICKS, 255, false, true, true));
         target.addEffect(new MobEffectInstance(ModEffects.MOVE_BANED, SEIZE_ROOT_TICKS, 0, false, false, true));
-        SREPlayerMoodComponent.KEY.get(target).addMood(-((float) SEIZE_SAN_LOSS / 100));
-        accrueSanLoss(SEIZE_SAN_LOSS);
+        if (canDrainSan(target)) {
+            SREPlayerMoodComponent.KEY.get(target).addMood(-((float) SEIZE_SAN_LOSS / 100));
+            accrueSanLoss(SEIZE_SAN_LOSS);
+        }
         seizeCooldown = SEIZE_COOLDOWN;
         if (target instanceof ServerPlayer targetSp) {
             targetSp.connection.send(new ClientboundSetTitlesAnimationPacket(3, 40, 10));
@@ -1308,8 +1319,10 @@ public class MaChenXuPlayerComponent implements RoleComponent, ServerTickingComp
         }
         parasiteTargets.put(target.getUUID(), PARASITE_DEATH_DELAY);
         sp.addEffect(new MobEffectInstance(MobEffects.INVISIBILITY, PARASITE_INVIS_DURATION, 0, false, false, false));
-        SREPlayerMoodComponent.KEY.get(target).addMood(-((float) PARASITE_SAN_LOSS / 100));
-        accrueSanLoss(PARASITE_SAN_LOSS);
+        if (canDrainSan(target)) {
+            SREPlayerMoodComponent.KEY.get(target).addMood(-((float) PARASITE_SAN_LOSS / 100));
+            accrueSanLoss(PARASITE_SAN_LOSS);
+        }
         parasiteCooldown = PARASITE_COOLDOWN;
         if (target instanceof ServerPlayer targetSp) {
             targetSp.connection.send(new ClientboundSetTitlesAnimationPacket(5, 60, 10));
@@ -1453,7 +1466,7 @@ public class MaChenXuPlayerComponent implements RoleComponent, ServerTickingComp
             for (Player target : sl.players()) {
                 if (target.equals(sp) || !GameUtils.isPlayerAliveAndSurvival(target) || isKiller(target))
                     continue;
-                if (pos.distanceTo(target.position()) <= 6.0) {
+                if (canDrainSan(target) && pos.distanceTo(target.position()) <= 6.0) {
                     SREPlayerMoodComponent.KEY.get(target).addMood(-((float) ECHO_SAN_LOSS / 100));
                     sanGain += ECHO_SAN_LOSS;
                 }

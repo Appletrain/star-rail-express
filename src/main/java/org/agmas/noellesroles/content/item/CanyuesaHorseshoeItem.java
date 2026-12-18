@@ -47,7 +47,7 @@ public class CanyuesaHorseshoeItem extends Item {
         CanyuesaHorseEntity horse = new CanyuesaHorseEntity(ModEntities.CANYUESA_HORSE, level);
         horse.setPos(base.getX() + 0.5, base.getY() + dropHeight, base.getZ() + 0.5);
         horse.setYRot(player.getYRot());
-        level.addFreshEntity(horse);
+        if (!level.addFreshEntity(horse)) { return InteractionResultHolder.fail(stack); }
         level.playSound(null, player.blockPosition(), SoundEvents.FIREWORK_ROCKET_LAUNCH, SoundSource.PLAYERS, 1.0F, 1.0F);
         ((ServerLevel) level).sendParticles(ParticleTypes.FLASH,
                 base.getX() + 0.5, base.getY() + dropHeight + 1.0, base.getZ() + 0.5, 1, 0, 0, 0, 0);

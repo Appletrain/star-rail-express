@@ -784,9 +784,10 @@
 | `set resetTemplateArea min <min> [max <max>]` | BlockPos | 设置重置模板区域 |
 | `set resetPasteArea min <min> [max <max>]` | BlockPos | 设置重置粘贴区域 |
 | `set playAreaOffset <offset>` | Vec3 | 设置游玩区域偏移 |
-| `set roomCount <count>` | int >= 1 | 设置房间数量 |
-| `set roomPositions add <roomId> <pos>` | int + Vec3 | 添加房间位置 |
+| `set roomCount <count>` | int >= 1 | 设置房间数量。缩减前先移除超出新范围的点位 |
+| `set roomPositions add <roomId> <pos>` | int + Vec3 | 添加房间位置，编号从 1 到当前房间数量 |
 | `set roomPositions remove <roomId>` | int | 移除房间位置 |
+| `set initialItems ["minecraft:diamond;2","minecraft:bread;5"]` | JSON 数组 | 整体替换初始物品。每项为物品 ID 和正整数数量，用分号分隔。传入 `[]` 清空 |
 | `set canJump <value>` | bool | 设置是否允许跳跃 |
 | `set canSwim <value>` | bool | 设置是否允许游泳 |
 | `set noReset <value>` | bool | 设置跳过地图重置 |
@@ -817,8 +818,8 @@
 对应所有 set 字段的 get 版本，如 `get spawnPos` / `get fogEnd` / `get fogShape` 等。
 
 ### 其他子命令:
-- `create_new` (需 `3`) — 创建新的区域配置
-- `save <mapName> [force]` — 保存当前配置为地图文件
+- `create_new [mapName]` (需 `3`) — 在非对局期间创建空白配置，默认名称为 `new_area`。此操作会替换当前未保存的编辑。
+- `save <mapName> [force]` — 先设置玩家出生点，再保存当前配置为地图文件。缺少出生点时即使使用 `force` 也会保留原文件。
 - `remove <mapName>` (需 `3`) — 删除地图文件
 - `info` — 显示当前完整区域配置
 

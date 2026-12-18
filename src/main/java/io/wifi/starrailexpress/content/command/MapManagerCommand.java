@@ -4,7 +4,6 @@ import com.mojang.brigadier.CommandDispatcher;
 import com.mojang.brigadier.arguments.*;
 import com.mojang.brigadier.builder.LiteralArgumentBuilder;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
-import io.wifi.starrailexpress.api.AreasSettings;
 import io.wifi.starrailexpress.cca.AreasWorldComponent;
 import io.wifi.starrailexpress.cca.AreasWorldComponent.PosWithOrientation;
 import io.wifi.starrailexpress.cca.SREGameWorldComponent;
@@ -20,6 +19,7 @@ import net.minecraft.commands.arguments.coordinates.BlockPosArgument;
 import net.minecraft.commands.arguments.coordinates.Vec3Argument;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.ComponentUtils;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.levelgen.structure.BoundingBox;
 import net.minecraft.world.phys.AABB;
@@ -105,20 +105,11 @@ public class MapManagerCommand {
                       return 0;
                     })))));
     dispatcher.register(Commands.literal("sre:area_manager").requires(source -> source.hasPermission(2))
-            .then(Commands.literal("create_new").requires(source -> source.hasPermission(3)).executes((ctx) -> {
-                  var areas = AreasWorldComponent.KEY.get(ctx.getSource().getLevel());
-                  areas.areasSettings = new AreasSettings();
-                  areas.disabledTasks = new HashSet<>();
-                  areas.disabledRoles = new HashSet<>();
-                  areas.disabledModifiers = new HashSet<>();
-                  areas.enableSceneTask = new HashSet<>();
-                  areas.mapName = "new_area";
-                  areas.setSceneId(""); areas.setSceneAreaConfigured(false);
-                  areas.sync();
-                  ctx.getSource().sendSuccess(() -> Component.literal("Created new area configuration")
-                          .withStyle(style -> style.withColor(0x00FF00)), true);
-                  return 1;
-                })).then(Commands.literal("set").then(setSpawnPos()).then(setSpectatorSpawnPos()).then(setReadyArea())
+            .then(Commands.literal("create_new").requires(source -> source.hasPermission(3))
+                .executes(ctx -> createNew(ctx.getSource(), "new_area"))
+                .then(Commands.argument("mapName", MapLoadArgumentType.string())
+                    .executes(ctx -> createNew(ctx.getSource(), StringArgumentType.getString(ctx, "mapName")))))
+            .then(Commands.literal("set").then(setSpawnPos()).then(setSpectatorSpawnPos()).then(setReadyArea())
                 .then(setPlayArea()).then(setSceneArea()).then(setResetTemplateArea()).then(setResetPasteArea())
                 .then(setPlayAreaOffset()).then(setRoomCount()).then(setRoomPositions()).then(setMapName())
                 .then(setDisabledTasks()).then(setDisabledRoles()).then(setDisabledModifiers()).then(setEnableSceneTask()))
@@ -139,6 +130,27 @@ public class MapManagerCommand {
                         .executes(context -> executeSave(context.getSource(), StringArgumentType.getString(context, "mapName"),
                             true))))).then(buildMapTools()).then(Commands.literal("info")
                 .requires(source -> source.hasPermission(2)).executes(ctx -> executeList(ctx.getSource()))));
+  }
+  private static int createNew(CommandSourceStack source, String name) {
+    ServerLevel level = source.getLevel();
+    if (SREGameWorldComponent.KEY.get(level).isRunning()) {
+      source.sendFailure(Component.translatable("commands.sre.switchmap.error.game_running"));
+      return 0;
+    }
+    if (!MapManager.isValidMapName(name)) {
+      source.sendFailure(Component.translatable("sre.area_manager.error.map_name"));
+      return 0;
+    }
+    var fresh = new AreasWorldComponent(level);
+    fresh.mapName = name.endsWith(".json") ? name.substring(0, name.length() - 5) : name;
+    var areas = AreasWorldComponent.KEY.get(level);
+    areas.copyMapFrom(fresh);
+    areas.availableMinigameIds.clear();
+    areas.sabotageMinigameIds.clear();
+    areas.sync();
+    source.sendSuccess(() -> Component.translatable("sre.area_manager.created", fresh.mapName)
+        .withStyle(ChatFormatting.GREEN), true);
+    return 1;
   }
   private static String formatPosWithOrientation(PosWithOrientation pos) {
     if (pos == null)
@@ -221,17 +233,27 @@ public class MapManagerCommand {
     areas.sync();
     sendSetFeedback(source, "playAreaOffset", formatVec3(offset));
   }
-  private static void setRoomCount(CommandSourceStack source, int count) {
+  private static int setRoomCount(CommandSourceStack source, int count) {
     AreasWorldComponent areas = AreasWorldComponent.KEY.get(source.getLevel());
+    if (count < areas.getRoomCount() && areas.getRoomPositions().keySet().stream().anyMatch(id -> id > count)) {
+      source.sendFailure(Component.translatable("sre.area_manager.error.room_in_use", count));
+      return 0;
+    }
     areas.setRoomCount(count);
     areas.sync();
     sendSetFeedback(source, "roomCount", String.valueOf(count));
+    return 1;
   }
-  private static void addRoomPosition(CommandSourceStack source, int roomId, Vec3 pos) {
+  private static int addRoomPosition(CommandSourceStack source, int roomId, Vec3 pos) {
     AreasWorldComponent areas = AreasWorldComponent.KEY.get(source.getLevel());
+    if (roomId < 1 || roomId > areas.getRoomCount()) {
+      source.sendFailure(Component.translatable("sre.area_manager.error.room_range", roomId, areas.getRoomCount()));
+      return 0;
+    }
     areas.setRoomPosition(roomId, pos);
     areas.sync();
     sendSetFeedback(source, "roomPositions." + roomId, formatVec3(pos));
+    return 1;
   }
   private static void removeRoomPosition(CommandSourceStack source, int roomId) {
     AreasWorldComponent areas = AreasWorldComponent.KEY.get(source.getLevel());
@@ -321,13 +343,19 @@ public class MapManagerCommand {
     SREGameWorldComponent gameComponent = SREGameWorldComponent.KEY.get(serverWorld);
     if (gameComponent.isRunning()) {
       source.sendFailure(Component.translatable("commands.sre.switchmap.error.game_running"));
-      return 1;
+      return 0;
     }
     try {
       if (MapManager.saveCurrentMapWithoutTry(serverWorld, mapName, overwriteFile)) {
         source.sendSuccess(() -> Component.translatable("commands.sre.switchmap.save.success", mapName)
                 .withStyle(style -> style.withColor(0x00FF00)), true);
-      } else { source.sendFailure(Component.translatable("commands.sre.switchmap.error.save_failed", mapName)); }
+      } else {
+        source.sendFailure(Component.translatable("commands.sre.switchmap.error.save_failed", mapName));
+        return 0;
+      }
+    } catch (CommandSyntaxException e) {
+      source.sendFailure(ComponentUtils.fromMessage(e.getRawMessage()));
+      return 0;
     } catch (Exception e) { throw ConfigCommand.createSimpleSyntaxException(e); }
     return 1;
   }
@@ -475,10 +503,8 @@ public class MapManagerCommand {
             }));
   }
   private static LiteralArgumentBuilder<CommandSourceStack> setRoomCount() {
-    return Commands.literal("roomCount").then(Commands.argument("count", IntegerArgumentType.integer(1)).executes(ctx -> {
-              setRoomCount(ctx.getSource(), IntegerArgumentType.getInteger(ctx, "count"));
-              return 1;
-            }));
+    return Commands.literal("roomCount").then(Commands.argument("count", IntegerArgumentType.integer(1)).executes(ctx ->
+            setRoomCount(ctx.getSource(), IntegerArgumentType.getInteger(ctx, "count"))));
   }
   private static LiteralArgumentBuilder<CommandSourceStack> setRoomPositions() {
     return Commands.literal("roomPositions").then(Commands.literal("add")
@@ -486,8 +512,7 @@ public class MapManagerCommand {
                     .executes(ctx -> {
                       int roomId = IntegerArgumentType.getInteger(ctx, "roomId");
                       Vec3 pos = Vec3Argument.getVec3(ctx, "pos");
-                      addRoomPosition(ctx.getSource(), roomId, pos);
-                      return 1;
+                      return addRoomPosition(ctx.getSource(), roomId, pos);
                     })))).then(Commands.literal("remove").then(Commands.argument("roomId", IntegerArgumentType.integer())
                 .executes(ctx -> {
                   removeRoomPosition(ctx.getSource(), IntegerArgumentType.getInteger(ctx, "roomId"));

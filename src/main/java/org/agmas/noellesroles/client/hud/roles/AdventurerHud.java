@@ -4,6 +4,7 @@ import io.wifi.starrailexpress.client.SREClient;
 import net.minecraft.client.Minecraft;
 import net.minecraft.network.chat.Component;
 import org.agmas.noellesroles.client.event.RoleHudRenderCallback;
+import static org.agmas.noellesroles.client.hud.SkillHudPanel.SKILLS;
 import org.agmas.noellesroles.component.ModComponents;
 import org.agmas.noellesroles.game.roles.innocence.adventurer.AdventurerPlayerComponent;
 import org.agmas.noellesroles.role.ModRoles;
@@ -14,17 +15,12 @@ public final class AdventurerHud {
             var player = Minecraft.getInstance().player;
             AdventurerPlayerComponent adv = ModComponents.ADVENTURER.getNullable(player);
             if (adv == null) return;
-            int x = context.guiWidth() - 180;
-            int y = context.guiHeight() - 40 - org.agmas.noellesroles.client.hud.CommonClientHudRenderer.BOTTOM_RIGHT_HUD_LIFT;
-            var font = Minecraft.getInstance().font;
-            context.drawString(font, Component.translatable("hud.noellesroles.adventurer.immunities"), x, y, 0x55FF55);
+            SKILLS.line(Component.translatable("hud.noellesroles.adventurer.immunities"), 0x55FF55);
             if (adv.waypointCooldown > 0) {
                 int sec = (adv.waypointCooldown + 19) / 20;
-                context.drawString(font, Component.translatable("hud.noellesroles.adventurer.waypoint_cd", sec),
-                        x, y + 11, 0xAAAAAA);
+                SKILLS.line(Component.translatable("hud.noellesroles.adventurer.waypoint_cd", sec), 0xAAAAAA);
             } else {
-                context.drawString(font, Component.translatable("hud.noellesroles.adventurer.waypoint_ready"),
-                        x, y + 11, 0xFFD700);
+                SKILLS.line(Component.translatable("hud.noellesroles.adventurer.waypoint_ready"), 0xFFD700);
             }
         });
     }

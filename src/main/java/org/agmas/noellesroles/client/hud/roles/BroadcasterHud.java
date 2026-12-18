@@ -11,7 +11,7 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.util.FormattedCharSequence;
 import org.agmas.noellesroles.client.NoellesrolesClient;
 import org.agmas.noellesroles.client.event.RoleHudRenderCallback;
-import org.agmas.noellesroles.client.hud.CommonClientHudRenderer;
+import static org.agmas.noellesroles.client.hud.SkillHudPanel.SKILLS;
 import org.agmas.noellesroles.role.ModRoles;
 
 import java.util.List;
@@ -108,26 +108,12 @@ public class BroadcasterHud {
             if (client == null || client.player == null || client.screen != null) {
                 return;
             }
-            Font font = client.font;
             Component line = Component.translatable(
                     "tip.broadcaster.with_cost",
                     NoellesrolesClient.abilityBind.getTranslatedKeyMessage(),
                     50);
-            int textW = font.width(line);
-            int padX = 6;
-            int plaqueH = font.lineHeight + 6;
-            int plaqueW = textW + padX * 2;
-            int plaqueX = context.guiWidth() - plaqueW - 6;
-            int plaqueY = context.guiHeight() - plaqueH - 18 - CommonClientHudRenderer.BOTTOM_RIGHT_HUD_LIFT;
             int roleCol = NocturnalUiMotion.liftColorHsl(ModRoles.BROADCASTER.color(), 0.65f, 0.35f, 0.85f);
-
-            TrainHudChrome.drawChamferPlaque(
-                    context, plaqueX, plaqueY, plaqueW, plaqueH,
-                    TrainHudChrome.activeSurfaceSubTop(),
-                    TrainHudChrome.activeSurfaceSubBottom(),
-                    TrainHudChrome.activeBrassDim(),
-                    TrainHudChrome.activeBrass());
-            TrainHudChrome.drawSafeString(context, font, line, plaqueX + padX, plaqueY + 3, roleCol, true);
+            SKILLS.line(line, roleCol);
         });
     }
 }

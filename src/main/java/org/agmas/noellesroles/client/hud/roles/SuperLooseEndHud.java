@@ -8,6 +8,7 @@ import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
 import net.minecraft.network.chat.Component;
 import org.agmas.noellesroles.client.event.RoleHudRenderCallback;
+import static org.agmas.noellesroles.client.hud.SkillHudPanel.SKILLS;
 import org.agmas.noellesroles.game.roles.special.super_loose_end.SuperLooseEndPlayerComponent;
 import java.awt.*;
 @Environment(EnvType.CLIENT)
@@ -29,12 +30,9 @@ public class SuperLooseEndHud {
             var armorText = Component.translatable("hud.bartender.has_armor", armorPlayerComponent.armor)
                     .withStyle(ChatFormatting.GOLD);
             guiGraphics.drawString(font, armorText, 10, yOffset - font.lineHeight - 4, Color.WHITE.getRGB());
-            int x = guiGraphics.guiWidth() - guiGraphics.guiWidth() / 4;
-            int y = guiGraphics.guiHeight() - font.lineHeight * 5 - 5 - org.agmas.noellesroles.client.hud.CommonClientHudRenderer.BOTTOM_RIGHT_HUD_LIFT;
-            yOffset = 0;
             Component text = Component.translatable("hud.super_loose_end.switch_tip").withStyle(ChatFormatting.GRAY);
             Component consumeText = Component.empty();
-            guiGraphics.drawString(font, text, x, y + yOffset, Color.WHITE.getRGB());
+            SKILLS.line(text, Color.WHITE.getRGB());
             if (superLooseEndPlayerComponent.getCurAbility() == null)
                 return;
             if (superLooseEndPlayerComponent.getCurAbility().first.cooldown <= 0) {
@@ -66,12 +64,10 @@ public class SuperLooseEndHud {
                 text = Component.translatable("hud.super_loose_end.cool_down",
                                 superLooseEndPlayerComponent.getCurAbility().first.cooldown / 20).withStyle(ChatFormatting.GRAY);
             }
-            yOffset += font.lineHeight + 1;
-            guiGraphics.drawString(font, text, x, y + yOffset, Color.WHITE.getRGB());
+            SKILLS.line(text, Color.WHITE.getRGB());
             if (!consumeText.getString().isEmpty()) {
                 text = Component.translatable("hud.super_loose_end.consume", consumeText.getString()).withStyle(ChatFormatting.RED);
-                yOffset += font.lineHeight + 1;
-                guiGraphics.drawString(font, text, x, y + yOffset, Color.WHITE.getRGB());
+                SKILLS.line(text, Color.WHITE.getRGB());
             }
         });
     }

@@ -5,6 +5,7 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
 import org.agmas.noellesroles.client.event.RoleHudRenderCallback;
+import static org.agmas.noellesroles.client.hud.SkillHudPanel.SKILLS;
 import org.agmas.noellesroles.game.roles.killer.nostalgist.NostalgistPlayerComponent;
 import org.agmas.noellesroles.role.ModRoles;
 public class NostalgistHud {
@@ -22,8 +23,7 @@ public class NostalgistHud {
             if (comp.inBackWorld && !comp.converted) {
                 content = Component.translatable("hud.noellesroles.nostalgist.back_world", comp.aliveKillerCount);
             } else { content = Component.translatable("hud.noellesroles.nostalgist.manifest"); }
-            context.drawString(client.font, content, context.guiWidth() - client.font.width(content) - 12,
-                    context.guiHeight() - 20 - org.agmas.noellesroles.client.hud.CommonClientHudRenderer.BOTTOM_RIGHT_HUD_LIFT, ModRoles.NOSTALGIST.color());
+            SKILLS.line(content, ModRoles.NOSTALGIST.color());
         });
     }
 }

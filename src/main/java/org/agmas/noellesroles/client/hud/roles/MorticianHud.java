@@ -5,6 +5,7 @@ import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
 import net.minecraft.network.chat.Component;
 import org.agmas.noellesroles.client.event.RoleHudRenderCallback;
+import static org.agmas.noellesroles.client.hud.SkillHudPanel.SKILLS;
 import org.agmas.noellesroles.component.ModComponents;
 import org.agmas.noellesroles.game.roles.innocence.mortician.MorticianPlayerComponent;
 import org.agmas.noellesroles.role.ModRoles;
@@ -16,17 +17,13 @@ public class MorticianHud {
             if (!SREClient.isPlayerAliveAndInSurvival()) { return; }
             MorticianPlayerComponent component = ModComponents.MORTICIAN.getNullable(client.player);
             if (component == null) { return; }
-            int screenWidth = client.getWindow().getGuiScaledWidth();
-            int screenHeight = client.getWindow().getGuiScaledHeight();
-            int x = screenWidth - 120;
-            int y = screenHeight - 25 - org.agmas.noellesroles.client.hud.CommonClientHudRenderer.BOTTOM_RIGHT_HUD_LIFT;
             if (component.isCooldownReady()) {
                 Component readyText = Component.translatable("hud.noellesroles.mortician.ready").withStyle(ChatFormatting.GREEN);
-                guiGraphics.drawString(client.font, readyText, x, y, 0xFFFFFF);
+                SKILLS.line(readyText, 0xFFFFFF);
             } else {
                 Component cooldownText = Component.translatable("hud.noellesroles.mortician.cooldown",
                         component.getRemainingCooldown()).withStyle(ChatFormatting.RED);
-                guiGraphics.drawString(client.font, cooldownText, x, y, 0xAAAAAA);
+                SKILLS.line(cooldownText, 0xAAAAAA);
             }
         });
     }

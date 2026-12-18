@@ -5,6 +5,7 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
 import org.agmas.noellesroles.client.event.RoleHudRenderCallback;
+import static org.agmas.noellesroles.client.hud.SkillHudPanel.SKILLS;
 import org.agmas.noellesroles.game.roles.killer.silencer.SilencerPlayerComponent;
 import org.agmas.noellesroles.role.ModRoles;
 public class SilencerHud {
@@ -22,8 +23,7 @@ public class SilencerHud {
             } else if (comp.skillCooldownTicks < 0) {
                 content = Component.translatable("hud.silencer.cooldown", -comp.skillCooldownTicks / 20);
             } else { content = Component.translatable("hud.silencer.ready"); }
-            context.drawString(client.font, content, context.guiWidth() - client.font.width(content) - 12,
-                    context.guiHeight() - 20 - org.agmas.noellesroles.client.hud.CommonClientHudRenderer.BOTTOM_RIGHT_HUD_LIFT, ModRoles.SILENCER.color());
+            SKILLS.line(content, ModRoles.SILENCER.color());
         });
     }
 }

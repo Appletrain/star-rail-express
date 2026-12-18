@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package org.agmas.noellesroles.client.widget;
+import io.wifi.starrailexpress.api.CoinDisplayApi;
 import io.wifi.starrailexpress.cca.SREAbilityPlayerComponent;
 import io.wifi.starrailexpress.cca.SREPlayerShopComponent;
 import io.wifi.starrailexpress.client.SREClient;
@@ -82,9 +83,11 @@ public class ExamplerPlayerWidget extends Button {
                         this.getX() - 4 - Minecraft.getInstance().font.width(target.getProfile().getName()) / 2, this.getY() - 9);
             }
             context.setColor(1f, 1f, 1f, 1f);
-            context.drawString(Minecraft.getInstance().font, Component.translatable("%s %s", 100 - shopComponent.balance,
-                            Component.literal("\uE781").withStyle(ChatFormatting.WHITE)),
-                    this.getX(), this.getY(), Color.YELLOW.getRGB(), true);
+            if (!CoinDisplayApi.isMasked(player)) {
+                context.drawString(Minecraft.getInstance().font, Component.translatable("%s %s", 100 - shopComponent.balance,
+                                Component.literal("\uE781").withStyle(ChatFormatting.WHITE)),
+                        this.getX(), this.getY(), Color.YELLOW.getRGB(), true);
+            }
         }
         renderDisplayText(context);
     }

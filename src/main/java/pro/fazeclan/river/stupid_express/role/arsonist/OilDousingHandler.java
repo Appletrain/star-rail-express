@@ -41,7 +41,7 @@ public class OilDousingHandler {
                         true);
                 return InteractionResult.PASS;
             }
-            DousedPlayerComponent doused = DousedPlayerComponent.KEY.getNullable(victim);
+            DousedPlayerComponent doused = DousedPlayerComponent.KEY.get(victim);
             if (doused == null) { return InteractionResult.PASS; }
             boolean wasDoused = doused.getDoused();
             if (wasDoused) { return InteractionResult.PASS; }

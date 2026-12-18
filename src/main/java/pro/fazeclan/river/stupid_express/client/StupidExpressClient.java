@@ -30,6 +30,7 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
 import org.agmas.noellesroles.client.event.RoleHudRenderCallback;
+import static org.agmas.noellesroles.client.hud.SkillHudPanel.SKILLS;
 import org.agmas.noellesroles.utils.RoleUtils;
 import pro.fazeclan.river.stupid_express.StupidExpress;
 import pro.fazeclan.river.stupid_express.client.keybinds.SplitPersonalityKeybinds;
@@ -152,16 +153,13 @@ public class StupidExpressClient implements ClientModInitializer {
             DousedPlayerComponent ownComp = DousedPlayerComponent.KEY.getNullable(client.player);
             int dousedCount = ownComp == null ? 0 : ownComp.dousedCount;
             int requiredCount = ownComp == null ? 1 : ownComp.requiredCount;
-            var font = client.font;
-            int xBase = context.guiWidth() - 10;
-            int yBase = context.guiHeight() - font.lineHeight - 10;
             if (dousedCount >= requiredCount) {
                 Component readyText = Component.translatable("hud.stupid_express.arsonist.ignition_ready");
-                context.drawString(font, readyText, xBase - font.width(readyText), yBase, 0xfc9526);
+                SKILLS.line(readyText, 0xfc9526);
             } else {
                 Component douseText = Component.translatable("hud.stupid_express.arsonist.douse_progress",
                         dousedCount, requiredCount);
-                context.drawString(font, douseText, xBase - font.width(douseText), yBase, 0xfc9526);
+                SKILLS.line(douseText, 0xfc9526);
             }
         });
     }

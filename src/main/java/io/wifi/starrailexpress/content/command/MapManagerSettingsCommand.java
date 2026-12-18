@@ -14,6 +14,7 @@ import com.mojang.brigadier.suggestion.SuggestionProvider;
 import com.mojang.brigadier.suggestion.SuggestionsBuilder;
 import io.wifi.starrailexpress.api.AreasSettings;
 import io.wifi.starrailexpress.cca.AreasWorldComponent;
+import io.wifi.starrailexpress.game.MapInitialItems;
 import io.wifi.starrailexpress.util.SRENetworkMessageUtils;
 import net.minecraft.ChatFormatting;
 import net.minecraft.commands.CommandSourceStack;
@@ -261,6 +262,11 @@ public class MapManagerSettingsCommand {
   private static int executeSetRemove(CommandContext<CommandSourceStack> ctx) throws CommandSyntaxException {
     return executeSet(ctx, "value", true, "remove");
   }
+  private static void validateInitialItem(String path, Object value) throws CommandSyntaxException {
+    if (path.equals("initialItems") && !MapInitialItems.validEntry(value)) {
+      throw new SimpleCommandExceptionType(Component.translatable("sre.map_helper.initial_items_hint")).create();
+    }
+  }
   private static int executeSetInsert(CommandContext<CommandSourceStack> ctx) throws CommandSyntaxException {
     String path = StringArgumentType.getString(ctx, "path");
     int index = IntegerArgumentType.getInteger(ctx, "index");
@@ -290,12 +296,15 @@ public class MapManagerSettingsCommand {
       if (actualIndex < 0 || actualIndex > list.size()) {
         throw new SimpleCommandExceptionType(Component.translatable("sre.area_manager.error.index_out_of_bounds")).create();
       }
+      validateInitialItem(path, value);
       list.add(actualIndex, value);
       component.sync();
       final int temp = actualIndex;
       source.sendSuccess(() -> Component.translatable("sre.area_manager.insert.success", temp, valueStr)
               .withStyle(style -> style.withColor(0x00FF00)), true);
       return 1;
+    } catch (CommandSyntaxException e) {
+      throw e;
     } catch (Exception e) {
       throw new SimpleCommandExceptionType(
           Component.translatable("sre.area_manager.error.operation_failed", e.getMessage())).create();
@@ -327,6 +336,7 @@ public class MapManagerSettingsCommand {
         }
         Object value = convertStringToValue(valueStr, elementType);
         if ("add".equals(operation)) {
+          validateInitialItem(path, value);
           coll.add(value);
           source.sendSuccess(() -> Component.translatable("sre.area_manager.add.success", valueStr)
                   .withStyle(style -> style.withColor(0x00FF00)), true);
@@ -343,12 +353,17 @@ public class MapManagerSettingsCommand {
       } else {
         Class<?> fieldType = access.field.getType();
         Object value = convertStringToValue(valueStr, fieldType);
+        if (value instanceof List<?> entries && path.equals("initialItems")) {
+          for (Object entry : entries) validateInitialItem(path, entry);
+        }
         access.field.set(access.owner, value);
         source.sendSuccess(() -> Component.translatable("sre.area_manager.set.success", path, valueStr)
                 .withStyle(style -> style.withColor(0x00FF00)), true);
       }
       component.sync();
       return 1;
+    } catch (CommandSyntaxException e) {
+      throw e;
     } catch (Exception e) {
       throw new SimpleCommandExceptionType(
           Component.translatable("sre.area_manager.error.operation_failed", e.getMessage())).create();

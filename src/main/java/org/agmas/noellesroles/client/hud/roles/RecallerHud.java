@@ -7,6 +7,7 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.network.chat.Component;
 import org.agmas.noellesroles.client.NoellesrolesClient;
 import org.agmas.noellesroles.client.event.RoleHudRenderCallback;
+import static org.agmas.noellesroles.client.hud.SkillHudPanel.SKILLS;
 import org.agmas.noellesroles.game.roles.innocence.recaller.RecallerPlayerComponent;
 import org.agmas.noellesroles.role.ModRoles;
 public class RecallerHud {
@@ -20,7 +21,6 @@ public class RecallerHud {
             RecallerPlayerComponent recallerPlayerComponent = RecallerPlayerComponent.KEY.getNullable(client.player);
             if (recallerPlayerComponent == null) return;
             SREPlayerShopComponent playerShopComponent = SREPlayerShopComponent.KEY.get(client.player);
-            int drawY = context.guiHeight();
             Component line = Component.translatable("tip.recaller.teleport",
                     NoellesrolesClient.abilityBind.getTranslatedKeyMessage());
             if (!recallerPlayerComponent.placed) {
@@ -31,8 +31,7 @@ public class RecallerHud {
             if (abilityPlayerComponent.cooldown > 0) {
                 line = Component.translatable("tip.noellesroles.cooldown", abilityPlayerComponent.cooldown / 20);
             }
-            drawY -= client.font.wordWrapHeight(line, 999999);
-            context.drawString(client.font, line, context.guiWidth() - client.font.width(line), drawY, ModRoles.RECALLER.color());
+            SKILLS.line(line, ModRoles.RECALLER.color());
         });
     }
 }

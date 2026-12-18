@@ -3,7 +3,6 @@ package io.wifi.starrailexpress.client.gui.screen.map_dev.modules;
 import com.google.gson.*;
 import com.google.gson.annotations.Expose;
 import io.wifi.ConfigCompact.annotation.Category;
-import io.wifi.starrailexpress.cca.AreasWorldComponent;
 import io.wifi.starrailexpress.client.SREClient;
 import io.wifi.starrailexpress.client.gui.screen.map_dev.*;
 import net.minecraft.client.Minecraft;
@@ -31,13 +30,17 @@ public class AllSettingsModule implements TabModule {
     private static final Gson GSON = new Gson();
     private List<SettingsEntry> allSettingsEntries = new ArrayList<>();
     private int totalContentHeight = 0;
-    private boolean entriesBuilt = false;
     private Object rootSettings;
     @Override public Component getTabTitle() { return Component.translatable("sre.map_helper.tab.all"); }
     @Override public void init(LayoutContext layout, ModuleContext ctx, List<WidgetPlacement> placements) {
-        if (!entriesBuilt) {
+        var areas = SREClient.areaComponent;
+        Object settings = areas == null ? null : areas.areasSettings;
+        if (rootSettings != settings) {
+            Set<String> expanded = new HashSet<>();
+            for (var entry : allSettingsEntries) if (entry.expanded) expanded.add(entry.path);
+            rootSettings = settings;
             buildEntryTree();
-            entriesBuilt = true;
+            for (var entry : allSettingsEntries) entry.expanded = expanded.contains(entry.path);
         }
         List<Object> flatList = new ArrayList<>();
         String lastCategory = null;
@@ -53,10 +56,6 @@ public class AllSettingsModule implements TabModule {
     }
     private void buildEntryTree() {
         allSettingsEntries.clear();
-        AreasWorldComponent comp = SREClient.areaComponent;
-        if (comp == null)
-            return;
-        rootSettings = comp.areasSettings;
         if (rootSettings == null)
             return;
         Class<?> clazz = rootSettings.getClass();

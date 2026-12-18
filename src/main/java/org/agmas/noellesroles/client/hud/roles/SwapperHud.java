@@ -4,9 +4,9 @@ import io.wifi.starrailexpress.cca.SREAbilityPlayerComponent;
 import io.wifi.starrailexpress.client.SREClient;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.Font;
 import net.minecraft.network.chat.Component;
 import org.agmas.noellesroles.client.event.RoleHudRenderCallback;
+import static org.agmas.noellesroles.client.hud.SkillHudPanel.SKILLS;
 import org.agmas.noellesroles.component.ModComponents;
 import org.agmas.noellesroles.role.ModRoles;
 public final class SwapperHud {
@@ -17,15 +17,12 @@ public final class SwapperHud {
             var swapper = ModComponents.SWAPPER.getNullable(client.player);
             if (swapper == null) return;
             var ability = SREAbilityPlayerComponent.KEY.get(client.player);
-            Font font = client.font;
-            int sw = context.guiWidth();
-            int sy = context.guiHeight();
             Component frontText = cooldownLine(swapper.frontSwapCooldown, "hud.noellesroles.swapper.front_cooldown",
                     "hud.noellesroles.swapper.front_ready");
-            context.drawString(font, frontText, sw - font.width(frontText) - 8, sy - 36, 0xFFFFFF);
+            SKILLS.line(frontText, 0xFFFFFF);
             Component inventoryText = cooldownLine(ability.cooldown, "hud.noellesroles.swapper.inventory_cooldown",
                     "hud.noellesroles.swapper.inventory_ready");
-            context.drawString(font, inventoryText, sw - font.width(inventoryText) - 8, sy - 24, 0xFFFFFF);
+            SKILLS.line(inventoryText, 0xFFFFFF);
         });
     }
     private static Component cooldownLine(int ticks, String cooldownKey, String readyKey) {

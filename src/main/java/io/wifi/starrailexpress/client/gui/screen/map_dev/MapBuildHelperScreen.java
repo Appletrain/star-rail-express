@@ -1,5 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package io.wifi.starrailexpress.client.gui.screen.map_dev;
+import io.wifi.starrailexpress.api.AreasSettings;
+import io.wifi.starrailexpress.cca.AreasWorldComponent;
+import io.wifi.starrailexpress.client.SREClient;
 import io.wifi.starrailexpress.client.gui.screen.map_dev.modules.*;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
@@ -19,9 +22,42 @@ public class MapBuildHelperScreen extends Screen implements ModuleContext {
         if (runner != null)
             onCloseEvents.add(runner);
     }
+    private AreasWorldComponent shownAreas;
+    private String shownMap;
+    private long shownRevision;
+    private int shownRooms;
+    private AreasSettings shownSettings;
+
+    @Override public void tick() {
+        var areas = SREClient.areaComponent;
+        if (areas != shownAreas || areas != null && (areas.getMapRevision() != shownRevision
+                || !Objects.equals(areas.mapName, shownMap))) {
+            scrollOffset = 0;
+            requestModuleRefresh();
+        } else if (areas != null) {
+            var module = modules.get(activeTab);
+            if (module instanceof RoomsModule && areas.getRoomCount() != shownRooms) {
+                requestModuleRefresh();
+            } else if (shownSettings != areas.areasSettings) {
+                if (module instanceof AllSettingsModule || module instanceof MeetingModule) {
+                    requestModuleRefresh();
+                } else if (module instanceof MapModule map && (shownSettings == null || areas.areasSettings == null
+                        || !Objects.equals(shownSettings.initialItems, areas.areasSettings.initialItems))) {
+                    // Keep a pending Save As target and import filename intact.
+                    map.syncInitialItems(areas);
+                }
+                shownSettings = areas.areasSettings;
+            }
+        }
+    }
     @Override public void requestModuleRefresh() {
         if (activeTab == null || !modules.containsKey(activeTab))
             return;
+        shownAreas = SREClient.areaComponent;
+        shownMap = shownAreas == null ? null : shownAreas.mapName;
+        shownRevision = shownAreas == null ? 0 : shownAreas.getMapRevision();
+        shownRooms = shownAreas == null ? 0 : shownAreas.getRoomCount();
+        shownSettings = shownAreas == null ? null : shownAreas.areasSettings;
         for (WidgetPlacement p : currentTabPlacements) { removeWidget(p.widget); }
         currentTabPlacements.clear();
         TabModule module = modules.get(activeTab);
@@ -33,6 +69,7 @@ public class MapBuildHelperScreen extends Screen implements ModuleContext {
             if (contentHeight > visibleH) {
                 scrollOffset = Math.max(0, Math.min(scrollOffset, contentHeight - visibleH));
             } else { scrollOffset = 0; }
+            positionWidgets();
         }
     }
     private static double offsetX = 0.5;
@@ -126,14 +163,10 @@ public class MapBuildHelperScreen extends Screen implements ModuleContext {
         currentTabPlacements.clear();
         buildOffsetRow();
         buildTabBar();
-        TabModule module = modules.get(activeTab);
-        if (module != null) {
-            module.init(layoutCtx, this, currentTabPlacements);
-            contentHeight = module.getContentHeight();
-        }
         fixedWidgets.forEach(this::addRenderableWidget);
-        currentTabPlacements.forEach(p -> addRenderableWidget(p.widget));
         scrollOffset = 0;
+        isDraggingScroll = false;
+        requestModuleRefresh();
     }
     private void buildOffsetRow() {
         final int oy = panelTopY + 68;
@@ -208,9 +241,23 @@ public class MapBuildHelperScreen extends Screen implements ModuleContext {
         return s.replaceAll("0+$", "").replaceAll("\\.$", "");
     }
     private int visibleContentHeight() { return layoutCtx.contentEndY - layoutCtx.contentStartY; }
+    private void positionWidgets() {
+        for (WidgetPlacement p : currentTabPlacements) {
+            var widget = p.widget;
+            int y = layoutCtx.contentStartY + p.relativeY - scrollOffset;
+            widget.setY(y);
+            widget.visible = y < layoutCtx.contentEndY && y + widget.getHeight() > layoutCtx.contentStartY;
+            if (!widget.visible && getFocused() == widget) setFocused(null);
+        }
+    }
+    private boolean insideContent(double x, double y) {
+        return x >= panelLeftX && x < panelLeftX + panelWidth
+                && y >= layoutCtx.contentStartY && y < layoutCtx.contentEndY;
+    }
     @Override public boolean mouseScrolled(double mx, double my, double horiz, double vert) {
         if (contentHeight > visibleContentHeight()) {
-            scrollOffset = Math.max(0, Math.min(scrollOffset - (int) vert * 20, contentHeight - visibleContentHeight()));
+            scrollOffset = Math.max(0, Math.min(scrollOffset - (int) Math.round(vert * 20), contentHeight - visibleContentHeight()));
+            positionWidgets();
             return true;
         }
         return super.mouseScrolled(mx, my, horiz, vert);
@@ -225,7 +272,16 @@ public class MapBuildHelperScreen extends Screen implements ModuleContext {
                 return true;
             }
         }
-        return super.mouseClicked(mx, my, button);
+        if (insideContent(mx, my)) return super.mouseClicked(mx, my, button);
+        // A partially clipped row can overlap the header. Only dispatch to fixed controls here.
+        for (var widget : fixedWidgets) {
+            if (widget.mouseClicked(mx, my, button)) {
+                if (fixedWidgets.contains(widget)) setFocused(widget);
+                if (button == 0) setDragging(true);
+                return true;
+            }
+        }
+        return false;
     }
     @Override public boolean mouseReleased(double mx, double my, int button) {
         isDraggingScroll = false;
@@ -237,6 +293,7 @@ public class MapBuildHelperScreen extends Screen implements ModuleContext {
             scrollOffset = Math.max(0, Math.min(
                     dragStartScroll + delta * (contentHeight - visibleContentHeight()) / visibleContentHeight(),
                     contentHeight - visibleContentHeight()));
+            positionWidgets();
             return true;
         }
         return super.mouseDragged(mx, my, button, dx, dy);
@@ -253,10 +310,10 @@ public class MapBuildHelperScreen extends Screen implements ModuleContext {
         g.renderOutline(panelLeftX - 6, panelTopY - 3, panelWidth + 12, panelHeight + 6, 0xFF8B6914);
         g.fill(panelLeftX - 5, panelTopY - 2, panelLeftX + panelWidth + 5, panelTopY - 1, 0x33FFE8C0);
         for (AbstractWidget w : fixedWidgets) { w.render(g, mouseX, mouseY, partial); }
-        for (WidgetPlacement p : currentTabPlacements) { p.widget.setY(layoutCtx.contentStartY + p.relativeY - scrollOffset); }
+        boolean hoveringContent = insideContent(mouseX, mouseY);
         g.enableScissor(layoutCtx.panelLeftX, layoutCtx.contentStartY,
                 layoutCtx.panelLeftX + layoutCtx.panelWidth, layoutCtx.contentEndY);
-        for (WidgetPlacement p : currentTabPlacements) { p.widget.render(g, mouseX, mouseY, partial); }
+        for (WidgetPlacement p : currentTabPlacements) { p.widget.render(g, hoveringContent ? mouseX : -1, hoveringContent ? mouseY : -1, partial); }
         g.disableScissor();
         drawFixedOverlays(g);
         TabModule mod = modules.get(activeTab);

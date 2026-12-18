@@ -1,6 +1,7 @@
 package io.wifi.starrailexpress.game;
 
 import io.wifi.starrailexpress.SRE;
+import io.wifi.starrailexpress.api.CoinOperationApi;
 import io.wifi.starrailexpress.api.RoleSkill;
 import io.wifi.starrailexpress.api.SRERole;
 import io.wifi.starrailexpress.api.TMMRoles;
@@ -8,29 +9,49 @@ import io.wifi.starrailexpress.cca.SREAbilityPlayerComponent;
 import io.wifi.starrailexpress.cca.SREArmorPlayerComponent;
 import io.wifi.starrailexpress.cca.SREGameWorldComponent;
 import io.wifi.starrailexpress.cca.SREGameWorldComponent.GameStatus;
+import io.wifi.starrailexpress.cca.SREPlayerPsychoComponent;
 import io.wifi.starrailexpress.cca.SREPlayerShopComponent;
+import io.wifi.starrailexpress.cca.SREWeakArmorPlayerComponent;
+import io.wifi.starrailexpress.event.OnPlayerDeathWithKiller;
 import io.wifi.starrailexpress.event.OnRoleSkillUse;
 import io.wifi.starrailexpress.game.LifecycleGameTest.TestPlayer;
 import io.wifi.starrailexpress.game.roles.SpecialGameModeRoles;
 import io.wifi.starrailexpress.index.TMMEntities;
+import io.wifi.starrailexpress.index.TMMItems;
+import io.wifi.starrailexpress.network.original.GunShootPayload;
 import io.wifi.starrailexpress.util.SREItemUtils;
 import net.fabricmc.fabric.api.gametest.v1.FabricGameTest;
+import net.fabricmc.fabric.api.networking.v1.PacketSender;
+import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
 import net.fabricmc.fabric.impl.networking.server.ServerNetworkingImpl;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
 import net.minecraft.world.level.GameType;
+import org.agmas.harpymodloader.component.WorldModifierComponent;
 import org.agmas.noellesroles.component.InfectedPlayerComponent;
 import org.agmas.noellesroles.component.ModComponents;
 import org.agmas.noellesroles.game.roles.innocence.alchemist.AlchemistPlayerComponent;
 import org.agmas.noellesroles.game.roles.innocence.fortuneteller.FortunetellerPlayerComponent;
+import org.agmas.noellesroles.game.roles.innocence.fool.FoolExecutionerGunShootC2SPacket;
+import org.agmas.noellesroles.game.roles.innocence.fool.TarotAssemblyManager;
+import org.agmas.noellesroles.game.roles.killer.bandit.BanditPlayerComponent;
+import org.agmas.noellesroles.game.roles.killer.executioner.ExecutionerPlayerComponent;
+import org.agmas.noellesroles.game.roles.killer.executioner.ShootingFrenzyPlayerComponent;
 import org.agmas.noellesroles.game.roles.killer.bomber.BomberPlayerComponent;
 import org.agmas.noellesroles.game.roles.killer.insane_killer.InsaneKillerPlayerComponent;
+import org.agmas.noellesroles.game.roles.neutral.thief.ThiefPlayerComponent;
 import org.agmas.noellesroles.game.roles.special.super_loose_end.SuperLooseEndPlayerComponent;
 import org.agmas.noellesroles.init.ModItems;
 import org.agmas.noellesroles.packet.InsaneKillerAbilityC2SPacket;
 import org.agmas.noellesroles.role.ModRoles;
+import org.agmas.noellesroles.role.TraitorAndModifiers;
+import org.agmas.noellesroles.role.touhou.MountainRoles;
 
 import java.util.UUID;
 import java.util.function.BiConsumer;
@@ -142,6 +163,114 @@ public final class BuiltinSkillGameTest implements FabricGameTest {
         }
     }
 
+    private record ShotContext(ServerPlayer player) implements ServerPlayNetworking.Context {
+        @Override public MinecraftServer server() { return player.serverLevel().getServer(); }
+        @Override public PacketSender responseSender() { return ServerPlayNetworking.getSender(player); }
+    }
+
+    private static void giveAllShields(Player target) {
+        SREArmorPlayerComponent.KEY.get(target).setArmor(1);
+        SREWeakArmorPlayerComponent.KEY.get(target).setWeakArmor(1, 200, java.util.Set.of(), true);
+        var psycho = SREPlayerPsychoComponent.KEY.get(target);
+        psycho.setPsychoTicks(100);
+        psycho.setArmour(1);
+    }
+
+    @GameTest(template = EMPTY_STRUCTURE, batch = "role_items")
+    public void traitorShopAndDreamCooldown(GameTestHelper helper) {
+        withPlayer(helper, "role_shop", skills -> {
+            var entries = ShopContent.getShopEntries(org.agmas.noellesroles.role.TraitorAndModifiers.TRAITOR_ID);
+            helper.assertTrue(entries.size() == 1 && entries.getFirst().stack().is(TMMItems.BLACKOUT),
+                    "Traitor should only be able to buy blackout");
+            skills.player.getCooldowns().addCooldown(ModItems.DREAM_MASK, 100);
+            helper.assertTrue(skills.shop.getShopCooldownPercent(ModItems.DREAM_MASK, 0) > 0
+                    && skills.shop.getShopCooldownRemainingSeconds(ModItems.DREAM_MASK) == 5,
+                    "Dream mask cooldown missing from the shop");
+        });
+    }
+
+    @GameTest(template = EMPTY_STRUCTURE, batch = "role_dart")
+    public void fakeKnifeCannotHitAndDartFliesBeyondMelee(GameTestHelper helper) {
+        withTarget(helper, "dart_actor", (skills, target) -> {
+            var shooter = skills.player;
+            skills.as(ModRoles.POISONER);
+            var origin = helper.absolutePos(new net.minecraft.core.BlockPos(1, 10, 1)).getCenter();
+            shooter.setPos(origin);
+            target.setPos(origin.add(0, 0, 1));
+            shooter.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(ModItems.FAKE_KNIFE));
+            float health = target.getHealth();
+            var motion = target.getDeltaMovement();
+            shooter.attack(target);
+            helper.assertTrue(target.getHealth() == health && motion.equals(target.getDeltaMovement()),
+                    "fake knife hit the target");
+            target.setPos(origin.add(0, 0, 8));
+            shooter.setXRot(0);
+            shooter.setYRot(0);
+            var weapon = new ItemStack(ModItems.TOXIN);
+            org.agmas.noellesroles.content.item.ToxinDurability.applyFreshDurability(weapon);
+            shooter.setItemInHand(InteractionHand.MAIN_HAND, weapon);
+            ModItems.TOXIN.releaseUsing(weapon, shooter.level(), shooter, weapon.getUseDuration(shooter) - 10);
+            var darts = shooter.level().getEntitiesOfClass(net.minecraft.world.entity.projectile.Snowball.class,
+                    shooter.getBoundingBox().inflate(2), dart -> dart.getOwner() == shooter);
+            helper.assertTrue(darts.size() == 1 && weapon.getDamageValue() == 0, "dart did not launch");
+            var dart = darts.getFirst();
+            for (int i = 0; i < 10 && !dart.isRemoved(); i++) dart.tick();
+            helper.assertTrue(dart.isRemoved() && weapon.getDamageValue() == 1
+                    && io.wifi.starrailexpress.cca.SREPlayerPoisonComponent.KEY.get(target).getPoisonTicks() > 0,
+                    "dart failed to poison a target eight blocks away");
+        });
+    }
+
+    @GameTest(template = EMPTY_STRUCTURE, batch = "executioner_shields")
+    public void frenzyShotsIgnoreShieldsButNormalBountiesDoNot(GameTestHelper helper) {
+        withTarget(helper, "frenzy_probe", (skills, target) -> {
+            skills.as(ModRoles.EXECUTIONER);
+            var shooter = skills.player;
+            ExecutionerPlayerComponent.KEY.get(shooter).target = target.getUUID();
+            var frenzy = ShootingFrenzyPlayerComponent.KEY.get(shooter);
+            frenzy.inFrenzy = true; // Target confirmation can set this flag outside actual frenzy.
+            var armor = SREArmorPlayerComponent.KEY.get(target);
+            armor.setArmor(1);
+            GameUtils.killPlayer(target, false, shooter, GameConstants.DeathReasons.REVOLVER);
+            helper.assertTrue(!target.isSpectator() && armor.getArmor() == 0, "Normal bounty pierced armor");
+
+            ExecutionerPlayerComponent.KEY.get(shooter).target = null;
+            frenzy.inFrenzy = false;
+            shooter.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(TMMItems.REVOLVER));
+            helper.assertTrue(frenzy.startFrenzy(), "Could not start shooting frenzy");
+            armor.setArmor(1);
+            GameUtils.killPlayer(target, false, shooter, GameConstants.DeathReasons.KNIFE);
+            helper.assertTrue(!target.isSpectator() && armor.getArmor() == 0, "Frenzy melee pierced armor");
+            giveAllShields(target);
+            new GunShootPayload.Receiver().receive(new GunShootPayload(target.getId()), new ShotContext(shooter));
+            helper.assertTrue(target.isSpectator(), "Frenzy shot failed against a shielded non-target");
+        });
+    }
+
+    @GameTest(template = EMPTY_STRUCTURE, batch = "fool_shields")
+    public void onlyTheCurrentHereticIsExecutedThroughShields(GameTestHelper helper) {
+        withTarget(helper, "tarot_probe", (skills, target) -> {
+            skills.as(ModRoles.THE_FOOL);
+            var fool = skills.player;
+            fool.setItemInHand(InteractionHand.OFF_HAND, new ItemStack(ModItems.EXECUTIONER_GUN));
+            fool.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(TMMItems.REVOLVER));
+            var receiver = new FoolExecutionerGunShootC2SPacket.Receiver();
+            var shot = new FoolExecutionerGunShootC2SPacket(target.getId());
+            receiver.receive(shot, new ShotContext(fool));
+            helper.assertFalse(target.isSpectator(), "Offhand execution before the vote");
+            fool.getCooldowns().removeCooldown(ModItems.EXECUTIONER_GUN);
+            TarotAssemblyManager.processVoteResults(fool, java.util.Map.of(fool.getUUID(), target.getUUID()),
+                    java.util.Set.of(fool.getUUID()));
+            var armor = SREArmorPlayerComponent.KEY.get(target);
+            armor.setArmor(1);
+            GameUtils.killPlayer(target, false, fool, GameConstants.DeathReasons.REVOLVER);
+            helper.assertTrue(!target.isSpectator() && armor.getArmor() == 0, "Ordinary shot pierced armor");
+            giveAllShields(target);
+            receiver.receive(shot, new ShotContext(fool));
+            helper.assertTrue(target.isSpectator(), "Heretic survived the executioner pistol");
+        });
+    }
+
     @GameTest(template = EMPTY_STRUCTURE)
     public void insaneToggleOnlyReportsStateChanges(GameTestHelper helper) {
         withPlayer(helper, "toggle_probe", skills -> {
@@ -170,6 +299,97 @@ public final class BuiltinSkillGameTest implements FabricGameTest {
             receiver.handle(packet);
             helper.assertTrue(!component.isActive && skills.events.after == 2 && skills.events.bridged == 2,
                     "Invalidated role emitted AFTER");
+        });
+    }
+
+    @GameTest(template = EMPTY_STRUCTURE)
+    public void coinProtectionChecksPayerBeforeEitherSideChanges(GameTestHelper helper) {
+        withTarget(helper, "coin_guard", (skills, target) -> {
+            var actor = skills.player;
+            var wallet = SREPlayerShopComponent.KEY.get(target);
+            var protectedId = target.getUUID();
+            var denied = java.util.EnumSet.noneOf(CoinOperationApi.Operation.class);
+            CoinOperationApi.BEFORE_DEBIT.register((operation, owner, initiator) -> {
+                if (!protectedId.equals(owner.getUUID())) return false;
+                denied.add(operation);
+                return true;
+            });
+            skills.as(ModRoles.BANDIT);
+            wallet.setBalance(500);
+            skills.shop.setBalance(0);
+            BanditPlayerComponent.KEY.get(actor).handleKilledVictim(target);
+            helper.assertTrue(denied.contains(CoinOperationApi.Operation.LOOT)
+                    && wallet.balance == 500 && skills.shop.balance == 0, "Blocked loot transferred coins");
+
+            skills.as(ModRoles.THIEF);
+            actor.setYRot(0);
+            actor.setXRot(0);
+            target.teleportTo(actor.getX(), actor.getY(), actor.getZ() + 2);
+            var thief = ThiefPlayerComponent.KEY.get(actor);
+            thief.cooldown = 0;
+            helper.assertTrue(thief.useAbility() && denied.contains(CoinOperationApi.Operation.THEFT)
+                    && thief.cooldown == 0 && wallet.balance == 500 && skills.shop.balance == 0,
+                    "Blocked theft changed money or cooldown");
+
+            skills.as(MountainRoles.NITORI);
+            actor.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(Items.APPLE));
+            target.getInventory().clearContent();
+            skills.check("nitori_exchange", protectedId, 0, false, false);
+            helper.assertTrue(denied.contains(CoinOperationApi.Operation.FORCED_EXCHANGE)
+                    && actor.getMainHandItem().is(Items.APPLE) && target.getInventory().isEmpty()
+                    && wallet.balance == 500 && skills.shop.balance == 0, "Rejected exchange moved items or coins");
+        });
+    }
+
+    @GameTest(template = EMPTY_STRUCTURE)
+    public void coinDebitProtectsKillerOnlyWhileRuleApplies(GameTestHelper helper) {
+        withTarget(helper, "coin_penalty", (skills, victim) -> {
+            skills.as(TMMRoles.CIVILIAN);
+            var payer = skills.player.getUUID();
+            var source = victim.getUUID();
+            var protectedNow = new java.util.concurrent.atomic.AtomicBoolean(true);
+            CoinOperationApi.BEFORE_DEBIT.register((operation, owner, initiator) ->
+                    operation == CoinOperationApi.Operation.FORCED_DEBIT && protectedNow.get()
+                            && payer.equals(owner.getUUID()) && source.equals(initiator.getUUID()));
+            var modifiers = WorldModifierComponent.KEY.get(victim.level());
+            modifiers.addModifier(source, TraitorAndModifiers.MONEY_GRUBBER, false);
+            try {
+                skills.shop.setBalance(500);
+                var death = OnPlayerDeathWithKiller.EVENT.invoker();
+                death.onPlayerDeath(victim, skills.player, SRE.id("coin_probe"));
+                helper.assertTrue(skills.shop.balance == 500, "Forced debit ignored protection");
+                protectedNow.set(false);
+                death.onPlayerDeath(victim, skills.player, SRE.id("coin_probe"));
+                helper.assertTrue(skills.shop.balance == 300, "Unprotected payer should lose 40 percent");
+            } finally {
+                modifiers.removeModifier(source, TraitorAndModifiers.MONEY_GRUBBER, false);
+            }
+        });
+    }
+
+    @GameTest(template = EMPTY_STRUCTURE)
+    public void portableStorageChecksDepositButReportsCompletedWithdrawal(GameTestHelper helper) {
+        withPlayer(helper, "coin_book", skills -> {
+            skills.as(TMMRoles.CIVILIAN);
+            var player = skills.player;
+            var id = player.getUUID();
+            var stored = new java.util.concurrent.atomic.AtomicBoolean(true);
+            int[] returned = {0};
+            CoinOperationApi.BEFORE_DEBIT.register((operation, owner, initiator) ->
+                    id.equals(owner.getUUID()) && stored.get() && operation == CoinOperationApi.Operation.DEPOSIT);
+            CoinOperationApi.AFTER_WITHDRAWAL.register((owner, amount) -> {
+                if (id.equals(owner.getUUID()) && owner.getMainHandItem().isEmpty()) returned[0] += amount;
+            });
+            skills.shop.setBalance(500);
+            player.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(ModItems.PASSBOOK));
+            ModItems.PASSBOOK.use(player.level(), player, InteractionHand.MAIN_HAND);
+            helper.assertTrue(skills.shop.balance == 500 && returned[0] == 0, "Blocked deposit spent coins");
+            stored.set(false);
+            ModItems.PASSBOOK.use(player.level(), player, InteractionHand.MAIN_HAND);
+            helper.assertTrue(skills.shop.balance == 200 && returned[0] == 0, "Expected a capped deposit of 300");
+            stored.set(true);
+            ModItems.PASSBOOK.use(player.level(), player, InteractionHand.MAIN_HAND);
+            helper.assertTrue(skills.shop.balance == 500 && returned[0] == 300, "Wrong withdrawal amount or order");
         });
     }
 

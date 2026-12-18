@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package io.wifi.starrailexpress.client.gui.screen.map_dev.modules;
 import io.wifi.starrailexpress.client.gui.screen.map_dev.*;
+import io.wifi.starrailexpress.client.SREClient;
 import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.network.chat.Component;
 import org.agmas.noellesroles.client.widget.custom_button.ModernButton;
@@ -27,8 +28,12 @@ public class MeetingModule implements TabModule {
                             ctx.sendAndClose(String.format("sre:area_manager set meetingPosition.z %f", ctx.az()));
                         }).bounds(leftX, y, fullW, bh).accentBar(AccentSide.BOTTOM).build(), y));
         y += rowStep;
-        y = addNumberRow(placements, layout, ctx, y, "sre.map_helper.meeting.discuss_seconds", "meetingDiscussSeconds", "60");
-        addNumberRow(placements, layout, ctx, y, "sre.map_helper.meeting.cooldown_seconds", "meetingCooldownSeconds", "90");
+        var areas = SREClient.areaComponent;
+        var settings = areas == null ? null : areas.areasSettings;
+        y = addNumberRow(placements, layout, ctx, y, "sre.map_helper.meeting.discuss_seconds", "meetingDiscussSeconds",
+                settings == null ? "60" : Integer.toString(settings.meetingDiscussSeconds));
+        addNumberRow(placements, layout, ctx, y, "sre.map_helper.meeting.cooldown_seconds", "meetingCooldownSeconds",
+                settings == null ? "90" : Integer.toString(settings.meetingCooldownSeconds));
     }
     private int addNumberRow(List<WidgetPlacement> placements, LayoutContext layout, ModuleContext ctx,
             int y, String labelKey, String field, String defaultValue) {

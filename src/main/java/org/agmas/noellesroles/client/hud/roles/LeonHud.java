@@ -6,6 +6,7 @@ import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
 import net.minecraft.network.chat.Component;
 import org.agmas.noellesroles.client.event.RoleHudRenderCallback;
+import static org.agmas.noellesroles.client.hud.SkillHudPanel.SKILLS;
 import org.agmas.noellesroles.role.ModRoles;
 import org.agmas.noellesroles.role_data.vigilante.LeonRoleData;
 public final class LeonHud {
@@ -14,13 +15,8 @@ public final class LeonHud {
             var client = Minecraft.getInstance();
             if (client.player == null)
                 return;
-            var font = client.font;
-            int screenWidth = context.guiWidth();
-            int screenHeight = context.guiHeight();
-            int lineHeight = font.lineHeight + 2;
             SREAbilityPlayerComponent abilityComponent = SREAbilityPlayerComponent.KEY.get(client.player);
             LeonRoleData leonComponent = RoleData.getNullable(LeonRoleData.class, client.player);
-            int y = screenHeight - 10 - org.agmas.noellesroles.client.hud.CommonClientHudRenderer.BOTTOM_RIGHT_HUD_LIFT - font.lineHeight;
             Component skillText;
             int skillColor;
             if (abilityComponent.cooldown > 0) {
@@ -32,9 +28,7 @@ public final class LeonHud {
                 skillText = Component.translatable("hud.noellesroles.leon.skill.ready").withStyle(ChatFormatting.GREEN);
                 skillColor = 0x55FF55;
             }
-            int x = screenWidth - font.width(skillText) - 10;
-            context.drawString(font, skillText, x, y, skillColor);
-            y -= lineHeight;
+            SKILLS.above(skillText, skillColor);
             Component blueText;
             int blueColor;
             if (leonComponent != null && leonComponent.blueHerbGiven) {
@@ -44,9 +38,7 @@ public final class LeonHud {
                 blueText = Component.translatable("hud.noellesroles.leon.blue_herb.not_ready").withStyle(ChatFormatting.GRAY);
                 blueColor = 0x888888;
             }
-            x = screenWidth - font.width(blueText) - 10;
-            context.drawString(font, blueText, x, y, blueColor);
-            y -= lineHeight;
+            SKILLS.above(blueText, blueColor);
             Component redText;
             int redColor;
             if (leonComponent != null && leonComponent.redHerbGiven) {
@@ -56,8 +48,7 @@ public final class LeonHud {
                 redText = Component.translatable("hud.noellesroles.leon.red_herb.not_ready").withStyle(ChatFormatting.GRAY);
                 redColor = 0x888888;
             }
-            x = screenWidth - font.width(redText) - 10;
-            context.drawString(font, redText, x, y, redColor);
+            SKILLS.above(redText, redColor);
         });
     }
 }

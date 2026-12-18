@@ -11,6 +11,7 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import java.util.function.BiConsumer;
 import org.agmas.noellesroles.client.event.RoleHudRenderCallback;
+import static org.agmas.noellesroles.client.hud.SkillHudPanel.SKILLS;
 import org.agmas.noellesroles.component.ModComponents;
 import org.agmas.noellesroles.role.ModRoles;
 import org.agmas.noellesroles.role.touhou.THLostForestRoles;
@@ -27,12 +28,7 @@ public class MagicianHud {
             if (disguiseId == null) { return; }
             Component roleText = Component.translatable("announcement.star.role." + disguiseId.getPath());
             Component fullText = Component.translatable("message.magician.cosplay", roleText).withStyle(ChatFormatting.GOLD);
-            int screenWidth = client.getWindow().getGuiScaledWidth();
-            int screenHeight = client.getWindow().getGuiScaledHeight();
-            int textWidth = client.font.width(fullText);
-            int x = screenWidth - textWidth - 10;
-            int y = screenHeight - 35 - org.agmas.noellesroles.client.hud.CommonClientHudRenderer.BOTTOM_RIGHT_HUD_LIFT;
-            context.drawString(client.font, fullText, x, y, 0xFFD700);
+            SKILLS.line(fullText, 0xFFD700);
         };
         RoleHudRenderCallback.EVENT.register(THLostForestRoles.KAGUYA_ID, magicianHud);
         RoleHudRenderCallback.EVENT.register(ModRoles.MAGICIAN_ID, magicianHud);

@@ -3,7 +3,10 @@ package io.wifi.starrailexpress.client.gui.screen.map_dev.modules;
 import io.wifi.starrailexpress.cca.AreasWorldComponent;
 import io.wifi.starrailexpress.client.SREClient;
 import io.wifi.starrailexpress.client.gui.screen.map_dev.*;
+import io.wifi.starrailexpress.game.MapInitialItems;
 import net.minecraft.client.gui.components.EditBox;
+import net.minecraft.client.gui.components.Tooltip;
+import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.network.chat.Component;
 import org.agmas.noellesroles.client.widget.custom_button.ModernButton;
 import org.agmas.noellesroles.client.widget.custom_button.ModernButton.AccentSide;
@@ -45,6 +48,7 @@ public class MapModule implements TabModule {
         mapImportBox = new EditBox(layout.font, leftX, row3, fullWidth, bh,
                 Component.translatable("sre.map_helper.import_filename_hint"));
         mapImportBox.setMaxLength(128);
+        mapImportBox.setHint(Component.translatable("sre.map_helper.import_filename_hint"));
         placements.add(new WidgetPlacement(mapImportBox, row3));
         int row4 = row3 + bh + gap;
         placements.add(new WidgetPlacement(ModernButton.builder(Component.translatable("sre.map_helper.import_as_map"),
@@ -55,19 +59,33 @@ public class MapModule implements TabModule {
                         .bounds(rightX, row4, layout.columnWidth(2, gap), bh).accentBar(AccentSide.RIGHT).build(), row4));
         int row5 = row4 + bh + gap;
         placements.add(new WidgetPlacement(ModernButton.builder(Component.translatable("sre.map_helper.create_blank_map"), b -> {
-                    ctx.sendOnly("sre:area_manager create_new");
                     String name = mapNameBox.getValue().trim();
-                    if (!name.isEmpty())
-                        ctx.sendOnly("sre:area_manager map name " + ctx.quoteCommandArgument(name));
+                    ctx.sendOnly("sre:area_manager create_new" + (name.isEmpty() ? "" : " " + ctx.quoteCommandArgument(name)));
                 }).bounds(leftX, row5, fullWidth, bh).accentBar(AccentSide.BOTTOM).build(), row5));
-        int row6 = row5;
+        int row6 = row5 + bh + gap;
+        var hint = Component.translatable("sre.map_helper.initial_items_hint");
+        EditBox items = new EditBox(layout.font, leftX, row6, fullWidth, bh, hint);
+        items.setHint(hint);
+        items.setTooltip(Tooltip.create(hint));
+        initialItemsBox = items;
+        placements.add(new WidgetPlacement(items, row6));
         int row7 = row6 + bh + gap;
-        placements.add(new WidgetPlacement(
-                ModernButton.builder(Component.translatable("sre.map_helper.set_initial_items"), b -> {
-                    String value = initialItemsBox.getValue().trim();
-                    if (!value.isEmpty())
-                        ctx.sendOnly("sre:area_manager set initialItems " + ctx.quoteCommandArgument(value));
-                }).bounds(leftX, row7, fullWidth, bh).accentBar(AccentSide.BOTTOM).build(), row7));
+        var apply = ModernButton.builder(Component.translatable("sre.map_helper.set_initial_items"), b -> {
+            String command = MapInitialItems.command(items.getValue());
+            if (command != null) ctx.sendOnly(command);
+        }).bounds(leftX, row7, fullWidth, bh).accentBar(AccentSide.BOTTOM).build();
+        items.setResponder(value -> {
+            apply.active = MapInitialItems.command(value) != null;
+            apply.setTooltip(apply.active ? null : Tooltip.create(Component.translatable("sre.map_helper.invalid_items")));
+        });
+        syncInitialItems(areas);
+        placements.add(new WidgetPlacement(apply, row7));
+    }
+    public void syncInitialItems(AreasWorldComponent areas) {
+        String current = areas == null || areas.areasSettings == null || areas.areasSettings.initialItems == null
+                ? "" : String.join(", ", areas.areasSettings.initialItems);
+        initialItemsBox.setMaxLength(Math.max(FriendlyByteBuf.MAX_STRING_LENGTH, current.length()));
+        initialItemsBox.setValue(current);
     }
     private void importMap(ModuleContext ctx, boolean force) {
         String filename = mapImportBox.getValue().trim();

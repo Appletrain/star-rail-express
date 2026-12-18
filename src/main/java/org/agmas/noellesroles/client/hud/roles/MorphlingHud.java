@@ -6,6 +6,7 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
 import org.agmas.noellesroles.client.event.RoleHudRenderCallback;
+import static org.agmas.noellesroles.client.hud.SkillHudPanel.SKILLS;
 import org.agmas.noellesroles.game.roles.killer.morphling.MorphlingPlayerComponent;
 import org.agmas.noellesroles.role.ModRoles;
 public class MorphlingHud {
@@ -30,15 +31,13 @@ public class MorphlingHud {
                 } else { content = Component.translatable("morphling.tip", (seconds)); }
             } else
                 content = Component.translatable("morphling.ready");
-            context.drawString(client.font, content, context.guiWidth() - client.font.width(content) - 12,
-                    context.guiHeight() - 20 - org.agmas.noellesroles.client.hud.CommonClientHudRenderer.BOTTOM_RIGHT_HUD_LIFT, ModRoles.MORPHLING.color());
+            SKILLS.above(content, ModRoles.MORPHLING.color());
             final var abilityComp = (SREAbilityPlayerComponent) SREAbilityPlayerComponent.KEY.get(client.player);
             MutableComponent dummyLine;
             if (abilityComp.cooldown > 0) {
                 dummyLine = Component.translatable("morphling.dummy.cooldown", abilityComp.cooldown / 20);
             } else { dummyLine = Component.translatable("morphling.dummy.ready"); }
-            context.drawString(client.font, dummyLine, context.guiWidth() - client.font.width(dummyLine) - 12,
-                    context.guiHeight() - 32 - org.agmas.noellesroles.client.hud.CommonClientHudRenderer.BOTTOM_RIGHT_HUD_LIFT, ModRoles.MORPHLING.color());
+            SKILLS.above(dummyLine, ModRoles.MORPHLING.color());
         });
     }
 }

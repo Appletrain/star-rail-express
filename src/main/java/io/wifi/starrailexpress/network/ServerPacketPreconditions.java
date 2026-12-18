@@ -58,6 +58,12 @@ public final class ServerPacketPreconditions {
     public static void issueForcedProblemSet(UUID targetPlayerId, long currentGameTime, long ttlTicks) {
         if (targetPlayerId != null) { FORCED_PROBLEM_EXPIRY.put(targetPlayerId, currentGameTime + Math.max(200L, ttlTicks)); }
     }
+    /** Read-only status for activities paused until the server accepts the player's answer. */
+    public static boolean hasPendingForcedProblemSet(UUID targetPlayerId, long currentGameTime) {
+        if (targetPlayerId == null) return false;
+        Long expiry = FORCED_PROBLEM_EXPIRY.get(targetPlayerId);
+        return expiry != null && currentGameTime <= expiry;
+    }
     public static boolean consumeForcedProblemSet(UUID targetPlayerId, long currentGameTime) {
         if (targetPlayerId == null) return false;
         Long expiry = FORCED_PROBLEM_EXPIRY.remove(targetPlayerId);
