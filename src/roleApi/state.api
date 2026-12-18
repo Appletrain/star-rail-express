@@ -207,6 +207,7 @@ class io/wifi/starrailexpress/cca/SREPlayerPsychoComponent public java/lang/Obje
   method getArmour public ()I - -
   method setArmour public (I)V - -
   method getPsychoTicks public ()I - -
+  method stopPsychoAndSync public ()I - -
   method setPsychoTicks public (I)V - -
 
 class io/wifi/starrailexpress/cca/SREPlayerShopComponent public java/lang/Object io/wifi/starrailexpress/api/RoleComponent,org/ladysnake/cca/api/v3/component/tick/ServerTickingComponent,org/ladysnake/cca/api/v3/component/tick/ClientTickingComponent -

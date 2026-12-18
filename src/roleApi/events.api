@@ -2,6 +2,30 @@ class io/wifi/starrailexpress/api/replay/event/ReplayEventRecordedCallback publi
   field EVENT public,static,final Lnet/fabricmc/fabric/api/event/Event; Lnet/fabricmc/fabric/api/event/Event<Lio/wifi/starrailexpress/api/replay/event/ReplayEventRecordedCallback;>;
   method onReplayEventRecorded public,abstract (Lio/wifi/starrailexpress/api/replay/ReplayTimelineEvent;Ljava/util/List;)V (Lio/wifi/starrailexpress/api/replay/ReplayTimelineEvent;Ljava/util/List<Lio/wifi/starrailexpress/api/replay/ReplayTimelineEvent;>;)V -
 
+class io/wifi/starrailexpress/event/RoleChangeGuard public,interface,abstract java/lang/Object - -
+  inner io/wifi/starrailexpress/event/RoleChangeGuard$Request public,static,final io/wifi/starrailexpress/event/RoleChangeGuard Request
+  inner io/wifi/starrailexpress/event/RoleChangeGuard$Operation public,static,final,enum io/wifi/starrailexpress/event/RoleChangeGuard Operation
+  field BEFORE_CHANGE public,static,final Lnet/fabricmc/fabric/api/event/Event; Lnet/fabricmc/fabric/api/event/Event<Lio/wifi/starrailexpress/event/RoleChangeGuard;>;
+  method denial public,abstract (Lio/wifi/starrailexpress/event/RoleChangeGuard$Request;)Ljava/lang/String; - -
+
+class io/wifi/starrailexpress/event/RoleChangeGuard$Request public,final,record java/lang/Record - -
+  inner io/wifi/starrailexpress/event/RoleChangeGuard$Request public,static,final io/wifi/starrailexpress/event/RoleChangeGuard Request
+  inner io/wifi/starrailexpress/event/RoleChangeGuard$Operation public,static,final,enum io/wifi/starrailexpress/event/RoleChangeGuard Operation
+  method player public ()Lnet/minecraft/server/level/ServerPlayer; - -
+  method previous public ()Lnet/minecraft/resources/ResourceLocation; - -
+  method target public ()Lnet/minecraft/resources/ResourceLocation; - -
+  method operation public ()Lio/wifi/starrailexpress/event/RoleChangeGuard$Operation; - -
+  method reason public ()Ljava/lang/String; - -
+
+class io/wifi/starrailexpress/event/RoleChangeGuard$Operation public,final,enum java/lang/Enum - Ljava/lang/Enum<Lio/wifi/starrailexpress/event/RoleChangeGuard$Operation;>;
+  inner io/wifi/starrailexpress/event/RoleChangeGuard$Operation public,static,final,enum io/wifi/starrailexpress/event/RoleChangeGuard Operation
+  field NATIVE public,static,final,enum Lio/wifi/starrailexpress/event/RoleChangeGuard$Operation; -
+  field ASSIGN public,static,final,enum Lio/wifi/starrailexpress/event/RoleChangeGuard$Operation; -
+  field TRANSFORM public,static,final,enum Lio/wifi/starrailexpress/event/RoleChangeGuard$Operation; -
+  field REMOVE public,static,final,enum Lio/wifi/starrailexpress/event/RoleChangeGuard$Operation; -
+  method values public,static ()[Lio/wifi/starrailexpress/event/RoleChangeGuard$Operation; - -
+  method valueOf public,static (Ljava/lang/String;)Lio/wifi/starrailexpress/event/RoleChangeGuard$Operation; - -
+
 class io/wifi/starrailexpress/event/AfterShieldAllowPlayerDeath public,interface,abstract java/lang/Object - -
   field EVENT public,static,final Lnet/fabricmc/fabric/api/event/Event; Lnet/fabricmc/fabric/api/event/Event<Lio/wifi/starrailexpress/event/AfterShieldAllowPlayerDeath;>;
   method allowDeath public,abstract (Lnet/minecraft/world/entity/player/Player;Lnet/minecraft/resources/ResourceLocation;)Z - -
@@ -105,6 +129,8 @@ class io/wifi/starrailexpress/event/OnGettingPlayerSkin public,interface,abstrac
 class io/wifi/starrailexpress/event/OnGettingPlayerSkin$PlayerSkinResult public java/lang/Object - -
   inner io/wifi/starrailexpress/event/OnGettingPlayerSkin$PlayerSkinResult public,static io/wifi/starrailexpress/event/OnGettingPlayerSkin PlayerSkinResult
   method playerSkin public,static (Lnet/minecraft/resources/ResourceLocation;Lnet/minecraft/client/resources/PlayerSkin$Model;)Lio/wifi/starrailexpress/event/OnGettingPlayerSkin$PlayerSkinResult; - -
+  method alexSlim public,static ()Lio/wifi/starrailexpress/event/OnGettingPlayerSkin$PlayerSkinResult; - -
+  method steveWide public,static ()Lio/wifi/starrailexpress/event/OnGettingPlayerSkin$PlayerSkinResult; - -
 
 class io/wifi/starrailexpress/event/OnKillPlayerTriggered public,interface,abstract java/lang/Object - -
   field EVENT public,static,final Lnet/fabricmc/fabric/api/event/Event; Lnet/fabricmc/fabric/api/event/Event<Lio/wifi/starrailexpress/event/OnKillPlayerTriggered;>;

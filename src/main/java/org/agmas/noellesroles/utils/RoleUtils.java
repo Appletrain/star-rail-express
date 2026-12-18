@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package org.agmas.noellesroles.utils;
+import io.wifi.starrailexpress.event.RoleChangeGuard;
 import com.google.common.collect.ArrayListMultimap;
 import com.google.common.collect.Multimap;
 import io.wifi.starrailexpress.SRE;
@@ -226,6 +227,11 @@ public class RoleUtils extends MCItemsUtils {
             boolean clearOldItems, boolean noEventCall) {
         SREGameWorldComponent gameWorldComponent = SREGameWorldComponent.KEY.get(player.level());
         var oldRole = gameWorldComponent.getRole(player);
+        if (player instanceof ServerPlayer serverPlayer && RoleChangeGuard.BEFORE_CHANGE.invoker().denial(
+                new RoleChangeGuard.Request(serverPlayer, oldRole == null ? null : oldRole.identifier(),
+                        role == null ? null : role.identifier(), RoleChangeGuard.Operation.NATIVE, "changeRole")) != null) {
+            return;
+        }
         if (oldRole != null) {
             if (record) { SRE.REPLAY_MANAGER.recordPlayerRoleChange(player.getUUID(), oldRole, role); }
             if (clearOldItems) {
