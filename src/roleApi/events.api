@@ -1,0 +1,292 @@
+class io/wifi/starrailexpress/api/replay/event/ReplayEventRecordedCallback public,interface,abstract java/lang/Object - -
+  field EVENT public,static,final Lnet/fabricmc/fabric/api/event/Event; Lnet/fabricmc/fabric/api/event/Event<Lio/wifi/starrailexpress/api/replay/event/ReplayEventRecordedCallback;>;
+  method onReplayEventRecorded public,abstract (Lio/wifi/starrailexpress/api/replay/ReplayTimelineEvent;Ljava/util/List;)V (Lio/wifi/starrailexpress/api/replay/ReplayTimelineEvent;Ljava/util/List<Lio/wifi/starrailexpress/api/replay/ReplayTimelineEvent;>;)V -
+
+class io/wifi/starrailexpress/event/AfterShieldAllowPlayerDeath public,interface,abstract java/lang/Object - -
+  field EVENT public,static,final Lnet/fabricmc/fabric/api/event/Event; Lnet/fabricmc/fabric/api/event/Event<Lio/wifi/starrailexpress/event/AfterShieldAllowPlayerDeath;>;
+  method allowDeath public,abstract (Lnet/minecraft/world/entity/player/Player;Lnet/minecraft/resources/ResourceLocation;)Z - -
+
+class io/wifi/starrailexpress/event/AfterShieldAllowPlayerDeathWithKiller public,interface,abstract java/lang/Object - -
+  field EVENT public,static,final Lnet/fabricmc/fabric/api/event/Event; Lnet/fabricmc/fabric/api/event/Event<Lio/wifi/starrailexpress/event/AfterShieldAllowPlayerDeathWithKiller;>;
+  method allowDeath public,abstract (Lnet/minecraft/world/entity/player/Player;Lnet/minecraft/world/entity/player/Player;Lnet/minecraft/resources/ResourceLocation;)Z - -
+
+class io/wifi/starrailexpress/event/AllowGameEnd public,interface,abstract java/lang/Object - -
+  field EVENT public,static,final Lnet/fabricmc/fabric/api/event/Event; Lnet/fabricmc/fabric/api/event/Event<Lio/wifi/starrailexpress/event/AllowGameEnd;>;
+  method allowGameEnd public,abstract (Lnet/minecraft/server/level/ServerLevel;Lio/wifi/starrailexpress/game/GameUtils$WinStatus;Z)Lio/wifi/starrailexpress/game/GameUtils$WinStatus; - -
+
+class io/wifi/starrailexpress/event/AllowItemShowInHand public,interface,abstract java/lang/Object - -
+  field EVENT public,static,final Lnet/fabricmc/fabric/api/event/Event; Lnet/fabricmc/fabric/api/event/Event<Lio/wifi/starrailexpress/event/AllowItemShowInHand;>;
+  method allowShowInHand public,abstract (Lnet/minecraft/world/entity/player/Player;Lnet/minecraft/world/item/ItemStack;Z)Lnet/minecraft/world/item/ItemStack; - -
+
+class io/wifi/starrailexpress/event/AllowOtherCameraType public,interface,abstract java/lang/Object - -
+  inner io/wifi/starrailexpress/event/AllowOtherCameraType$ReturnCameraType public,static,final,enum io/wifi/starrailexpress/event/AllowOtherCameraType ReturnCameraType
+  field EVENT public,static,final Lnet/fabricmc/fabric/api/event/Event; Lnet/fabricmc/fabric/api/event/Event<Lio/wifi/starrailexpress/event/AllowOtherCameraType;>;
+  method onGetCameraType public,abstract (Lnet/minecraft/client/CameraType;Lnet/minecraft/client/player/LocalPlayer;)Lio/wifi/starrailexpress/event/AllowOtherCameraType$ReturnCameraType; - -
+
+class io/wifi/starrailexpress/event/AllowOtherCameraType$ReturnCameraType public,final,enum java/lang/Enum - Ljava/lang/Enum<Lio/wifi/starrailexpress/event/AllowOtherCameraType$ReturnCameraType;>;
+  inner io/wifi/starrailexpress/event/AllowOtherCameraType$ReturnCameraType public,static,final,enum io/wifi/starrailexpress/event/AllowOtherCameraType ReturnCameraType
+  field NO_CHANGE public,static,final,enum Lio/wifi/starrailexpress/event/AllowOtherCameraType$ReturnCameraType; -
+  field FIRST_PERSON public,static,final,enum Lio/wifi/starrailexpress/event/AllowOtherCameraType$ReturnCameraType; -
+  field THIRD_PERSON_BACK public,static,final,enum Lio/wifi/starrailexpress/event/AllowOtherCameraType$ReturnCameraType; -
+  field THIRD_PERSON_FRONT public,static,final,enum Lio/wifi/starrailexpress/event/AllowOtherCameraType$ReturnCameraType; -
+  method values public,static ()[Lio/wifi/starrailexpress/event/AllowOtherCameraType$ReturnCameraType; - -
+  method valueOf public,static (Ljava/lang/String;)Lio/wifi/starrailexpress/event/AllowOtherCameraType$ReturnCameraType; - -
+
+class io/wifi/starrailexpress/event/AllowPlayerControlled public,interface,abstract java/lang/Object - -
+  field EVENT public,static,final Lnet/fabricmc/fabric/api/event/Event; Lnet/fabricmc/fabric/api/event/Event<Lio/wifi/starrailexpress/event/AllowPlayerControlled;>;
+  method allowControlled public,abstract (Lnet/minecraft/world/entity/player/Player;Lnet/minecraft/world/entity/player/Player;)Z - -
+
+class io/wifi/starrailexpress/event/AllowPlayerDeath public,interface,abstract java/lang/Object - -
+  field EVENT public,static,final Lnet/fabricmc/fabric/api/event/Event; Lnet/fabricmc/fabric/api/event/Event<Lio/wifi/starrailexpress/event/AllowPlayerDeath;>;
+  method allowDeath public,abstract (Lnet/minecraft/world/entity/player/Player;Lnet/minecraft/resources/ResourceLocation;)Z - -
+
+class io/wifi/starrailexpress/event/AllowPlayerDeathWithKiller public,interface,abstract java/lang/Object - -
+  field EVENT public,static,final Lnet/fabricmc/fabric/api/event/Event; Lnet/fabricmc/fabric/api/event/Event<Lio/wifi/starrailexpress/event/AllowPlayerDeathWithKiller;>;
+  method allowDeath public,abstract (Lnet/minecraft/world/entity/player/Player;Lnet/minecraft/world/entity/player/Player;Lnet/minecraft/resources/ResourceLocation;)Z - -
+
+class io/wifi/starrailexpress/event/AllowPlayerDevoured public,interface,abstract java/lang/Object - -
+  field EVENT public,static,final Lnet/fabricmc/fabric/api/event/Event; Lnet/fabricmc/fabric/api/event/Event<Lio/wifi/starrailexpress/event/AllowPlayerDevoured;>;
+  method allowDevoured public,abstract (Lnet/minecraft/world/entity/player/Player;Lnet/minecraft/world/entity/player/Player;)Z - -
+
+class io/wifi/starrailexpress/event/AllowPlayerMarked public,interface,abstract java/lang/Object - -
+  field EVENT public,static,final Lnet/fabricmc/fabric/api/event/Event; Lnet/fabricmc/fabric/api/event/Event<Lio/wifi/starrailexpress/event/AllowPlayerMarked;>;
+  method allowMarked public,abstract (Lnet/minecraft/world/entity/player/Player;Lnet/minecraft/world/entity/player/Player;)Z - -
+
+class io/wifi/starrailexpress/event/AllowPlayerOpenLockedDoor public,interface,abstract java/lang/Object - -
+  field EVENT public,static,final Lnet/fabricmc/fabric/api/event/Event; Lnet/fabricmc/fabric/api/event/Event<Lio/wifi/starrailexpress/event/AllowPlayerOpenLockedDoor;>;
+  method allowOpen public,abstract (Lnet/minecraft/world/entity/Entity;)Z - -
+
+class io/wifi/starrailexpress/event/AllowPlayerPunching public,interface,abstract java/lang/Object - -
+  field EVENT public,static,final Lnet/fabricmc/fabric/api/event/Event; Lnet/fabricmc/fabric/api/event/Event<Lio/wifi/starrailexpress/event/AllowPlayerPunching;>;
+  method allowPunching public,abstract (Lnet/minecraft/world/entity/player/Player;)Z - -
+
+class io/wifi/starrailexpress/event/AllowShootRevolverDrop public,interface,abstract java/lang/Object - -
+  field EVENT public,static,final Lnet/fabricmc/fabric/api/event/Event; Lnet/fabricmc/fabric/api/event/Event<Lio/wifi/starrailexpress/event/AllowShootRevolverDrop;>;
+  method allowDrop public,abstract (Lnet/minecraft/world/entity/player/Player;Lnet/minecraft/world/entity/player/Player;)Lio/wifi/starrailexpress/util/TrueFalseResult; - -
+
+class io/wifi/starrailexpress/event/EarlyKillPlayer public,interface,abstract java/lang/Object - -
+  field FIND_KILLER_EVENT public,static,final Lnet/fabricmc/fabric/api/event/Event; Lnet/fabricmc/fabric/api/event/Event<Lio/wifi/starrailexpress/event/EarlyKillPlayer;>;
+  method findTrueKiller public,abstract (Lnet/minecraft/world/entity/player/Player;Lnet/minecraft/world/entity/player/Player;Lnet/minecraft/resources/ResourceLocation;Z)Lnet/minecraft/world/entity/player/Player; - -
+
+class io/wifi/starrailexpress/event/IsPlayerPunchable public,interface,abstract java/lang/Object - -
+  field EVENT public,static,final Lnet/fabricmc/fabric/api/event/Event; Lnet/fabricmc/fabric/api/event/Event<Lio/wifi/starrailexpress/event/IsPlayerPunchable;>;
+  method gotPunchable public,abstract (Lnet/minecraft/world/entity/Entity;)Z - -
+
+class io/wifi/starrailexpress/event/MeetingStartEvent public,interface,abstract java/lang/Object - -
+  field EVENT public,static,final Lnet/fabricmc/fabric/api/event/Event; Lnet/fabricmc/fabric/api/event/Event<Lio/wifi/starrailexpress/event/MeetingStartEvent;>;
+  method onMeetingStart public,abstract (Lnet/minecraft/server/level/ServerLevel;Lnet/minecraft/server/level/ServerPlayer;)V - -
+
+class io/wifi/starrailexpress/event/OnDeathWithBody public,interface,abstract java/lang/Object - -
+  field EVENT public,static,final Lnet/fabricmc/fabric/api/event/Event; Lnet/fabricmc/fabric/api/event/Event<Lio/wifi/starrailexpress/event/OnDeathWithBody;>;
+  method onDeathWithBody public,abstract (Lnet/minecraft/world/entity/player/Player;Lnet/minecraft/world/entity/player/Player;Lnet/minecraft/resources/ResourceLocation;Lio/wifi/starrailexpress/content/entity/PlayerBodyEntity;)V - -
+
+class io/wifi/starrailexpress/event/OnGameEnd public,interface,abstract java/lang/Object - -
+  field EVENT public,static,final Lnet/fabricmc/fabric/api/event/Event; Lnet/fabricmc/fabric/api/event/Event<Lio/wifi/starrailexpress/event/OnGameEnd;>;
+  method onGameEnd public,abstract (Lnet/minecraft/server/level/ServerLevel;Lio/wifi/starrailexpress/cca/SREGameWorldComponent;)V - -
+
+class io/wifi/starrailexpress/event/OnGameInitialized public,interface,abstract java/lang/Object - -
+  field EVENT public,static,final Lnet/fabricmc/fabric/api/event/Event; Lnet/fabricmc/fabric/api/event/Event<Lio/wifi/starrailexpress/event/OnGameInitialized;>;
+  method onGameInitialized public,abstract (Lnet/minecraft/server/level/ServerLevel;)V - -
+
+class io/wifi/starrailexpress/event/OnGameStarted public,interface,abstract java/lang/Object - -
+  field EVENT public,static,final Lnet/fabricmc/fabric/api/event/Event; Lnet/fabricmc/fabric/api/event/Event<Lio/wifi/starrailexpress/event/OnGameStarted;>;
+  method onGameStarted public,abstract (Lnet/minecraft/server/level/ServerLevel;)V - -
+
+class io/wifi/starrailexpress/event/OnGameTrueStarted public,interface,abstract java/lang/Object - -
+  field EVENT public,static,final Lnet/fabricmc/fabric/api/event/Event; Lnet/fabricmc/fabric/api/event/Event<Lio/wifi/starrailexpress/event/OnGameTrueStarted;>;
+  method onGameTrueStarted public,abstract (Lnet/minecraft/server/level/ServerLevel;)V - -
+
+class io/wifi/starrailexpress/event/OnGettingPlayerSkin public,interface,abstract java/lang/Object - -
+  inner io/wifi/starrailexpress/event/OnGettingPlayerSkin$PlayerSkinResult public,static io/wifi/starrailexpress/event/OnGettingPlayerSkin PlayerSkinResult
+  field EVENT public,static,final Lnet/fabricmc/fabric/api/event/Event; Lnet/fabricmc/fabric/api/event/Event<Lio/wifi/starrailexpress/event/OnGettingPlayerSkin;>;
+  field PROFILE_SKINS public,static,final Ljava/util/List; Ljava/util/List<Ljava/util/function/Function<Lcom/mojang/authlib/GameProfile;Lnet/minecraft/client/resources/PlayerSkin;>;>;
+  method onGetSkin public,abstract (Lnet/minecraft/client/player/AbstractClientPlayer;Lnet/minecraft/client/resources/PlayerSkin;)Lio/wifi/starrailexpress/event/OnGettingPlayerSkin$PlayerSkinResult; - -
+
+class io/wifi/starrailexpress/event/OnGettingPlayerSkin$PlayerSkinResult public java/lang/Object - -
+  inner io/wifi/starrailexpress/event/OnGettingPlayerSkin$PlayerSkinResult public,static io/wifi/starrailexpress/event/OnGettingPlayerSkin PlayerSkinResult
+  method playerSkin public,static (Lnet/minecraft/resources/ResourceLocation;Lnet/minecraft/client/resources/PlayerSkin$Model;)Lio/wifi/starrailexpress/event/OnGettingPlayerSkin$PlayerSkinResult; - -
+
+class io/wifi/starrailexpress/event/OnKillPlayerTriggered public,interface,abstract java/lang/Object - -
+  field EVENT public,static,final Lnet/fabricmc/fabric/api/event/Event; Lnet/fabricmc/fabric/api/event/Event<Lio/wifi/starrailexpress/event/OnKillPlayerTriggered;>;
+  method onKillPlayerTriggered public,abstract (Lnet/minecraft/world/entity/player/Player;ZLnet/minecraft/world/entity/player/Player;Lnet/minecraft/resources/ResourceLocation;Z)Lio/wifi/starrailexpress/util/TrueFalseResult; - -
+
+class io/wifi/starrailexpress/event/OnPlayerDeath public,interface,abstract java/lang/Object - -
+  field EVENT public,static,final Lnet/fabricmc/fabric/api/event/Event; Lnet/fabricmc/fabric/api/event/Event<Lio/wifi/starrailexpress/event/OnPlayerDeath;>;
+  method onPlayerDeath public,abstract (Lnet/minecraft/world/entity/player/Player;Lnet/minecraft/resources/ResourceLocation;)V - -
+
+class io/wifi/starrailexpress/event/OnPlayerDeathWithKiller public,interface,abstract java/lang/Object - -
+  field EVENT public,static,final Lnet/fabricmc/fabric/api/event/Event; Lnet/fabricmc/fabric/api/event/Event<Lio/wifi/starrailexpress/event/OnPlayerDeathWithKiller;>;
+  method onPlayerDeath public,abstract (Lnet/minecraft/world/entity/player/Player;Lnet/minecraft/world/entity/player/Player;Lnet/minecraft/resources/ResourceLocation;)V - -
+
+class io/wifi/starrailexpress/event/OnPlayerKilledPlayer public,interface,abstract java/lang/Object - -
+  inner io/wifi/starrailexpress/event/OnPlayerKilledPlayer$DeathReason public,static,final,enum io/wifi/starrailexpress/event/OnPlayerKilledPlayer DeathReason
+  field EVENT public,static,final Lnet/fabricmc/fabric/api/event/Event; Lnet/fabricmc/fabric/api/event/Event<Lio/wifi/starrailexpress/event/OnPlayerKilledPlayer;>;
+  method playerKilled public,abstract (Lnet/minecraft/server/level/ServerPlayer;Lnet/minecraft/server/level/ServerPlayer;Lio/wifi/starrailexpress/event/OnPlayerKilledPlayer$DeathReason;)V - -
+
+class io/wifi/starrailexpress/event/OnPlayerKilledPlayer$DeathReason public,final,enum java/lang/Enum - Ljava/lang/Enum<Lio/wifi/starrailexpress/event/OnPlayerKilledPlayer$DeathReason;>;
+  inner io/wifi/starrailexpress/event/OnPlayerKilledPlayer$DeathReason public,static,final,enum io/wifi/starrailexpress/event/OnPlayerKilledPlayer DeathReason
+  field GUN_SHOOT public,static,final,enum Lio/wifi/starrailexpress/event/OnPlayerKilledPlayer$DeathReason; -
+  field KNIFE public,static,final,enum Lio/wifi/starrailexpress/event/OnPlayerKilledPlayer$DeathReason; -
+  field UNKNOWN public,static,final,enum Lio/wifi/starrailexpress/event/OnPlayerKilledPlayer$DeathReason; -
+  field OTHER public,static,final,enum Lio/wifi/starrailexpress/event/OnPlayerKilledPlayer$DeathReason; -
+  field GRENADE public,static,final,enum Lio/wifi/starrailexpress/event/OnPlayerKilledPlayer$DeathReason; -
+  field BAT public,static,final,enum Lio/wifi/starrailexpress/event/OnPlayerKilledPlayer$DeathReason; -
+  field POISON public,static,final,enum Lio/wifi/starrailexpress/event/OnPlayerKilledPlayer$DeathReason; -
+  field ARROW public,static,final,enum Lio/wifi/starrailexpress/event/OnPlayerKilledPlayer$DeathReason; -
+  field TRIDENT public,static,final,enum Lio/wifi/starrailexpress/event/OnPlayerKilledPlayer$DeathReason; -
+  method values public,static ()[Lio/wifi/starrailexpress/event/OnPlayerKilledPlayer$DeathReason; - -
+  method valueOf public,static (Ljava/lang/String;)Lio/wifi/starrailexpress/event/OnPlayerKilledPlayer$DeathReason; - -
+
+class io/wifi/starrailexpress/event/OnPlayerKilledPlayerIdentifier public,interface,abstract java/lang/Object - -
+  field EVENT public,static,final Lnet/fabricmc/fabric/api/event/Event; Lnet/fabricmc/fabric/api/event/Event<Lio/wifi/starrailexpress/event/OnPlayerKilledPlayerIdentifier;>;
+  method playerKilled public,abstract (Lnet/minecraft/server/level/ServerPlayer;Lnet/minecraft/server/level/ServerPlayer;Lnet/minecraft/resources/ResourceLocation;)V - -
+
+class io/wifi/starrailexpress/event/OnPlayerUsedSkill public,interface,abstract java/lang/Object - -
+  field EVENT public,static,final Lnet/fabricmc/fabric/api/event/Event; Lnet/fabricmc/fabric/api/event/Event<Lio/wifi/starrailexpress/event/OnPlayerUsedSkill;>;
+  method onPlayerUsedSkill public,abstract (Lnet/minecraft/server/level/ServerPlayer;)Z - -
+
+class io/wifi/starrailexpress/event/OnRevolverUsed public,interface,abstract java/lang/Object - -
+  field EVENT public,static,final Lnet/fabricmc/fabric/api/event/Event; Lnet/fabricmc/fabric/api/event/Event<Lio/wifi/starrailexpress/event/OnRevolverUsed;>;
+  method onPlayerShoot public,abstract (Lnet/minecraft/server/level/ServerPlayer;Lnet/minecraft/server/level/ServerPlayer;)V - -
+
+class io/wifi/starrailexpress/event/OnRoleSkillUse public java/lang/Object - -
+  inner io/wifi/starrailexpress/event/OnRoleSkillUse$UseSkillEventInterface public,static,interface,abstract io/wifi/starrailexpress/event/OnRoleSkillUse UseSkillEventInterface
+  field AFTER public,static Lnet/fabricmc/fabric/api/event/Event; Lnet/fabricmc/fabric/api/event/Event<Lio/wifi/starrailexpress/event/OnRoleSkillUse$UseSkillEventInterface;>;
+
+class io/wifi/starrailexpress/event/OnRoleSkillUse$UseSkillEventInterface public,interface,abstract java/lang/Object - -
+  inner io/wifi/starrailexpress/event/OnRoleSkillUse$UseSkillEventInterface public,static,interface,abstract io/wifi/starrailexpress/event/OnRoleSkillUse UseSkillEventInterface
+  method onUse public,abstract (Lnet/minecraft/world/entity/player/Player;Lio/wifi/starrailexpress/api/SRERole;)Z - -
+
+class io/wifi/starrailexpress/event/OnShieldBroken public,interface,abstract java/lang/Object - -
+  field EVENT public,static,final Lnet/fabricmc/fabric/api/event/Event; Lnet/fabricmc/fabric/api/event/Event<Lio/wifi/starrailexpress/event/OnShieldBroken;>;
+  method onShieldBroken public,abstract (Lnet/minecraft/world/entity/player/Player;Lnet/minecraft/world/entity/player/Player;)V - -
+
+class io/wifi/starrailexpress/event/OnTeammateKilledTeammate public,interface,abstract java/lang/Object - -
+  field EVENT public,static,final Lnet/fabricmc/fabric/api/event/Event; Lnet/fabricmc/fabric/api/event/Event<Lio/wifi/starrailexpress/event/OnTeammateKilledTeammate;>;
+  method playerKilled public,abstract (Lnet/minecraft/server/level/ServerPlayer;Lnet/minecraft/server/level/ServerPlayer;ZLnet/minecraft/resources/ResourceLocation;)V - -
+
+class io/wifi/starrailexpress/event/ShouldDropOnDeath public,interface,abstract java/lang/Object - -
+  field EVENT public,static,final Lnet/fabricmc/fabric/api/event/Event; Lnet/fabricmc/fabric/api/event/Event<Lio/wifi/starrailexpress/event/ShouldDropOnDeath;>;
+  method shouldDrop public,abstract (Lnet/minecraft/world/item/ItemStack;)Z - -
+
+class io/wifi/starrailexpress/event/ShouldGiveKillerBalance public,interface,abstract java/lang/Object - -
+  field EVENT public,static,final Lnet/fabricmc/fabric/api/event/Event; Lnet/fabricmc/fabric/api/event/Event<Lio/wifi/starrailexpress/event/ShouldGiveKillerBalance;>;
+  method shouldGiveKillerBalance public,abstract (Lnet/minecraft/world/entity/player/Player;Lnet/minecraft/world/entity/player/Player;Lnet/minecraft/resources/ResourceLocation;)Lio/wifi/starrailexpress/util/TrueFalseResult; - -
+
+class io/wifi/starrailexpress/event/client/CommonInstinctEvents public java/lang/Object - -
+  inner io/wifi/starrailexpress/event/client/CommonInstinctEvents$InnerOnGetInstinctHighlight public,static,interface,abstract io/wifi/starrailexpress/event/client/CommonInstinctEvents InnerOnGetInstinctHighlight
+  field ALIVE_COMMON_AFTER_EVENT public,static Lnet/fabricmc/fabric/api/event/Event; Lnet/fabricmc/fabric/api/event/Event<Lio/wifi/starrailexpress/event/client/CommonInstinctEvents$InnerOnGetInstinctHighlight;>;
+  field ALIVE_COMMON_BEFORE_EVENT public,static Lnet/fabricmc/fabric/api/event/Event; Lnet/fabricmc/fabric/api/event/Event<Lio/wifi/starrailexpress/event/client/CommonInstinctEvents$InnerOnGetInstinctHighlight;>;
+  field SPECTATOR_COMMON_EVENT public,static Lnet/fabricmc/fabric/api/event/Event; Lnet/fabricmc/fabric/api/event/Event<Lio/wifi/starrailexpress/event/client/CommonInstinctEvents$InnerOnGetInstinctHighlight;>;
+
+class io/wifi/starrailexpress/event/client/CommonInstinctEvents$InnerOnGetInstinctHighlight public,interface,abstract java/lang/Object - -
+  inner io/wifi/starrailexpress/event/client/CommonInstinctEvents$InnerOnGetInstinctHighlight public,static,interface,abstract io/wifi/starrailexpress/event/client/CommonInstinctEvents InnerOnGetInstinctHighlight
+  method getInstinctHighlight public,abstract (Lnet/minecraft/client/player/LocalPlayer;Lnet/minecraft/world/entity/Entity;Z)Lio/wifi/starrailexpress/util/TrueFalseAndCustomResult; (Lnet/minecraft/client/player/LocalPlayer;Lnet/minecraft/world/entity/Entity;Z)Lio/wifi/starrailexpress/util/TrueFalseAndCustomResult<Ljava/lang/Integer;>; -
+
+class io/wifi/starrailexpress/event/client/OnGameStartedClient public,interface,abstract java/lang/Object - -
+  field EVENT public,static,final Lnet/fabricmc/fabric/api/event/Event; Lnet/fabricmc/fabric/api/event/Event<Lio/wifi/starrailexpress/event/client/OnGameStartedClient;>;
+  method gameStarted public,abstract ()V - -
+
+class io/wifi/starrailexpress/event/client/OnRenderRoleName public java/lang/Object - -
+  inner io/wifi/starrailexpress/event/client/OnRenderRoleName$PlayerRenderer public,static,interface,abstract io/wifi/starrailexpress/event/client/OnRenderRoleName PlayerRenderer
+  inner io/wifi/starrailexpress/event/client/OnRenderRoleName$RenderHeadInterface public,static,interface,abstract io/wifi/starrailexpress/event/client/OnRenderRoleName RenderHeadInterface
+  inner io/wifi/starrailexpress/event/client/OnRenderRoleName$RenderPlayerExtraInterface public,static,interface,abstract io/wifi/starrailexpress/event/client/OnRenderRoleName RenderPlayerExtraInterface
+  inner io/wifi/starrailexpress/event/client/OnRenderRoleName$RenderExtraInterface public,static,interface,abstract io/wifi/starrailexpress/event/client/OnRenderRoleName RenderExtraInterface
+  inner io/wifi/starrailexpress/event/client/OnRenderRoleName$RenderPlayerNameInterface public,static,interface,abstract io/wifi/starrailexpress/event/client/OnRenderRoleName RenderPlayerNameInterface
+  inner io/wifi/starrailexpress/event/client/OnRenderRoleName$RenderWithPuppeteerTargetInterface public,static,interface,abstract io/wifi/starrailexpress/event/client/OnRenderRoleName RenderWithPuppeteerTargetInterface
+  field RENDER_PLAYER_MODIFIER public,static,final Lnet/fabricmc/fabric/api/event/Event; Lnet/fabricmc/fabric/api/event/Event<Lio/wifi/starrailexpress/event/client/OnRenderRoleName$RenderPlayerNameInterface;>;
+  field RENDER_PLAYER_NAME public,static,final Lnet/fabricmc/fabric/api/event/Event; Lnet/fabricmc/fabric/api/event/Event<Lio/wifi/starrailexpress/event/client/OnRenderRoleName$RenderPlayerNameInterface;>;
+  field RENDER_PUPPETEER public,static,final Lnet/fabricmc/fabric/api/event/Event; Lnet/fabricmc/fabric/api/event/Event<Lio/wifi/starrailexpress/event/client/OnRenderRoleName$RenderWithPuppeteerTargetInterface;>;
+  field RENDER_PLAYER_COHORT public,static,final Lnet/fabricmc/fabric/api/event/Event; Lnet/fabricmc/fabric/api/event/Event<Lio/wifi/starrailexpress/event/client/OnRenderRoleName$RenderPlayerNameInterface;>;
+  field RENDER_PLAYER_ROLE public,static,final Lnet/fabricmc/fabric/api/event/Event; Lnet/fabricmc/fabric/api/event/Event<Lio/wifi/starrailexpress/event/client/OnRenderRoleName$RenderPlayerNameInterface;>;
+  field RENDER_START public,static,final Lnet/fabricmc/fabric/api/event/Event; Lnet/fabricmc/fabric/api/event/Event<Lio/wifi/starrailexpress/event/client/OnRenderRoleName$RenderExtraInterface;>;
+  field RENDER_PLAYER_EXTRA public,static,final Lnet/fabricmc/fabric/api/event/Event; Lnet/fabricmc/fabric/api/event/Event<Lio/wifi/starrailexpress/event/client/OnRenderRoleName$RenderPlayerExtraInterface;>;
+  field RENDER_ALL public,static,final Lnet/fabricmc/fabric/api/event/Event; Lnet/fabricmc/fabric/api/event/Event<Lio/wifi/starrailexpress/event/client/OnRenderRoleName$RenderHeadInterface;>;
+  field RENDER_MODEL public,static,final Lnet/fabricmc/fabric/api/event/Event; Lnet/fabricmc/fabric/api/event/Event<Lio/wifi/starrailexpress/event/client/OnRenderRoleName$PlayerRenderer;>;
+  method suppressSpectatorRoleWhen public,static (Ljava/util/function/BooleanSupplier;)V - -
+  method hideEntityWhen public,static (Ljava/util/function/Predicate;)V (Ljava/util/function/Predicate<Lnet/minecraft/world/entity/Entity;>;)V -
+
+class io/wifi/starrailexpress/event/client/OnRenderRoleName$PlayerRenderer public,interface,abstract java/lang/Object - -
+  inner io/wifi/starrailexpress/event/client/OnRenderRoleName$PlayerRenderer public,static,interface,abstract io/wifi/starrailexpress/event/client/OnRenderRoleName PlayerRenderer
+  method draw public,abstract (Lnet/minecraft/client/player/AbstractClientPlayer;FFLcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/MultiBufferSource;I)Z - -
+
+class io/wifi/starrailexpress/event/client/OnRenderRoleName$RenderExtraInterface public,interface,abstract java/lang/Object - -
+  inner io/wifi/starrailexpress/event/client/OnRenderRoleName$RenderExtraInterface public,static,interface,abstract io/wifi/starrailexpress/event/client/OnRenderRoleName RenderExtraInterface
+  method render public,abstract (Lnet/minecraft/world/entity/player/Player;FLio/wifi/utils/client/betterrender/FakeGuiGraphics;Lnet/minecraft/client/DeltaTracker;Lnet/minecraft/client/gui/Font;)V - -
+
+class io/wifi/starrailexpress/event/client/OnRenderRoleName$RenderHeadInterface public,interface,abstract java/lang/Object - -
+  inner io/wifi/starrailexpress/event/client/OnRenderRoleName$RenderHeadInterface public,static,interface,abstract io/wifi/starrailexpress/event/client/OnRenderRoleName RenderHeadInterface
+  method allowRender public,abstract (Lnet/minecraft/world/entity/player/Player;Lio/wifi/utils/client/betterrender/FakeGuiGraphics;Lnet/minecraft/client/DeltaTracker;Lnet/minecraft/client/gui/Font;)Lio/wifi/starrailexpress/util/TrueFalseResult; - -
+
+class io/wifi/starrailexpress/event/client/OnRenderRoleName$RenderPlayerExtraInterface public,interface,abstract java/lang/Object - -
+  inner io/wifi/starrailexpress/event/client/OnRenderRoleName$RenderPlayerExtraInterface public,static,interface,abstract io/wifi/starrailexpress/event/client/OnRenderRoleName RenderPlayerExtraInterface
+  method renderExtra public,abstract (Lnet/minecraft/world/entity/player/Player;Lnet/minecraft/world/entity/player/Player;Lio/wifi/utils/client/betterrender/FakeGuiGraphics;Lnet/minecraft/client/DeltaTracker;Lnet/minecraft/client/gui/Font;)V - -
+
+class io/wifi/starrailexpress/event/client/OnRenderRoleName$RenderPlayerNameInterface public,interface,abstract java/lang/Object - -
+  inner io/wifi/starrailexpress/event/client/OnRenderRoleName$RenderPlayerNameInterface public,static,interface,abstract io/wifi/starrailexpress/event/client/OnRenderRoleName RenderPlayerNameInterface
+  method allowRender public,abstract (Lnet/minecraft/world/entity/player/Player;Lnet/minecraft/world/entity/player/Player;Lio/wifi/utils/client/betterrender/FakeGuiGraphics;Lnet/minecraft/client/DeltaTracker;Lnet/minecraft/client/gui/Font;)Lio/wifi/starrailexpress/util/TrueFalseAndCustomResult; (Lnet/minecraft/world/entity/player/Player;Lnet/minecraft/world/entity/player/Player;Lio/wifi/utils/client/betterrender/FakeGuiGraphics;Lnet/minecraft/client/DeltaTracker;Lnet/minecraft/client/gui/Font;)Lio/wifi/starrailexpress/util/TrueFalseAndCustomResult<Lnet/minecraft/network/chat/Component;>; -
+
+class io/wifi/starrailexpress/event/client/OnRenderRoleName$RenderWithPuppeteerTargetInterface public,interface,abstract java/lang/Object - -
+  inner io/wifi/starrailexpress/event/client/OnRenderRoleName$RenderWithPuppeteerTargetInterface public,static,interface,abstract io/wifi/starrailexpress/event/client/OnRenderRoleName RenderWithPuppeteerTargetInterface
+  method allowRender public,abstract (Lnet/minecraft/world/entity/player/Player;Lorg/agmas/noellesroles/content/entity/PuppeteerBodyEntity;Lio/wifi/utils/client/betterrender/FakeGuiGraphics;Lnet/minecraft/client/DeltaTracker;Lnet/minecraft/client/gui/Font;)Lio/wifi/starrailexpress/util/TrueFalseResult; - -
+
+class io/wifi/starrailexpress/event/client/RoleInstinctEvents public java/lang/Object - -
+  inner io/wifi/starrailexpress/event/client/RoleInstinctEvents$CustomRenderEvent public,static io/wifi/starrailexpress/event/client/RoleInstinctEvents CustomRenderEvent
+  inner io/wifi/starrailexpress/event/client/RoleInstinctEvents$InnerRoleInstinctFunction public,static,interface,abstract io/wifi/starrailexpress/event/client/RoleInstinctEvents InnerRoleInstinctFunction
+  field OBSERVER_HIGHLIGHT_EVENT public,static,final Lio/wifi/starrailexpress/event/client/RoleInstinctEvents$CustomRenderEvent; Lio/wifi/starrailexpress/event/client/RoleInstinctEvents$CustomRenderEvent<Lnet/minecraft/resources/ResourceLocation;>;
+
+class io/wifi/starrailexpress/event/client/RoleInstinctEvents$CustomRenderEvent public java/lang/Object - <T:Ljava/lang/Object;>Ljava/lang/Object;
+  inner io/wifi/starrailexpress/event/client/RoleInstinctEvents$CustomRenderEvent public,static io/wifi/starrailexpress/event/client/RoleInstinctEvents CustomRenderEvent
+  method register public (Ljava/lang/Object;Lio/wifi/starrailexpress/event/client/RoleInstinctEvents$InnerRoleInstinctFunction;)V (TT;Lio/wifi/starrailexpress/event/client/RoleInstinctEvents$InnerRoleInstinctFunction;)V -
+
+class io/wifi/starrailexpress/event/client/RoleInstinctEvents$InnerRoleInstinctFunction public,interface,abstract java/lang/Object - -
+  inner io/wifi/starrailexpress/event/client/RoleInstinctEvents$InnerRoleInstinctFunction public,static,interface,abstract io/wifi/starrailexpress/event/client/RoleInstinctEvents InnerRoleInstinctFunction
+  method getInstinctHighlight public,abstract (Lnet/minecraft/client/Minecraft;Lnet/minecraft/client/player/LocalPlayer;Lnet/minecraft/world/entity/Entity;Z)Lio/wifi/starrailexpress/util/TrueFalseAndCustomResult; (Lnet/minecraft/client/Minecraft;Lnet/minecraft/client/player/LocalPlayer;Lnet/minecraft/world/entity/Entity;Z)Lio/wifi/starrailexpress/util/TrueFalseAndCustomResult<Ljava/lang/Integer;>; -
+
+class org/agmas/harpymodloader/events/GameInitializeEvent public,interface,abstract java/lang/Object - -
+  field EVENT public,static,final Lnet/fabricmc/fabric/api/event/Event; Lnet/fabricmc/fabric/api/event/Event<Lorg/agmas/harpymodloader/events/GameInitializeEvent;>;
+  method initializeGame public,abstract (Lnet/minecraft/server/level/ServerLevel;Lio/wifi/starrailexpress/cca/SREGameWorldComponent;Ljava/util/List;)V (Lnet/minecraft/server/level/ServerLevel;Lio/wifi/starrailexpress/cca/SREGameWorldComponent;Ljava/util/List<Lnet/minecraft/server/level/ServerPlayer;>;)V -
+
+class org/agmas/harpymodloader/events/ModdedRoleAssigned public,interface,abstract java/lang/Object - -
+  field EVENT public,static,final Lnet/fabricmc/fabric/api/event/Event; Lnet/fabricmc/fabric/api/event/Event<Lorg/agmas/harpymodloader/events/ModdedRoleAssigned;>;
+  method assignModdedRole public,abstract (Lnet/minecraft/server/level/ServerPlayer;Lio/wifi/starrailexpress/api/SRERole;)V - -
+
+class org/agmas/harpymodloader/events/ModdedRoleRemoved public,interface,abstract java/lang/Object - -
+  field EVENT public,static,final Lnet/fabricmc/fabric/api/event/Event; Lnet/fabricmc/fabric/api/event/Event<Lorg/agmas/harpymodloader/events/ModdedRoleRemoved;>;
+  method removeModdedRole public,abstract (Lnet/minecraft/world/entity/player/Player;Lio/wifi/starrailexpress/api/SRERole;)V - -
+
+class org/agmas/harpymodloader/events/ModifierAssigned public,interface,abstract java/lang/Object - -
+  field EVENT public,static,final Lnet/fabricmc/fabric/api/event/Event; Lnet/fabricmc/fabric/api/event/Event<Lorg/agmas/harpymodloader/events/ModifierAssigned;>;
+  method assignModifier public,abstract (Lnet/minecraft/world/entity/player/Player;Lorg/agmas/harpymodloader/modifiers/SREModifier;)V - -
+
+class org/agmas/harpymodloader/events/ModifierRemoved public,interface,abstract java/lang/Object - -
+  field EVENT public,static,final Lnet/fabricmc/fabric/api/event/Event; Lnet/fabricmc/fabric/api/event/Event<Lorg/agmas/harpymodloader/events/ModifierRemoved;>;
+  method removeModifier public,abstract (Lnet/minecraft/world/entity/player/Player;Lorg/agmas/harpymodloader/modifiers/SREModifier;)V - -
+
+class org/agmas/harpymodloader/events/OnGamePlayerRolesConfirm public,interface,abstract java/lang/Object - -
+  field EVENT public,static,final Lnet/fabricmc/fabric/api/event/Event; Lnet/fabricmc/fabric/api/event/Event<Lorg/agmas/harpymodloader/events/OnGamePlayerRolesConfirm;>;
+  method beforeAssignRole public,abstract (Lnet/minecraft/server/level/ServerLevel;Ljava/util/Map;)V (Lnet/minecraft/server/level/ServerLevel;Ljava/util/Map<Lnet/minecraft/world/entity/player/Player;Lio/wifi/starrailexpress/api/SRERole;>;)V -
+
+class org/agmas/harpymodloader/events/ResetPlayerEvent public,interface,abstract java/lang/Object - -
+  field EVENT public,static,final Lnet/fabricmc/fabric/api/event/Event; Lnet/fabricmc/fabric/api/event/Event<Lorg/agmas/harpymodloader/events/ResetPlayerEvent;>;
+  method resetPlayer public,abstract (Lnet/minecraft/world/entity/player/Player;)V - -
+
+class org/agmas/noellesroles/client/event/CommonHudRenderCallback public,interface,abstract java/lang/Object - -
+  inner org/agmas/noellesroles/client/event/CommonHudRenderCallback$CommonRenderEvent public,static org/agmas/noellesroles/client/event/CommonHudRenderCallback CommonRenderEvent
+  field EVENT public,static,final Lorg/agmas/noellesroles/client/event/CommonHudRenderCallback$CommonRenderEvent; -
+
+class org/agmas/noellesroles/client/event/CommonHudRenderCallback$CommonRenderEvent public java/lang/Object - -
+  inner org/agmas/noellesroles/client/event/CommonHudRenderCallback$CommonRenderEvent public,static org/agmas/noellesroles/client/event/CommonHudRenderCallback CommonRenderEvent
+  method register public (Ljava/util/function/BiConsumer;)V (Ljava/util/function/BiConsumer<Lio/wifi/utils/client/betterrender/FakeGuiGraphics;Lnet/minecraft/client/DeltaTracker;>;)V -
+
+class org/agmas/noellesroles/client/event/RoleHudRenderCallback public java/lang/Object - -
+  inner org/agmas/noellesroles/client/event/RoleHudRenderCallback$CustomRenderEvent public,static org/agmas/noellesroles/client/event/RoleHudRenderCallback CustomRenderEvent
+  field EVENT public,static,final Lorg/agmas/noellesroles/client/event/RoleHudRenderCallback$CustomRenderEvent; Lorg/agmas/noellesroles/client/event/RoleHudRenderCallback$CustomRenderEvent<Lnet/minecraft/resources/ResourceLocation;>;
+
+class org/agmas/noellesroles/client/event/RoleHudRenderCallback$CustomRenderEvent public java/lang/Object - <T:Ljava/lang/Object;>Ljava/lang/Object;
+  inner org/agmas/noellesroles/client/event/RoleHudRenderCallback$CustomRenderEvent public,static org/agmas/noellesroles/client/event/RoleHudRenderCallback CustomRenderEvent
+  method register public (Ljava/lang/Object;Ljava/util/function/BiConsumer;)V (TT;Ljava/util/function/BiConsumer<Lio/wifi/utils/client/betterrender/FakeGuiGraphics;Lnet/minecraft/client/DeltaTracker;>;)V -
+
+class org/agmas/noellesroles/events/OnRoleSkillUse public,interface,abstract java/lang/Object - -
+  field AFTER public,static,final Lnet/fabricmc/fabric/api/event/Event; Lnet/fabricmc/fabric/api/event/Event<Lorg/agmas/noellesroles/events/OnRoleSkillUse;>;
+  method onUse public,abstract (Lnet/minecraft/server/level/ServerPlayer;Lio/wifi/starrailexpress/api/SRERole;)Z - -

@@ -107,7 +107,7 @@ public class GameConstants {
     public static float getBlackoutRandomRangePercent() { return SREConfig.instance().blackoutRandomRangePercent; }
     public static int getBlackoutMaxDuration() { return SREConfig.instance().blackoutMaxDuration * 20; }
     public static int TIME_ON_CIVILIAN_KILL = getInTicks(0, 30);
-    public static int getInTicks(int minutes, int seconds) { return (minutes * 60 + seconds) * 20; }
+    public static int getInTicks(int minutes, int seconds) { return io.wifi.starrailexpress.contract.match.RoundTime.ticks(minutes, seconds); }
     public static class DeathReasons {
         public static ResourceLocation DANMUKU = SRE.id("danmuku");
         public static ResourceLocation FALL_DAMAGE = SRE.id("fall_damage");

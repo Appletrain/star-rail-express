@@ -1,0 +1,406 @@
+class io/wifi/starrailexpress/cca/AreasWorldComponent public java/lang/Object org/ladysnake/cca/api/v3/component/sync/AutoSyncedComponent -
+  inner io/wifi/starrailexpress/cca/AreasWorldComponent$PosWithOrientation public,static io/wifi/starrailexpress/cca/AreasWorldComponent PosWithOrientation
+  field KEY public,static,final Lorg/ladysnake/cca/api/v3/component/ComponentKey; Lorg/ladysnake/cca/api/v3/component/ComponentKey<Lio/wifi/starrailexpress/cca/AreasWorldComponent;>;
+  field disabledRoles public Ljava/util/HashSet; Ljava/util/HashSet<Ljava/lang/String;>;
+  method getSpawnPos public ()Lio/wifi/starrailexpress/cca/AreasWorldComponent$PosWithOrientation; - -
+  method setSpawnPos public (Lio/wifi/starrailexpress/cca/AreasWorldComponent$PosWithOrientation;)V - -
+  method getReadyArea public ()Lnet/minecraft/world/phys/AABB; - -
+  method setReadyArea public (Lnet/minecraft/world/phys/AABB;)V - -
+  method getPlayArea public ()Lnet/minecraft/world/phys/AABB; - -
+  method getRoomPositions public ()Ljava/util/Map; ()Ljava/util/Map<Ljava/lang/Integer;Lnet/minecraft/world/phys/Vec3;>; -
+  method getRoomPosition public (I)Lnet/minecraft/world/phys/Vec3; - -
+  method sync public ()V - -
+  method getInstance public,static (Lnet/minecraft/world/entity/player/Player;)Lio/wifi/starrailexpress/cca/AreasWorldComponent; - -
+
+class io/wifi/starrailexpress/cca/AreasWorldComponent$PosWithOrientation public java/lang/Object - -
+  inner io/wifi/starrailexpress/cca/AreasWorldComponent$PosWithOrientation public,static io/wifi/starrailexpress/cca/AreasWorldComponent PosWithOrientation
+  field pos public,final Lnet/minecraft/world/phys/Vec3; -
+  field yaw public,final F -
+  field pitch public,final F -
+  method <init> public (DDDFF)V - -
+
+class io/wifi/starrailexpress/cca/DynamicShopComponent public java/lang/Object io/wifi/starrailexpress/api/RoleComponent -
+  field KEY public,static,final Lorg/ladysnake/cca/api/v3/component/ComponentKey; Lorg/ladysnake/cca/api/v3/component/ComponentKey<Lio/wifi/starrailexpress/cca/DynamicShopComponent;>;
+  method setPercentDiscount public (Lnet/minecraft/resources/ResourceLocation;I)V - -
+  method effectivePrice public (Lio/wifi/starrailexpress/util/ShopEntry;)I - -
+  method getPurchaseCount public (Lnet/minecraft/resources/ResourceLocation;)I - -
+  method recordPurchase public (Lnet/minecraft/resources/ResourceLocation;)I - -
+
+class io/wifi/starrailexpress/cca/ExtraSlotComponent public java/lang/Object io/wifi/starrailexpress/api/RoleComponent,org/ladysnake/cca/api/v3/component/tick/ServerTickingComponent,org/ladysnake/cca/api/v3/component/tick/ClientTickingComponent -
+  field KEY public,static,final Lorg/ladysnake/cca/api/v3/component/ComponentKey; Lorg/ladysnake/cca/api/v3/component/ComponentKey<Lio/wifi/starrailexpress/cca/ExtraSlotComponent;>;
+  field SLOTS public,final Ljava/util/HashMap; Ljava/util/HashMap<Lnet/minecraft/resources/ResourceLocation;Lnet/minecraft/world/item/ItemStack;>;
+  method clear public ()V - -
+  method sync public ()V - -
+  method setItem public (Lnet/minecraft/resources/ResourceLocation;Lnet/minecraft/world/item/ItemStack;)V - -
+
+class io/wifi/starrailexpress/cca/ParticipationComponent public java/lang/Object org/ladysnake/cca/api/v3/component/sync/AutoSyncedComponent -
+  field KEY public,static,final Lorg/ladysnake/cca/api/v3/component/ComponentKey; Lorg/ladysnake/cca/api/v3/component/ComponentKey<Lio/wifi/starrailexpress/cca/ParticipationComponent;>;
+  method isParticipating public (Lnet/minecraft/world/entity/player/Player;)Z - -
+  method setParticipating public (Ljava/util/UUID;Z)V - -
+
+class io/wifi/starrailexpress/cca/PlayerBodyEntityComponent public java/lang/Object io/wifi/starrailexpress/api/RoleComponent,org/ladysnake/cca/api/v3/component/tick/ServerTickingComponent -
+  field KEY public,static,final Lorg/ladysnake/cca/api/v3/component/ComponentKey; Lorg/ladysnake/cca/api/v3/component/ComponentKey<Lio/wifi/starrailexpress/cca/PlayerBodyEntityComponent;>;
+  field playerRole public Lnet/minecraft/resources/ResourceLocation; -
+  field isFakeBody public Z -
+  method getCorpseInventory public ()Lio/wifi/starrailexpress/content/gui/PlayerBodyEntityContainer; - -
+  method setKillerUuid public (Ljava/util/UUID;Z)V - -
+  method setDeathReason public (Ljava/lang/String;Z)V - -
+  method sync public ()V - -
+  method setOwnerName public (Ljava/lang/String;Z)V - -
+
+class io/wifi/starrailexpress/cca/SREAbilityPlayerComponent public java/lang/Object io/wifi/starrailexpress/api/RoleComponent,org/ladysnake/cca/api/v3/component/tick/ServerTickingComponent,org/ladysnake/cca/api/v3/component/tick/ClientTickingComponent -
+  inner io/wifi/starrailexpress/cca/SREAbilityPlayerComponent$SkillState public,static,final io/wifi/starrailexpress/cca/SREAbilityPlayerComponent SkillState
+  field KEY public,static,final Lorg/ladysnake/cca/api/v3/component/ComponentKey; Lorg/ladysnake/cca/api/v3/component/ComponentKey<Lio/wifi/starrailexpress/cca/SREAbilityPlayerComponent;>;
+  field cooldown public I -
+  method clear public ()V - -
+  method setCooldown public (I)V - -
+  method getCooldown public ()I - -
+  method hasCooldown public ()Z - -
+  method getSelectedSkill public ()I - -
+  method getSkillState public (Lnet/minecraft/resources/ResourceLocation;)Lio/wifi/starrailexpress/cca/SREAbilityPlayerComponent$SkillState; - -
+  method ensureSkills public (Ljava/util/List;)V (Ljava/util/List<Lio/wifi/starrailexpress/api/RoleSkill$Definition;>;)V -
+  method canUseSkill public (Lnet/minecraft/resources/ResourceLocation;)Z - -
+  method setSkillCooldown public (Lnet/minecraft/resources/ResourceLocation;I)V - -
+  method resetAllCooldowns public ()V - -
+  method sync public ()V - -
+  method writeToSyncNbt public (Lnet/minecraft/nbt/CompoundTag;Lnet/minecraft/core/HolderLookup$Provider;)V - -
+  method readFromSyncNbt public (Lnet/minecraft/nbt/CompoundTag;Lnet/minecraft/core/HolderLookup$Provider;)V - -
+
+class io/wifi/starrailexpress/cca/SREAbilityPlayerComponent$SkillState public,final java/lang/Object - -
+  inner io/wifi/starrailexpress/cca/SREAbilityPlayerComponent$SkillState public,static,final io/wifi/starrailexpress/cca/SREAbilityPlayerComponent SkillState
+  field cooldown public I -
+  field charges public I -
+  field maxCharges public I -
+
+class io/wifi/starrailexpress/cca/SREArmorPlayerComponent public java/lang/Object io/wifi/starrailexpress/api/RoleComponent,org/ladysnake/cca/api/v3/component/tick/ServerTickingComponent,org/ladysnake/cca/api/v3/component/tick/ClientTickingComponent -
+  field KEY public,static,final Lorg/ladysnake/cca/api/v3/component/ComponentKey; Lorg/ladysnake/cca/api/v3/component/ComponentKey<Lio/wifi/starrailexpress/cca/SREArmorPlayerComponent;>;
+  field armor public I -
+  field timedArmorTicks public I -
+  method getArmor public ()I - -
+  method setArmor public (I)V - -
+  method addArmor public (I)V - -
+  method addArmor public ()V - -
+  method addTimedArmor public (IIZ)V - -
+  method setTimedArmor public (II)V - -
+  method removeArmor public ()V - -
+  method removeArmor public (I)V - -
+  method init public ()V - -
+  method sync public ()V - -
+  method giveArmor public ()Z - -
+
+class io/wifi/starrailexpress/cca/SREGameRoundEndComponent public java/lang/Object org/ladysnake/cca/api/v3/component/sync/AutoSyncedComponent -
+  inner io/wifi/starrailexpress/cca/SREGameRoundEndComponent$RoundEndData public io/wifi/starrailexpress/cca/SREGameRoundEndComponent RoundEndData
+  field KEY public,static,final Lorg/ladysnake/cca/api/v3/component/ComponentKey; Lorg/ladysnake/cca/api/v3/component/ComponentKey<Lio/wifi/starrailexpress/cca/SREGameRoundEndComponent;>;
+  field players public,final Ljava/util/List; Ljava/util/List<Lio/wifi/starrailexpress/cca/SREGameRoundEndComponent$RoundEndData;>;
+  field CustomWinnerID public Ljava/lang/String; -
+  method getWinStatus public ()Lio/wifi/starrailexpress/game/GameUtils$WinStatus; - -
+
+class io/wifi/starrailexpress/cca/SREGameRoundEndComponent$RoundEndData public java/lang/Object - -
+  inner io/wifi/starrailexpress/cca/SREGameRoundEndComponent$RoundEndData public io/wifi/starrailexpress/cca/SREGameRoundEndComponent RoundEndData
+  method hasWin public ()Z - -
+  method wasDead public ()Z - -
+  method player public ()Lcom/mojang/authlib/GameProfile; - -
+
+class io/wifi/starrailexpress/cca/SREGameTimeComponent public java/lang/Object org/ladysnake/cca/api/v3/component/sync/AutoSyncedComponent,org/ladysnake/cca/api/v3/component/tick/CommonTickingComponent -
+  field KEY public,static,final Lorg/ladysnake/cca/api/v3/component/ComponentKey; Lorg/ladysnake/cca/api/v3/component/ComponentKey<Lio/wifi/starrailexpress/cca/SREGameTimeComponent;>;
+  field timeFrozen public Z -
+  method sync public ()V - -
+  method setTimeFrozen public (Z)V - -
+  method getTime public ()I - -
+  method addTime public (I)V - -
+  method setTime public (I)V - -
+
+class io/wifi/starrailexpress/cca/SREGameWorldComponent public java/lang/Object org/ladysnake/cca/api/v3/component/sync/AutoSyncedComponent,org/ladysnake/cca/api/v3/component/tick/ServerTickingComponent,org/ladysnake/cca/api/v3/component/tick/ClientTickingComponent -
+  inner io/wifi/starrailexpress/cca/SREGameWorldComponent$GameStatus public,static,final,enum io/wifi/starrailexpress/cca/SREGameWorldComponent GameStatus
+  inner io/wifi/starrailexpress/cca/SREGameWorldComponent$Allegiance public,static,interface,abstract io/wifi/starrailexpress/cca/SREGameWorldComponent Allegiance
+  field KEY public,static,final Lorg/ladysnake/cca/api/v3/component/ComponentKey; Lorg/ladysnake/cca/api/v3/component/ComponentKey<Lio/wifi/starrailexpress/cca/SREGameWorldComponent;>;
+  field isSkillAvailable public Z -
+  field gameMode public Lio/wifi/starrailexpress/api/GameMode; -
+  field gameStatus public Lio/wifi/starrailexpress/cca/SREGameWorldComponent$GameStatus; -
+  method snapshotPlayerKills public ()Ljava/util/Map; ()Ljava/util/Map<Ljava/util/UUID;Ljava/lang/Integer;>; -
+  method restorePlayerKills public (Ljava/util/Map;)V (Ljava/util/Map<Ljava/util/UUID;Ljava/lang/Integer;>;)V -
+  method getPlayerCount public ()I - -
+  method enableSkillsAndSync public ()V - -
+  method disableSkillsAndSync public ()V - -
+  method getStartingPlayerCount public ()I - -
+  method sync public ()V - -
+  method getGameStatus public ()Lio/wifi/starrailexpress/cca/SREGameWorldComponent$GameStatus; - -
+  method isRunning public ()Z - -
+  method addRole public (Lnet/minecraft/world/entity/player/Player;Lio/wifi/starrailexpress/api/SRERole;)V - -
+  method addRole public (Lnet/minecraft/world/entity/player/Player;Lio/wifi/starrailexpress/api/SRERole;Z)V - -
+  method addRole public (Ljava/util/UUID;Lio/wifi/starrailexpress/api/SRERole;)V - -
+  method removeRole public (Lnet/minecraft/world/entity/player/Player;)V - -
+  method getRoles public ()Ljava/util/HashMap; ()Ljava/util/HashMap<Ljava/util/UUID;Lio/wifi/starrailexpress/api/SRERole;>; -
+  method getRole public (Lnet/minecraft/world/entity/player/Player;)Lio/wifi/starrailexpress/api/SRERole; - -
+  method getRole public (Ljava/util/UUID;)Lio/wifi/starrailexpress/api/SRERole; - -
+  method isVisibleTeammate public (Ljava/util/UUID;)Z - -
+  method isInstinctHidden public (Ljava/util/UUID;)Z - -
+  method getInstinctColorOverride public (Ljava/util/UUID;)Ljava/lang/Integer; - -
+  method getAllWithRole public (Lio/wifi/starrailexpress/api/SRERole;)Ljava/util/List; (Lio/wifi/starrailexpress/api/SRERole;)Ljava/util/List<Ljava/util/UUID;>; -
+  method isRole public (Lnet/minecraft/world/entity/player/Player;Lio/wifi/starrailexpress/api/SRERole;)Z - -
+  method isRole public (Ljava/util/UUID;Lio/wifi/starrailexpress/api/SRERole;)Z - -
+  method isNeutralForKiller public (Lnet/minecraft/world/entity/player/Player;)Z - -
+  method isInnocent public (Lnet/minecraft/world/entity/player/Player;)Z - -
+  method getPsychosActive public ()I - -
+  method setPsychosActive public (I)I - -
+  method getGameMode public ()Lio/wifi/starrailexpress/api/GameMode; - -
+  method isKillerTeamRole public (Lio/wifi/starrailexpress/api/SRERole;)Z - -
+  method isKillerTeam public (Ljava/util/UUID;)Z - -
+  method isKillerTeam public (Lnet/minecraft/world/entity/player/Player;)Z - -
+  method isKillerTeamStatic public,static (Lnet/minecraft/world/entity/player/Player;)Z - -
+  method isKillerTeamRoleStatic public,static (Lio/wifi/starrailexpress/api/SRERole;)Z - -
+  method isVigilanteTeam public (Lnet/minecraft/server/level/ServerPlayer;)Z - -
+  method getInstance public,static (Lnet/minecraft/world/entity/player/Player;)Lio/wifi/starrailexpress/cca/SREGameWorldComponent; - -
+  method getInstance public,static (Lnet/minecraft/world/level/Level;)Lio/wifi/starrailexpress/cca/SREGameWorldComponent; - -
+  method registerAllegiance public,static (Lio/wifi/starrailexpress/cca/SREGameWorldComponent$Allegiance;)V - -
+  method registerLocalSimulation public,static (Ljava/util/function/Predicate;)V (Ljava/util/function/Predicate<Lnet/minecraft/world/level/Level;>;)V -
+
+class io/wifi/starrailexpress/cca/SREGameWorldComponent$Allegiance public,interface,abstract java/lang/Object - -
+  inner io/wifi/starrailexpress/cca/SREGameWorldComponent$Allegiance public,static,interface,abstract io/wifi/starrailexpress/cca/SREGameWorldComponent Allegiance
+  method converted public,abstract (Lnet/minecraft/world/level/Level;Ljava/util/UUID;)Z - -
+  method display public (Lio/wifi/starrailexpress/api/SRERole;)Lio/wifi/starrailexpress/api/SRERole; - -
+
+class io/wifi/starrailexpress/cca/SREGameWorldComponent$GameStatus public,final,enum java/lang/Enum - Ljava/lang/Enum<Lio/wifi/starrailexpress/cca/SREGameWorldComponent$GameStatus;>;
+  inner io/wifi/starrailexpress/cca/SREGameWorldComponent$GameStatus public,static,final,enum io/wifi/starrailexpress/cca/SREGameWorldComponent GameStatus
+  field INACTIVE public,static,final,enum Lio/wifi/starrailexpress/cca/SREGameWorldComponent$GameStatus; -
+  field STARTING public,static,final,enum Lio/wifi/starrailexpress/cca/SREGameWorldComponent$GameStatus; -
+  field INITIATING public,static,final,enum Lio/wifi/starrailexpress/cca/SREGameWorldComponent$GameStatus; -
+  field ACTIVE public,static,final,enum Lio/wifi/starrailexpress/cca/SREGameWorldComponent$GameStatus; -
+  field STOPPING public,static,final,enum Lio/wifi/starrailexpress/cca/SREGameWorldComponent$GameStatus; -
+  method values public,static ()[Lio/wifi/starrailexpress/cca/SREGameWorldComponent$GameStatus; - -
+  method valueOf public,static (Ljava/lang/String;)Lio/wifi/starrailexpress/cca/SREGameWorldComponent$GameStatus; - -
+
+class io/wifi/starrailexpress/cca/SREPlayerMoodComponent public java/lang/Object io/wifi/starrailexpress/api/RoleComponent,org/ladysnake/cca/api/v3/component/tick/ServerTickingComponent,org/ladysnake/cca/api/v3/component/tick/ClientTickingComponent -
+  field KEY public,static,final Lorg/ladysnake/cca/api/v3/component/ComponentKey; Lorg/ladysnake/cca/api/v3/component/ComponentKey<Lio/wifi/starrailexpress/cca/SREPlayerMoodComponent;>;
+  method sync public ()V - -
+  method getMood public ()F - -
+  method setMood public (F)V - -
+  method drinkCocktail public ()V - -
+  method addMood public (F)V - -
+  method registerLowMoodDisplay public,static (Ljava/util/function/Predicate;)V (Ljava/util/function/Predicate<Lnet/minecraft/world/entity/player/Player;>;)V -
+  method registerMoodDelta public,static (Ljava/util/function/BiFunction;)V (Ljava/util/function/BiFunction<Lnet/minecraft/world/entity/player/Player;Ljava/lang/Float;Ljava/lang/Float;>;)V -
+
+class io/wifi/starrailexpress/cca/SREPlayerPoisonComponent public java/lang/Object io/wifi/starrailexpress/api/RoleComponent,org/ladysnake/cca/api/v3/component/tick/ServerTickingComponent,org/ladysnake/cca/api/v3/component/tick/ClientTickingComponent -
+  field KEY public,static,final Lorg/ladysnake/cca/api/v3/component/ComponentKey; Lorg/ladysnake/cca/api/v3/component/ComponentKey<Lio/wifi/starrailexpress/cca/SREPlayerPoisonComponent;>;
+  field poisonTicks public I -
+  field fakePoison public Z -
+  field poisoner public Ljava/util/UUID; -
+  method getPoisonTicks public ()I - -
+  method sync public ()V - -
+  method setPoisonTicks public (ILjava/util/UUID;)V - -
+
+class io/wifi/starrailexpress/cca/SREPlayerPsychoComponent public java/lang/Object io/wifi/starrailexpress/api/RoleComponent,org/ladysnake/cca/api/v3/component/tick/ServerTickingComponent,org/ladysnake/cca/api/v3/component/tick/ClientTickingComponent -
+  field KEY public,static,final Lorg/ladysnake/cca/api/v3/component/ComponentKey; Lorg/ladysnake/cca/api/v3/component/ComponentKey<Lio/wifi/starrailexpress/cca/SREPlayerPsychoComponent;>;
+  field psychoTicks public I -
+  field type public I -
+  method sync public ()V - -
+  method startPsycho public ()Z - -
+  method stopPsycho public ()I - -
+  method getArmour public ()I - -
+  method setArmour public (I)V - -
+  method getPsychoTicks public ()I - -
+  method setPsychoTicks public (I)V - -
+
+class io/wifi/starrailexpress/cca/SREPlayerShopComponent public java/lang/Object io/wifi/starrailexpress/api/RoleComponent,org/ladysnake/cca/api/v3/component/tick/ServerTickingComponent,org/ladysnake/cca/api/v3/component/tick/ClientTickingComponent -
+  field KEY public,static,final Lorg/ladysnake/cca/api/v3/component/ComponentKey; Lorg/ladysnake/cca/api/v3/component/ComponentKey<Lio/wifi/starrailexpress/cca/SREPlayerShopComponent;>;
+  field balance public I -
+  field grenadeLastPurchaseTime public J -
+  method sync public ()V - -
+  method award public (ILio/wifi/starrailexpress/contract/economy/EconomyEvents$LedgerCategory;)V - -
+  method replaceBalance public (ILio/wifi/starrailexpress/contract/economy/EconomyEvents$LedgerCategory;)V - -
+  method mutateBalance public (ILio/wifi/starrailexpress/contract/economy/EconomyEvents$LedgerCategory;Lnet/minecraft/resources/ResourceLocation;Lnet/minecraft/server/level/ServerPlayer;)I - -
+  method useBlackout public,static (Lnet/minecraft/world/entity/player/Player;I)Z - -
+  method useMonitorBroken public,static (Lnet/minecraft/world/entity/player/Player;I)Z - -
+  method useBlackout public,static (Lnet/minecraft/world/entity/player/Player;)Z - -
+  method usePsychoMode_time public,static (Lnet/minecraft/world/entity/player/Player;II)Z - -
+  method usePsychoMode public,static (Lnet/minecraft/world/entity/player/Player;)Z - -
+
+class io/wifi/starrailexpress/cca/SREPlayerTaskComponent public java/lang/Object io/wifi/starrailexpress/api/RoleComponent,org/ladysnake/cca/api/v3/component/tick/ServerTickingComponent,org/ladysnake/cca/api/v3/component/tick/ClientTickingComponent -
+  inner io/wifi/starrailexpress/cca/SREPlayerTaskComponent$TaskRotation public,static,interface,abstract io/wifi/starrailexpress/cca/SREPlayerTaskComponent TaskRotation
+  inner io/wifi/starrailexpress/cca/SREPlayerTaskComponent$TrainTask public,static,interface,abstract io/wifi/starrailexpress/cca/SREPlayerTaskComponent TrainTask
+  inner io/wifi/starrailexpress/cca/SREPlayerTaskComponent$Task public,static,final,enum io/wifi/starrailexpress/cca/SREPlayerTaskComponent Task
+  inner io/wifi/starrailexpress/cca/SREPlayerTaskComponent$TaskBias public,static,interface,abstract io/wifi/starrailexpress/cca/SREPlayerTaskComponent TaskBias
+  inner io/wifi/starrailexpress/cca/SREPlayerTaskComponent$SleepTask public,static io/wifi/starrailexpress/cca/SREPlayerTaskComponent SleepTask
+  inner io/wifi/starrailexpress/cca/SREPlayerTaskComponent$EatTask public,static io/wifi/starrailexpress/cca/SREPlayerTaskComponent EatTask
+  inner io/wifi/starrailexpress/cca/SREPlayerTaskComponent$DrinkTask public,static io/wifi/starrailexpress/cca/SREPlayerTaskComponent DrinkTask
+  field KEY public,static,final Lorg/ladysnake/cca/api/v3/component/ComponentKey; Lorg/ladysnake/cca/api/v3/component/ComponentKey<Lio/wifi/starrailexpress/cca/SREPlayerTaskComponent;>;
+  field tasks public,final Ljava/util/Map; Ljava/util/Map<Lio/wifi/starrailexpress/cca/SREPlayerTaskComponent$Task;Lio/wifi/starrailexpress/cca/SREPlayerTaskComponent$TrainTask;>;
+  field nextTaskTimer public I -
+  field currentTaskAge public I -
+  field parallelTaskGenerated public Z -
+  field parallelTaskTypes public,final Ljava/util/Set; Ljava/util/Set<Lio/wifi/starrailexpress/cca/SREPlayerTaskComponent$Task;>;
+  method getPlayer public ()Lnet/minecraft/world/entity/player/Player; - -
+  method sync public ()V - -
+  method clear public ()V - -
+  method registerRotation public,static (Lio/wifi/starrailexpress/cca/SREPlayerTaskComponent$TaskRotation;)V - -
+  method registerPreferredTask public,static (Lio/wifi/starrailexpress/cca/SREPlayerTaskComponent$TaskBias;)V - -
+  method registerDreamDrink public,static (Ljava/util/function/Predicate;)V (Ljava/util/function/Predicate<Lnet/minecraft/world/entity/player/Player;>;)V -
+  method registerTaskBias public,static (Lio/wifi/starrailexpress/cca/SREPlayerTaskComponent$TaskBias;)V - -
+  method eatFood public ()V - -
+  method drinkCocktail public ()V - -
+  method writeToSyncNbt public (Lnet/minecraft/nbt/CompoundTag;Lnet/minecraft/core/HolderLookup$Provider;)V - -
+  method readFromSyncNbt public (Lnet/minecraft/nbt/CompoundTag;Lnet/minecraft/core/HolderLookup$Provider;)V - -
+
+class io/wifi/starrailexpress/cca/SREPlayerTaskComponent$DrinkTask public java/lang/Object io/wifi/starrailexpress/cca/SREPlayerTaskComponent$TrainTask -
+  inner io/wifi/starrailexpress/cca/SREPlayerTaskComponent$DrinkTask public,static io/wifi/starrailexpress/cca/SREPlayerTaskComponent DrinkTask
+  field fulfilled public Z -
+
+class io/wifi/starrailexpress/cca/SREPlayerTaskComponent$EatTask public java/lang/Object io/wifi/starrailexpress/cca/SREPlayerTaskComponent$TrainTask -
+  inner io/wifi/starrailexpress/cca/SREPlayerTaskComponent$EatTask public,static io/wifi/starrailexpress/cca/SREPlayerTaskComponent EatTask
+  field fulfilled public Z -
+
+class io/wifi/starrailexpress/cca/SREPlayerTaskComponent$SleepTask public java/lang/Object io/wifi/starrailexpress/cca/SREPlayerTaskComponent$TrainTask -
+  inner io/wifi/starrailexpress/cca/SREPlayerTaskComponent$SleepTask public,static io/wifi/starrailexpress/cca/SREPlayerTaskComponent SleepTask
+  method <init> public (I)V - -
+
+class io/wifi/starrailexpress/cca/SREPlayerTaskComponent$Task public,final,enum java/lang/Enum - Ljava/lang/Enum<Lio/wifi/starrailexpress/cca/SREPlayerTaskComponent$Task;>;
+  inner io/wifi/starrailexpress/cca/SREPlayerTaskComponent$Task public,static,final,enum io/wifi/starrailexpress/cca/SREPlayerTaskComponent Task
+  field SLEEP public,static,final,enum Lio/wifi/starrailexpress/cca/SREPlayerTaskComponent$Task; -
+  field OUTSIDE public,static,final,enum Lio/wifi/starrailexpress/cca/SREPlayerTaskComponent$Task; -
+  field RAED_BOOK public,static,final,enum Lio/wifi/starrailexpress/cca/SREPlayerTaskComponent$Task; -
+  field EAT public,static,final,enum Lio/wifi/starrailexpress/cca/SREPlayerTaskComponent$Task; -
+  field DRINK public,static,final,enum Lio/wifi/starrailexpress/cca/SREPlayerTaskComponent$Task; -
+  field EXERCISE public,static,final,enum Lio/wifi/starrailexpress/cca/SREPlayerTaskComponent$Task; -
+  field MEDITATE public,static,final,enum Lio/wifi/starrailexpress/cca/SREPlayerTaskComponent$Task; -
+  field BATHE public,static,final,enum Lio/wifi/starrailexpress/cca/SREPlayerTaskComponent$Task; -
+  field TOILET public,static,final,enum Lio/wifi/starrailexpress/cca/SREPlayerTaskComponent$Task; -
+  field CHAIR public,static,final,enum Lio/wifi/starrailexpress/cca/SREPlayerTaskComponent$Task; -
+  field NOTE_BLOCK public,static,final,enum Lio/wifi/starrailexpress/cca/SREPlayerTaskComponent$Task; -
+  field BE_ALONE public,static,final,enum Lio/wifi/starrailexpress/cca/SREPlayerTaskComponent$Task; -
+  field BREATHE public,static,final,enum Lio/wifi/starrailexpress/cca/SREPlayerTaskComponent$Task; -
+  field LIGHT_STOVE public,static,final,enum Lio/wifi/starrailexpress/cca/SREPlayerTaskComponent$Task; -
+  field CLEAN_DUST public,static,final,enum Lio/wifi/starrailexpress/cca/SREPlayerTaskComponent$Task; -
+  field TRANSPORT public,static,final,enum Lio/wifi/starrailexpress/cca/SREPlayerTaskComponent$Task; -
+  field PRAY public,static,final,enum Lio/wifi/starrailexpress/cca/SREPlayerTaskComponent$Task; -
+  field PRUNE_BUSH public,static,final,enum Lio/wifi/starrailexpress/cca/SREPlayerTaskComponent$Task; -
+  field HARVEST_CROP public,static,final,enum Lio/wifi/starrailexpress/cca/SREPlayerTaskComponent$Task; -
+  field CUSTOM public,static,final,enum Lio/wifi/starrailexpress/cca/SREPlayerTaskComponent$Task; -
+  field MANIC public,static,final,enum Lio/wifi/starrailexpress/cca/SREPlayerTaskComponent$Task; -
+  field setFunction public,final Ljava/util/function/Function; Ljava/util/function/Function<Lnet/minecraft/nbt/CompoundTag;Lio/wifi/starrailexpress/cca/SREPlayerTaskComponent$TrainTask;>;
+  method values public,static ()[Lio/wifi/starrailexpress/cca/SREPlayerTaskComponent$Task; - -
+  method valueOf public,static (Ljava/lang/String;)Lio/wifi/starrailexpress/cca/SREPlayerTaskComponent$Task; - -
+
+class io/wifi/starrailexpress/cca/SREPlayerTaskComponent$TaskBias public,interface,abstract java/lang/Object - -
+  inner io/wifi/starrailexpress/cca/SREPlayerTaskComponent$TaskBias public,static,interface,abstract io/wifi/starrailexpress/cca/SREPlayerTaskComponent TaskBias
+  method choose public,abstract (Lnet/minecraft/world/entity/player/Player;Ljava/util/Set;Ljava/util/Set;)Lio/wifi/starrailexpress/cca/SREPlayerTaskComponent$Task; (Lnet/minecraft/world/entity/player/Player;Ljava/util/Set<Lio/wifi/starrailexpress/cca/SREPlayerTaskComponent$Task;>;Ljava/util/Set<Ljava/lang/String;>;)Lio/wifi/starrailexpress/cca/SREPlayerTaskComponent$Task; -
+
+class io/wifi/starrailexpress/cca/SREPlayerTaskComponent$TaskRotation public,interface,abstract java/lang/Object - -
+  inner io/wifi/starrailexpress/cca/SREPlayerTaskComponent$TaskRotation public,static,interface,abstract io/wifi/starrailexpress/cca/SREPlayerTaskComponent TaskRotation
+  method tick public,abstract (Lio/wifi/starrailexpress/cca/SREPlayerTaskComponent;)V - -
+  method excluded public,abstract (Lnet/minecraft/world/entity/player/Player;)Lio/wifi/starrailexpress/cca/SREPlayerTaskComponent$Task; - -
+  method complete public,abstract (Lnet/minecraft/world/entity/player/Player;)V - -
+
+class io/wifi/starrailexpress/cca/SREPlayerTaskComponent$TrainTask public,interface,abstract java/lang/Object - -
+  inner io/wifi/starrailexpress/cca/SREPlayerTaskComponent$TrainTask public,static,interface,abstract io/wifi/starrailexpress/cca/SREPlayerTaskComponent TrainTask
+  method isFulfilled public,abstract (Lnet/minecraft/world/entity/player/Player;)Z - -
+  method getName public,abstract ()Ljava/lang/String; - -
+  method getType public,abstract ()Lio/wifi/starrailexpress/cca/SREPlayerTaskComponent$Task; - -
+  method toNbt public,abstract ()Lnet/minecraft/nbt/CompoundTag; - -
+
+class io/wifi/starrailexpress/cca/SRERoleDataPlayerComponent public java/lang/Object io/wifi/starrailexpress/api/RoleComponent,org/ladysnake/cca/api/v3/component/tick/ServerTickingComponent,org/ladysnake/cca/api/v3/component/tick/ClientTickingComponent -
+  field KEY public,static,final Lorg/ladysnake/cca/api/v3/component/ComponentKey; Lorg/ladysnake/cca/api/v3/component/ComponentKey<Lio/wifi/starrailexpress/cca/SRERoleDataPlayerComponent;>;
+  method flushDirtySlots public ()V - -
+  method init public ()V - -
+  method captureServerSnapshot public (Lnet/minecraft/core/HolderLookup$Provider;)Lnet/minecraft/nbt/CompoundTag; - -
+  method restoreServerSnapshot public (Lnet/minecraft/nbt/CompoundTag;Lnet/minecraft/core/HolderLookup$Provider;)V - -
+
+class io/wifi/starrailexpress/cca/SRERoleWorldComponent public java/lang/Object org/ladysnake/cca/api/v3/component/sync/AutoSyncedComponent -
+  field KEY public,static,final Lorg/ladysnake/cca/api/v3/component/ComponentKey; Lorg/ladysnake/cca/api/v3/component/ComponentKey<Lio/wifi/starrailexpress/cca/SRERoleWorldComponent;>;
+  method sync public ()V - -
+  method getRole public (Lnet/minecraft/world/entity/player/Player;)Lio/wifi/starrailexpress/api/SRERole; - -
+  method isKillerTeamRoleStatic public,static (Lio/wifi/starrailexpress/api/SRERole;)Z - -
+
+class io/wifi/starrailexpress/cca/SRETrainWorldComponent public java/lang/Object org/ladysnake/cca/api/v3/component/sync/AutoSyncedComponent,org/ladysnake/cca/api/v3/component/tick/ServerTickingComponent,org/ladysnake/cca/api/v3/component/tick/ClientTickingComponent -
+  inner io/wifi/starrailexpress/cca/SRETrainWorldComponent$TimeOfDay public,static,final,enum io/wifi/starrailexpress/cca/SRETrainWorldComponent TimeOfDay
+  field KEY public,static,final Lorg/ladysnake/cca/api/v3/component/ComponentKey; Lorg/ladysnake/cca/api/v3/component/ComponentKey<Lio/wifi/starrailexpress/cca/SRETrainWorldComponent;>;
+  method setTimeOfDay public (Lio/wifi/starrailexpress/cca/SRETrainWorldComponent$TimeOfDay;)V - -
+
+class io/wifi/starrailexpress/cca/SRETrainWorldComponent$TimeOfDay public,final,enum java/lang/Enum net/minecraft/util/StringRepresentable Ljava/lang/Enum<Lio/wifi/starrailexpress/cca/SRETrainWorldComponent$TimeOfDay;>;Lnet/minecraft/util/StringRepresentable;
+  inner io/wifi/starrailexpress/cca/SRETrainWorldComponent$TimeOfDay public,static,final,enum io/wifi/starrailexpress/cca/SRETrainWorldComponent TimeOfDay
+  field DAY public,static,final,enum Lio/wifi/starrailexpress/cca/SRETrainWorldComponent$TimeOfDay; -
+  field NOON public,static,final,enum Lio/wifi/starrailexpress/cca/SRETrainWorldComponent$TimeOfDay; -
+  field NIGHT public,static,final,enum Lio/wifi/starrailexpress/cca/SRETrainWorldComponent$TimeOfDay; -
+  field MIDNIGHT public,static,final,enum Lio/wifi/starrailexpress/cca/SRETrainWorldComponent$TimeOfDay; -
+  field SUNDOWN public,static,final,enum Lio/wifi/starrailexpress/cca/SRETrainWorldComponent$TimeOfDay; -
+  field time public,final I -
+  method values public,static ()[Lio/wifi/starrailexpress/cca/SRETrainWorldComponent$TimeOfDay; - -
+  method valueOf public,static (Ljava/lang/String;)Lio/wifi/starrailexpress/cca/SRETrainWorldComponent$TimeOfDay; - -
+
+class io/wifi/starrailexpress/cca/SREWeakArmorPlayerComponent public java/lang/Object io/wifi/starrailexpress/api/RoleComponent,org/ladysnake/cca/api/v3/component/tick/ServerTickingComponent,org/ladysnake/cca/api/v3/component/tick/ClientTickingComponent -
+  field KEY public,static,final Lorg/ladysnake/cca/api/v3/component/ComponentKey; Lorg/ladysnake/cca/api/v3/component/ComponentKey<Lio/wifi/starrailexpress/cca/SREWeakArmorPlayerComponent;>;
+  field weakArmorTicks public I -
+  field blockedDeathReasons public Ljava/util/Set; Ljava/util/Set<Lnet/minecraft/resources/ResourceLocation;>;
+  field blockAllDeathReasons public Z -
+  method getWeakArmor public ()I - -
+  method setWeakArmor public (IILjava/util/Set;Z)V (IILjava/util/Set<Lnet/minecraft/resources/ResourceLocation;>;Z)V -
+  method sync public ()V - -
+
+class io/wifi/starrailexpress/cca/SREWorldBlackoutComponent public java/lang/Object org/ladysnake/cca/api/v3/component/sync/AutoSyncedComponent,org/ladysnake/cca/api/v3/component/tick/ServerTickingComponent -
+  field KEY public,static,final Lorg/ladysnake/cca/api/v3/component/ComponentKey; Lorg/ladysnake/cca/api/v3/component/ComponentKey<Lio/wifi/starrailexpress/cca/SREWorldBlackoutComponent;>;
+  method isBlackoutActive public ()Z - -
+  method triggerBlackout public (Lnet/minecraft/core/BlockPos;IZI)Z - -
+  method triggerBlackout public (ZI)Z - -
+  method sync public ()V - -
+  method getMaxDuration public,static (Lnet/minecraft/world/level/Level;)I - -
+  method getInstance public,static (Lnet/minecraft/world/entity/player/Player;)Lio/wifi/starrailexpress/cca/SREWorldBlackoutComponent; - -
+  method getInstance public,static (Lnet/minecraft/world/level/Level;)Lio/wifi/starrailexpress/cca/SREWorldBlackoutComponent; - -
+  method extendActive public (I)I - -
+  method longestRemaining public ()I - -
+
+class org/agmas/harpymodloader/component/WorldModifierComponent public java/lang/Object org/ladysnake/cca/api/v3/component/sync/AutoSyncedComponent,org/ladysnake/cca/api/v3/component/tick/ServerTickingComponent,org/ladysnake/cca/api/v3/component/tick/ClientTickingComponent -
+  field KEY public,static,final Lorg/ladysnake/cca/api/v3/component/ComponentKey; Lorg/ladysnake/cca/api/v3/component/ComponentKey<Lorg/agmas/harpymodloader/component/WorldModifierComponent;>;
+  method isModifier public (Lnet/minecraft/world/entity/player/Player;Lorg/agmas/harpymodloader/modifiers/SREModifier;)Z - -
+  method isModifier public (Ljava/util/UUID;Lorg/agmas/harpymodloader/modifiers/SREModifier;)Z - -
+  method getModifiers public (Lnet/minecraft/world/entity/player/Player;)Ljava/util/HashSet; (Lnet/minecraft/world/entity/player/Player;)Ljava/util/HashSet<Lorg/agmas/harpymodloader/modifiers/SREModifier;>; -
+  method getModifiers public (Ljava/util/UUID;)Ljava/util/HashSet; (Ljava/util/UUID;)Ljava/util/HashSet<Lorg/agmas/harpymodloader/modifiers/SREModifier;>; -
+  method removeModifier public (Ljava/util/UUID;Lorg/agmas/harpymodloader/modifiers/SREModifier;Z)V - -
+  method removeModifier public (Ljava/util/UUID;Lorg/agmas/harpymodloader/modifiers/SREModifier;)V - -
+  method addModifier public (Ljava/util/UUID;Lorg/agmas/harpymodloader/modifiers/SREModifier;Z)V - -
+  method addModifier public (Ljava/util/UUID;Lorg/agmas/harpymodloader/modifiers/SREModifier;)V - -
+  method sync public ()V - -
+  method getInstance public,static (Lnet/minecraft/world/level/Level;)Lorg/agmas/harpymodloader/component/WorldModifierComponent; - -
+
+class org/agmas/noellesroles/component/DeathPenaltyComponent public java/lang/Object io/wifi/starrailexpress/api/RoleComponent,org/ladysnake/cca/api/v3/component/tick/ServerTickingComponent,org/ladysnake/cca/api/v3/component/tick/ClientTickingComponent -
+  field penaltyExpiry public J -
+  field limitCameraUUID public Ljava/util/UUID; -
+  field limitPos public Lnet/minecraft/world/phys/Vec3; -
+  field KEY public,static,final Lio/wifi/starrailexpress/api/SparseRoleSlotKey; Lio/wifi/starrailexpress/api/SparseRoleSlotKey<Lorg/agmas/noellesroles/component/DeathPenaltyComponent;>;
+  method registerSustainRule public,static (Ljava/util/function/Predicate;)V (Ljava/util/function/Predicate<Lnet/minecraft/world/level/Level;>;)V -
+  method clearAll public ()V - -
+  method sync public ()V - -
+  method setPenaltyWithCameraLimit public (JLnet/minecraft/world/entity/Entity;Z)V - -
+  method setPenalty public (JZ)V - -
+  method hasPenalty public ()Z - -
+  method init public ()V - -
+
+class org/agmas/noellesroles/component/FoodDrinkGlowComponent public java/lang/Object io/wifi/starrailexpress/api/RoleComponent,org/ladysnake/cca/api/v3/component/tick/ServerTickingComponent,org/ladysnake/cca/api/v3/component/tick/ClientTickingComponent -
+  method playerDrink public,static (Lnet/minecraft/world/entity/player/Player;Lnet/minecraft/world/item/ItemStack;)V - -
+
+class org/agmas/noellesroles/component/ModComponents public java/lang/Object org/ladysnake/cca/api/v3/entity/EntityComponentInitializer,org/ladysnake/cca/api/v3/world/WorldComponentInitializer -
+  field STALKER public,static,final Lio/wifi/starrailexpress/api/SparseRoleSlotKey; Lio/wifi/starrailexpress/api/SparseRoleSlotKey<Lorg/agmas/noellesroles/game/roles/killer/stalker/StalkerPlayerComponent;>;
+  field DEATH_PENALTY public,static,final Lio/wifi/starrailexpress/api/SparseRoleSlotKey; Lio/wifi/starrailexpress/api/SparseRoleSlotKey<Lorg/agmas/noellesroles/component/DeathPenaltyComponent;>;
+  field SWAPPER public,static,final Lio/wifi/starrailexpress/api/SparseRoleSlotKey; Lio/wifi/starrailexpress/api/SparseRoleSlotKey<Lorg/agmas/noellesroles/game/roles/killer/swapper/SwapperPlayerComponent;>;
+  field WIZARD public,static,final Lio/wifi/starrailexpress/api/SparseRoleSlotKey; Lio/wifi/starrailexpress/api/SparseRoleSlotKey<Lorg/agmas/noellesroles/game/roles/killer/wizard/WizardPlayerComponent;>;
+
+class pro/fazeclan/river/stupid_express/modifier/cursed/cca/CursedComponent public java/lang/Object io/wifi/starrailexpress/api/RoleComponent -
+  field KEY public,static,final Lio/wifi/starrailexpress/api/SparseRoleSlotKey; Lio/wifi/starrailexpress/api/SparseRoleSlotKey<Lpro/fazeclan/river/stupid_express/modifier/cursed/cca/CursedComponent;>;
+  method setCursed public (Ljava/util/UUID;)V - -
+  method isCursed public ()Z - -
+  method sync public ()V - -
+
+class pro/fazeclan/river/stupid_express/modifier/lovers/cca/LoversComponent public java/lang/Object org/ladysnake/cca/api/v3/component/sync/AutoSyncedComponent -
+  field KEY public,static,final Lio/wifi/starrailexpress/api/SparseRoleSlotKey; Lio/wifi/starrailexpress/api/SparseRoleSlotKey<Lpro/fazeclan/river/stupid_express/modifier/lovers/cca/LoversComponent;>;
+  method getLover public ()Ljava/util/UUID; - -
+  method setLover public (Ljava/util/UUID;)V - -
+  method sync public ()V - -
+  method isLover public ()Z - -
+
+class pro/fazeclan/river/stupid_express/modifier/refugee/cca/RefugeeComponent public java/lang/Object org/ladysnake/cca/api/v3/component/sync/AutoSyncedComponent,org/ladysnake/cca/api/v3/component/tick/ServerTickingComponent,org/ladysnake/cca/api/v3/component/tick/ClientTickingComponent -
+  field KEY public,static,final Lorg/ladysnake/cca/api/v3/component/ComponentKey; Lorg/ladysnake/cca/api/v3/component/ComponentKey<Lpro/fazeclan/river/stupid_express/modifier/refugee/cca/RefugeeComponent;>;
+  field isAnyRevivals public Z -
+
+class pro/fazeclan/river/stupid_express/modifier/split_personality/cca/SkinSplitPersonalityComponent public java/lang/Object io/wifi/starrailexpress/api/RoleComponent -
+  field KEY public,static,final Lio/wifi/starrailexpress/api/SparseRoleSlotKey; Lio/wifi/starrailexpress/api/SparseRoleSlotKey<Lpro/fazeclan/river/stupid_express/modifier/split_personality/cca/SkinSplitPersonalityComponent;>;
+  method getSkinToAppearAs public ()Ljava/util/UUID; - -
+  method setSkinToAppearAs public (Ljava/util/UUID;)Lpro/fazeclan/river/stupid_express/modifier/split_personality/cca/SkinSplitPersonalityComponent; - -
+  method clear public ()V - -

@@ -1,0 +1,306 @@
+class io/wifi/starrailexpress/client/CameraEffects public,final java/lang/Object - -
+  inner io/wifi/starrailexpress/client/CameraEffects$Effect public,static,interface,abstract io/wifi/starrailexpress/client/CameraEffects Effect
+  inner io/wifi/starrailexpress/client/CameraEffects$Offset public,static,final io/wifi/starrailexpress/client/CameraEffects Offset
+  method register public,static (Lio/wifi/starrailexpress/client/CameraEffects$Effect;)V - -
+
+class io/wifi/starrailexpress/client/CameraEffects$Effect public,interface,abstract java/lang/Object - -
+  inner io/wifi/starrailexpress/client/CameraEffects$Effect public,static,interface,abstract io/wifi/starrailexpress/client/CameraEffects Effect
+  method fov public (FD)D - -
+  method firstPerson public (Lnet/minecraft/world/entity/Entity;)Lio/wifi/starrailexpress/client/CameraEffects$Offset; - -
+
+class io/wifi/starrailexpress/client/CameraEffects$Offset public,final,record java/lang/Record - -
+  inner io/wifi/starrailexpress/client/CameraEffects$Offset public,static,final io/wifi/starrailexpress/client/CameraEffects Offset
+  field ZERO public,static,final Lio/wifi/starrailexpress/client/CameraEffects$Offset; -
+  method <init> public (FFLnet/minecraft/world/phys/Vec3;)V - -
+
+class io/wifi/starrailexpress/client/StatusInit public java/lang/Object - -
+  inner io/wifi/starrailexpress/client/StatusInit$StatusBar public,static,final io/wifi/starrailexpress/client/StatusInit StatusBar
+  field statusBars public,static Ljava/util/Map; Ljava/util/Map<Ljava/lang/String;Lio/wifi/starrailexpress/client/StatusInit$StatusBar;>;
+  method registerFormatter public,static (Ljava/util/function/UnaryOperator;)V (Ljava/util/function/UnaryOperator<Lio/wifi/starrailexpress/client/StatusInit$StatusBar;>;)V -
+
+class io/wifi/starrailexpress/client/StatusInit$StatusBar public,final,record java/lang/Record - -
+  inner io/wifi/starrailexpress/client/StatusInit$StatusBar public,static,final io/wifi/starrailexpress/client/StatusInit StatusBar
+  method <init> public (Ljava/lang/String;Ljava/lang/String;Ljava/util/function/Supplier;)V (Ljava/lang/String;Ljava/lang/String;Ljava/util/function/Supplier<Ljava/lang/Float;>;)V -
+  method id public ()Ljava/lang/String; - -
+  method progressSupplier public ()Ljava/util/function/Supplier; ()Ljava/util/function/Supplier<Ljava/lang/Float;>; -
+
+class io/wifi/starrailexpress/client/gui/HudMoodRenderer public java/lang/Object - -
+  inner io/wifi/starrailexpress/client/gui/HudMoodRenderer$Appearance public,static,interface,abstract io/wifi/starrailexpress/client/gui/HudMoodRenderer Appearance
+  field MOOD_HAPPY public,static,final Lnet/minecraft/resources/ResourceLocation; -
+  field MOOD_MID public,static,final Lnet/minecraft/resources/ResourceLocation; -
+  field MOOD_DEPRESSIVE public,static,final Lnet/minecraft/resources/ResourceLocation; -
+  method registerRoleIcon public,static (Lnet/minecraft/resources/ResourceLocation;Lnet/minecraft/resources/ResourceLocation;)V - -
+  method registerAppearance public,static (Lio/wifi/starrailexpress/client/gui/HudMoodRenderer$Appearance;)V - -
+
+class io/wifi/starrailexpress/client/gui/HudMoodRenderer$Appearance public,interface,abstract java/lang/Object - -
+  inner io/wifi/starrailexpress/client/gui/HudMoodRenderer$Appearance public,static,interface,abstract io/wifi/starrailexpress/client/gui/HudMoodRenderer Appearance
+  method type public,abstract (Lio/wifi/starrailexpress/api/SRERole;Lio/wifi/starrailexpress/api/SRERole$MoodType;)Lio/wifi/starrailexpress/api/SRERole$MoodType; - -
+  method color public,abstract (Lio/wifi/starrailexpress/api/SRERole;I)I - -
+  method icon public,abstract (Lio/wifi/starrailexpress/api/SRERole;Lnet/minecraft/resources/ResourceLocation;)Lnet/minecraft/resources/ResourceLocation; - -
+
+class io/wifi/starrailexpress/client/gui/RoundTextRenderer public java/lang/Object - -
+  field lastRole public,static Ljava/util/Map; Ljava/util/Map<Ljava/util/UUID;Lio/wifi/starrailexpress/api/SRERole;>;
+
+class io/wifi/starrailexpress/client/gui/SleeperModalChrome public,final java/lang/Object - -
+  field HEADER_BG public,static,final I - -16315626
+  field BRASS_HI public,static,final I - -730988
+  field BRASS public,static,final I - -3103144
+  field BRASS_INNER public,static,final I - 1720347189
+  field BRASS_DIM public,static,final I - -7706059
+  field TEXT_CHAMPAGNE public,static,final I - -726318
+  field TEXT_SECONDARY public,static,final I - -5588518
+  field TEXT_MUTED public,static,final I - -7896974
+  field SEARCH_BORDER_IDLE public,static,final I - -2004194763
+  field SEARCH_BORDER_FOCUS public,static,final I - -3103144
+  field SEARCH_BORDER_EMPTY public,static,final I - -2528405
+  method isLowMotion public,static ()Z - -
+
+class io/wifi/starrailexpress/client/gui/TrainHudChrome public,final java/lang/Object - -
+  field BRASS_HI public,static,final I - -730988
+  field BRASS public,static,final I - -3103144
+  field BRASS_DIM public,static,final I - -7706059
+  field TEXT_SECONDARY public,static,final I - -6048550
+  field TEXT_MUTED public,static,final I - -7436939
+  method renderTrainHotbar public,static (Lnet/minecraft/client/gui/GuiGraphics;Lnet/minecraft/client/gui/Font;IIIILnet/minecraft/client/player/LocalPlayer;)V - -
+  method renderTrainHotbarSelection public,static (Lnet/minecraft/client/gui/GuiGraphics;IIII)V - -
+
+class io/wifi/starrailexpress/client/gui/screen/BackpackScreen public net/minecraft/client/gui/screens/Screen - -
+  method installFactory public,static (Ljava/util/function/Function;)V (Ljava/util/function/Function<Lnet/minecraft/client/gui/screens/Screen;Lnet/minecraft/client/gui/screens/Screen;>;)V -
+  method <init> public (Lnet/minecraft/client/gui/screens/Screen;)V - -
+
+class io/wifi/starrailexpress/client/gui/screen/MapIntroduceScreen public net/minecraft/client/gui/screens/Screen - -
+  inner io/wifi/starrailexpress/client/gui/screen/MapIntroduceScreen$IntroUpdated public,static,interface,abstract io/wifi/starrailexpress/client/gui/screen/MapIntroduceScreen IntroUpdated
+  field UPDATED public,static,final Lnet/fabricmc/fabric/api/event/Event; Lnet/fabricmc/fabric/api/event/Event<Lio/wifi/starrailexpress/client/gui/screen/MapIntroduceScreen$IntroUpdated;>;
+
+class io/wifi/starrailexpress/client/gui/screen/MapIntroduceScreen$IntroUpdated public,interface,abstract java/lang/Object - -
+  inner io/wifi/starrailexpress/client/gui/screen/MapIntroduceScreen$IntroUpdated public,static,interface,abstract io/wifi/starrailexpress/client/gui/screen/MapIntroduceScreen IntroUpdated
+  method updated public,abstract (Lio/wifi/starrailexpress/network/MapIntroSyncPayload;)V - -
+
+class io/wifi/starrailexpress/client/gui/screen/ingame/LimitedHandledScreen public,abstract net/minecraft/client/gui/screens/Screen net/minecraft/client/gui/screens/inventory/MenuAccess <T:Lnet/minecraft/world/inventory/AbstractContainerMenu;>Lnet/minecraft/client/gui/screens/Screen;Lnet/minecraft/client/gui/screens/inventory/MenuAccess<TT;>;
+  method drawBackground protected,abstract (Lnet/minecraft/client/gui/GuiGraphics;FII)V - -
+
+class io/wifi/starrailexpress/client/gui/screen/ingame/LimitedInventoryScreen public io/wifi/starrailexpress/client/gui/screen/ingame/LimitedHandledScreen org/agmas/noellesroles/client/PlayerPaginationHelper$ScreenWithChildren Lio/wifi/starrailexpress/client/gui/screen/ingame/LimitedHandledScreen<Lnet/minecraft/world/inventory/InventoryMenu;>;Lorg/agmas/noellesroles/client/PlayerPaginationHelper$ScreenWithChildren;
+  inner io/wifi/starrailexpress/client/gui/screen/ingame/LimitedInventoryScreen$PanelAdapter public,static,interface,abstract io/wifi/starrailexpress/client/gui/screen/ingame/LimitedInventoryScreen PanelAdapter
+  method registerPanelAdapter public,static (Ljava/util/function/Function;)V (Ljava/util/function/Function<Lio/wifi/starrailexpress/client/gui/screen/ingame/LimitedInventoryScreen;Lio/wifi/starrailexpress/client/gui/screen/ingame/LimitedInventoryScreen$PanelAdapter;>;)V -
+
+class io/wifi/starrailexpress/client/gui/screen/ingame/LimitedInventoryScreen$PanelAdapter public,interface,abstract java/lang/Object - -
+  inner io/wifi/starrailexpress/client/gui/screen/ingame/LimitedInventoryScreen$PanelAdapter public,static,interface,abstract io/wifi/starrailexpress/client/gui/screen/ingame/LimitedInventoryScreen PanelAdapter
+  method renderShopOverlay public (Lnet/minecraft/client/gui/GuiGraphics;Lio/wifi/starrailexpress/util/ShopEntry;IIF)V - -
+
+class io/wifi/starrailexpress/client/particle/HandParticle public java/lang/Object - -
+  method <init> public ()V - -
+  method setPos public (FFF)Lio/wifi/starrailexpress/client/particle/HandParticle; - -
+  method setVelocity public (FFF)Lio/wifi/starrailexpress/client/particle/HandParticle; - -
+  method setTexture public (Lnet/minecraft/resources/ResourceLocation;)Lio/wifi/starrailexpress/client/particle/HandParticle; - -
+  method setMaxAge public (F)Lio/wifi/starrailexpress/client/particle/HandParticle; - -
+  method setLight public (II)Lio/wifi/starrailexpress/client/particle/HandParticle; - -
+  method setSize public (F)Lio/wifi/starrailexpress/client/particle/HandParticle; - -
+  method setRenderLayer public (Ljava/util/function/Function;)Lio/wifi/starrailexpress/client/particle/HandParticle; (Ljava/util/function/Function<Lnet/minecraft/resources/ResourceLocation;Lnet/minecraft/client/renderer/RenderType;>;)Lio/wifi/starrailexpress/client/particle/HandParticle; -
+  method setAlpha public,varargs ([F)Lio/wifi/starrailexpress/client/particle/HandParticle; - -
+
+class io/wifi/starrailexpress/client/render/TMMRenderLayers public,interface,abstract java/lang/Object - -
+  method additive public,static (Lnet/minecraft/resources/ResourceLocation;)Lnet/minecraft/client/renderer/RenderType; - -
+
+class io/wifi/starrailexpress/client/util/ClientKeyEdgeGuard public,final java/lang/Object - -
+  inner io/wifi/starrailexpress/client/util/ClientKeyEdgeGuard$KeyLatch public,static,final io/wifi/starrailexpress/client/util/ClientKeyEdgeGuard KeyLatch
+  method isRepeatEvent public,static ()Z - -
+
+class io/wifi/starrailexpress/client/util/ClientKeyEdgeGuard$KeyLatch public,final java/lang/Object - -
+  inner io/wifi/starrailexpress/client/util/ClientKeyEdgeGuard$KeyLatch public,static,final io/wifi/starrailexpress/client/util/ClientKeyEdgeGuard KeyLatch
+  method <init> public ()V - -
+  method consumeRisingEdge public (Lnet/minecraft/client/Minecraft;Lnet/minecraft/client/KeyMapping;)Z - -
+  method suppressUntilRelease public (Lnet/minecraft/client/KeyMapping;)V - -
+  method reset public ()V - -
+
+class io/wifi/starrailexpress/client/util/ClientSkinCache public java/lang/Object - -
+  method getCachedPlayerInfo public,static (Ljava/util/UUID;)Lnet/minecraft/client/multiplayer/PlayerInfo; - -
+
+class io/wifi/starrailexpress/client/util/MyBackgroundAmbience public dev/doctor4t/ratatouille/client/util/ambience/BackgroundAmbience - -
+  method <init> public (Lnet/minecraft/sounds/SoundEvent;Lnet/minecraft/sounds/SoundSource;Ldev/doctor4t/ratatouille/client/util/ambience/BackgroundAmbience$PlayPredicate;FII)V - -
+  method tryStarting public (Lnet/minecraft/client/player/LocalPlayer;Lnet/minecraft/client/sounds/SoundManager;)Z - -
+
+class io/wifi/starrailexpress/client/util/PinYinUtils public java/lang/Object - -
+  method toSearchablePinyin public,static (Ljava/lang/String;)Ljava/lang/String; - -
+  method contains public,static (Ljava/lang/String;Ljava/lang/String;)Z - -
+
+class io/wifi/utils/client/betterrender/FakeGuiGraphics public java/lang/Object - -
+  method getDefaultGuiGraphics public ()Lnet/minecraft/client/gui/GuiGraphics; - -
+  method drawString public (Lnet/minecraft/client/gui/Font;Lnet/minecraft/network/chat/Component;III)I - -
+  method drawString public (Lnet/minecraft/client/gui/Font;Lnet/minecraft/network/chat/Component;IIIZ)I - -
+  method pose public ()Lcom/mojang/blaze3d/vertex/PoseStack; - -
+  method guiWidth public ()I - -
+  method guiHeight public ()I - -
+  method fill public (IIIII)V - -
+  method blit public (Lnet/minecraft/resources/ResourceLocation;IIFFIIII)V - -
+
+class net/exmo/sre/camera/client/AdvancedCameraDirector public,final java/lang/Object - -
+  method setFixedOverride public,static (Lnet/minecraft/world/phys/Vec3;FFF)V - -
+  method clearFixedOverride public,static ()V - -
+
+class net/exmo/sre/record/client/ClientMatchRecordCache public,final java/lang/Object - -
+  method applyWindow public,static (IILjava/util/List;)V (IILjava/util/List<Lnet/exmo/sre/record/MatchRecord$Summary;>;)V -
+  method getAt public,static (I)Lnet/exmo/sre/record/MatchRecord$Summary; - -
+  method markPageRequested public,static (I)Z - -
+  method resetWindows public,static ()V - -
+  method putRecord public,static (Lnet/exmo/sre/record/MatchRecord;)V - -
+
+class net/exmo/sre/record/client/MatchRecordsScreen public net/minecraft/client/gui/screens/Screen - -
+  inner net/exmo/sre/record/client/MatchRecordsScreen$Factory public,static,interface,abstract net/exmo/sre/record/client/MatchRecordsScreen Factory
+  inner net/exmo/sre/record/client/MatchRecordsScreen$LedgerSummaryRow public,static,final net/exmo/sre/record/client/MatchRecordsScreen LedgerSummaryRow
+  inner net/exmo/sre/record/client/MatchRecordsScreen$LedgerMetricChip public,static,final net/exmo/sre/record/client/MatchRecordsScreen LedgerMetricChip
+  field selectedMatchId protected Ljava/lang/String; -
+  field selectedIndex protected I -
+  field selectedRecord protected Lnet/exmo/sre/record/MatchRecord; -
+  field detailScrollOffset protected I -
+  method installFactory public,static (Lnet/exmo/sre/record/client/MatchRecordsScreen$Factory;)V - -
+  method open public,static (Lnet/minecraft/client/gui/screens/Screen;)Lnet/exmo/sre/record/client/MatchRecordsScreen; - -
+  method openRecord public,static (Lnet/exmo/sre/record/MatchRecord;)Lnet/exmo/sre/record/client/MatchRecordsScreen; - -
+  method <init> public (Lnet/minecraft/client/gui/screens/Screen;)V - -
+  method <init> public (Lnet/exmo/sre/record/MatchRecord;)V - -
+  method init protected ()V - -
+  method isCompactLayout public ()Z - -
+  method getTopBannerSlotX public ()I - -
+  method getTopBannerSlotY public ()I - -
+  method getTopBannerSlotW public ()I - -
+  method setTopBannerSlotHeight public (I)V - -
+  method getVerdictPlaqueX public ()I - -
+  method getVerdictPlaqueY public ()I - -
+  method getVerdictPlaqueW public ()I - -
+  method getVerdictPlaqueH public ()I - -
+  method setVerdictRightReservedWidth public (I)V - -
+  method getActionDockX public ()I - -
+  method getActionDockY public ()I - -
+  method getActionDockW public ()I - -
+  method getActionDockH public ()I - -
+  method setActionDockReservedWidth public (I)V - -
+  method setDetailToggleHintInstalled public (Z)V - -
+  method setRecordUnavailableState public (Z)V - -
+  method configureDetailExtension public (ZLjava/lang/String;Ljava/util/List;Ljava/util/List;)V (ZLjava/lang/String;Ljava/util/List<Lnet/exmo/sre/record/client/MatchRecordsScreen$LedgerMetricChip;>;Ljava/util/List<Lnet/exmo/sre/record/client/MatchRecordsScreen$LedgerSummaryRow;>;)V -
+  method triggerRefresh public ()V - -
+  method retrySelectedRecord public ()V - -
+  method resetDetailScroll public ()V - -
+  method onWindowUpdated public ()V - -
+  method showRecord public (Lnet/exmo/sre/record/MatchRecord;)V - -
+  method selectIndex protected (I)V - -
+  method rebuildDetailLines protected ()V - -
+  method render public (Lnet/minecraft/client/gui/GuiGraphics;IIF)V - -
+  method mouseClicked public (DDI)Z - -
+  method mouseDragged public (DDIDD)Z - -
+  method mouseReleased public (DDI)Z - -
+  method mouseScrolled public (DDDD)Z - -
+  method keyPressed public (III)Z - -
+
+class net/exmo/sre/record/client/MatchRecordsScreen$Factory public,interface,abstract java/lang/Object - -
+  inner net/exmo/sre/record/client/MatchRecordsScreen$Factory public,static,interface,abstract net/exmo/sre/record/client/MatchRecordsScreen Factory
+  method open public,abstract (Lnet/minecraft/client/gui/screens/Screen;)Lnet/exmo/sre/record/client/MatchRecordsScreen; - -
+  method openRecord public,abstract (Lnet/exmo/sre/record/MatchRecord;)Lnet/exmo/sre/record/client/MatchRecordsScreen; - -
+
+class net/exmo/sre/record/client/MatchRecordsScreen$LedgerMetricChip public,final,record java/lang/Record - -
+  inner net/exmo/sre/record/client/MatchRecordsScreen$LedgerMetricChip public,static,final net/exmo/sre/record/client/MatchRecordsScreen LedgerMetricChip
+  method <init> public (Ljava/lang/String;Ljava/lang/String;I)V - -
+  method value public ()Ljava/lang/String; - -
+
+class net/exmo/sre/record/client/MatchRecordsScreen$LedgerSummaryRow public,final,record java/lang/Record - -
+  inner net/exmo/sre/record/client/MatchRecordsScreen$LedgerSummaryRow public,static,final net/exmo/sre/record/client/MatchRecordsScreen LedgerSummaryRow
+  method <init> public (Lnet/minecraft/network/chat/Component;Ljava/lang/String;Ljava/lang/String;Ljava/util/List;Lnet/minecraft/network/chat/Component;Lnet/minecraft/network/chat/Component;)V (Lnet/minecraft/network/chat/Component;Ljava/lang/String;Ljava/lang/String;Ljava/util/List<Lnet/exmo/sre/record/client/MatchRecordsScreen$LedgerMetricChip;>;Lnet/minecraft/network/chat/Component;Lnet/minecraft/network/chat/Component;)V -
+  method chips public ()Ljava/util/List; ()Ljava/util/List<Lnet/exmo/sre/record/client/MatchRecordsScreen$LedgerMetricChip;>; -
+  method fullTooltip public ()Lnet/minecraft/network/chat/Component; - -
+  method rawFallback public ()Lnet/minecraft/network/chat/Component; - -
+
+class net/exmo/sre/record/client/RecordClientUtil public,final java/lang/Object - -
+  method parseComponent public,static (Ljava/lang/String;)Lnet/minecraft/network/chat/Component; - -
+
+class net/exmo/sre/record/client/VoyageLedgerArt public,final java/lang/Object - -
+  inner net/exmo/sre/record/client/VoyageLedgerArt$Batch public,static,final net/exmo/sre/record/client/VoyageLedgerArt Batch
+  inner net/exmo/sre/record/client/VoyageLedgerArt$ButtonStyle public,static,final,enum net/exmo/sre/record/client/VoyageLedgerArt ButtonStyle
+  field BACKDROP_DIM_ALPHA public,static,final I - 89
+  field BRASS_HI public,static,final I - -730988
+  field BRASS public,static,final I - -3103144
+  field BRASS_INNER public,static,final I - 1720347189
+  field BRASS_DIM public,static,final I - -7706059
+  field TEXT_CHAMPAGNE public,static,final I - -726318
+  field TEXT_IVORY public,static,final I - -1252402
+  field TEXT_SILVER_BLUE public,static,final I - -6049336
+  field TEXT_MUTED_BLUE public,static,final I - -8483674
+  field INK_INNOCENT public,static,final I - -12078204
+  field INK_VIGILANTE public,static,final I - -11556924
+  field INK_NEUTRAL public,static,final I - -2055099
+  field INK_KILLER_NEUTRAL public,static,final I - -5670700
+  field INK_KILLER public,static,final I - -2861728
+  method truncate public,static (Lnet/minecraft/client/gui/Font;Ljava/lang/String;I)Ljava/lang/String; - -
+  method drawChamferedButton public,static (Lnet/minecraft/client/gui/GuiGraphics;Lnet/minecraft/client/gui/Font;IIIILjava/lang/String;Lnet/exmo/sre/record/client/VoyageLedgerArt$ButtonStyle;ZZ)V - -
+  method drawModeToggleCapsule public,static (Lnet/minecraft/client/gui/GuiGraphics;Lnet/minecraft/client/gui/Font;IIIILjava/lang/String;ZZ)V - -
+
+class net/exmo/sre/record/client/VoyageLedgerArt$Batch public,final java/lang/Object - -
+  inner net/exmo/sre/record/client/VoyageLedgerArt$Batch public,static,final net/exmo/sre/record/client/VoyageLedgerArt Batch
+  method begin public,static (Lnet/minecraft/client/gui/GuiGraphics;)Lnet/exmo/sre/record/client/VoyageLedgerArt$Batch; - -
+  method end public ()V - -
+  method rect public (FFFFI)V - -
+  method rectH public (FFFFII)V - -
+  method diamond public (FFFFI)V - -
+  method chamferOctagonV public (FFFFFII)V - -
+  method leftSpine public (FFFFFII)V - -
+  method chamferOutline public (FFFFFFIII)V - -
+
+class net/exmo/sre/record/client/VoyageLedgerArt$ButtonStyle public,final,enum java/lang/Enum - Ljava/lang/Enum<Lnet/exmo/sre/record/client/VoyageLedgerArt$ButtonStyle;>;
+  inner net/exmo/sre/record/client/VoyageLedgerArt$ButtonStyle public,static,final,enum net/exmo/sre/record/client/VoyageLedgerArt ButtonStyle
+  field PRIMARY public,static,final,enum Lnet/exmo/sre/record/client/VoyageLedgerArt$ButtonStyle; -
+  field SECONDARY public,static,final,enum Lnet/exmo/sre/record/client/VoyageLedgerArt$ButtonStyle; -
+  field DANGER public,static,final,enum Lnet/exmo/sre/record/client/VoyageLedgerArt$ButtonStyle; -
+  field ICON public,static,final,enum Lnet/exmo/sre/record/client/VoyageLedgerArt$ButtonStyle; -
+  method values public,static ()[Lnet/exmo/sre/record/client/VoyageLedgerArt$ButtonStyle; - -
+  method valueOf public,static (Ljava/lang/String;)Lnet/exmo/sre/record/client/VoyageLedgerArt$ButtonStyle; - -
+
+class org/agmas/noellesroles/client/AgentListenStepHandler public java/lang/Object - -
+  method worldToScreen public,static (DDD)Lorg/joml/Vector3f; - -
+
+class org/agmas/noellesroles/client/GKeyRoleSkill public,final java/lang/Object - -
+  inner org/agmas/noellesroles/client/GKeyRoleSkill$Handler public,static,interface,abstract org/agmas/noellesroles/client/GKeyRoleSkill Handler
+  method register public,static (Lio/wifi/starrailexpress/api/SRERole;ZLorg/agmas/noellesroles/client/GKeyRoleSkill$Handler;)V - -
+
+class org/agmas/noellesroles/client/GKeyRoleSkill$Handler public,interface,abstract java/lang/Object - -
+  inner org/agmas/noellesroles/client/GKeyRoleSkill$Handler public,static,interface,abstract org/agmas/noellesroles/client/GKeyRoleSkill Handler
+  method handle public,abstract (Lnet/minecraft/client/Minecraft;Lio/wifi/starrailexpress/cca/SREGameWorldComponent;)Z - -
+
+class org/agmas/noellesroles/client/NoellesrolesClient public java/lang/Object net/fabricmc/api/ClientModInitializer -
+  field abilityBind public,static Lnet/minecraft/client/KeyMapping; -
+  field JEB_SHUFFLED_PLAYER_ENTRIES_CACHE public,static Ljava/util/Map; Ljava/util/Map<Ljava/util/UUID;Ljava/util/UUID;>;
+
+class org/agmas/noellesroles/client/PlayerPaginationHelper public java/lang/Object - <T:Ljava/lang/Object;>Ljava/lang/Object;
+  inner org/agmas/noellesroles/client/PlayerPaginationHelper$ScreenWithChildren public,static,interface,abstract org/agmas/noellesroles/client/PlayerPaginationHelper ScreenWithChildren
+
+class org/agmas/noellesroles/client/PlayerPaginationHelper$ScreenWithChildren public,interface,abstract java/lang/Object - -
+  inner org/agmas/noellesroles/client/PlayerPaginationHelper$ScreenWithChildren public,static,interface,abstract org/agmas/noellesroles/client/PlayerPaginationHelper ScreenWithChildren
+  method addDrawableChild public,abstract (Lnet/minecraft/client/gui/components/Button;)V - -
+  method removeDrawableChild public,abstract (Lnet/minecraft/client/gui/components/Button;)V - -
+  method clearChildren public,abstract ()V - -
+
+class org/agmas/noellesroles/client/TaskBlockOverlayRenderer public java/lang/Object - -
+  method renderBlockOverlay public,static (Lnet/fabricmc/fabric/api/client/rendering/v1/WorldRenderContext;Lnet/minecraft/core/BlockPos;Ljava/awt/Color;FZF)V - -
+
+class org/agmas/noellesroles/client/hud/UnifiedSkillHud public,final java/lang/Object - -
+  method registerSkillFilter public,static (Ljava/util/function/BiPredicate;)V (Ljava/util/function/BiPredicate<Lnet/minecraft/resources/ResourceLocation;Ljava/lang/Boolean;>;)V -
+
+class org/agmas/noellesroles/client/screen/CourierMailReceiveScreen public net/minecraft/client/gui/screens/Screen - -
+  method <init> public (Lnet/minecraft/world/InteractionHand;)V - -
+
+class org/agmas/noellesroles/client/widget/custom_button/ModernButton public net/minecraft/client/gui/components/Button - -
+  inner org/agmas/noellesroles/client/widget/custom_button/ModernButton$ModernButtonBuilder public,static,final org/agmas/noellesroles/client/widget/custom_button/ModernButton ModernButtonBuilder
+  inner org/agmas/noellesroles/client/widget/custom_button/ModernButton$AccentSide public,static,final,enum org/agmas/noellesroles/client/widget/custom_button/ModernButton AccentSide
+  method builder public,static (Lnet/minecraft/network/chat/Component;Lnet/minecraft/client/gui/components/Button$OnPress;)Lorg/agmas/noellesroles/client/widget/custom_button/ModernButton$ModernButtonBuilder; - -
+
+class org/agmas/noellesroles/client/widget/custom_button/ModernButton$AccentSide public,final,enum java/lang/Enum - Ljava/lang/Enum<Lorg/agmas/noellesroles/client/widget/custom_button/ModernButton$AccentSide;>;
+  inner org/agmas/noellesroles/client/widget/custom_button/ModernButton$AccentSide public,static,final,enum org/agmas/noellesroles/client/widget/custom_button/ModernButton AccentSide
+  field LEFT public,static,final,enum Lorg/agmas/noellesroles/client/widget/custom_button/ModernButton$AccentSide; -
+  field RIGHT public,static,final,enum Lorg/agmas/noellesroles/client/widget/custom_button/ModernButton$AccentSide; -
+  field TOP public,static,final,enum Lorg/agmas/noellesroles/client/widget/custom_button/ModernButton$AccentSide; -
+  field BOTTOM public,static,final,enum Lorg/agmas/noellesroles/client/widget/custom_button/ModernButton$AccentSide; -
+  method values public,static ()[Lorg/agmas/noellesroles/client/widget/custom_button/ModernButton$AccentSide; - -
+  method valueOf public,static (Ljava/lang/String;)Lorg/agmas/noellesroles/client/widget/custom_button/ModernButton$AccentSide; - -
+
+class org/agmas/noellesroles/client/widget/custom_button/ModernButton$ModernButtonBuilder public,final net/minecraft/client/gui/components/Button$Builder - -
+  inner org/agmas/noellesroles/client/widget/custom_button/ModernButton$ModernButtonBuilder public,static,final org/agmas/noellesroles/client/widget/custom_button/ModernButton ModernButtonBuilder
+  method bounds public (IIII)Lorg/agmas/noellesroles/client/widget/custom_button/ModernButton$ModernButtonBuilder; - -
+  method accentColor public (I)Lorg/agmas/noellesroles/client/widget/custom_button/ModernButton$ModernButtonBuilder; - -
+  method accentBar public,varargs ([Lorg/agmas/noellesroles/client/widget/custom_button/ModernButton$AccentSide;)Lorg/agmas/noellesroles/client/widget/custom_button/ModernButton$ModernButtonBuilder; - -
+  method build public ()Lorg/agmas/noellesroles/client/widget/custom_button/ModernButton; - -

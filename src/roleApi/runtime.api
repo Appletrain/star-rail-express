@@ -1,0 +1,23 @@
+class io/wifi/starrailexpress/api/role/RoleRuntime public,final java/lang/Object - -
+  method inLobby public,static ()Z - -
+  method server public,static ()Lnet/minecraft/server/MinecraftServer; - -
+  method replay public,static ()Lio/wifi/starrailexpress/api/replay/GameReplayManager; - -
+  method id public,static (Ljava/lang/String;)Lnet/minecraft/resources/ResourceLocation; - -
+
+class io/wifi/starrailexpress/api/role/RoleClient public,final java/lang/Object - -
+  method game public,static ()Lio/wifi/starrailexpress/cca/SREGameWorldComponent; - -
+  method getCachedPlayerRole public,static ()Lio/wifi/starrailexpress/api/SRERole; - -
+  method isRole public,static (Lio/wifi/starrailexpress/api/SRERole;)Z - -
+  method isKiller public,static ()Z - -
+  method isGameRunning public,static ()Z - -
+  method inLobby public,static ()Z - -
+  method isInstinctEnabled public,static ()Z - -
+  method isPlayerAliveAndInSurvival public,static ()Z - -
+  method isPlayerSpectatingOrCreative public,static ()Z - -
+  method isPlayerSpectator public,static ()Z - -
+  method getLooseEndPenalty public,static ()Z - -
+  method localPsychoActive public,static ()Z - -
+  method psychoActive public,static (Ljava/util/UUID;)Z - -
+  method invalidateHighlight public,static (Ljava/util/UUID;)V - -
+  method spawn public,static (Lio/wifi/starrailexpress/client/particle/HandParticle;)V - -
+  method skinsKey public,static ()Lnet/minecraft/client/KeyMapping; - -

@@ -1,0 +1,412 @@
+class io/wifi/starrailexpress/content/block/CargoBoxBlock public net/minecraft/world/level/block/DirectionalBlock io/wifi/starrailexpress/content/block/CrosshairEnabling -
+
+class io/wifi/starrailexpress/content/block/CouchBlock public io/wifi/starrailexpress/content/block/HorizontalFacingMountableBlock - -
+
+class io/wifi/starrailexpress/content/block/CrosshairEnabling public,interface,abstract java/lang/Object - -
+  method shouldShowCrosshair public,abstract (Lnet/minecraft/world/level/Level;Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/world/phys/BlockHitResult;)Z - -
+
+class io/wifi/starrailexpress/content/block/DoorPartBlock public,abstract net/minecraft/world/level/block/BaseEntityBlock - -
+  method getBlockEntityType protected,abstract ()Lnet/minecraft/world/level/block/entity/BlockEntityType; ()Lnet/minecraft/world/level/block/entity/BlockEntityType<+Lio/wifi/starrailexpress/content/block_entity/DoorBlockEntity;>; -
+
+class io/wifi/starrailexpress/content/block/EntityInteractionPanelBlock public net/minecraft/world/level/block/BaseEntityBlock io/wifi/starrailexpress/content/block/api/TaskInstinctShowableInterface,net/minecraft/world/level/block/SimpleWaterloggedBlock -
+
+class io/wifi/starrailexpress/content/block/FacingLightBlock public,abstract net/minecraft/world/level/block/DirectionalBlock io/wifi/starrailexpress/content/block/api/LightBlockInterface -
+
+class io/wifi/starrailexpress/content/block/FoodPlatterBlock public io/wifi/starrailexpress/content/block/PlatterBlock - -
+
+class io/wifi/starrailexpress/content/block/HorizontalFacingMountableBlock public,abstract io/wifi/starrailexpress/content/block/MountableBlock - -
+  method getNorthFacingSitPos public,abstract (Lnet/minecraft/world/level/Level;Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/core/BlockPos;)Lnet/minecraft/world/phys/Vec3; - -
+
+class io/wifi/starrailexpress/content/block/MinigameQuestPanelBlock public net/minecraft/world/level/block/BaseEntityBlock io/wifi/starrailexpress/content/block/api/TaskInstinctShowableInterface,net/minecraft/world/level/block/SimpleWaterloggedBlock -
+
+class io/wifi/starrailexpress/content/block/MountableBlock public,abstract net/minecraft/world/level/block/Block - -
+  method getSitPos public,abstract (Lnet/minecraft/world/level/Level;Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/core/BlockPos;)Lnet/minecraft/world/phys/Vec3; - -
+
+class io/wifi/starrailexpress/content/block/PlatterBlock public,abstract net/minecraft/world/level/block/BaseEntityBlock - -
+  method codec protected,abstract ()Lcom/mojang/serialization/MapCodec; ()Lcom/mojang/serialization/MapCodec<+Lnet/minecraft/world/level/block/BaseEntityBlock;>; -
+  method newPlateBlockEntity public,abstract (Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/level/block/state/BlockState;)Lnet/minecraft/world/level/block/entity/BlockEntity; - -
+
+class io/wifi/starrailexpress/content/block/SecurityMonitorBlock public net/minecraft/world/level/block/BaseEntityBlock io/wifi/starrailexpress/content/block/api/TaskInstinctShowableInterface -
+
+class io/wifi/starrailexpress/content/block/SmallDoorBlock public io/wifi/starrailexpress/content/block/DoorPartBlock - -
+  method open public (Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/world/level/Level;Lio/wifi/starrailexpress/content/block_entity/SmallDoorBlockEntity;Lnet/minecraft/core/BlockPos;)Lnet/minecraft/world/InteractionResult; - -
+  method isOpen public (Lnet/minecraft/world/level/block/state/BlockState;)Z - -
+
+class io/wifi/starrailexpress/content/block/TMMButtonBlock public,abstract net/minecraft/world/level/block/ButtonBlock - -
+
+class io/wifi/starrailexpress/content/block/ToggleableFacingLightBlock public,abstract io/wifi/starrailexpress/content/block/FacingLightBlock - -
+
+class io/wifi/starrailexpress/content/block/ToiletBlock public io/wifi/starrailexpress/content/block/CouchBlock net/minecraft/world/level/block/EntityBlock -
+
+class io/wifi/starrailexpress/content/block/TrimmedBedBlock public net/minecraft/world/level/block/BedBlock - -
+
+class io/wifi/starrailexpress/content/block/VentHatchBlock public net/minecraft/world/level/block/FaceAttachedHorizontalDirectionalBlock - -
+
+class io/wifi/starrailexpress/content/block_entity/CameraBlockEntity public net/minecraft/world/level/block/entity/BlockEntity - -
+  method isBroken public ()Z - -
+  method setBroken public (I)V - -
+  method reset public ()V - -
+
+class io/wifi/starrailexpress/content/block_entity/DoorBlockEntity public,abstract io/wifi/starrailexpress/content/block_entity/SyncingBlockEntity - -
+  method toggleBlocks protected,abstract ()V - -
+  method getKeyName public ()Ljava/lang/String; - -
+  method blast public ()V - -
+  method isJammed public ()Z - -
+  method isBlasted public ()Z - -
+  method isInCooldown public ()Z - -
+
+class io/wifi/starrailexpress/content/block_entity/PlateTrayBlockEntity public,abstract net/minecraft/world/level/block/entity/BlockEntity io/wifi/starrailexpress/contract/world/PlatterSubstanceRegistry$PlatterSubstanceAccess -
+  inner io/wifi/starrailexpress/content/block_entity/PlateTrayBlockEntity$TrayObserver public,static,interface,abstract io/wifi/starrailexpress/content/block_entity/PlateTrayBlockEntity TrayObserver
+  method getSubstanceData public (Lnet/minecraft/resources/ResourceLocation;)Lnet/minecraft/nbt/CompoundTag; - -
+  method getStoredItems public ()Ljava/util/List; ()Ljava/util/List<Lnet/minecraft/world/item/ItemStack;>; -
+  method getPoisoner public ()Ljava/lang/String; - -
+  method getArmorer public ()Ljava/lang/String; - -
+  method getWeakArmorer public ()Ljava/lang/String; - -
+  method registerClientTick public,static (Lio/wifi/starrailexpress/content/block_entity/PlateTrayBlockEntity$TrayObserver;)V - -
+
+class io/wifi/starrailexpress/content/block_entity/PlateTrayBlockEntity$TrayObserver public,interface,abstract java/lang/Object - -
+  inner io/wifi/starrailexpress/content/block_entity/PlateTrayBlockEntity$TrayObserver public,static,interface,abstract io/wifi/starrailexpress/content/block_entity/PlateTrayBlockEntity TrayObserver
+  method tick public,abstract (Lnet/minecraft/world/level/Level;Lnet/minecraft/core/BlockPos;Lio/wifi/starrailexpress/content/block_entity/PlateTrayBlockEntity;)V - -
+
+class io/wifi/starrailexpress/content/block_entity/SmallDoorBlockEntity public io/wifi/starrailexpress/content/block_entity/DoorBlockEntity - -
+
+class io/wifi/starrailexpress/content/block_entity/SyncingBlockEntity public,abstract net/minecraft/world/level/block/entity/BlockEntity - -
+
+class io/wifi/starrailexpress/content/command/StaminaCommand public java/lang/Object - -
+  method setStamina public,static (Lnet/minecraft/world/entity/Entity;F)Z - -
+
+class io/wifi/starrailexpress/content/entity/GrenadeEntity public io/wifi/starrailexpress/content/entity/no_water_influenced/NoHeavyWaterInfluencedThrowableItemProjectile - -
+  method <init> public (Lnet/minecraft/world/entity/EntityType;Lnet/minecraft/world/level/Level;)V (Lnet/minecraft/world/entity/EntityType<*>;Lnet/minecraft/world/level/Level;)V -
+  method getPlayersAffectedByExplosion public,static (Lnet/minecraft/world/level/Level;DDDF)Ljava/util/ArrayList; (Lnet/minecraft/world/level/Level;DDDF)Ljava/util/ArrayList<Lnet/minecraft/world/entity/Entity;>; -
+
+class io/wifi/starrailexpress/content/entity/PlayerBodyEntity public net/minecraft/world/entity/LivingEntity - -
+  method setCorrupted public (Z)V - -
+  method isCorrupted public ()Z - -
+  method getComponent public ()Lio/wifi/starrailexpress/cca/PlayerBodyEntityComponent; - -
+  method setPlayerUuid public (Ljava/util/UUID;)V - -
+  method getPlayerUuid public ()Ljava/util/UUID; - -
+  method isLocked public ()Z - -
+
+class io/wifi/starrailexpress/content/entity/StickyGrenadeEntity public io/wifi/starrailexpress/content/entity/no_water_influenced/NoHeavyWaterInfluencedThrowableItemProjectile - -
+  method <init> public (Lnet/minecraft/world/entity/EntityType;Lnet/minecraft/world/level/Level;)V (Lnet/minecraft/world/entity/EntityType<*>;Lnet/minecraft/world/level/Level;)V -
+
+class io/wifi/starrailexpress/content/entity/TimedGrenadeEntity public io/wifi/starrailexpress/content/entity/no_water_influenced/NoHeavyWaterInfluencedThrowableItemProjectile - -
+  method <init> public (Lnet/minecraft/world/entity/EntityType;Lnet/minecraft/world/level/Level;)V (Lnet/minecraft/world/entity/EntityType<*>;Lnet/minecraft/world/level/Level;)V -
+  method setFuseTicks public (I)V - -
+
+class io/wifi/starrailexpress/content/entity/no_water_influenced/NoHeavyWaterInfluencedThrowableItemProjectile public,abstract io/wifi/starrailexpress/content/entity/no_water_influenced/NoHeavyWaterInfluencedThrowableProjectile net/minecraft/world/entity/projectile/ItemSupplier -
+  method <init> public (Lnet/minecraft/world/entity/EntityType;Lnet/minecraft/world/level/Level;)V (Lnet/minecraft/world/entity/EntityType<+Lio/wifi/starrailexpress/content/entity/no_water_influenced/NoHeavyWaterInfluencedThrowableItemProjectile;>;Lnet/minecraft/world/level/Level;)V -
+  method setItem public (Lnet/minecraft/world/item/ItemStack;)V - -
+  method getDefaultItem protected,abstract ()Lnet/minecraft/world/item/Item; - -
+  method getItem public ()Lnet/minecraft/world/item/ItemStack; - -
+  method defineSynchedData protected (Lnet/minecraft/network/syncher/SynchedEntityData$Builder;)V - -
+  method addAdditionalSaveData public (Lnet/minecraft/nbt/CompoundTag;)V - -
+  method readAdditionalSaveData public (Lnet/minecraft/nbt/CompoundTag;)V - -
+
+class io/wifi/starrailexpress/content/entity/no_water_influenced/NoHeavyWaterInfluencedThrowableProjectile public,abstract net/minecraft/world/entity/projectile/Projectile - -
+  method tick public ()V - -
+
+class io/wifi/starrailexpress/content/gui/PlayerBodyEntityContainer public net/minecraft/world/SimpleContainer - -
+  method setItem public (ILnet/minecraft/world/item/ItemStack;)V - -
+  method startOpen public (Lnet/minecraft/world/entity/player/Player;)V - -
+  method stopOpen public (Lnet/minecraft/world/entity/player/Player;)V - -
+
+class io/wifi/starrailexpress/content/item/CocktailItem public net/minecraft/world/item/Item - -
+
+class io/wifi/starrailexpress/content/item/DerringerItem public io/wifi/starrailexpress/content/item/RevolverItem - -
+  method <init> public (Lnet/minecraft/world/item/Item$Properties;)V - -
+  method use public (Lnet/minecraft/world/level/Level;Lnet/minecraft/world/entity/player/Player;Lnet/minecraft/world/InteractionHand;)Lnet/minecraft/world/InteractionResultHolder; (Lnet/minecraft/world/level/Level;Lnet/minecraft/world/entity/player/Player;Lnet/minecraft/world/InteractionHand;)Lnet/minecraft/world/InteractionResultHolder<Lnet/minecraft/world/item/ItemStack;>; -
+  method spawnHandParticle public,static ()V - -
+  method appendHoverText public (Lnet/minecraft/world/item/ItemStack;Lnet/minecraft/world/item/Item$TooltipContext;Ljava/util/List;Lnet/minecraft/world/item/TooltipFlag;)V (Lnet/minecraft/world/item/ItemStack;Lnet/minecraft/world/item/Item$TooltipContext;Ljava/util/List<Lnet/minecraft/network/chat/Component;>;Lnet/minecraft/world/item/TooltipFlag;)V -
+  method getGunTarget public,static (Lnet/minecraft/world/entity/player/Player;)Lnet/minecraft/world/phys/HitResult; - -
+  method getItemSkinType public ()Ljava/lang/String; - -
+
+class io/wifi/starrailexpress/content/item/GrenadeItem public io/wifi/starrailexpress/content/item/SkinableItem - -
+  field MAX_CHARGE_TIME public,static,final I - 20
+  method isAnyGrenadeOnCooldown public,static (Lnet/minecraft/world/entity/player/Player;)Z - -
+  method addGrenadeCooldown public,static (Lnet/minecraft/world/entity/player/Player;)V - -
+
+class io/wifi/starrailexpress/content/item/KnifeItem public io/wifi/starrailexpress/content/item/SkinableItem io/wifi/starrailexpress/content/item/api/SREItemProperties$TrainWeapon -
+  method <init> public (Lnet/minecraft/world/item/Item$Properties;)V - -
+  method getKnifeTarget public,static (Lnet/minecraft/world/entity/player/Player;)Lnet/minecraft/world/phys/HitResult; - -
+  method getItemSkinType public ()Ljava/lang/String; - -
+
+class io/wifi/starrailexpress/content/item/RevolverItem public io/wifi/starrailexpress/content/item/SkinableItem io/wifi/starrailexpress/content/item/api/SREItemProperties$HeldLikeRevolver -
+  method <init> public (Lnet/minecraft/world/item/Item$Properties;)V - -
+  method use public (Lnet/minecraft/world/level/Level;Lnet/minecraft/world/entity/player/Player;Lnet/minecraft/world/InteractionHand;)Lnet/minecraft/world/InteractionResultHolder; (Lnet/minecraft/world/level/Level;Lnet/minecraft/world/entity/player/Player;Lnet/minecraft/world/InteractionHand;)Lnet/minecraft/world/InteractionResultHolder<Lnet/minecraft/world/item/ItemStack;>; -
+  method spawnHandParticle public,static ()V - -
+  method getGunTarget public,static (Lnet/minecraft/world/entity/player/Player;)Lnet/minecraft/world/phys/HitResult; - -
+  method getItemSkinType public ()Ljava/lang/String; - -
+
+class io/wifi/starrailexpress/content/item/SkinableItem public,abstract net/minecraft/world/item/Item - -
+  method <init> public (Lnet/minecraft/world/item/Item$Properties;)V - -
+  method getItemSkinType public,abstract ()Ljava/lang/String; - -
+
+class io/wifi/starrailexpress/content/item/StickyGrenadeItem public io/wifi/starrailexpress/content/item/SkinableItem - -
+  field MAX_CHARGE_TIME public,static,final I - 15
+
+class io/wifi/starrailexpress/content/item/TimedGrenadeItem public io/wifi/starrailexpress/content/item/SkinableItem - -
+  field FUSE_TICKS public,static,final I - 90
+  field MAX_CHARGE_TIME public,static,final I - 90
+
+class io/wifi/starrailexpress/index/SREDataComponentTypes public,interface,abstract java/lang/Object - -
+  field USED public,static,final Lnet/minecraft/core/component/DataComponentType; Lnet/minecraft/core/component/DataComponentType<Ljava/lang/Boolean;>;
+  field SKIN public,static,final Lnet/minecraft/core/component/DataComponentType; Lnet/minecraft/core/component/DataComponentType<Ljava/lang/String;>;
+  field AMMO_COUNT public,static,final Lnet/minecraft/core/component/DataComponentType; Lnet/minecraft/core/component/DataComponentType<Ljava/lang/Integer;>;
+  field SPONSOR_INTRO public,static,final Lnet/minecraft/core/component/DataComponentType; Lnet/minecraft/core/component/DataComponentType<Ljava/lang/Boolean;>;
+
+class io/wifi/starrailexpress/index/TMMDescItems public,interface,abstract java/lang/Object - -
+  field introItems public,static,final Ljava/util/HashSet; Ljava/util/HashSet<Lnet/minecraft/world/item/Item;>;
+
+class io/wifi/starrailexpress/index/TMMEntities public,interface,abstract java/lang/Object - -
+  field PLAYER_BODY public,static,final Lnet/minecraft/world/entity/EntityType; Lnet/minecraft/world/entity/EntityType<Lio/wifi/starrailexpress/content/entity/PlayerBodyEntity;>;
+  field GRENADE public,static,final Lnet/minecraft/world/entity/EntityType; Lnet/minecraft/world/entity/EntityType<Lio/wifi/starrailexpress/content/entity/GrenadeEntity;>;
+  field STICKY_GRENADE public,static,final Lnet/minecraft/world/entity/EntityType; Lnet/minecraft/world/entity/EntityType<Lio/wifi/starrailexpress/content/entity/StickyGrenadeEntity;>;
+  field TIMED_GRENADE public,static,final Lnet/minecraft/world/entity/EntityType; Lnet/minecraft/world/entity/EntityType<Lio/wifi/starrailexpress/content/entity/TimedGrenadeEntity;>;
+
+class io/wifi/starrailexpress/index/TMMItems public,interface,abstract java/lang/Object - -
+  field INVISIBLE_ITEMS public,static,final Ljava/util/ArrayList; Ljava/util/ArrayList<Lnet/minecraft/world/item/Item;>;
+  field KNIFE public,static,final Lnet/minecraft/world/item/Item; -
+  field BAT public,static,final Lnet/minecraft/world/item/Item; -
+  field GRENADE public,static,final Lnet/minecraft/world/item/Item; -
+  field STICKY_GRENADE public,static,final Lnet/minecraft/world/item/Item; -
+  field TIMED_GRENADE public,static,final Lnet/minecraft/world/item/Item; -
+  field FIRECRACKER public,static,final Lnet/minecraft/world/item/Item; -
+  field REVOLVER public,static,final Lnet/minecraft/world/item/Item; -
+  field STANDARD_REVOLVER public,static,final Lnet/minecraft/world/item/Item; -
+  field DERRINGER public,static,final Lnet/minecraft/world/item/Item; -
+  field SNIPER_RIFLE public,static,final Lnet/minecraft/world/item/Item; -
+  field NUNCHUCK public,static,final Lnet/minecraft/world/item/Item; -
+  field KEY public,static,final Lnet/minecraft/world/item/Item; -
+  field IRON_DOOR_KEY public,static,final Lnet/minecraft/world/item/Item; -
+  field LOCKPICK public,static,final Lnet/minecraft/world/item/Item; -
+  field CROWBAR public,static,final Lnet/minecraft/world/item/Item; -
+  field DEFENSE_VIAL public,static,final Lnet/minecraft/world/item/Item; -
+  field WEAK_DEFENSE_VIAL public,static,final Lnet/minecraft/world/item/Item; -
+  field BODY_BAG public,static,final Lnet/minecraft/world/item/Item; -
+  field LETTER public,static,final Lnet/minecraft/world/item/Item; -
+  field NOTE public,static,final Lnet/minecraft/world/item/Item; -
+  field MAGNUM_BULLET public,static,final Lnet/minecraft/world/item/Item; -
+  field POISON_VIAL public,static,final Lnet/minecraft/world/item/Item; -
+  field BLACKOUT public,static,final Lnet/minecraft/world/item/Item; -
+  field MONITOR_BROKEN public,static,final Lnet/minecraft/world/item/Item; -
+  field PSYCHO_MODE public,static,final Lnet/minecraft/world/item/Item; -
+
+class io/wifi/starrailexpress/index/TMMParticles public,interface,abstract java/lang/Object - -
+  field BIG_EXPLOSION public,static,final Lnet/minecraft/core/particles/SimpleParticleType; -
+  field POISON public,static,final Lnet/minecraft/core/particles/SimpleParticleType; -
+
+class io/wifi/starrailexpress/index/TMMSounds public,interface,abstract java/lang/Object - -
+  field BLOCK_DOOR_LOCKED public,static,final Lnet/minecraft/sounds/SoundEvent; -
+  field ITEM_LOCKPICK_DOOR public,static,final Lnet/minecraft/sounds/SoundEvent; -
+  field ITEM_KNIFE_PREPARE public,static,final Lnet/minecraft/sounds/SoundEvent; -
+  field ITEM_KNIFE_STAB public,static,final Lnet/minecraft/sounds/SoundEvent; -
+  field ITEM_REVOLVER_CLICK public,static,final Lnet/minecraft/sounds/SoundEvent; -
+  field ITEM_REVOLVER_SHOOT public,static,final Lnet/minecraft/sounds/SoundEvent; -
+  field ITEM_DERRINGER_RELOAD public,static,final Lnet/minecraft/sounds/SoundEvent; -
+  field ITEM_SNIPER_RIFLE_SHOOT public,static,final Lnet/minecraft/sounds/SoundEvent; -
+  field ITEM_BAT_HIT public,static,final Lnet/minecraft/sounds/SoundEvent; -
+  field ITEM_CROWBAR_PRY public,static,final Lnet/minecraft/sounds/SoundEvent; -
+  field ITEM_GRENADE_THROW public,static,final Lnet/minecraft/sounds/SoundEvent; -
+  field AMBIENT_BLACKOUT public,static,final Lnet/minecraft/sounds/SoundEvent; -
+
+class io/wifi/starrailexpress/index/tag/TMMItemTags public,interface,abstract java/lang/Object - -
+  field GUNS public,static,final Lnet/minecraft/tags/TagKey; Lnet/minecraft/tags/TagKey<Lnet/minecraft/world/item/Item;>;
+  field BOWS public,static,final Lnet/minecraft/tags/TagKey; Lnet/minecraft/tags/TagKey<Lnet/minecraft/world/item/Item;>;
+  field HELD_LIKE_BAT_ITEMS public,static,final Lnet/minecraft/tags/TagKey; Lnet/minecraft/tags/TagKey<Lnet/minecraft/world/item/Item;>;
+  field COOLDOWN_GUNS public,static,final Lnet/minecraft/tags/TagKey; Lnet/minecraft/tags/TagKey<Lnet/minecraft/world/item/Item;>;
+
+class org/agmas/noellesroles/content/block/scene/TrashCanBlock public net/minecraft/world/level/block/BaseEntityBlock - -
+
+class org/agmas/noellesroles/content/effects/SimpleMobEffect public net/minecraft/world/effect/MobEffect - -
+  method <init> public (Lnet/minecraft/world/effect/MobEffectCategory;I)V - -
+
+class org/agmas/noellesroles/content/effects/TimeStopEffect public net/minecraft/world/effect/MobEffect - -
+  field canMovePlayers public,static Ljava/util/List; Ljava/util/List<Ljava/util/UUID;>;
+  method tryTriggerStart public,static (Lnet/minecraft/server/level/ServerPlayer;ILnet/minecraft/network/chat/Component;)Z - -
+
+class org/agmas/noellesroles/content/entity/CanyuesaHorseEntity public net/minecraft/world/entity/animal/horse/Horse - -
+  field BASE_MOVEMENT_SPEED public,static,final D - 0.3
+
+class org/agmas/noellesroles/content/entity/FlashGrenadeEntity public io/wifi/starrailexpress/content/entity/no_water_influenced/NoHeavyWaterInfluencedThrowableItemProjectile - -
+  method <init> public (Lnet/minecraft/world/entity/EntityType;Lnet/minecraft/world/level/Level;)V (Lnet/minecraft/world/entity/EntityType<+Lio/wifi/starrailexpress/content/entity/no_water_influenced/NoHeavyWaterInfluencedThrowableItemProjectile;>;Lnet/minecraft/world/level/Level;)V -
+
+class org/agmas/noellesroles/content/entity/MorphlingKnifeDummyEntity public net/minecraft/world/entity/PathfinderMob - -
+
+class org/agmas/noellesroles/content/entity/PigeonEntity public net/minecraft/world/entity/LivingEntity - -
+
+class org/agmas/noellesroles/content/entity/PuppeteerBodyEntity public net/minecraft/world/entity/LivingEntity - -
+  field MAX_LIFETIME public,static,final I - 12000
+  method useDefaultPuppetRenderer public ()Z - -
+  method showPuppetTypeLabel public ()Z - -
+  method <init> public (Lnet/minecraft/world/entity/EntityType;Lnet/minecraft/world/level/Level;)V (Lnet/minecraft/world/entity/EntityType<+Lnet/minecraft/world/entity/LivingEntity;>;Lnet/minecraft/world/level/Level;)V -
+  method defineSynchedData protected (Lnet/minecraft/network/syncher/SynchedEntityData$Builder;)V - -
+  method setOwner public (Lnet/minecraft/world/entity/player/Player;)V - -
+  method getOwnerUuid public ()Ljava/util/Optional; ()Ljava/util/Optional<Ljava/util/UUID;>; -
+  method getSkinProfile public ()Lcom/mojang/authlib/GameProfile; - -
+  method setPersistenceRequired public ()V - -
+  method tick public ()V - -
+  method playerHurt public (Lnet/minecraft/world/entity/player/Player;Lnet/minecraft/resources/ResourceLocation;)Z - -
+  method hurt public (Lnet/minecraft/world/damagesource/DamageSource;F)Z - -
+  method die public (Lnet/minecraft/world/damagesource/DamageSource;)V - -
+  method isInvulnerableTo public (Lnet/minecraft/world/damagesource/DamageSource;)Z - -
+  method getArmorSlots public ()Ljava/lang/Iterable; ()Ljava/lang/Iterable<Lnet/minecraft/world/item/ItemStack;>; -
+  method getItemBySlot public (Lnet/minecraft/world/entity/EquipmentSlot;)Lnet/minecraft/world/item/ItemStack; - -
+  method setItemSlot public (Lnet/minecraft/world/entity/EquipmentSlot;Lnet/minecraft/world/item/ItemStack;)V - -
+  method getMainArm public ()Lnet/minecraft/world/entity/HumanoidArm; - -
+
+class org/agmas/noellesroles/content/entity/RainbowHorseEntity public net/minecraft/world/entity/animal/horse/Horse - -
+  field BASE_MOVEMENT_SPEED public,static,final D - 0.3
+
+class org/agmas/noellesroles/content/entity/SuperPigHorseEntity public net/minecraft/world/entity/animal/horse/Horse - -
+  field BASE_MOVEMENT_SPEED public,static,final D - 0.315
+
+class org/agmas/noellesroles/content/entity/TripwireTrapEntity public net/minecraft/world/entity/Entity - -
+
+class org/agmas/noellesroles/content/entity/UndeadEntity public net/minecraft/world/entity/PathfinderMob - -
+  field DEFAULT_LIFETIME public,static,final I - 1800
+  method getOwnerUuid public ()Ljava/util/UUID; - -
+  method getRemainingLifetime public ()I - -
+
+class org/agmas/noellesroles/content/item/BoneStaffItem public net/minecraft/world/item/Item io/wifi/starrailexpress/content/item/api/SREItemProperties$LeftClickHurtable -
+
+class org/agmas/noellesroles/content/item/CourierMailData public,final java/lang/Object - -
+  method getMessage public,static (Lnet/minecraft/world/item/ItemStack;)Ljava/lang/String; - -
+  method getSender public,static (Lnet/minecraft/world/item/ItemStack;)Ljava/lang/String; - -
+
+class org/agmas/noellesroles/content/item/CourierMailItem public net/minecraft/world/item/Item - -
+
+class org/agmas/noellesroles/content/item/FakeKnifeItem public io/wifi/starrailexpress/content/item/KnifeItem - -
+
+class org/agmas/noellesroles/content/item/HandCuffsItem public net/minecraft/world/item/Item - -
+  field MAX_DAMAGE public,static,final I - 10
+  method breakHandCuff public,static (Lnet/minecraft/world/entity/player/Player;)Lnet/minecraft/world/item/ItemStack; - -
+  method hasHandCuff public,static (Lnet/minecraft/world/entity/player/Player;)Z - -
+
+class org/agmas/noellesroles/content/item/LetterItem public net/minecraft/world/item/Item - -
+
+class org/agmas/noellesroles/content/item/NinjaKnifeItem public io/wifi/starrailexpress/content/item/KnifeItem - -
+
+class org/agmas/noellesroles/content/item/RadioItem public net/minecraft/world/item/Item - -
+  field RADIO_GROUP public,static,final Ljava/util/Set; Ljava/util/Set<Ljava/util/UUID;>;
+
+class org/agmas/noellesroles/content/item/SheriffRevolverItem public io/wifi/starrailexpress/content/item/SkinableItem - -
+  method isLoaded public,static (Lnet/minecraft/world/item/ItemStack;)Z - -
+
+class org/agmas/noellesroles/content/item/StalkerKnifeItem public io/wifi/starrailexpress/content/item/KnifeItem - -
+  method performDashOnHit public,static (Lnet/minecraft/world/level/Level;Lnet/minecraft/world/entity/player/Player;Lnet/minecraft/world/entity/Entity;)V - -
+
+class org/agmas/noellesroles/content/item/ThrowingKnife public io/wifi/starrailexpress/content/item/KnifeItem - -
+
+class org/agmas/noellesroles/init/FunnyItems public java/lang/Object - -
+  field SHISIYE public,static,final Lnet/minecraft/world/item/Item; -
+  field SUIKA_GOURD public,static,final Lnet/minecraft/world/item/Item; -
+  field SUIKA_PILL public,static,final Lnet/minecraft/world/item/Item; -
+  field RAINBOW_HORSESHOE public,static,final Lnet/minecraft/world/item/Item; -
+
+class org/agmas/noellesroles/init/InitModRolesMax public java/lang/Object - -
+  field isTouhouEnabled public,static Z -
+
+class org/agmas/noellesroles/init/ModEffects public java/lang/Object - -
+  inner org/agmas/noellesroles/init/ModEffects$MoodDrain public,static,interface,abstract org/agmas/noellesroles/init/ModEffects MoodDrain
+  field SKILL_FREEZED public,static,final Lnet/minecraft/core/Holder; Lnet/minecraft/core/Holder<Lnet/minecraft/world/effect/MobEffect;>;
+  field SKILL_BANED public,static,final Lnet/minecraft/core/Holder; Lnet/minecraft/core/Holder<Lnet/minecraft/world/effect/MobEffect;>;
+  field INVENTORY_BANED public,static,final Lnet/minecraft/core/Holder; Lnet/minecraft/core/Holder<Lnet/minecraft/world/effect/MobEffect;>;
+  field TAROT_ASSEMBLY public,static,final Lnet/minecraft/core/Holder; Lnet/minecraft/core/Holder<Lnet/minecraft/world/effect/MobEffect;>;
+  field BLACK_MONITOR public,static,final Lnet/minecraft/core/Holder; Lnet/minecraft/core/Holder<Lnet/minecraft/world/effect/MobEffect;>;
+  field MOVE_BANED public,static,final Lnet/minecraft/core/Holder; Lnet/minecraft/core/Holder<Lnet/minecraft/world/effect/MobEffect;>;
+  field TURN_BANED public,static,final Lnet/minecraft/core/Holder; Lnet/minecraft/core/Holder<Lnet/minecraft/world/effect/MobEffect;>;
+  field USED_BANED public,static,final Lnet/minecraft/core/Holder; Lnet/minecraft/core/Holder<Lnet/minecraft/world/effect/MobEffect;>;
+  field TIME_STOP public,static,final Lnet/minecraft/core/Holder; Lnet/minecraft/core/Holder<Lnet/minecraft/world/effect/MobEffect;>;
+  field NO_COLLIDE public,static,final Lnet/minecraft/core/Holder; Lnet/minecraft/core/Holder<Lnet/minecraft/world/effect/MobEffect;>;
+  field SAFE_TIME public,static,final Lnet/minecraft/core/Holder; Lnet/minecraft/core/Holder<Lnet/minecraft/world/effect/MobEffect;>;
+  field NOSTALGIST_BACKWORLD public,static,final Lnet/minecraft/core/Holder; Lnet/minecraft/core/Holder<Lnet/minecraft/world/effect/MobEffect;>;
+  field BACKWORLD_OUTLINE public,static,final Lnet/minecraft/core/Holder; Lnet/minecraft/core/Holder<Lnet/minecraft/world/effect/MobEffect;>;
+  field MOOD_DRAIN_IMMUNITY public,static,final Lnet/minecraft/core/Holder; Lnet/minecraft/core/Holder<Lnet/minecraft/world/effect/MobEffect;>;
+  field INVINCIBLE public,static,final Lnet/minecraft/core/Holder; Lnet/minecraft/core/Holder<Lnet/minecraft/world/effect/MobEffect;>;
+  field INFINITE_STAMINA public,static,final Lnet/minecraft/core/Holder; Lnet/minecraft/core/Holder<Lnet/minecraft/world/effect/MobEffect;>;
+  field VOICE_SILENCE public,static,final Lnet/minecraft/core/Holder; Lnet/minecraft/core/Holder<Lnet/minecraft/world/effect/MobEffect;>;
+  field VOICE_HELIUM public,static,final Lnet/minecraft/core/Holder; Lnet/minecraft/core/Holder<Lnet/minecraft/world/effect/MobEffect;>;
+  field CHAT_BAN public,static,final Lnet/minecraft/core/Holder; Lnet/minecraft/core/Holder<Lnet/minecraft/world/effect/MobEffect;>;
+  field DISGUISE public,static,final Lnet/minecraft/core/Holder; Lnet/minecraft/core/Holder<Lnet/minecraft/world/effect/MobEffect;>;
+  field TIME_REWIND_DAZE public,static,final Lnet/minecraft/core/Holder; Lnet/minecraft/core/Holder<Lnet/minecraft/world/effect/MobEffect;>;
+  field TWO_DIMENSIONAL_CAMERA public,static,final Lnet/minecraft/core/Holder; Lnet/minecraft/core/Holder<Lnet/minecraft/world/effect/MobEffect;>;
+  field TREMBLE public,static,final Lnet/minecraft/core/Holder; Lnet/minecraft/core/Holder<Lnet/minecraft/world/effect/MobEffect;>;
+  method registerMoodDrain public,static (Lorg/agmas/noellesroles/init/ModEffects$MoodDrain;)V - -
+  method getStaminaCapacityMultiplier public,static (Lnet/minecraft/world/entity/LivingEntity;)F - -
+  method of public,static (Lnet/minecraft/core/Holder;IIZZZ)Lnet/minecraft/world/effect/MobEffectInstance; (Lnet/minecraft/core/Holder<Lnet/minecraft/world/effect/MobEffect;>;IIZZZ)Lnet/minecraft/world/effect/MobEffectInstance; -
+
+class org/agmas/noellesroles/init/ModEffects$MoodDrain public,interface,abstract java/lang/Object - -
+  inner org/agmas/noellesroles/init/ModEffects$MoodDrain public,static,interface,abstract org/agmas/noellesroles/init/ModEffects MoodDrain
+  method apply public,abstract (Lnet/minecraft/world/entity/LivingEntity;F)F - -
+
+class org/agmas/noellesroles/init/ModEntities public java/lang/Object - -
+  field FLASH_GRENADE public,static,final Lnet/minecraft/world/entity/EntityType; Lnet/minecraft/world/entity/EntityType<Lorg/agmas/noellesroles/content/entity/FlashGrenadeEntity;>;
+
+class org/agmas/noellesroles/init/ModItems public java/lang/Object - -
+  field ANTIDOTE public,static,final Lnet/minecraft/world/item/Item; -
+  field FLARE public,static,final Lnet/minecraft/world/item/Item; -
+  field BANDIT_REVOLVER public,static,final Lnet/minecraft/world/item/Item; -
+  field A_BOTTLE_OF_WATER public,static,final Lnet/minecraft/world/item/Item; -
+  field LINGSHI public,static,final Lnet/minecraft/world/item/Item; -
+  field LETTER_ITEM public,static,final Lnet/minecraft/world/item/Item; -
+  field NINJA_KNIFE public,static,final Lnet/minecraft/world/item/Item; -
+  field NINJA_SHURIKEN public,static,final Lnet/minecraft/world/item/Item; -
+  field ONCE_REVOLVER public,static,final Lnet/minecraft/world/item/Item; -
+  field HANDCUFFS public,static,final Lnet/minecraft/world/item/Item; -
+  field PATROLLER_REVOLVER public,static,final Lnet/minecraft/world/item/Item; -
+  field SHERIFF_REVOLVER public,static,final Lnet/minecraft/world/item/Item; -
+  field NIGHT_VISION_GLASSES public,static,final Lnet/minecraft/world/item/Item; -
+  field DIVING_HELMET public,static,final Lnet/minecraft/world/item/Item; -
+  field DIVING_BOOTS public,static,final Lnet/minecraft/world/item/Item; -
+  field STALKER_KNIFE public,static,final Lnet/minecraft/world/item/Item; -
+  field STALKER_KNIFE_OFFHAND public,static,final Lnet/minecraft/world/item/Item; -
+  field FAKE_REVOLVER public,static,final Lnet/minecraft/world/item/Item; -
+  field FAKE_GRENADE public,static,final Lnet/minecraft/world/item/Item; -
+  field MASTER_KEY public,static,final Lnet/minecraft/world/item/Item; -
+  field MASTER_KEY_P public,static,final Lnet/minecraft/world/item/Item; -
+  field NOELL_ARTISAN_KEY public,static,final Lnet/minecraft/world/item/Item; -
+  field DELUSION_VIAL public,static,final Lnet/minecraft/world/item/Item; -
+  field DEFIBRILLATOR public,static,final Lnet/minecraft/world/item/Item; -
+  field BOXING_GLOVE public,static,final Lnet/minecraft/world/item/Item; -
+  field BLANK_CARTRIDGE public,static,final Lnet/minecraft/world/item/Item; -
+  field SMOKE_GRENADE public,static,final Lnet/minecraft/world/item/Item; -
+  field FLASH_GRENADE public,static,final Lnet/minecraft/world/item/Item; -
+  field REINFORCEMENT public,static,final Lnet/minecraft/world/item/Item; -
+  field WREATH public,static,final Lnet/minecraft/world/item/Item; -
+  field CHOCOLATE public,static,final Lnet/minecraft/world/item/Item; -
+  field WHEELCHAIR public,static,final Lnet/minecraft/world/item/Item; -
+  field SHORT_SHOTGUN public,static,final Lnet/minecraft/world/item/Item; -
+  field RADIO public,static,final Lnet/minecraft/world/item/Item; -
+  field LOCK_ITEM public,static,final Lnet/minecraft/world/item/Item; -
+  field HEDINGHONG public,static,final Lnet/minecraft/world/item/Item; -
+  field FIRE_AXE public,static,final Lnet/minecraft/world/item/Item; -
+  field THROWING_KNIFE public,static,final Lnet/minecraft/world/item/Item; -
+  field DREAM_AXE public,static,final Lnet/minecraft/world/item/Item; -
+  field DREAM_DIAMOND_SWORD public,static,final Lnet/minecraft/world/item/Item; -
+  field DREAM_MACE public,static,final Lnet/minecraft/world/item/Item; -
+  field DREAM_MASK public,static,final Lnet/minecraft/world/item/Item; -
+  field DREAM_PICKAXE public,static,final Lnet/minecraft/world/item/Item; -
+  field DREAM_BOAT public,static,final Lnet/minecraft/world/item/Item; -
+  field DREAM_BLACKOUT public,static,final Lnet/minecraft/world/item/Item; -
+  field DREAM_WINE public,static,final Lnet/minecraft/world/item/Item; -
+  field TRAPPER_NET_GUN public,static,final Lnet/minecraft/world/item/Item; -
+  field ROPE public,static,final Lnet/minecraft/world/item/Item; -
+  field PASSBOOK public,static,final Lnet/minecraft/world/item/Item; -
+  field EXECUTIONER_GUN public,static,final Lnet/minecraft/world/item/Item; -
+  field ZERO_ONE_FIVE_GUN public,static,final Lnet/minecraft/world/item/Item; -
+  field C4 public,static,final Lnet/minecraft/world/item/Item; -
+  field C4_DETONATOR public,static,final Lnet/minecraft/world/item/Item; -
+  field PLIERS public,static,final Lnet/minecraft/world/item/Item; -
+  field BULLET public,static,final Lnet/minecraft/world/item/Item; -
+  field MAGNET public,static,final Lnet/minecraft/world/item/Item; -
+
+class org/agmas/noellesroles/init/NRSounds public java/lang/Object - -
+  field SHOTGUN_FIRE public,static,final Lnet/minecraft/sounds/SoundEvent; -
+  field BAKA_BAKA public,static,final Lnet/minecraft/sounds/SoundEvent; -
+
+class org/agmas/noellesroles/init/RoleInitialItems public java/lang/Object - -
+  method getInitialItemsForRole public,static (Lio/wifi/starrailexpress/api/SRERole;)Ljava/util/ArrayList; (Lio/wifi/starrailexpress/api/SRERole;)Ljava/util/ArrayList<Lnet/minecraft/world/item/ItemStack;>; -
+
+class org/agmas/noellesroles/init/XiaoNaoHandler public java/lang/Object - -
+  method registerReason public,static (Lnet/minecraft/resources/ResourceLocation;)V - -

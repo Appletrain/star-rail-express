@@ -1,0 +1,145 @@
+buildscript {
+    repositories { mavenCentral() }
+    dependencies { classpath 'org.ow2.asm:asm-tree:9.9.1' }
+}
+
+import org.objectweb.asm.ClassReader
+import org.objectweb.asm.ClassWriter
+import org.objectweb.asm.Opcodes
+import org.objectweb.asm.tree.ClassNode
+
+// Named ABI declarations are the only compiler input. Do not infer exports from the game jar.
+def contracts = fileTree('src/roleApi') { include '*.api' }
+def compileRoles = tasks.register('compileRoleApi') {
+    def output = layout.buildDirectory.dir('classes/role-api')
+    inputs.files(contracts)
+    outputs.dir(output)
+    doLast {
+        def root = output.get().asFile
+        project.delete(root)
+        def names = [] as Set
+        def nullable = { String s -> s == '-' ? null : s }
+        def list = { String s -> s == '-' ? new String[0] : s.split(',') }
+        def access = { String s ->
+            int bits = 0
+            for (String flag in s.split(',')) {
+                bits |= Opcodes.getField('ACC_' + flag.toUpperCase(Locale.ROOT)).getInt(null)
+            }
+            if (!(bits & (Opcodes.ACC_PUBLIC | Opcodes.ACC_PROTECTED))) {
+                throw new GradleException("Non-public role API declaration: $s")
+            }
+            bits
+        }
+        contracts.each { source ->
+            source.getText('UTF-8').trim().split(/\r?\n\s*\r?\n/).each { block ->
+                def lines = block.readLines()
+                def (kind, name, flags, parent, interfaces, signature) = lines.first().split(' ')
+                if (kind != 'class' || !(name ==~ /[\w$]+(\/[\w$]+)+/) || !names.add(name) ||
+                        name.toLowerCase(Locale.ROOT).contains('mixin') || name.contains('/internal/')) {
+                    throw new GradleException("Invalid role API declaration in ${source.name}: $name")
+                }
+                def writer = new ClassWriter(ClassWriter.COMPUTE_MAXS)
+                int bits = access(flags)
+                if (!(bits & Opcodes.ACC_INTERFACE)) bits |= Opcodes.ACC_SUPER
+                writer.visit(Opcodes.V21, bits, name, nullable(signature), parent, list(interfaces))
+                lines.tail().each { line ->
+                    def (tag, id, modifiers, desc, generic, extra) = line.trim().split(' ', 6).toList()
+                    int mask = access(modifiers)
+                    switch (tag) {
+                        case 'inner':
+                            writer.visitInnerClass(id, desc, generic, mask)
+                            break
+                        case 'field':
+                            def constant = extra == null ? null : switch (desc) {
+                                case 'Ljava/lang/String;' -> extra
+                                case 'D' -> Double.valueOf(extra)
+                                case 'F' -> Float.valueOf(extra)
+                                case 'J' -> Long.valueOf(extra)
+                                default -> Integer.valueOf(extra)
+                            }
+                            writer.visitField(mask, id, desc, nullable(generic), constant).visitEnd()
+                            break
+                        case 'method':
+                            if (id in ['<clinit>', 'registerBuiltin', 'registerRole', 'addToBalance', 'setBalance']) {
+                                throw new GradleException("Retired or invalid extension method $name.$id")
+                            }
+                            def method = writer.visitMethod(mask, id, desc, nullable(generic), list(extra))
+                            if (!(mask & (Opcodes.ACC_ABSTRACT | Opcodes.ACC_NATIVE))) {
+                                method.visitCode()
+                                method.visitInsn(Opcodes.ACONST_NULL)
+                                method.visitInsn(Opcodes.ATHROW)
+                                method.visitMaxs(1, 0)
+                            }
+                            method.visitEnd()
+                            break
+                        default: throw new GradleException("Invalid role declaration: $line")
+                    }
+                }
+                writer.visitEnd()
+                File file = new File(root, name + '.class')
+                file.parentFile.mkdirs()
+                file.bytes = writer.toByteArray()
+            }
+        }
+    }
+}
+
+def raw = tasks.register('roleApiRawJar', Jar) {
+    archiveClassifier.set('role-api-raw')
+    manifest.attributes('Fabric-Loom-Remap': 'true')
+    from(compileRoles)
+}
+def mapped = tasks.register('remapRoleApiJar', remapApiTaskType) {
+    inputFile.set(raw.flatMap { it.archiveFile })
+    archiveClassifier.set('role-api')
+    addNestedDependencies.set(false)
+}
+tasks.named('assemble') { dependsOn(mapped) }
+
+// Verify in the published namespace, including remapped overrides, generic types and constant values.
+def verify = tasks.register('verifyRoleApi') {
+    group = 'verification'
+    def game = tasks.named('remapJar').flatMap { it.archiveFile }
+    def api = mapped.flatMap { it.archiveFile }
+    inputs.files(game, api)
+    doLast {
+        def read = { jar, path ->
+            def entry = jar.getEntry(path)
+            if (!entry) throw new GradleException("Missing runtime role API type $path")
+            def node = new ClassNode()
+            jar.getInputStream(entry).withCloseable { stream ->
+                new ClassReader(stream).accept(node, ClassReader.SKIP_CODE | ClassReader.SKIP_DEBUG)
+            }
+            node
+        }
+        new java.util.jar.JarFile(game.get().asFile).withCloseable { runtime ->
+            new java.util.jar.JarFile(api.get().asFile).withCloseable { contract ->
+                def entries = contract.entries().findAll { it.name.endsWith('.class') }
+                if (entries.empty) throw new GradleException('Empty role API')
+                entries.each { entry ->
+                    def expected = read(contract, entry.name)
+                    def actual = read(runtime, entry.name)
+                    def shape = { n -> [n.access & 0xffff, n.signature, n.superName, n.interfaces] }
+                    if (shape(actual) != shape(expected)) throw new GradleException("Role API hierarchy drift: ${expected.name}")
+                    for (String kind : ['fields', 'methods', 'innerClasses']) {
+                        def key = { m ->
+                            def flags = m.access & 0xffff
+                            if (kind == 'innerClasses') return [flags, m.name, m.outerName, m.innerName]
+                            if (kind == 'fields') return [flags, m.name, m.desc, m.signature, m.value]
+                            [flags & ~Opcodes.ACC_SYNCHRONIZED, m.name, m.desc, m.signature, m.exceptions]
+                        }
+                        def available = actual[kind].collect(key).toSet()
+                        expected[kind].each { m ->
+                            if (!available.contains(key(m))) {
+                                throw new GradleException("Role API drift: ${expected.name} ${key(m)}")
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+tasks.named('check') { dependsOn(verify) }
+tasks.withType(PublishToMavenLocal).configureEach { dependsOn(verify) }
+tasks.withType(PublishToMavenRepository).configureEach { dependsOn(verify) }

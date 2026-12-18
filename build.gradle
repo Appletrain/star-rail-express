@@ -148,7 +148,7 @@ dependencies {
 
 ext.remapApiTaskType = net.fabricmc.loom.task.RemapJarTask
 apply from: "gradle/api-sourceset-isolation.gradle"
-apply from: "gradle/legacy-api.gradle"
+apply from: "gradle/role-api.gradle"
 
 // Keep the UI probe in a fresh JVM, before any Bootstrap.bootStrap() test.
 tasks.register("headlessClinitTest", Test) {
@@ -328,7 +328,7 @@ publishing {
             artifactId = project.archives_base_name
             from components.java
             artifact(tasks.named("remapApiJar"))
-            artifact(tasks.named("legacyApiJar"))
+            artifact(tasks.named("remapRoleApiJar"))
             artifact(tasks.named("jar")) {
                 classifier = "dev"
                 builtBy(tasks.named("jar"))

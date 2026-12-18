@@ -67,6 +67,8 @@ public class SRE extends StarRailExpressID implements ModInitializer {
         return FabricLoader.getInstance().getEnvironmentType() == EnvType.CLIENT && SREClient.canSeeBarrier();
     }
     @Override public void onInitialize() {
+        io.wifi.starrailexpress.contract.match.PlayerParticipation.install(
+                io.wifi.starrailexpress.game.GameUtils::isPlayerAliveAndSurvival);
         io.wifi.starrailexpress.register.PlayerConnectionHooks.register();
         RoundCleanup.require(ResourceLocation.parse("noellesroles:singer"));
         RoundCleanup.require(ResourceLocation.parse("harpymodloader:modifiers"));
