@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package org.agmas.noellesroles.content.item;
+import io.wifi.starrailexpress.contract.match.PlayerRuleEvents;
 import org.agmas.noellesroles.role.touhou.THMiscRoles;
 import org.agmas.noellesroles.role.touhou.roles.THSuikaRole;
 import org.agmas.noellesroles.utils.RoleUtils;
@@ -12,7 +13,8 @@ import net.minecraft.world.level.Level;
 public class SuikaPillItem extends PillItem {
     public SuikaPillItem(Properties settings) { super(settings); }
     @Override public @NotNull ItemStack finishUsingItem(ItemStack stack, Level world, LivingEntity user) {
-        if (user instanceof Player player && !world.isClientSide) {
+        if (user instanceof Player player && !world.isClientSide
+                && !PlayerRuleEvents.HANDLE_SUIKA_PILL.invoker().test(player)) {
             if (RoleUtils.isPlayerTheJob(player, THMiscRoles.IBUKI_SUIKA)) { THSuikaRole.restore(player); }
             player.getAttribute(Attributes.SCALE).removeModifiers();
             player.getAttribute(Attributes.SCALE).setBaseValue(1f);

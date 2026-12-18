@@ -81,6 +81,9 @@ public final class PlayerRuleEvents {
     public static final Event<Check> MAINTAIN_FLIGHT = check();
     public static final Event<Check> FULL_MOOD = check();
     public static final Event<Check> COUNTS_AS_ALIVE = check();
+    /** Server-side pill use. Return true after restoring the current role's own form.
+     * The item still consumes one pill. The first handler to claim the use wins. */
+    public static final Event<Check> HANDLE_SUIKA_PILL = check();
     public interface PickupHandler { boolean handle(Player player, net.minecraft.world.entity.item.ItemEntity drop); }
     public static final Event<PickupHandler> HANDLE_PICKUP = EventFactory.createArrayBacked(PickupHandler.class,
             handlers -> (player, drop) -> {

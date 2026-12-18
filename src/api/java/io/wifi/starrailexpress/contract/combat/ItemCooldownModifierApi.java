@@ -9,6 +9,17 @@ import net.minecraft.world.item.Item;
 public final class ItemCooldownModifierApi {
     private ItemCooldownModifierApi() {}
 
+    /** Returns a release action that leaves later grants intact, even at identical duration. */
+    public static java.util.function.Consumer<Player> startOwned(Player player, Item item, int duration) {
+        var cooldowns = player.getCooldowns();
+        cooldowns.addCooldown(item, duration);
+        var granted = cooldowns.cooldowns.get(item);
+        return owner -> {
+            var current = owner.getCooldowns();
+            if (granted != null && current.cooldowns.get(item) == granted) current.removeCooldown(item);
+        };
+    }
+
     public interface Modifier { int ticks(Player player, Item item, int current); }
 
     public static final Event<Modifier> MODIFY_COOLDOWN = ticks(0);
