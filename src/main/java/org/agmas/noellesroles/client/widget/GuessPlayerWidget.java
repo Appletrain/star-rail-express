@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package org.agmas.noellesroles.client.widget;
 
+import io.wifi.starrailexpress.contract.client.PlayerSeat;
 import io.wifi.starrailexpress.client.gui.SleeperModalChrome;
 import net.minecraft.ChatFormatting;
 import net.minecraft.Util;
@@ -20,7 +21,7 @@ import org.jetbrains.annotations.Nullable;
 import java.util.List;
 import java.util.Optional;
 
-public class GuessPlayerWidget extends Button {
+public class GuessPlayerWidget extends Button implements PlayerSeat {
     public final GuessRoleScreen screen;
     public final PlayerInfo player;
     private final @Nullable String rawGuessedRole;
@@ -116,4 +117,6 @@ public class GuessPlayerWidget extends Button {
     @Override
     public void renderString(GuiGraphics context, Font textRenderer, int color) {
     }
+
+    @Override public PlayerInfo seatInfo() { return player; }
 }

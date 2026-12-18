@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package pro.fazeclan.river.stupid_express.modifier.refugee.cca;
+
+import io.wifi.starrailexpress.contract.economy.EconomyEvents.LedgerCategory;
 import io.wifi.starrailexpress.contract.combat.PlayerEliminationEvents;
 import io.wifi.starrailexpress.SRE;
 import io.wifi.starrailexpress.api.SRERole;
@@ -75,7 +77,7 @@ public record PlayerStatsBeforeRefugee(Vec3 pos, int money, ListTag inventory, V
         TrainVoicePlugin.resetPlayer(player.getUUID());
         var shopComponent = SREPlayerShopComponent.KEY.get(player);
         var moodComponent = SREPlayerMoodComponent.KEY.get(player);
-        shopComponent.setBalance(playerStats.money());
+        shopComponent.replaceBalance(playerStats.money(), LedgerCategory.MODIFIER_EFFECT);
         moodComponent.setMood(playerStats.mood());
         moodComponent.sync();
         PlayerEliminationEvents.AFTER_REVIVE.invoker().revive(player);

@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package org.agmas.noellesroles.client.widget;
 
+import io.wifi.starrailexpress.contract.client.PlayerSeat;
 import io.wifi.starrailexpress.client.gui.SleeperModalChrome;
 import net.minecraft.Util;
 import net.minecraft.client.Minecraft;
@@ -15,7 +16,7 @@ import org.jetbrains.annotations.Nullable;
 
 import java.util.UUID;
 
-public class MercenaryContractPlayerWidget extends Button {
+public class MercenaryContractPlayerWidget extends Button implements PlayerSeat {
     private final MercenaryContractScreen screen;
     private final UUID playerUuid;
     private final String playerName;
@@ -110,4 +111,6 @@ public class MercenaryContractPlayerWidget extends Button {
     @Override
     public void renderString(GuiGraphics context, Font textRenderer, int color) {
     }
+
+    @Override public UUID seatId() { return playerUuid; }
 }

@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package org.agmas.noellesroles.client.widget;
+import io.wifi.starrailexpress.contract.client.PlayerSeat;
 import io.wifi.starrailexpress.client.SREClient;
 import io.wifi.starrailexpress.client.gui.screen.ingame.LimitedInventoryScreen;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
@@ -17,7 +18,7 @@ import org.agmas.noellesroles.game.roles.killer.silencer.SilencerPlayerComponent
 import org.agmas.noellesroles.packet.SilencerC2SPacket;
 import org.jetbrains.annotations.NotNull;
 import java.awt.*;
-public class SilencerPlayerWidget extends Button {
+public class SilencerPlayerWidget extends Button implements PlayerSeat {
     public final LimitedInventoryScreen screen;
     public final PlayerInfo skillTarget;
     private Component displayText = Component.empty();
@@ -103,4 +104,7 @@ public class SilencerPlayerWidget extends Button {
     }
     @Override public void renderString(GuiGraphics context, Font textRenderer, int color) {
     }
+
+    @Override public PlayerInfo seatInfo() { return skillTarget; }
+    @Override public Component seatLabel() { return displayText; }
 }

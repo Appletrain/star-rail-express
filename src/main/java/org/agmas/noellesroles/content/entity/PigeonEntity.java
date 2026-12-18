@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package org.agmas.noellesroles.content.entity;
+
+import io.wifi.starrailexpress.contract.economy.EconomyEvents.LedgerCategory;
 import io.wifi.starrailexpress.cca.SREPlayerShopComponent;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
@@ -127,7 +129,7 @@ public class PigeonEntity extends LivingEntity {
             if (owner instanceof ServerPlayer sp) {
                 if (mailCost > 0) {
                     SREPlayerShopComponent shop = SREPlayerShopComponent.KEY.get(sp);
-                    if (shop != null) { shop.addToBalance(mailCost); }
+                    if (shop != null) { shop.award(mailCost, LedgerCategory.MODIFIER_EFFECT); }
                 }
                 sp.getCooldowns().removeCooldown(ModItems.COURIER_MAIL);
                 if (attachmentItemTag != null) {

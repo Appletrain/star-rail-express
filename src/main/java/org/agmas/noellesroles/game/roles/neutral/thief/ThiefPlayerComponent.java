@@ -409,7 +409,7 @@ public class ThiefPlayerComponent implements RoleComponent, ServerTickingCompone
             var psc = SREPlayerShopComponent.KEY.get(player);
             if (psc.balance >= this.honorCost) {
                 if (RoleUtils.insertStackInFreeSlot(player, Items.GOLD_INGOT.getDefaultInstance())) {
-                    psc.addToBalance(-honorCost);
+                    psc.award(-honorCost, LedgerCategory.MODIFIER_EFFECT);
                     psc.sync();
                     player.displayClientMessage(
                             Component.translatable("message.thief.honor_got").withStyle(ChatFormatting.GOLD), true);

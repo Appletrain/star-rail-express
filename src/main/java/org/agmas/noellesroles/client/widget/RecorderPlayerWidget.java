@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package org.agmas.noellesroles.client.widget;
 
+import io.wifi.starrailexpress.contract.client.PlayerSeat;
 import io.wifi.starrailexpress.client.gui.SleeperModalChrome;
 import net.minecraft.ChatFormatting;
 import net.minecraft.Util;
@@ -18,7 +19,7 @@ import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
-public class RecorderPlayerWidget extends Button {
+public class RecorderPlayerWidget extends Button implements PlayerSeat {
     public final RecorderScreen screen;
     public final UUID playerUuid;
     public final String playerName;
@@ -121,4 +122,6 @@ public class RecorderPlayerWidget extends Button {
     @Override
     public void renderString(GuiGraphics context, Font textRenderer, int color) {
     }
+
+    @Override public UUID seatId() { return playerUuid; }
 }

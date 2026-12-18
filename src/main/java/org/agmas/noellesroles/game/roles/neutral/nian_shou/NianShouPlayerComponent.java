@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package org.agmas.noellesroles.game.roles.neutral.nian_shou;
+
+import io.wifi.starrailexpress.contract.economy.EconomyEvents.LedgerCategory;
 import io.wifi.starrailexpress.api.RoleComponent;
 import io.wifi.starrailexpress.cca.SREGameTimeComponent;
 import io.wifi.starrailexpress.cca.SREGameWorldComponent;
@@ -240,7 +242,7 @@ public class NianShouPlayerComponent implements RoleComponent, ServerTickingComp
                         if (GameUtils.isPlayerAliveAndSurvival(p) && !PelicanManager.isStashed(p)) {
                             if (p instanceof ServerPlayer sp) {
                                 SREPlayerShopComponent shopComponent = SREPlayerShopComponent.KEY.get(sp);
-                                shopComponent.addToBalance(100);
+                                shopComponent.award(100, LedgerCategory.MODIFIER_EFFECT);
                                 shopComponent.sync();
                                 SREPlayerMoodComponent moodComponent = SREPlayerMoodComponent.KEY.get(sp);
                                 moodComponent.setMood(1f);

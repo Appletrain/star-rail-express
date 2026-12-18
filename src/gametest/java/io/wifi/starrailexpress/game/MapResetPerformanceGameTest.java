@@ -499,10 +499,15 @@ public final class MapResetPerformanceGameTest implements FabricGameTest {
                 "Expected 2 unloaded chunks tracked in totalProgress, got " + task.totalProgress);
 
         AtomicInteger prevProgress = new AtomicInteger(0);
+        // GameTest runs ticks back-to-back. Give the real chunk workers the same time
+        // between polls as a 20 TPS server, retaining the production 100-tick timeout.
+        long[] nextPoll = { System.nanoTime() };
         helper.onEachTick(() -> {
             if (task.finished) {
                 return;
             }
+            java.util.concurrent.locks.LockSupport.parkNanos(nextPoll[0] - System.nanoTime());
+            nextPoll[0] = System.nanoTime() + 50_000_000L;
             boolean done = task.onTick(world.getServer());
             helper.assertTrue(task.progress >= prevProgress.get(), "Partial reset progress regressed");
             prevProgress.set(task.progress);

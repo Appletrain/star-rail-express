@@ -76,6 +76,24 @@ import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
 
 public class LifecycleGameTest implements FabricGameTest, ModInitializer {
+    @GameTest(template = EMPTY_STRUCTURE)
+    public void nativeRegistrationPreservesIdentity(GameTestHelper helper) {
+        var original = TMMRoles.CIVILIAN;
+        var id = original.identifier();
+        var duplicate = new NormalRole(id, 0, true, false, SRERole.MoodType.NONE, -1, false);
+        helper.assertTrue(original.registeredNatively() && original.registerAs(id), "Builtin registration missing");
+        for (var key : List.of(id, SRE.id("wrong_key"))) {
+            try {
+                duplicate.registerAs(key);
+                helper.fail("Accepted conflicting role for " + key);
+            } catch (IllegalArgumentException expected) {
+                helper.assertTrue(!duplicate.registeredNatively() && TMMRoles.getRole(id) == original,
+                        "Rejected registration changed role identity");
+            }
+        }
+        helper.succeed();
+    }
+
     static final class TestPlayer extends ServerPlayer implements AutoCloseable {
         final EmbeddedChannel channel;
 

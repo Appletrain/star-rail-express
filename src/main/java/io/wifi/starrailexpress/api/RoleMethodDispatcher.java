@@ -66,10 +66,8 @@ public class RoleMethodDispatcher {
             if (role.isInnocent() || role.isNeutrals()) {
                 var shop = SREPlayerShopComponent.KEY.get(player);
                 int reward = (int) ((SREConfig.instance().civilianTaskReward + streakBonus) * rewardMultiplier);
-                try (var ignored = shop.classify(LedgerCategory.QUEST_REWARD)) {
-                    int adjusted = QuestEvents.MODIFY_QUEST_REWARD.invoker().modify(player, quest, reward);
-                    shop.addToBalance(QuestEvents.ADJUST_REWARD.invoker().adjust(player, quest, adjusted, isParallelTask));
-                }
+                int adjusted = QuestEvents.MODIFY_QUEST_REWARD.invoker().modify(player, quest, reward);
+                shop.award(QuestEvents.ADJUST_REWARD.invoker().adjust(player, quest, adjusted, isParallelTask), LedgerCategory.QUEST_REWARD);
                 int killerGain = (int) (SREConfig.instance().killerTaskIncome * rewardMultiplier);
                 if (killerGain > 0) {
                     List<? extends Player> levelPlayers = player.level().players();
@@ -78,9 +76,7 @@ public class RoleMethodDispatcher {
                         SRERole aRole = getCurrentRole(a);
                         if (aRole != null && aRole.canUseKiller() && !aRole.isNeutrals() && !aRole.isInnocent()) {
                             var killerShop = SREPlayerShopComponent.KEY.get(a);
-                            try (var ignored = killerShop.classify(LedgerCategory.QUEST_REWARD)) {
-                                killerShop.addToBalance(killerGain);
-                            }
+                            killerShop.award(killerGain, LedgerCategory.QUEST_REWARD);
                         }
                     }
                 }

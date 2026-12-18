@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package pro.fazeclan.river.stupid_express.role.necromancer;
+
+import io.wifi.starrailexpress.contract.economy.EconomyEvents.LedgerCategory;
 import de.maxhenkel.voicechat.api.VoicechatConnection;
 import io.wifi.starrailexpress.api.SRERole;
 import io.wifi.starrailexpress.api.TMMRoles;
@@ -102,7 +104,7 @@ public class RevivalSelectionHandler {
         removeVoice(revived.getUUID());
         body.remove(Entity.RemovalReason.DISCARDED);
         SREPlayerShopComponent playerShopComponent = SREPlayerShopComponent.KEY.get(revived);
-        playerShopComponent.setBalance(200);
+        playerShopComponent.replaceBalance(200, LedgerCategory.MODIFIER_EFFECT);
         StupidRoleUtils.sendWelcomeAnnouncement(revived);
         if (startPsycho) {
             var psychoCCA = SREPlayerPsychoComponent.KEY.get(revived);

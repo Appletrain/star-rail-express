@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package org.agmas.noellesroles.client.widget;
 
+import io.wifi.starrailexpress.contract.client.PlayerSeat;
 import io.wifi.starrailexpress.client.gui.SleeperModalChrome;
 import net.minecraft.Util;
 import net.minecraft.client.Minecraft;
@@ -14,7 +15,7 @@ import org.agmas.noellesroles.client.screen.ConspiratorScreen;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
-public class ConspiratorPlayerWidget extends Button {
+public class ConspiratorPlayerWidget extends Button implements PlayerSeat {
     public final ConspiratorScreen screen;
     public final AbstractClientPlayer player;
     public boolean highlight = true;
@@ -98,4 +99,6 @@ public class ConspiratorPlayerWidget extends Button {
     @Override
     public void renderString(GuiGraphics context, Font textRenderer, int color) {
     }
+
+    @Override public AbstractClientPlayer seatEntity() { return player; }
 }

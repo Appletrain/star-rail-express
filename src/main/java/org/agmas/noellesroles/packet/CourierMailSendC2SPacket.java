@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package org.agmas.noellesroles.packet;
+
+import io.wifi.starrailexpress.contract.economy.EconomyEvents.LedgerCategory;
 import io.wifi.starrailexpress.contract.role.RoleCatalogBridgeSpi;
 import io.wifi.starrailexpress.cca.SREPlayerShopComponent;
 import io.wifi.starrailexpress.index.TMMItems;
@@ -95,7 +97,7 @@ public record CourierMailSendC2SPacket(boolean mainHand, UUID targetUuid, byte[]
             player.displayClientMessage(Component.translatable("message.noellesroles.courier.insufficient_coins", missing), true);
             return;
         }
-        shop.addToBalance(-cost);
+        shop.award(-cost, LedgerCategory.MODIFIER_EFFECT);
         player.getCooldowns().addCooldown(ModItems.COURIER_MAIL, 120 * 20);
         @Nullable CompoundTag attachmentTag = null;
         if (p.itemSlot >= 0) {

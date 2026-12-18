@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package org.agmas.noellesroles.game.roles.innocence.fortuneteller;
+
+import io.wifi.starrailexpress.contract.economy.EconomyEvents.LedgerCategory;
 import io.wifi.starrailexpress.api.RoleComponent;
 import io.wifi.starrailexpress.cca.SREGameWorldComponent;
 import io.wifi.starrailexpress.cca.SREPlayerShopComponent;
@@ -70,7 +72,7 @@ public class FortunetellerPlayerComponent implements RoleComponent, ServerTickin
                         .withStyle(ChatFormatting.RED), true);
                 return false;
             }
-            shop.addToBalance(-cost);
+            shop.award(-cost, LedgerCategory.MODIFIER_EFFECT);
         }
         ConfigWorldComponent.onPlayerUsedSkill(serverPlayer);
         UUID puid = target.getUUID();

@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package org.agmas.noellesroles.game.roles.killer.undead_lord;
+
+import io.wifi.starrailexpress.contract.economy.EconomyEvents.LedgerCategory;
 import io.wifi.starrailexpress.api.RoleComponent;
 import io.wifi.starrailexpress.cca.SREGameWorldComponent;
 import io.wifi.starrailexpress.cca.SREPlayerShopComponent;
@@ -135,7 +137,7 @@ public class UndeadLordPlayerComponent implements RoleComponent, ServerTickingCo
         int reward = config().undeadLordInfectionCoinReward;
         if (reward != 0 && player instanceof ServerPlayer lord) {
             SREPlayerShopComponent shop = SREPlayerShopComponent.KEY.get(lord);
-            shop.addToBalance(reward);
+            shop.award(reward, LedgerCategory.MODIFIER_EFFECT);
             shop.sync();
         }
     }

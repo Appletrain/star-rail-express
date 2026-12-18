@@ -70,7 +70,7 @@ public class SREPlayerShopComponent implements RoleComponent, ServerTickingCompo
         return r;
     }
     @Override public boolean shouldSyncWith(ServerPlayer player) { return this.player == player; }
-    // The old addToBalance(I)V call site is still intercepted by Lottery, Shion and Xiaoyu.
+    // Compatibility for already published callers using classify() with the original (I)V methods.
     // Consume this classification once. Closing the scope also handles a cancelled legacy call.
     private LedgerCategory pendingCategory;
     public final class IncomeScope implements AutoCloseable {
@@ -80,27 +80,32 @@ public class SREPlayerShopComponent implements RoleComponent, ServerTickingCompo
     }
     public IncomeScope classify(LedgerCategory category) { return new IncomeScope(category); }
 
-    public void award(int amount, LedgerCategory category) {
-        try (var ignored = classify(category)) {
-            addToBalance(amount);
-        }
+    private LedgerCategory consumeCategory() {
+        LedgerCategory category = pendingCategory == null ? LedgerCategory.MODIFIER_EFFECT : pendingCategory;
+        pendingCategory = null;
+        return category;
     }
-    public void initializeBalance(int amount) {
-        try (var ignored = classify(LedgerCategory.INITIAL_GRANT)) {
-            setBalance(amount);
-        }
+
+    /** Old binaries may still use a one-shot IncomeScope. New calls carry their category directly. */
+    @Deprecated(since = "5.1.0", forRemoval = true)
+    public void addToBalance(int amount) {
+        award(amount, consumeCategory());
     }
 
     @Deprecated(since = "5.1.0", forRemoval = true)
-    public void addToBalance(int amount) {
-        LedgerCategory category = pendingCategory == null ? LedgerCategory.MODIFIER_EFFECT : pendingCategory;
-        pendingCategory = null;
+    public void setBalance(int amount) {
+        replaceBalance(amount, consumeCategory());
+    }
+
+    public void award(int amount, LedgerCategory category) {
         mutateBalance(amount, category, EconomyEvents.ADDITION, null);
     }
-    @Deprecated(since = "5.1.0", forRemoval = true)
-    public void setBalance(int amount) {
-        LedgerCategory category = pendingCategory == null ? LedgerCategory.MODIFIER_EFFECT : pendingCategory;
-        pendingCategory = null;
+
+    public void initializeBalance(int amount) {
+        replaceBalance(amount, LedgerCategory.INITIAL_GRANT);
+    }
+
+    public void replaceBalance(int amount, LedgerCategory category) {
         if (!(player instanceof ServerPlayer)) {
             balance = amount;
             return;

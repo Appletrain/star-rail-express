@@ -35,7 +35,7 @@ public class MoneyCommand {
       return 0;
     int total = 0;
     for (Entity target : targets) {
-      SREPlayerShopComponent.KEY.get(target).setBalance(amount);
+      SREPlayerShopComponent.KEY.get(target).replaceBalance(amount, LedgerCategory.MODIFIER_EFFECT);
       total += SREPlayerShopComponent.KEY.get(target).balance;
     }
     if (targets.size() == 1) {

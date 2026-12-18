@@ -30,6 +30,9 @@ def headers = tasks.register('legacyHeaders') {
                 if (!(node.access & visible) || (node.access & Opcodes.ACC_SYNTHETIC)) return
                 node.fields.removeIf { !(it.access & visible) }
                 node.methods.removeIf { !(it.access & visible) || it.name == '<clinit>' }
+                if (path == 'io/wifi/starrailexpress/api/TMMRoles.class') {
+                    node.methods.removeIf { it.name == 'registerBuiltin' }
+                }
                 node.methods.each { method ->
                     if (!(method.access & (Opcodes.ACC_ABSTRACT | Opcodes.ACC_NATIVE))) {
                         method.visitInsn(Opcodes.ACONST_NULL)

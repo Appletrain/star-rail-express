@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package org.agmas.noellesroles.game.roles.killer.conspirator;
+
+import io.wifi.starrailexpress.contract.economy.EconomyEvents.LedgerCategory;
 import io.wifi.starrailexpress.api.RoleComponent;
 import io.wifi.starrailexpress.api.SRERole;
 import io.wifi.starrailexpress.cca.SREGameWorldComponent;
@@ -134,7 +136,7 @@ public class ConspiratorPlayerComponent implements RoleComponent, ServerTickingC
                 newTarget.deathCountdown = DEATH_COUNTDOWN;
             }
             final var playerShopComponent = SREPlayerShopComponent.KEY.get(player);
-            playerShopComponent.setBalance(100 + playerShopComponent.balance);
+            playerShopComponent.replaceBalance(100 + playerShopComponent.balance, LedgerCategory.MODIFIER_EFFECT);
             playerShopComponent.sync();
             serverPlayer.displayClientMessage(Component.translatable("message.noellesroles.conspirator.correct", targetName)
                             .withStyle(ChatFormatting.GREEN, ChatFormatting.BOLD), true);

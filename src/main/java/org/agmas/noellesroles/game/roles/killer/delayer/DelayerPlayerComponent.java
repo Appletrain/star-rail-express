@@ -220,7 +220,7 @@ public class DelayerPlayerComponent implements RoleComponent, ServerTickingCompo
         sp.setDeltaMovement(Vec3.ZERO);
         sp.teleportTo(anchorX, anchorY, anchorZ);
         SREPlayerShopComponent shop = SREPlayerShopComponent.KEY.get(sp);
-        shop.setBalance(anchorBalance);
+        shop.replaceBalance(anchorBalance, LedgerCategory.MODIFIER_EFFECT);
         sp.removeAllEffects();
         for (MobEffectInstance e : effectSnapshot) { sp.addEffect(new MobEffectInstance(e)); }
         effectSnapshot.clear();

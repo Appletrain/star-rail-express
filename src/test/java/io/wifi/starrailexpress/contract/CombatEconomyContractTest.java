@@ -120,7 +120,7 @@ class CombatEconomyContractTest {
     }
 
     @Test
-    void legacyAddonHooksStillResolveAndP0ClassesHaveNoReverseLinks() throws IOException {
+    void typedRewardsAreIssuedOncePerBranchAndP0ClassesHaveNoReverseLinks() throws IOException {
         var base = "io/wifi/starrailexpress/";
         for (String type : List.of("network/original/GunShootPayload$Receiver", "network/original/SniperShootPayload$Receiver",
                 "cca/SREPlayerShopComponent", "api/RoleMethodDispatcher")) {
@@ -135,7 +135,7 @@ class CombatEconomyContractTest {
             int calls = 0;
             for (var method : read(base + target).methods) if (method.name.equals(name)) for (var op : method.instructions) {
                 if (op instanceof MethodInsnNode call && call.owner.endsWith("/SREPlayerShopComponent")
-                        && call.name.equals("addToBalance") && call.desc.equals("(I)V")) calls++;
+                        && call.name.equals("award") && call.desc.equals("(ILio/wifi/starrailexpress/contract/economy/EconomyEvents$LedgerCategory;)V")) calls++;
             }
             assertEquals(2, calls, name);
         }

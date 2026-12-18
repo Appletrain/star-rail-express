@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package pro.fazeclan.river.stupid_express.role.initiate;
+
+import io.wifi.starrailexpress.contract.economy.EconomyEvents.LedgerCategory;
 import io.wifi.starrailexpress.api.SRERole;
 import io.wifi.starrailexpress.api.TMMRoles;
 import io.wifi.starrailexpress.cca.SREGameWorldComponent;
@@ -96,7 +98,7 @@ public class SEInitiateEventHandler {
             StupidRoleUtils.changeRole(player, newInitiateRole);
             if (newInitiateRole.canUseKiller()) {
                 var sc = SREPlayerShopComponent.KEY.get(player);
-                if (sc.balance < 120) { sc.setBalance(120); }
+                if (sc.balance < 120) { sc.replaceBalance(120, LedgerCategory.MODIFIER_EFFECT); }
             }
             player.level().playSound(null, player.blockPosition(), net.minecraft.sounds.SoundEvents.CONDUIT_ATTACK_TARGET,
                     net.minecraft.sounds.SoundSource.MASTER, 5.0F, 1.0F);
@@ -130,7 +132,7 @@ public class SEInitiateEventHandler {
             StupidRoleUtils.changeRole(victim, SERoles.AMNESIAC, true);
             if (role.canUseKiller()) {
                 var sc = SREPlayerShopComponent.KEY.get(killer);
-                if (sc.balance < 120) { sc.setBalance(120); }
+                if (sc.balance < 120) { sc.replaceBalance(120, LedgerCategory.MODIFIER_EFFECT); }
             }
             if (killer instanceof ServerPlayer spKiller) {
                 StupidRoleUtils.sendWelcomeAnnouncement(spKiller);

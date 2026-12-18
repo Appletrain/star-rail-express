@@ -279,10 +279,33 @@ public final class S3GameplayAndNetworkGameTest implements FabricGameTest {
         }
     }
 
+    private static void joinTestChunk(GameTestHelper helper, TestPlayer player) {
+        // Embedded players have no remote client to consume spawn chunks. Move into
+        // the loaded test structure and send its first batch before checking tracking.
+        BlockPos pos = helper.absolutePos(BlockPos.ZERO);
+        player.teleportTo(pos.getX() + 0.5, pos.getY(), pos.getZ() + 0.5);
+        var sender = player.connection.chunkSender;
+        player.channel.pipeline().addLast(new ChannelOutboundHandlerAdapter() {
+            @Override
+            public void write(ChannelHandlerContext ctx, Object packet, ChannelPromise promise) throws Exception {
+                if (packet instanceof net.minecraft.network.protocol.game.ClientboundChunkBatchFinishedPacket) {
+                    sender.onChunkBatchReceivedByClient(16);
+                }
+                super.write(ctx, packet, promise);
+            }
+        });
+        player.serverLevel().getChunkSource().move(player);
+        sender.sendNextChunks(player);
+    }
+
     @GameTest(template = EMPTY_STRUCTURE, batch = "s3_gameplay_network", timeoutTicks = 80)
     public void syncedEffectServiceSyncsOnChangeAvoidsSteadySpamAndResyncsNewSpectatorTracker(GameTestHelper helper) {
         ServerLevel world = helper.getLevel();
 
+        // The lobby's delayed spawn correction would otherwise teleport only the earlier
+        // arrivals out of the structure while the late spectator is joining.
+        io.wifi.starrailexpress.PlayerJoinUtils.registerSkipPredicate(
+                player -> player instanceof TestPlayer && player.getScoreboardName().startsWith("s302_"));
         TestPlayer speaker = new TestPlayer(world, "s302_speaker");
         TestPlayer observer = new TestPlayer(world, "s302_observer");
         AtomicReference<TestPlayer> lateSpectatorRef = new AtomicReference<>();
@@ -317,11 +340,26 @@ public final class S3GameplayAndNetworkGameTest implements FabricGameTest {
 
         speaker.setGameMode(GameType.ADVENTURE);
         observer.setGameMode(GameType.ADVENTURE);
+        joinTestChunk(helper, speaker);
+        joinTestChunk(helper, observer);
+        helper.onEachTick(() -> {
+            // EmbeddedChannel is outside Minecraft's socket connection tick loop.
+            observer.connection.chunkSender.sendNextChunks(observer);
+            world.getChunkSource().move(observer);
+            TestPlayer late = lateSpectatorRef.get();
+            if (late != null) {
+                late.connection.chunkSender.sendNextChunks(late);
+                world.getChunkSource().move(late);
+            }
+        });
 
-        helper.runAtTickTime(2, () -> {
+        // Teleporting into the structure can trigger an initial unpair/re-pair as chunks
+        // arrive. Start the assertions after the first view has settled.
+        final int ready = 32;
+        helper.runAtTickTime(ready, () -> {
             if (!PlayerLookup.tracking(speaker).contains(observer)) {
                 cleanup.run();
-                helper.fail("Expected ChunkMap to pair spawn-chunk TestPlayers before effect sync check");
+                helper.fail("Expected ChunkMap to pair TestPlayers before effect sync check");
                 return;
             }
             observer.channel.runPendingTasks();
@@ -332,7 +370,7 @@ public final class S3GameplayAndNetworkGameTest implements FabricGameTest {
             speaker.addEffect(new MobEffectInstance(ModEffects.DISGUISE, 600, 0, false, false, false));
         });
 
-        helper.runAtTickTime(4, () -> {
+        helper.runAtTickTime(ready + 2, () -> {
             observer.channel.runPendingTasks();
             if (!observerUpdates.contains(ModEffects.HEAVY_METAL_VOICE)
                     || !observerUpdates.contains(ModEffects.DISGUISE)) {
@@ -349,7 +387,7 @@ public final class S3GameplayAndNetworkGameTest implements FabricGameTest {
         });
 
         // After 25 steady ticks (would have sent 2-3 duplicate broadcasts under old 10-tick loop), expect 0 packets
-        helper.runAtTickTime(29, () -> {
+        helper.runAtTickTime(ready + 27, () -> {
             observer.channel.runPendingTasks();
             if (!observerUpdates.isEmpty() || !observerRemoves.isEmpty()) {
                 cleanup.run();
@@ -361,12 +399,18 @@ public final class S3GameplayAndNetworkGameTest implements FabricGameTest {
             speaker.removeEffect(ModEffects.DISGUISE);
         });
 
-        helper.runAtTickTime(31, () -> {
+        helper.runAtTickTime(ready + 29, () -> {
             observer.channel.runPendingTasks();
             if (!observerRemoves.contains(ModEffects.HEAVY_METAL_VOICE)
                     || !observerRemoves.contains(ModEffects.DISGUISE)) {
+                boolean tracking = PlayerLookup.tracking(speaker).contains(observer);
+                boolean pending = observer.connection.chunkSender.isPending(speaker.chunkPosition().toLong());
+                var detail = " subject=" + speaker.position() + " observer=" + observer.position()
+                        + " broadcast=" + speaker.broadcastToPlayer(observer) + " view=" + observer.getChunkTrackingView()
+                        + " subjectMode=" + speaker.gameMode.getGameModeForPlayer();
                 cleanup.run();
-                helper.fail("Removing effects must immediately send remove packets, got " + observerRemoves);
+                helper.fail("Removing effects must immediately send remove packets, got " + observerRemoves
+                        + ", tracking=" + tracking + ", pending=" + pending + detail);
                 return;
             }
             if (Boolean.TRUE.equals(DisguiseEffectSync.HAD_DISGUISE.get(speaker.getUUID()))) {
@@ -378,7 +422,7 @@ public final class S3GameplayAndNetworkGameTest implements FabricGameTest {
             speaker.addEffect(new MobEffectInstance(ModEffects.VOICE_ECHO, 600, 0, false, false, false));
         });
 
-        helper.runAtTickTime(33, () -> {
+        helper.runAtTickTime(ready + 31, () -> {
             TestPlayer lateSpectator = new TestPlayer(world, "s302_spectator");
             lateSpectatorRef.set(lateSpectator);
             lateSpectator.channel.pipeline().addLast(new ChannelOutboundHandlerAdapter() {
@@ -391,14 +435,21 @@ public final class S3GameplayAndNetworkGameTest implements FabricGameTest {
                 }
             });
             lateSpectator.setGameMode(GameType.SPECTATOR);
+            joinTestChunk(helper, lateSpectator);
         });
 
-        helper.runAtTickTime(36, () -> {
+        // Assert resync on the first tracking tick, irrespective of chunk send latency.
+        helper.onEachTick(() -> {
+            TestPlayer lateSpectator = lateSpectatorRef.get();
+            if (lateSpectator == null) return;
+            boolean tracking = PlayerLookup.tracking(speaker).contains(lateSpectator);
+            if (!tracking && helper.getTick() < ready + 45) return;
             try {
-                TestPlayer lateSpectator = lateSpectatorRef.get();
-                if (lateSpectator != null) {
-                    lateSpectator.channel.runPendingTasks();
-                }
+                helper.assertTrue(tracking, "Spectator never started tracking the speaker, subject=" + speaker.position()
+                        + " spectator=" + lateSpectator.position() + " view=" + lateSpectator.getChunkTrackingView()
+                        + " broadcast=" + speaker.broadcastToPlayer(lateSpectator)
+                        + " pending=" + lateSpectator.connection.chunkSender.isPending(speaker.chunkPosition().toLong()));
+                lateSpectator.channel.runPendingTasks();
                 if (!spectatorUpdates.contains(ModEffects.VOICE_ECHO)) {
                     helper.fail("Newly tracking spectator must immediately receive VOICE_ECHO resync, got " + spectatorUpdates);
                     return;

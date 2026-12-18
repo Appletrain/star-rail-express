@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package org.agmas.noellesroles.game.roles.killer.ma_chen_xu;
+
+import io.wifi.starrailexpress.contract.economy.EconomyEvents.LedgerCategory;
 import net.minecraft.world.entity.ai.attributes.AttributeModifier;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.resources.ResourceLocation;
@@ -205,7 +207,7 @@ public class MaChenXuPlayerComponent implements RoleComponent, ServerTickingComp
         this.pendingSyncMask = SYNC_ALL;
         if (player instanceof ServerPlayer serverPlayer) {
             SREPlayerShopComponent shopComponent = SREPlayerShopComponent.KEY.get(serverPlayer);
-            shopComponent.setBalance(INITIAL_GOLD);
+            shopComponent.replaceBalance(INITIAL_GOLD, LedgerCategory.MODIFIER_EFFECT);
             shopComponent.sync();
             updateStageNeeds(serverPlayer.level().players().size());
         }
@@ -599,20 +601,20 @@ public class MaChenXuPlayerComponent implements RoleComponent, ServerTickingComp
         double dynamicMultiplier = Math.clamp(8.0 / Math.max(1.0, (double) aliveInnocents), 0.5, 2.0);
         if (markCount >= 3) {
             int reward = (int) Math.round(150 * dynamicMultiplier);
-            shopComponent.setBalance(shopComponent.balance + reward);
+            shopComponent.replaceBalance(shopComponent.balance + reward, LedgerCategory.MODIFIER_EFFECT);
             permanentSpeedBonus = Math.min(30, permanentSpeedBonus + 10);
             permanentShield = true;
             sp.displayClientMessage(Component.translatable("message.noellesroles.ma_chen_xu.ult_reward_3", reward)
                             .withStyle(ChatFormatting.GOLD, ChatFormatting.BOLD), true);
         } else if (markCount >= 2) {
             int reward = (int) Math.round(100 * dynamicMultiplier);
-            shopComponent.setBalance(shopComponent.balance + reward);
+            shopComponent.replaceBalance(shopComponent.balance + reward, LedgerCategory.MODIFIER_EFFECT);
             permanentShield = true;
             sp.displayClientMessage(Component.translatable("message.noellesroles.ma_chen_xu.ult_reward_2", reward)
                             .withStyle(ChatFormatting.GOLD), true);
         } else if (markCount >= 1) {
             int reward = (int) Math.round(50 * dynamicMultiplier);
-            shopComponent.setBalance(shopComponent.balance + reward);
+            shopComponent.replaceBalance(shopComponent.balance + reward, LedgerCategory.MODIFIER_EFFECT);
             ultimateCooldown = Math.max(0, ultimateCooldown - 600);
             sp.displayClientMessage(Component.translatable("message.noellesroles.ma_chen_xu.ult_reward_1", reward)
                             .withStyle(ChatFormatting.YELLOW), true);
@@ -715,7 +717,7 @@ public class MaChenXuPlayerComponent implements RoleComponent, ServerTickingComp
         GameUtils.forceKillPlayer(target, true, player, Noellesroles.id("machenxu"));
         if (target instanceof ServerPlayer targetSp) { targetSp.getInventory().clearContent(); }
         SREPlayerShopComponent shopComponent = SREPlayerShopComponent.KEY.get(sp);
-        shopComponent.setBalance(shopComponent.balance + 50);
+        shopComponent.replaceBalance(shopComponent.balance + 50, LedgerCategory.MODIFIER_EFFECT);
         shopComponent.sync();
         double range = getFearRange();
         Vec3 playerPos = player.position();
@@ -812,7 +814,7 @@ public class MaChenXuPlayerComponent implements RoleComponent, ServerTickingComp
                         Component.translatable("message.noellesroles.insufficient_funds").withStyle(ChatFormatting.RED), true);
                 return false;
             }
-            shopComponent.setBalance(shopComponent.balance - ULTIMATE_COST);
+            shopComponent.replaceBalance(shopComponent.balance - ULTIMATE_COST, LedgerCategory.MODIFIER_EFFECT);
             shopComponent.sync();
         } else { stage4FreeUltUsed = true; }
         int duration = (stage >= 4) ? ULTIMATE_DURATION_STAGE_4 : ULTIMATE_DURATION_STAGE_3;

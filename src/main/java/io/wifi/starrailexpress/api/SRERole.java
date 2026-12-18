@@ -46,7 +46,20 @@ import org.ladysnake.cca.api.v3.component.ComponentKey;
 import java.awt.Color;
 import java.util.*;
 import java.util.function.*;
-public abstract class SRERole extends SREAbstractInfoClass {
+public abstract class SRERole extends SREAbstractInfoClass
+        implements io.wifi.starrailexpress.contract.role.RoleCatalogBridgeSpi.NativeRole {
+    private boolean nativeRegistration;
+
+    @Override public final boolean registerAs(ResourceLocation declaredId) {
+        if (!identifier().equals(declaredId)) throw new IllegalArgumentException("Role key mismatch: " + declaredId);
+        if (!TMMRoles.installNative(this)) return false;
+        nativeRegistration = true;
+        return true;
+    }
+
+    @Override public final boolean registeredNatively() {
+        return nativeRegistration && TMMRoles.getRole(identifier()) == this;
+    }
     protected final Random random = new Random();
     protected ResourceLocation identifier;
     protected boolean canSetSpawnInfoInConfig = true;

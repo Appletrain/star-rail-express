@@ -478,9 +478,9 @@ public class TouhouHandlers {
             return false;
           }
           if (RoleUtils.insertStackInFreeSlot(target, it.copy())) {
-            targetShop.addToBalance(-200);
+            targetShop.award(-200, LedgerCategory.MODIFIER_EFFECT);
             targetShop.sync();
-            selfShop.addToBalance(200);
+            selfShop.award(200, LedgerCategory.MODIFIER_EFFECT);
             selfShop.sync();
             player.setItemInHand(InteractionHand.MAIN_HAND, ItemStack.EMPTY);
             player.displayClientMessage(Component.translatable(

@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package org.agmas.noellesroles.game.roles.killer.wizard;
+
+import io.wifi.starrailexpress.contract.economy.EconomyEvents.LedgerCategory;
 import io.wifi.starrailexpress.api.RoleComponent;
 import io.wifi.starrailexpress.api.SRERole;
 import io.wifi.starrailexpress.cca.SREArmorPlayerComponent;
@@ -165,7 +167,7 @@ public class WizardPlayerComponent implements RoleComponent, ServerTickingCompon
     private void clearCoins(ServerPlayer sp) {
         SREPlayerShopComponent shop = SREPlayerShopComponent.KEY.get(sp);
         if (shop.balance != 0) {
-            shop.setBalance(0);
+            shop.replaceBalance(0, LedgerCategory.MODIFIER_EFFECT);
         }
     }
     public void cycleSpell() {

@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package org.agmas.noellesroles.client.widget;
+import io.wifi.starrailexpress.contract.client.PlayerSeat;
 import io.wifi.starrailexpress.client.SREClient;
 import io.wifi.starrailexpress.client.gui.screen.ingame.LimitedInventoryScreen;
 import io.wifi.starrailexpress.util.ShopEntry;
@@ -20,7 +21,7 @@ import org.agmas.noellesroles.init.ModEffects;
 import org.agmas.noellesroles.packet.MorphC2SPacket;
 import org.jetbrains.annotations.NotNull;
 import java.awt.*;
-public class MorphlingPlayerWidget extends Button {
+public class MorphlingPlayerWidget extends Button implements PlayerSeat {
     public final LimitedInventoryScreen screen;
     public final PlayerInfo disguiseTarget;
     private Component displayText = Component.empty();
@@ -105,4 +106,7 @@ public class MorphlingPlayerWidget extends Button {
     }
     @Override public void renderString(GuiGraphics context, Font textRenderer, int color) {
     }
+
+    @Override public PlayerInfo seatInfo() { return disguiseTarget; }
+    @Override public Component seatLabel() { return displayText; }
 }

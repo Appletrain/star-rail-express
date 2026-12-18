@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package org.agmas.noellesroles.packet;
+
+import io.wifi.starrailexpress.contract.economy.EconomyEvents.LedgerCategory;
 import io.wifi.starrailexpress.contract.role.RoleCatalogBridgeSpi;
 import io.wifi.starrailexpress.cca.SREGameWorldComponent;
 import io.wifi.starrailexpress.cca.SREPlayerShopComponent;
@@ -70,7 +72,7 @@ public record MercenaryContractSignC2SPacket(UUID targetUuid) implements CustomP
                                 .withStyle(ChatFormatting.RED), true);
                 return;
             }
-            shop.addToBalance(-175);
+            shop.award(-175, LedgerCategory.MODIFIER_EFFECT);
             MercenaryContractItem.applySignedData(contractStack, signer.getUUID(), signer.getScoreboardName(), target.getUUID(),
                     target.getScoreboardName());
             signer.displayClientMessage(

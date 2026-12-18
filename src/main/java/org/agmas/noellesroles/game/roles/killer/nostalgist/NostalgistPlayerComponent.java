@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package org.agmas.noellesroles.game.roles.killer.nostalgist;
+
+import io.wifi.starrailexpress.contract.economy.EconomyEvents.LedgerCategory;
 import io.wifi.starrailexpress.api.RoleComponent;
 import io.wifi.starrailexpress.api.TMMRoles;
 import io.wifi.starrailexpress.cca.SREGameWorldComponent;
@@ -115,7 +117,7 @@ public class NostalgistPlayerComponent implements RoleComponent, ServerTickingCo
             int amount = NoellesRolesConfig.HANDLER.instance().nostalgistBackWorldIncomeAmount;
             if (amount > 0) {
                 SREPlayerShopComponent shop = SREPlayerShopComponent.KEY.get(player);
-                shop.addToBalance(amount);
+                shop.award(amount, LedgerCategory.MODIFIER_EFFECT);
                 shop.sync();
             }
             serverPlayer.displayClientMessage(Component.translatable("message.noellesroles.nostalgist.income", amount)
@@ -157,7 +159,7 @@ public class NostalgistPlayerComponent implements RoleComponent, ServerTickingCo
         int reward = NoellesRolesConfig.HANDLER.instance().nostalgistCollapseReward;
         if (reward > 0) {
             SREPlayerShopComponent shop = SREPlayerShopComponent.KEY.get(player);
-            shop.addToBalance(reward);
+            shop.award(reward, LedgerCategory.MODIFIER_EFFECT);
             shop.sync();
         }
         sync();

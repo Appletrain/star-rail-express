@@ -151,7 +151,7 @@ public class AbilityHandler {
                     .filter(sp -> GameUtils.isPlayerAliveAndSurvival(sp) && !sp.hasEffect(ModEffects.SAFE_TIME))
                     .toList();
             if (targets.isEmpty()) { return Result.INVALID_TARGET; }
-            shop.addToBalance(-300);
+            shop.award(-300, LedgerCategory.MODIFIER_EFFECT);
             long now = player.serverLevel().getGameTime();
             for (ServerPlayer sp : targets) {
                 io.wifi.starrailexpress.network.ServerPacketPreconditions.issueForcedProblemSet(sp.getUUID(), now, 20L * 90L);
@@ -379,7 +379,7 @@ public class AbilityHandler {
                                 .withStyle(ChatFormatting.RED), true);
                 return Result.INSUFFICIENT_RESOURCES;
             }
-            shop.addToBalance(-100);
+            shop.award(-100, LedgerCategory.MODIFIER_EFFECT);
             long now = player.serverLevel().getGameTime();
             io.wifi.starrailexpress.network.ServerPacketPreconditions.issueForcedProblemSet(player.getUUID(), now, 20L * 90L);
             io.wifi.starrailexpress.network.ServerPacketPreconditions.issueForcedProblemSet(sp.getUUID(), now, 20L * 90L);

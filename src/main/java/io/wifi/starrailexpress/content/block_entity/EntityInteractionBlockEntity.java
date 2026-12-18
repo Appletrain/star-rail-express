@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package io.wifi.starrailexpress.content.block_entity;
+
+import io.wifi.starrailexpress.contract.economy.EconomyEvents.LedgerCategory;
 import com.mojang.datafixers.util.Pair;
 import io.wifi.starrailexpress.SREConfig;
 import io.wifi.starrailexpress.api.SRERole;
@@ -1097,7 +1099,7 @@ public class EntityInteractionBlockEntity extends BlockEntity {
             }
             case COIN_CHANGE -> {
                 SREPlayerShopComponent shop = SREPlayerShopComponent.KEY.get(player);
-                shop.addToBalance((int) action.value);
+                shop.award((int) action.value, LedgerCategory.MODIFIER_EFFECT);
             }
             case GIVE_EFFECT -> {
                 String effectId = action.stringValue;
@@ -1437,7 +1439,7 @@ public class EntityInteractionBlockEntity extends BlockEntity {
                     deadPlayer.setGameMode(net.minecraft.world.level.GameType.ADVENTURE);
                     body.remove(net.minecraft.world.entity.Entity.RemovalReason.DISCARDED);
                     SREPlayerShopComponent shop = SREPlayerShopComponent.KEY.get(deadPlayer);
-                    shop.setBalance(200);
+                    shop.replaceBalance(200, LedgerCategory.MODIFIER_EFFECT);
                     world.players().forEach(p -> {
                         p.playNotifySound(net.minecraft.sounds.SoundEvents.TOTEM_USE, deadPlayer.getSoundSource(), 1.2f, 1.5f);
                     });

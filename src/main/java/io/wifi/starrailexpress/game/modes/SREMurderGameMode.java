@@ -498,9 +498,7 @@ public class SREMurderGameMode extends GameMode {
             SRERole role = gameWorldComponent.getRole(player);
             if (passiveBalanceToAdd > 0 && role != null && role.canAutoAddMoney()) {
                 var shop = SREPlayerShopComponent.KEY.get(player);
-                try (var ignored = shop.classify(LedgerCategory.NATURAL_PASSIVE_INCOME)) {
-                    shop.addToBalance(passiveBalanceToAdd);
-                }
+                shop.award(passiveBalanceToAdd, LedgerCategory.NATURAL_PASSIVE_INCOME);
             }
             // Core can keep eliminated players in adventure mode in the same dimension (/rest).
             boolean payVigilante = vigilantePayTick && role == RoleCatalog.active().resolveOrOriginal(TMMRoles.VIGILANTE);
@@ -508,9 +506,7 @@ public class SREMurderGameMode extends GameMode {
             if (role != null && (!civilianAlive || !killerAlive || payVigilante) && !GameUtils.isPlayerEliminated(player)) {
                 if (payVigilante) {
                     var shop = SREPlayerShopComponent.KEY.get(player);
-                    try (var ignored = shop.classify(LedgerCategory.ROLE_PASSIVE_INCOME)) {
-                        shop.addToBalance(VIGILANTE_PASSIVE_MONEY_AMOUNT);
-                    }
+                    shop.award(VIGILANTE_PASSIVE_MONEY_AMOUNT, LedgerCategory.ROLE_PASSIVE_INCOME);
                 }
                 if (counts && !civilianAlive) civilianAlive = gameWorldComponent.canIncreaseSurvivingInnocents(player);
                 if (counts && !killerAlive) killerAlive = gameWorldComponent.canIncreaseSurvivingKillers(player);

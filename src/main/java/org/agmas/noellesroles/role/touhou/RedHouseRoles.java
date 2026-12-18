@@ -35,10 +35,10 @@ public class RedHouseRoles {
   public static final ResourceLocation PACHURI_ID = id("pachuri");
   public static final ResourceLocation MAID_SAKUYA_ID = id("maid_sakuya");
   public static final ResourceLocation HOAN_MEIRIN_ID = id("hoan_meirin");
-  public static SRERole KOAKUMA = TMMRoles.registerRole(new TouhouRole(KOAKUMA_ID, new Color(175, 94, 83).getRGB(),
+  public static SRERole KOAKUMA = TMMRoles.registerBuiltin(new TouhouRole(KOAKUMA_ID, new Color(175, 94, 83).getRGB(),
           false, false, SRERole.MoodType.FAKE, Integer.MAX_VALUE, true),
       "th_redhouse").setNeutralForKiller(true).addTwoWayOpposingRole(ModRoles.PRANKSTER).setCanUseInstinct(true);
-  public static SRERole DAIYOUSEI = TMMRoles.registerRole(new TouhouRole(DAIYOUSEI_ID, new Color(171, 216, 167).getRGB(),
+  public static SRERole DAIYOUSEI = TMMRoles.registerBuiltin(new TouhouRole(DAIYOUSEI_ID, new Color(171, 216, 167).getRGB(),
           true, false, SRERole.MoodType.FAKE, TMMRoles.CIVILIAN_MAX_SPRINT_TICKS, false) {
         @Override public InteractionResult onDropItem(Player player, ItemStack item) {
           if (item.is(ModItems.SHILIJIA))
@@ -50,7 +50,7 @@ public class RedHouseRoles {
           return InteractionResult.PASS;
         }
       }, "th_redhouse").setCanAcrossFog(true).setMoodColor((t) -> new Color(t.getColor()));
-  public static SRERole REMILIA = TMMRoles.registerRole(new TouhouRole(REMILIA_ID, new Color(113, 98, 121).getRGB(),
+  public static SRERole REMILIA = TMMRoles.registerBuiltin(new TouhouRole(REMILIA_ID, new Color(113, 98, 121).getRGB(),
           false, true, SRERole.MoodType.FAKE, Integer.MAX_VALUE, true) {
         @Override public InteractionResult rightClickEntity(Player player, Entity target) {
           if (!GameUtils.isPlayerAliveAndSurvivalIgnoreShitSplit(player))
@@ -69,7 +69,7 @@ public class RedHouseRoles {
         }
         @Override public boolean hasCustomPsychoSkin() { return true; }
       }, "th_redhouse").setCanSeeCoin(true).setCanSeeBodyDeathReason(true).setCanSeeBodyRoleInfo(true).setCanSeeBodyKiller(true);
-  public static SRERole FURANDORU = TMMRoles.registerRole(new TouhouRole(FURANDORU_ID, new Color(177, 153, 130).getRGB(),
+  public static SRERole FURANDORU = TMMRoles.registerBuiltin(new TouhouRole(FURANDORU_ID, new Color(177, 153, 130).getRGB(),
           false, false, SRERole.MoodType.FAKE, Integer.MAX_VALUE, true) {
         @Override public void serverTick(ServerPlayer player) {
           if (player.isSpectator())
@@ -78,16 +78,16 @@ public class RedHouseRoles {
         }
       }, "th_redhouse").setHiddenForRoleRotation(true)
       .setCanSeeCoin(true).setNeutrals(true).setCanUseInstinctAndNightVision(true).setCanIgnoreBlackout(true);
-  public static SRERole MAID_SAKUYA = TMMRoles.registerRole(new TouhouRole(MAID_SAKUYA_ID, new Color(164, 173, 193).getRGB(),
+  public static SRERole MAID_SAKUYA = TMMRoles.registerBuiltin(new TouhouRole(MAID_SAKUYA_ID, new Color(164, 173, 193).getRGB(),
       true, false, SRERole.MoodType.REAL, TMMRoles.CIVILIAN.getMaxSprintTime() * 2, false
   ), "th_redhouse").setCanSeeCoin(true).setCanSeeTime(true).setDefaultMax(1).setDefaultEnableChance(2000);
-  public static SRERole BAKA = TMMRoles.registerRole(new TouhouRole(BAKA_ID, new Color(185, 240, 243).getRGB(),
+  public static SRERole BAKA = TMMRoles.registerBuiltin(new TouhouRole(BAKA_ID, new Color(185, 240, 243).getRGB(),
           true, false, SRERole.MoodType.REAL, TMMRoles.CIVILIAN.getMaxSprintTime(), false), "th_redhouse").setCanSeeCoin(true);
-  public static SRERole HOAN_MEIRIN = TMMRoles.registerRole(new TouhouRole(HOAN_MEIRIN_ID, new Color(243, 140, 132).getRGB(),
+  public static SRERole HOAN_MEIRIN = TMMRoles.registerBuiltin(new TouhouRole(HOAN_MEIRIN_ID, new Color(243, 140, 132).getRGB(),
           true, false, SRERole.MoodType.REAL, TMMRoles.CIVILIAN.getMaxSprintTime() * 3, false), "th_redhouse")
       .setCanAutoAddMoney(true).setVigilanteTeam(true).setSpecialVigilante(true).setCanSeeCoin(true)
       .setRoleData(HoanMeirinRoleData::new).setSpecialMapRole(SRERole.SpecialMapRoleMap.CAN_JUMP);
-  public static SRERole PACHURI = TMMRoles.registerRole(new TouhouRole(PACHURI_ID, new Color(184, 144, 182).getRGB(),
+  public static SRERole PACHURI = TMMRoles.registerBuiltin(new TouhouRole(PACHURI_ID, new Color(184, 144, 182).getRGB(),
           true, false, SRERole.MoodType.REAL, TMMRoles.CIVILIAN.getMaxSprintTime(), false) {
         @Override public void serverTick(ServerPlayer player) {
           if (!GameUtils.isGameRunning(player) || !GameUtils.isPlayerAliveAndSurvival(player))

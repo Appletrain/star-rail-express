@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package org.agmas.noellesroles.game.roles.innocence.leather_pig;
+
+import io.wifi.starrailexpress.contract.economy.EconomyEvents.LedgerCategory;
 import io.wifi.starrailexpress.api.RoleComponent;
 import io.wifi.starrailexpress.api.SRERole;
 import io.wifi.starrailexpress.cca.SREGameWorldComponent;
@@ -103,7 +105,7 @@ public class LeatherPigPlayerComponent implements RoleComponent, ServerTickingCo
                             .withStyle(ChatFormatting.RED), true);
             return false;
         }
-        shop.addToBalance(-FRENZY_COST);
+        shop.award(-FRENZY_COST, LedgerCategory.MODIFIER_EFFECT);
         frenzyTicks = FRENZY_TICKS;
         syncSelf();
         sp.serverLevel().playSound(null, sp.blockPosition(), SoundEvents.ELDER_GUARDIAN_CURSE, SoundSource.PLAYERS, 0.7f, 0.8f);

@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package org.agmas.noellesroles.game.roles.neutral.puppeteer;
+
+import io.wifi.starrailexpress.contract.economy.EconomyEvents.LedgerCategory;
 import io.wifi.starrailexpress.api.RoleComponent;
 import io.wifi.starrailexpress.api.SRERole;
 import io.wifi.starrailexpress.api.TMMRoles;
@@ -195,7 +197,7 @@ public class PuppeteerPlayerComponent implements RoleComponent, ServerTickingCom
         RoleUtils.changeRole(player, puppetRole, true, false);
         RoleUtils.sendWelcomeAnnouncement(serverPlayer);
         if (playerShopComponent != null) {
-            playerShopComponent.setBalance(money);
+            playerShopComponent.replaceBalance(money, LedgerCategory.MODIFIER_EFFECT);
             playerShopComponent.sync();
         }
         int controlSeconds = PUPPET_CONTROL_TIME / 20;
@@ -331,7 +333,7 @@ public class PuppeteerPlayerComponent implements RoleComponent, ServerTickingCom
         SREPlayerShopComponent playerShop = SREPlayerShopComponent.KEY.get(serverPlayer);
         int balance = playerShop.balance;
         RoleUtils.changeRole(serverPlayer, ModRoles.PUPPETEER, true, false);
-        playerShop.setBalance(balance);
+        playerShop.replaceBalance(balance, LedgerCategory.MODIFIER_EFFECT);
         playerShop.sync();
         if (originalPosition != null && originalPosition.lengthSqr() > 1.0E-4D) {
             serverPlayer.teleportTo(serverPlayer.serverLevel(), originalPosition.x, originalPosition.y, originalPosition.z,
@@ -372,7 +374,7 @@ public class PuppeteerPlayerComponent implements RoleComponent, ServerTickingCom
         SREPlayerShopComponent playerShop = SREPlayerShopComponent.KEY.get(serverPlayer);
         final var balance = playerShop.balance;
         RoleUtils.changeRole(player, ModRoles.PUPPETEER, true, false);
-        playerShop.setBalance(balance);
+        playerShop.replaceBalance(balance, LedgerCategory.MODIFIER_EFFECT);
         playerShop.sync();
         abilityCooldown = PUPPET_ABILITY_COOLDOWN;
         if (timeout) {

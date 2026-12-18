@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package org.agmas.noellesroles.game.roles.killer.dio;
+
+import io.wifi.starrailexpress.contract.economy.EconomyEvents.LedgerCategory;
 import io.wifi.starrailexpress.api.RoleComponent;
 import io.wifi.starrailexpress.cca.PlayerBodyEntityComponent;
 import io.wifi.starrailexpress.cca.SREGameWorldComponent;
@@ -199,7 +201,7 @@ public class DIOPlayerComponent implements RoleComponent, ServerTickingComponent
             serverPlayer.displayClientMessage(Component.translatable("message.noellesroles.dio.final_carnival_unlocked")
                             .withStyle(ChatFormatting.DARK_RED, ChatFormatting.BOLD), false);
         }
-        SREPlayerShopComponent.KEY.get(player).addToBalance(MONEY_PER_FEED);
+        SREPlayerShopComponent.KEY.get(player).award(MONEY_PER_FEED, LedgerCategory.MODIFIER_EFFECT);
         player.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SPEED, SPEED_BONUS_FEED_DURATION, 1, false, false, true));
         Level world = player.level();
         world.playSound(null, player.getX(), player.getY(), player.getZ(),

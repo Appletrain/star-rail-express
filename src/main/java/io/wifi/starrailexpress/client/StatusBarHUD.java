@@ -67,6 +67,11 @@ public class StatusBarHUD {
         removalTimers.clear();
     }
 
+    /** Vertical space reserved by the current bars, including the final gap. */
+    public int reservedHeight() {
+        return statusBars.size() * (BAR_HEIGHT + BAR_SPACING);
+    }
+
     public void render(GuiGraphics guiGraphics, float partialTicks) {
         if (statusBars.isEmpty())
             return;

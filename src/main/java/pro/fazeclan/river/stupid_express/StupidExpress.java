@@ -47,9 +47,7 @@ public class StupidExpress implements ModInitializer {
         QuestEvents.AFTER_QUEST.register((player, quest, streak, parallel) -> {
             if (WorldModifierComponent.KEY.get(player.level()).isModifier(player, SEModifiers.TASKMASTER)) {
                 var shop = SREPlayerShopComponent.KEY.get(player);
-                try (var ignored = shop.classify(LedgerCategory.QUEST_REWARD)) {
-                    shop.addToBalance(25);
-                }
+                shop.award(25, LedgerCategory.QUEST_REWARD);
             }
         });
         SERoles.init();

@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package org.agmas.noellesroles.game.roles.killer.party;
+
+import io.wifi.starrailexpress.contract.economy.EconomyEvents.LedgerCategory;
 import io.wifi.starrailexpress.api.RoleComponent;
 import io.wifi.starrailexpress.cca.SREGameWorldComponent;
 import io.wifi.starrailexpress.cca.SREPlayerShopComponent;
@@ -124,8 +126,8 @@ public class PartyPlayerComponent implements RoleComponent, ServerTickingCompone
             if (isKiller) {
                 SREPlayerShopComponent shop = SREPlayerShopComponent.KEY.get(sp);
                 if (gw.isRole(sp, ModRoles.PARTY_KILLER)) {
-                    shop.addToBalance(125);
-                } else { shop.addToBalance(60); }
+                    shop.award(125, LedgerCategory.MODIFIER_EFFECT);
+                } else { shop.award(60, LedgerCategory.MODIFIER_EFFECT); }
                 shop.sync();
             }
         }

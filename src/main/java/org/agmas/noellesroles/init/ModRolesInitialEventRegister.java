@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package org.agmas.noellesroles.init;
+
+import io.wifi.starrailexpress.contract.economy.EconomyEvents.LedgerCategory;
 import io.wifi.starrailexpress.api.RolePassive;
 import io.wifi.starrailexpress.SRE;
 import io.wifi.starrailexpress.api.RoleSkill;
@@ -184,10 +186,10 @@ public class ModRolesInitialEventRegister {
                 tpc.init();
             }
             if (role.identifier().equals(RedHouseRoles.MAID_SAKUYA.identifier())) {
-                SREPlayerShopComponent.KEY.get(player).setBalance(100);
+                SREPlayerShopComponent.KEY.get(player).replaceBalance(100, LedgerCategory.MODIFIER_EFFECT);
             }
             if (role.identifier().equals(ModRoles.JOJO.identifier())) {
-                SREPlayerShopComponent.KEY.get(player).setBalance(100);
+                SREPlayerShopComponent.KEY.get(player).replaceBalance(100, LedgerCategory.MODIFIER_EFFECT);
             }
             if (role.identifier().equals(ModRoles.RECORDER.identifier())) {
                 var tpc = RecorderPlayerComponent.KEY.get(player);
@@ -228,19 +230,19 @@ public class ModRolesInitialEventRegister {
                 return;
             }
             if (role.identifier().equals(ModRoles.GUEST_GHOST.identifier())) {
-                SREPlayerShopComponent.KEY.get(player).setBalance(100);
+                SREPlayerShopComponent.KEY.get(player).replaceBalance(100, LedgerCategory.MODIFIER_EFFECT);
             }
             NoellesRolesConfig cfg = getConfig();
             if (role.equals(ModRoles.BROADCASTER)) {
                 SREPlayerShopComponent playerShopComponent = SREPlayerShopComponent.KEY.get(player);
-                playerShopComponent.setBalance(200);
+                playerShopComponent.replaceBalance(200, LedgerCategory.MODIFIER_EFFECT);
                 playerShopComponent.sync();
             }
             if (role.equals(ModRoles.EXECUTIONER)) {
                 ExecutionerPlayerComponent executionerPlayerComponent = (ExecutionerPlayerComponent) ExecutionerPlayerComponent.KEY
                         .get(player);
                 SREPlayerShopComponent playerShopComponent = (SREPlayerShopComponent) SREPlayerShopComponent.KEY.get(player);
-                playerShopComponent.setBalance(100);
+                playerShopComponent.replaceBalance(100, LedgerCategory.MODIFIER_EFFECT);
                 executionerPlayerComponent.sync();
             }
             if (role.equals(ModRoles.VULTURE)) {
@@ -301,7 +303,7 @@ public class ModRolesInitialEventRegister {
             }
             if (role.identifier().equals(ModRoles.ELF.identifier())) {
                 SREPlayerShopComponent shopComponent = SREPlayerShopComponent.KEY.get(player);
-                shopComponent.setBalance(45);
+                shopComponent.replaceBalance(45, LedgerCategory.MODIFIER_EFFECT);
                 return;
             }
             if (role.equals(SERoles.ARSONIST)) {

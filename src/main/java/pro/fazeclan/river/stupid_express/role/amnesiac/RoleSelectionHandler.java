@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package pro.fazeclan.river.stupid_express.role.amnesiac;
+
+import io.wifi.starrailexpress.contract.economy.EconomyEvents.LedgerCategory;
 import io.wifi.starrailexpress.api.SRERole;
 import io.wifi.starrailexpress.api.TMMRoles;
 import io.wifi.starrailexpress.cca.PlayerBodyEntityComponent;
@@ -90,7 +92,7 @@ public class RoleSelectionHandler {
             interacting.level().playSound(null, interacting.blockPosition(),
                     SoundEvents.BEACON_POWER_SELECT, SoundSource.MASTER, 2.0F, 1.0F);
             if (playerShopComponent.balance < 200) {
-                playerShopComponent.setBalance(200);
+                playerShopComponent.replaceBalance(200, LedgerCategory.MODIFIER_EFFECT);
             }
             StupidRoleUtils.sendWelcomeAnnouncement(interacting);
             return InteractionResult.CONSUME;

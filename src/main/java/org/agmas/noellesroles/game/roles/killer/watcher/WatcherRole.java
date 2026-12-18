@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package org.agmas.noellesroles.game.roles.killer.watcher;
+
+import io.wifi.starrailexpress.contract.economy.EconomyEvents.LedgerCategory;
 import io.wifi.starrailexpress.api.SRERole;
 import io.wifi.starrailexpress.cca.SREGameWorldComponent;
 import io.wifi.starrailexpress.cca.SREPlayerShopComponent;
@@ -15,7 +17,7 @@ public class WatcherRole extends SRERole {
         if (player == null || player.level().isClientSide()) { return; }
         SREGameWorldComponent gw = SREGameWorldComponent.KEY.get(player.level());
         if (gw != null && gw.isRunning() && GameUtils.isPlayerAliveAndSurvival(player)) {
-            SREPlayerShopComponent.KEY.get(player).addToBalance(25);
+            SREPlayerShopComponent.KEY.get(player).award(25, LedgerCategory.MODIFIER_EFFECT);
         }
     }
 }

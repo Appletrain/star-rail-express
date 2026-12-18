@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package org.agmas.noellesroles.game.roles.neutral.gambler;
+
+import io.wifi.starrailexpress.contract.economy.EconomyEvents.LedgerCategory;
 import io.wifi.starrailexpress.SRE;
 import io.wifi.starrailexpress.api.SRERole;
 import io.wifi.starrailexpress.cca.AreasWorldComponent;
@@ -80,7 +82,7 @@ public class GamblerRole extends SRERole {
             if (role.canUseKiller()) {
                 SREPlayerShopComponent playerShopComponent = SREPlayerShopComponent.KEY.get(sp);
                 if (playerShopComponent.balance < 100)
-                    playerShopComponent.setBalance(100);
+                    playerShopComponent.replaceBalance(100, LedgerCategory.MODIFIER_EFFECT);
             }
             RoleUtils.sendWelcomeAnnouncement(sp);
         }, 1);

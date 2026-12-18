@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package org.agmas.noellesroles.game.roles.neutral.monokuma;
+
+import io.wifi.starrailexpress.contract.economy.EconomyEvents.LedgerCategory;
 import io.wifi.starrailexpress.api.RoleComponent;
 import io.wifi.starrailexpress.cca.SREArmorPlayerComponent;
 import io.wifi.starrailexpress.cca.SREGameWorldComponent;
@@ -185,7 +187,7 @@ public class MonokumaPlayerComponent implements RoleComponent, ServerTickingComp
                 if (!GameUtils.isPlayerAliveAndSurvival(target))
                     continue;
                 if (sp.distanceTo(target) <= AURA_RANGE) {
-                    SREPlayerShopComponent.KEY.get(target).addToBalance(AURA_COIN_AMOUNT);
+                    SREPlayerShopComponent.KEY.get(target).award(AURA_COIN_AMOUNT, LedgerCategory.MODIFIER_EFFECT);
                     target.sendSystemMessage(Component.translatable("message.noellesroles.monokuma.aura_coin", AURA_COIN_AMOUNT)
                                     .withStyle(ChatFormatting.GOLD), true);
                 }

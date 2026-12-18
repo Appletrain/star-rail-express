@@ -276,9 +276,7 @@ public class SREPlayerMinigameTaskComponent implements RoleComponent, ServerTick
         if (isRotationModeActive(serverLevel)) {
             SREPlayerShopComponent shop = SREPlayerShopComponent.KEY.get(sp);
             if (shop != null) {
-                try (var ignored = shop.classify(LedgerCategory.MINIGAME_REWARD)) {
-                    shop.addToBalance(SREConfig.instance().minigameRotationCoinBonus);
-                }
+                shop.award(SREConfig.instance().minigameRotationCoinBonus, LedgerCategory.MINIGAME_REWARD);
             }
         }
         this.sync();

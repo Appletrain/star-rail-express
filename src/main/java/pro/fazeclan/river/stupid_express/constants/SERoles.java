@@ -58,7 +58,7 @@ public class SERoles {
         AvariciousGoldHandler.registerEvents();
     }
     public static SRERole registerRole(SRERole role) {
-        TMMRoles.registerRole(role);
+        TMMRoles.registerBuiltin(role);
         ROLES.put(role.identifier().getPath(), role);
         return role;
     }

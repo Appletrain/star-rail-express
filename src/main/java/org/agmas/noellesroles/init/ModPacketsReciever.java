@@ -207,11 +207,11 @@ public class ModPacketsReciever {
           if (gameWorldComponent.isRole(player, RedHouseRoles.BAKA)) {
             player.displayClientMessage(
                 Component.translatable("message.baka.problem_set.success").withStyle(ChatFormatting.GREEN), true);
-            psc.addToBalance(200);
+            psc.award(200, LedgerCategory.MODIFIER_EFFECT);
           } else {
             player.displayClientMessage(
                 Component.translatable("message.baka.not_baka.problem_set.success").withStyle(ChatFormatting.GREEN), true);
-            psc.addToBalance(100);
+            psc.award(100, LedgerCategory.MODIFIER_EFFECT);
           }
         }
       } else {
@@ -557,8 +557,8 @@ public class ModPacketsReciever {
             int originalBalance = playerShopComponent.balance;
             final var first = shuffledKillerRoles.getFirst();
             RoleUtils.changeRole(player, first);
-            playerShopComponent.setBalance((int) ((float) originalBalance * 0.4));
-            playerShopComponent.addToBalance(100);
+            playerShopComponent.replaceBalance((int) ((float) originalBalance * 0.4), LedgerCategory.MODIFIER_EFFECT);
+            playerShopComponent.award(100, LedgerCategory.MODIFIER_EFFECT);
             player.level().playSound(null, player.blockPosition(), SoundEvents.HOGLIN_CONVERTED_TO_ZOMBIFIED,
                 SoundSource.MASTER, 2.0F, 1.0F);
             RoleUtils.sendWelcomeAnnouncement(player);

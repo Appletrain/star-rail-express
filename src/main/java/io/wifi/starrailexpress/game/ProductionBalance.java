@@ -1,5 +1,7 @@
 package io.wifi.starrailexpress.game;
 
+import io.wifi.starrailexpress.contract.economy.EconomyEvents.LedgerCategory;
+
 import io.wifi.starrailexpress.SREConfig;
 import io.wifi.starrailexpress.cca.SREGameWorldComponent;
 import io.wifi.starrailexpress.cca.SREPlayerPsychoComponent;
@@ -64,7 +66,7 @@ public final class ProductionBalance {
         boolean killer = role != null && role.canUseKiller() && !role.isInnocent() && !role.isNeutralForKiller();
         int fee = !modified ? 100 : killer ? 50 : 200;
         if (shop == null || shop.balance < fee) return false;
-        shop.addToBalance(-fee);
+        shop.award(-fee, LedgerCategory.MODIFIER_EFFECT);
         student.displayClientMessage(Component.translatable("message.exampler.xiaozai", fee)
                 .withStyle(ChatFormatting.GREEN, ChatFormatting.BOLD), true);
         return true;

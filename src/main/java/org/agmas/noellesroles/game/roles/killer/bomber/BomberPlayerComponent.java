@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package org.agmas.noellesroles.game.roles.killer.bomber;
+
+import io.wifi.starrailexpress.contract.economy.EconomyEvents.LedgerCategory;
 import io.wifi.starrailexpress.event.OnGiveKillerBalance;
 import io.wifi.starrailexpress.game.GameConstants;
 import io.wifi.starrailexpress.api.RoleComponent;
@@ -71,7 +73,7 @@ public class BomberPlayerComponent implements RoleComponent {
         SREPlayerShopComponent shopComponent = SREPlayerShopComponent.KEY.get(sp);
         if (shopComponent.balance >= BOMB_COST) {
             ConfigWorldComponent.onPlayerUsedSkill(sp);
-            shopComponent.addToBalance(-BOMB_COST);
+            shopComponent.award(-BOMB_COST, LedgerCategory.MODIFIER_EFFECT);
             ItemStack bombStack = ModItems.BOMB.getDefaultInstance();
             CompoundTag tag = new CompoundTag();
             tag.putUUID("owner", sp.getUUID());

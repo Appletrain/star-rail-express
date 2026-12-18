@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package org.agmas.noellesroles.game.roles.killer.silencer;
+
+import io.wifi.starrailexpress.contract.economy.EconomyEvents.LedgerCategory;
 import io.wifi.starrailexpress.contract.role.RoleCatalogBridgeSpi;
 import io.wifi.starrailexpress.api.RoleComponent;
 import io.wifi.starrailexpress.cca.SREGameWorldComponent;
@@ -174,7 +176,7 @@ public class SilencerPlayerComponent implements RoleComponent, ServerTickingComp
                 if (p instanceof ServerPlayer sp && GameUtils.isPlayerAliveAndSurvival(sp)
                         && gameWorld.isRole(sp, ModRoles.SILENCER)) {
                     SREPlayerShopComponent shop = SREPlayerShopComponent.KEY.get(sp);
-                    shop.addToBalance(120);
+                    shop.award(120, LedgerCategory.MODIFIER_EFFECT);
                     shop.sync();
                 }
             });

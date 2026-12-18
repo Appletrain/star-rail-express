@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package org.agmas.noellesroles.content.item;
+
+import io.wifi.starrailexpress.contract.economy.EconomyEvents.LedgerCategory;
 import io.wifi.starrailexpress.SRE;
 import io.wifi.starrailexpress.cca.SREPlayerNoteComponent;
 import io.wifi.starrailexpress.cca.SREPlayerShopComponent;
@@ -38,7 +40,7 @@ public class GiantNoteItem extends io.wifi.starrailexpress.content.item.NoteItem
                         } else {
                             var note = createNoteEntity(world);
                             if (note == null) return InteractionResult.PASS;
-                            playerShopComponent.addToBalance(-50);
+                            playerShopComponent.award(-50, LedgerCategory.MODIFIER_EFFECT);
                             note.setAttached(ModRoles.ENTITY_NOTE_MAKER, livingEntity.getUUID().toString());
                             note.setYRot(livingEntity.getYHeadRot());
                             note.setPos(livingEntity.getX(), livingEntity.getY() + 1, livingEntity.getZ());

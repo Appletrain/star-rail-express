@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package org.agmas.noellesroles.role;
+
+import io.wifi.starrailexpress.contract.economy.EconomyEvents.LedgerCategory;
 import io.wifi.starrailexpress.cca.*;
 import io.wifi.starrailexpress.event.OnPlayerDeathWithKiller;
 import io.wifi.starrailexpress.game.GameConstants;
@@ -72,7 +74,7 @@ public class ModifierEffects {
                     ServerPlayer nearest = findNearestPlayer(player, 6);
                     if (nearest != null && nearest != player) {
                         SREPlayerShopComponent shop = SREPlayerShopComponent.KEY.get(nearest);
-                        shop.setBalance(shop.balance + 25);
+                        shop.replaceBalance(shop.balance + 25, LedgerCategory.MODIFIER_EFFECT);
                         shop.sync();
                     }
                     TraitorAndModifiers.LAST_GIVE_COIN_TIME.put(uuid, gameTime);
@@ -115,7 +117,7 @@ public class ModifierEffects {
                             && TraitorAndModifiers.DESPERATE_FAITH_HAD_TEAMMATE.contains(uuid)) {
                         TraitorAndModifiers.DESPERATE_FAITH_ACTIVATED.add(uuid);
                         SREPlayerShopComponent shop = SREPlayerShopComponent.KEY.get(player);
-                        shop.setBalance(shop.balance + 100);
+                        shop.replaceBalance(shop.balance + 100, LedgerCategory.MODIFIER_EFFECT);
                         shop.sync();
                         player.addEffect(new MobEffectInstance(MobEffects.DIG_SPEED, Integer.MAX_VALUE, 4, false, false, false));
                         player.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SPEED, Integer.MAX_VALUE, 1, false,
@@ -232,7 +234,7 @@ public class ModifierEffects {
             if (role == null) { return; }
             int coinReward = (gameWorld.isInnocent(player) || role.isNeutrals()) ? 25 : 5;
             SREPlayerShopComponent shop = SREPlayerShopComponent.KEY.get(player);
-            shop.setBalance(shop.balance + coinReward);
+            shop.replaceBalance(shop.balance + coinReward, LedgerCategory.MODIFIER_EFFECT);
             shop.sync();
         }
     }
@@ -246,7 +248,7 @@ public class ModifierEffects {
             int refund = calculateStingyRefund(originalPrice);
             if (refund > 0) {
                 SREPlayerShopComponent shop = SREPlayerShopComponent.KEY.get(player);
-                shop.setBalance(shop.balance + refund);
+                shop.replaceBalance(shop.balance + refund, LedgerCategory.MODIFIER_EFFECT);
                 shop.sync();
                 player.displayClientMessage(
                         net.minecraft.network.chat.Component.translatable("modifier.noellesroles.stingy.refund", refund), true);

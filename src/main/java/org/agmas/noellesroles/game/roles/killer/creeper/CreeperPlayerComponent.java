@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package org.agmas.noellesroles.game.roles.killer.creeper;
+
+import io.wifi.starrailexpress.contract.economy.EconomyEvents.LedgerCategory;
 import io.wifi.starrailexpress.api.RoleComponent;
 import io.wifi.starrailexpress.cca.SREGameWorldComponent;
 import io.wifi.starrailexpress.game.GameUtils;
@@ -58,7 +60,7 @@ public class CreeperPlayerComponent implements RoleComponent, ServerTickingCompo
         var shopComponent = io.wifi.starrailexpress.cca.SREPlayerShopComponent.KEY.get(player);
         if (shopComponent.balance < IGNITE_COST)
             return false;
-        shopComponent.addToBalance(-IGNITE_COST);
+        shopComponent.award(-IGNITE_COST, LedgerCategory.MODIFIER_EFFECT);
         ignited = true;
         igniteTimeLeft = EXPLODE_TIME;
         instantDetonate = false;
@@ -74,7 +76,7 @@ public class CreeperPlayerComponent implements RoleComponent, ServerTickingCompo
         var shopComponent = io.wifi.starrailexpress.cca.SREPlayerShopComponent.KEY.get(player);
         if (shopComponent.balance < INSTANT_DETONATE_COST)
             return false;
-        shopComponent.addToBalance(-INSTANT_DETONATE_COST);
+        shopComponent.award(-INSTANT_DETONATE_COST, LedgerCategory.MODIFIER_EFFECT);
         instantDetonate = true;
         explode();
         return true;

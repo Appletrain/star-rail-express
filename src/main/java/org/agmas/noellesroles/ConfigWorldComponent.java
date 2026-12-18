@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package org.agmas.noellesroles;
+
+import io.wifi.starrailexpress.contract.economy.EconomyEvents.LedgerCategory;
 import io.wifi.starrailexpress.api.SRERole;
 import io.wifi.starrailexpress.cca.SREGameWorldComponent;
 import io.wifi.starrailexpress.event.OnPlayerUsedSkill;
@@ -135,7 +137,7 @@ public class ConfigWorldComponent implements AutoSyncedComponent, ServerTickingC
                     if (player != null && io.wifi.starrailexpress.game.GameUtils.isPlayerAliveAndSurvival(player)) {
                         io.wifi.starrailexpress.cca.SREPlayerShopComponent shopComponent = io.wifi.starrailexpress.cca.SREPlayerShopComponent.KEY
                                 .get(player);
-                        shopComponent.addToBalance(100);
+                        shopComponent.award(100, LedgerCategory.MODIFIER_EFFECT);
                         player.displayClientMessage(
                                 Component.translatable("message.noellesroles.nianshou.red_packet_received_delayed", 100)
                                         .withStyle(ChatFormatting.GOLD), true);

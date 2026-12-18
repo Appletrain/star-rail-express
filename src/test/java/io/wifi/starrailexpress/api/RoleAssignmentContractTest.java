@@ -112,9 +112,9 @@ class RoleAssignmentContractTest {
         assertEquals(1, Collections.frequency(assigned, "RoleInitialItems.addInitialItemsForRole"));
         assertEquals(1, Collections.frequency(assigned, "RoleMethodDispatcher.onInit"));
         assertTrue(assigned.indexOf("RoleInitialItems.addInitialItemsForRole") < assigned.indexOf("SREAbilityPlayerComponent.init"));
-        assertEquals(1, Collections.frequency(assigned, "SREPlayerShopComponent.setBalance"));
+        assertEquals(1, Collections.frequency(assigned, "SREPlayerShopComponent.initializeBalance"));
         assertEquals(1, Collections.frequency(assigned, "SREAbilityPlayerComponent.init"));
         assertTrue(assigned.indexOf("SREAbilityPlayerComponent.init") < assigned.indexOf("RoleMethodDispatcher.onInit"));
-        assertTrue(assigned.indexOf("SREPlayerShopComponent.setBalance") < assigned.indexOf("RoleMethodDispatcher.onInit"));
+        assertTrue(assigned.indexOf("SREPlayerShopComponent.initializeBalance") < assigned.indexOf("RoleMethodDispatcher.onInit"));
     }
 }

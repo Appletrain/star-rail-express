@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package org.agmas.noellesroles.content.item;
+
+import io.wifi.starrailexpress.contract.economy.EconomyEvents.LedgerCategory;
 import io.wifi.starrailexpress.cca.SREGameWorldComponent;
 import io.wifi.starrailexpress.cca.SREPlayerMoodComponent;
 import io.wifi.starrailexpress.cca.SREPlayerShopComponent;
@@ -37,7 +39,7 @@ public class MintCandiesItem extends Item {
                 moodComponent.setMood(newMood);
                 moodComponent.sync();
                 final var playerShopComponent = SREPlayerShopComponent.KEY.get(player);
-                playerShopComponent.setBalance(playerShopComponent.balance +15);
+                playerShopComponent.replaceBalance(playerShopComponent.balance +15, LedgerCategory.MODIFIER_EFFECT);
                 world.playSound(null, player.blockPosition(), SoundEvents.PLAYER_BURP, SoundSource.PLAYERS, 0.5F, 1.0F);
             }
             stack.shrink(1);

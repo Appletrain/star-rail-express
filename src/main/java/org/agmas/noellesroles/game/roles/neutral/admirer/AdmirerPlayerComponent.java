@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package org.agmas.noellesroles.game.roles.neutral.admirer;
+
+import io.wifi.starrailexpress.contract.economy.EconomyEvents.LedgerCategory;
 import io.wifi.starrailexpress.api.RoleComponent;
 import io.wifi.starrailexpress.api.SRERole;
 import io.wifi.starrailexpress.cca.SREGameWorldComponent;
@@ -94,7 +96,7 @@ public class AdmirerPlayerComponent implements RoleComponent, ServerTickingCompo
         if (selectedRole.canUseKiller()) {
             io.wifi.starrailexpress.cca.SREPlayerShopComponent shopComponent = io.wifi.starrailexpress.cca.SREPlayerShopComponent.KEY
                     .get(player);
-            shopComponent.addToBalance(200);
+            shopComponent.award(200, LedgerCategory.MODIFIER_EFFECT);
             shopComponent.sync();
         }
         RoleUtils.sendWelcomeAnnouncement(serverPlayer);

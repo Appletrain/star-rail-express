@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package org.agmas.noellesroles.game.roles.neutral.musician_phantom;
+
+import io.wifi.starrailexpress.contract.economy.EconomyEvents.LedgerCategory;
 import io.wifi.starrailexpress.api.RoleComponent;
 import io.wifi.starrailexpress.cca.SREGameWorldComponent;
 import io.wifi.starrailexpress.cca.SREPlayerShopComponent;
@@ -86,7 +88,7 @@ public class PhantomMusicianPlayerComponent implements RoleComponent, ServerTick
         if (passiveIncomeTimer >= PASSIVE_INCOME_INTERVAL) {
             passiveIncomeTimer = 0;
             SREPlayerShopComponent shopComponent = SREPlayerShopComponent.KEY.get(player);
-            shopComponent.addToBalance(50);
+            shopComponent.award(50, LedgerCategory.MODIFIER_EFFECT);
             shopComponent.sync();
         }
         boolean cooldownSync = false;
@@ -166,7 +168,7 @@ public class PhantomMusicianPlayerComponent implements RoleComponent, ServerTick
         }
         Collections.shuffle(targets);
         ServerPlayer target = targets.get(0);
-        shop.setBalance(shop.balance - TELEPORT_COST);
+        shop.replaceBalance(shop.balance - TELEPORT_COST, LedgerCategory.MODIFIER_EFFECT);
         shop.sync();
         ConfigWorldComponent.onPlayerUsedSkill(serverPlayer);
         double fromX = serverPlayer.getX();

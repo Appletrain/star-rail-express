@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package org.agmas.noellesroles.role.touhou.roles;
+
+import io.wifi.starrailexpress.contract.economy.EconomyEvents.LedgerCategory;
 import java.util.List;
 import org.agmas.noellesroles.component.DefibrillatorComponent;
 import org.agmas.noellesroles.component.ModComponents;
@@ -91,7 +93,7 @@ public class THKaguyaRole extends TouhouRole {
             return false;
         DefibrillatorComponent component = ModComponents.DEFIBRILLATOR.get(serverVictim);
         component.triggerDeath(30 * 20, null, serverVictim.position());
-        SREPlayerShopComponent.KEY.get(serverVictim).addToBalance(50);
+        SREPlayerShopComponent.KEY.get(serverVictim).award(50, LedgerCategory.MODIFIER_EFFECT);
         return true;
     }
 }

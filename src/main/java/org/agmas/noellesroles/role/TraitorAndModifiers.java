@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package org.agmas.noellesroles.role;
+
+import io.wifi.starrailexpress.contract.economy.EconomyEvents.LedgerCategory;
 import io.wifi.starrailexpress.api.CoinOperationApi;
 import io.wifi.starrailexpress.api.CoinOperationApi.Operation;
 import io.wifi.starrailexpress.api.SRERole;
@@ -44,7 +46,7 @@ import java.util.List;
 import java.util.concurrent.ConcurrentHashMap;
 public class TraitorAndModifiers {
     public static final ResourceLocation TRAITOR_ID = Noellesroles.id("traitor");
-    public static SRERole TRAITOR = TMMRoles.registerRole(new SRERole(TRAITOR_ID, new Color(139, 0, 0).getRGB(), false, true,
+    public static SRERole TRAITOR = TMMRoles.registerBuiltin(new SRERole(TRAITOR_ID, new Color(139, 0, 0).getRGB(), false, true,
             SRERole.MoodType.FAKE, Integer.MAX_VALUE, true
     ) {}).setDefaultMax(0).setCanBeRandomedByOtherRoles(false);
     public static SREModifier SNEAKY = HMLModifiers.registerModifier(new SREModifier(Noellesroles.id("sneaky"),
@@ -372,7 +374,7 @@ public class TraitorAndModifiers {
                     int killerCurrentCoins = killerShop.balance;
                     int coinsToTake = (int) (killerCurrentCoins * 0.4);
                     if (coinsToTake > 0) {
-                        killerShop.setBalance(killerCurrentCoins - coinsToTake);
+                        killerShop.replaceBalance(killerCurrentCoins - coinsToTake, LedgerCategory.MODIFIER_EFFECT);
                         killerShop.sync();
                         if (killer instanceof ServerPlayer) {
                             ((ServerPlayer) killer).displayClientMessage(

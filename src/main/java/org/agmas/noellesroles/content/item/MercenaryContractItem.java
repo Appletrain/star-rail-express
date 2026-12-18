@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package org.agmas.noellesroles.content.item;
+
+import io.wifi.starrailexpress.contract.economy.EconomyEvents.LedgerCategory;
 import io.wifi.starrailexpress.cca.SREGameWorldComponent;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.component.DataComponents;
@@ -73,7 +75,7 @@ public class MercenaryContractItem extends Item {
                     .withStyle(ChatFormatting.RED), true);
             return InteractionResultHolder.fail(stack);
         }
-        io.wifi.starrailexpress.cca.SREPlayerShopComponent.KEY.get(player).addToBalance(175);
+        io.wifi.starrailexpress.cca.SREPlayerShopComponent.KEY.get(player).award(175, LedgerCategory.MODIFIER_EFFECT);
         Player target = level.getPlayerByUUID(targetUuid);
         if (target != null) {
             target.displayClientMessage(Component.translatable("message.noellesroles.mercenary.you_are_wanted")

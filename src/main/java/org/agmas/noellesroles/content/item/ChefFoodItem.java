@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package org.agmas.noellesroles.content.item;
+
+import io.wifi.starrailexpress.contract.economy.EconomyEvents.LedgerCategory;
 import io.wifi.starrailexpress.api.RoleSkill;
 import io.wifi.starrailexpress.cca.SREAbilityPlayerComponent;
 import io.wifi.starrailexpress.cca.SREGameWorldComponent;
@@ -163,7 +165,7 @@ public class ChefFoodItem extends Item {
                     break;
                 case 7:
                     var pmmc = SREPlayerShopComponent.KEY.maybeGet(livingEntity).orElse(null);
-                    if (pmmc != null) pmmc.addToBalance((int) Math.min(duration, 100f));
+                    if (pmmc != null) pmmc.award((int) Math.min(duration, 100f), LedgerCategory.MODIFIER_EFFECT);
                     break;
                 case -1:
                     livingEntity.addEffect(new MobEffectInstance(MobEffects.CONFUSION, (int) (duration * 20), 0, false, true, true

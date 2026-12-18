@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package io.wifi.starrailexpress.util;
+
+import io.wifi.starrailexpress.contract.economy.EconomyEvents.LedgerCategory;
 import io.wifi.starrailexpress.game.ProductionBalance;
 import io.wifi.starrailexpress.contract.match.RoleBalancePreset.Role;
 import io.wifi.starrailexpress.contract.economy.EconomyEvents;
@@ -70,7 +72,7 @@ public class ShopEntry extends dev.doctor4t.wathe.util.ShopEntry implements Econ
         MONEY("money", "gui.vendingmachine.money_display", 0xFFFFD700) {
             @Override public int getBalance(@NotNull Player player) { return SREPlayerShopComponent.KEY.get(player).balance; }
             @Override public void add(@NotNull Player player, int amount) {
-                SREPlayerShopComponent.KEY.get(player).addToBalance(amount);
+                SREPlayerShopComponent.KEY.get(player).award(amount, LedgerCategory.MODIFIER_EFFECT);
             }
             @Override public ItemStack iconStack() { return Items.GOLD_INGOT.getDefaultInstance(); }
         }, MINIGAME_TOKEN("minigame_token", "gui.vendingmachine.minigame_token_display", 0xFF7CFCA0) {

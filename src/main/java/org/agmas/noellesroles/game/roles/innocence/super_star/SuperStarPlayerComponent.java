@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package org.agmas.noellesroles.game.roles.innocence.super_star;
+
+import io.wifi.starrailexpress.contract.economy.EconomyEvents.LedgerCategory;
 import io.wifi.starrailexpress.api.RoleComponent;
 import io.wifi.starrailexpress.cca.SREGameWorldComponent;
 import io.wifi.starrailexpress.cca.SREPlayerShopComponent;
@@ -112,7 +114,7 @@ public class SuperStarPlayerComponent implements RoleComponent, ServerTickingCom
         startGlowing();
         int balanceAwardCount = affectedCount * 10;
         if (balanceAwardCount >= 150) { balanceAwardCount = 150; }
-        SREPlayerShopComponent.KEY.get(serverPlayer).addToBalance(balanceAwardCount);
+        SREPlayerShopComponent.KEY.get(serverPlayer).award(balanceAwardCount, LedgerCategory.MODIFIER_EFFECT);
         serverPlayer.displayClientMessage(Component.translatable("message.noellesroles.star.ability_used", affectedCount)
                         .withStyle(ChatFormatting.GOLD), true);
         this.sync();

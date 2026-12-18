@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package org.agmas.noellesroles.client.widget;
+import io.wifi.starrailexpress.contract.client.PlayerSeat;
 import io.wifi.starrailexpress.api.CoinDisplayApi;
 import io.wifi.starrailexpress.cca.SREAbilityPlayerComponent;
 import io.wifi.starrailexpress.cca.SREPlayerShopComponent;
@@ -21,7 +22,7 @@ import net.minecraft.world.level.GameType;
 import org.agmas.noellesroles.init.ModEffects;
 import org.agmas.noellesroles.packet.AbilityWithTargetC2SPacket;
 import java.awt.*;
-public class ExamplerPlayerWidget extends Button {
+public class ExamplerPlayerWidget extends Button implements PlayerSeat {
     public final LimitedInventoryScreen screen;
     private Component displayText = Component.empty();
     private java.util.List<net.minecraft.util.FormattedCharSequence> cachedLines = new java.util.ArrayList<>();
@@ -120,4 +121,7 @@ public class ExamplerPlayerWidget extends Button {
     }
     @Override public void renderString(GuiGraphics context, Font textRenderer, int color) {
     }
+
+    @Override public PlayerInfo seatInfo() { return target; }
+    @Override public Component seatLabel() { return displayText; }
 }

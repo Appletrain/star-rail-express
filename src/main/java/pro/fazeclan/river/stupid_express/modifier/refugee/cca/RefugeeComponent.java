@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package pro.fazeclan.river.stupid_express.modifier.refugee.cca;
+
+import io.wifi.starrailexpress.contract.economy.EconomyEvents.LedgerCategory;
 import io.wifi.starrailexpress.contract.match.GameLifecycleEvents;
 import io.wifi.starrailexpress.SRE;
 import io.wifi.starrailexpress.SREConfig;
@@ -211,7 +213,7 @@ public class RefugeeComponent implements AutoSyncedComponent, ServerTickingCompo
                 ppc.stopPsychoAndRefreshPsychoCount(true);
                 ppc.sync();
                 SREPlayerShopComponent srePlayerShopComponent = SREPlayerShopComponent.KEY.get(player);
-                srePlayerShopComponent.addToBalance((int) (SREConfig.instance().psychoModePrice * 0.75));
+                srePlayerShopComponent.award((int) (SREConfig.instance().psychoModePrice * 0.75), LedgerCategory.MODIFIER_EFFECT);
                 srePlayerShopComponent.sync();
             }
             boolean isAlive = GameUtils.isPlayerAliveAndSurvival(player);

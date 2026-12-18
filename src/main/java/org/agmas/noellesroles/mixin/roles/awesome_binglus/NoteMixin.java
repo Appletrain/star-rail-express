@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package org.agmas.noellesroles.mixin.roles.awesome_binglus;
+
+import io.wifi.starrailexpress.contract.economy.EconomyEvents.LedgerCategory;
 import io.wifi.starrailexpress.SRE;
 import io.wifi.starrailexpress.cca.SREGameWorldComponent;
 import io.wifi.starrailexpress.cca.SREPlayerNoteComponent;
@@ -50,7 +52,7 @@ public abstract class NoteMixin {
                                 return;
                             } else {
                                 NoteEntity note = (NoteEntity) TMMEntities.NOTE.create(world);
-                                playerShopComponent.addToBalance(-50);
+                                playerShopComponent.award(-50, LedgerCategory.MODIFIER_EFFECT);
                                 note.setAttached(ModRoles.ENTITY_NOTE_MAKER, livingEntity.getUUID().toString());
                                 note.setYRot(livingEntity.getYHeadRot());
                                 note.setPos(livingEntity.getX(), livingEntity.getY() + 1, livingEntity.getZ());

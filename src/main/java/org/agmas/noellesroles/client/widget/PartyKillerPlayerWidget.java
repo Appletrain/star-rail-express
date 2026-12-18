@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package org.agmas.noellesroles.client.widget;
+import io.wifi.starrailexpress.contract.client.PlayerSeat;
 import io.wifi.starrailexpress.cca.SREAbilityPlayerComponent;
 import io.wifi.starrailexpress.client.SREClient;
 import io.wifi.starrailexpress.client.gui.screen.ingame.LimitedInventoryScreen;
@@ -23,7 +24,7 @@ import org.jetbrains.annotations.NotNull;
 import java.awt.*;
 import java.util.ArrayList;
 import java.util.List;
-public class PartyKillerPlayerWidget extends Button {
+public class PartyKillerPlayerWidget extends Button implements PlayerSeat {
     public final LimitedInventoryScreen screen;
     public final PlayerInfo targetInfo;
     private Component displayText = Component.empty();
@@ -115,4 +116,7 @@ public class PartyKillerPlayerWidget extends Button {
     }
     @Override public void renderString(GuiGraphics context, Font textRenderer, int color) {
     }
+
+    @Override public PlayerInfo seatInfo() { return targetInfo; }
+    @Override public Component seatLabel() { return displayText; }
 }

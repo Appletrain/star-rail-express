@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package org.agmas.noellesroles.client.widget;
+import io.wifi.starrailexpress.contract.client.PlayerSeat;
 import io.wifi.starrailexpress.cca.SREAbilityPlayerComponent;
 import io.wifi.starrailexpress.client.SREClient;
 import io.wifi.starrailexpress.client.gui.screen.ingame.LimitedInventoryScreen;
@@ -21,7 +22,7 @@ import org.agmas.noellesroles.init.ModEffects;
 import org.agmas.noellesroles.packet.MorphC2SPacket;
 import java.awt.*;
 import java.util.UUID;
-public class LengxiaoPlayerWidget extends Button {
+public class LengxiaoPlayerWidget extends Button implements PlayerSeat {
     public final LimitedInventoryScreen screen;
     public final UUID targetUUID;
     public final PlayerInfo targetPlayer;
@@ -125,4 +126,7 @@ public class LengxiaoPlayerWidget extends Button {
     }
     public void renderString(GuiGraphics context, Font textRenderer, int color) {
     }
+
+    @Override public PlayerInfo seatInfo() { return targetPlayer; }
+    @Override public Component seatLabel() { return displayText; }
 }

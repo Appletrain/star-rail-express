@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package org.agmas.noellesroles.game.roles.killer.trapper;
+
+import io.wifi.starrailexpress.contract.economy.EconomyEvents.LedgerCategory;
 import io.wifi.starrailexpress.api.RoleComponent;
 import io.wifi.starrailexpress.cca.SREGameWorldComponent;
 import io.wifi.starrailexpress.cca.SREPlayerShopComponent;
@@ -280,7 +282,7 @@ public class TrapperPlayerComponent implements RoleComponent, ServerTickingCompo
                     MUD_COST).withStyle(ChatFormatting.RED), true);
             return;
         }
-        shop.addToBalance(-MUD_COST);
+        shop.award(-MUD_COST, LedgerCategory.MODIFIER_EFFECT);
         Vec3 spawnPos = new Vec3(hit.getBlockPos().getX() + 0.5, hit.getBlockPos().getY() + 1.05, hit.getBlockPos().getZ() + 0.5);
         MudTrapEntity mud = new MudTrapEntity(ModEntities.MUD_TRAP, serverLevel);
         mud.setPos(spawnPos.x, spawnPos.y, spawnPos.z);
@@ -312,7 +314,7 @@ public class TrapperPlayerComponent implements RoleComponent, ServerTickingCompo
                     .withStyle(ChatFormatting.RED), true);
             return false;
         }
-        shop.addToBalance(-NET_GUN_COST);
+        shop.award(-NET_GUN_COST, LedgerCategory.MODIFIER_EFFECT);
         hasNetGun = true;
         netGunCooldownTicks = NET_GUN_COOLDOWN_TICKS;
         if (sp.level() instanceof ServerLevel serverLevel) {
