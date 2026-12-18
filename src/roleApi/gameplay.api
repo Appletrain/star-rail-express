@@ -83,6 +83,7 @@ class io/wifi/starrailexpress/game/GameConstants$DeathReasons public java/lang/O
   field FELL_OUT_OF_TRAIN public,static Lnet/minecraft/resources/ResourceLocation; -
   field LAVA public,static Lnet/minecraft/resources/ResourceLocation; -
   field ARROW public,static Lnet/minecraft/resources/ResourceLocation; -
+  field CANNOT_SWIM public,static Lnet/minecraft/resources/ResourceLocation; -
   field TRIDENT public,static Lnet/minecraft/resources/ResourceLocation; -
   field SNIPER_RIFLE public,static Lnet/minecraft/resources/ResourceLocation; -
   field ZERO_ONE_FIVE public,static Lnet/minecraft/resources/ResourceLocation; -
@@ -503,6 +504,9 @@ class net/exmo/sre/record/MatchRecordStore public,final java/lang/Object - -
   inner net/exmo/sre/record/MatchRecordStore$Provider public,static,interface,abstract net/exmo/sre/record/MatchRecordStore Provider
   inner net/exmo/sre/record/MatchRecordStore$MatchPage public,static,final net/exmo/sre/record/MatchRecordStore MatchPage
   method install public,static (Lnet/exmo/sre/record/MatchRecordStore$Provider;)V - -
+  method isAvailable public,static ()Z - -
+  method listWindowAsync public,static (II)Ljava/util/concurrent/CompletableFuture; (II)Ljava/util/concurrent/CompletableFuture<Lnet/exmo/sre/record/MatchRecordStore$MatchPage;>; -
+  method loadAsync public,static (Ljava/lang/String;)Ljava/util/concurrent/CompletableFuture; (Ljava/lang/String;)Ljava/util/concurrent/CompletableFuture<Ljava/util/Optional<Lnet/exmo/sre/record/MatchRecord;>;>; -
 
 class net/exmo/sre/record/MatchRecordStore$MatchPage public,final,record java/lang/Record - -
   inner net/exmo/sre/record/MatchRecordStore$MatchPage public,static,final net/exmo/sre/record/MatchRecordStore MatchPage
@@ -872,3 +876,6 @@ class pro/fazeclan/river/stupid_express/constants/SERoles public java/lang/Objec
   field AMNESIAC public,static Lio/wifi/starrailexpress/api/SRERole; -
 
 class pro/fazeclan/river/stupid_express/utils/StupidRoleUtils public org/agmas/noellesroles/utils/RoleUtils - -
+
+class io/wifi/starrailexpress/util/WeaponRaycastUtils public,final java/lang/Object - -
+  method isPassThroughBarrier public,static (Lnet/minecraft/world/level/Level;Lnet/minecraft/core/BlockPos;)Z - -

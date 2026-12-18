@@ -120,6 +120,12 @@ public class ArrowMixin {
                         ci.cancel();
                         return;
                     }
+                    if (io.wifi.starrailexpress.contract.combat.WeaponCombatEvents.ARROW_HIT.invoker()
+                            .handle(serverPlayer, player, (Arrow) arrow)) {
+                        arrow.discard();
+                        ci.cancel();
+                        return;
+                    }
                 }
             }
         }

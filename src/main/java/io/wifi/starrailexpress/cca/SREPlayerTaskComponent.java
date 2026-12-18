@@ -423,6 +423,10 @@ public class SREPlayerTaskComponent implements RoleComponent, ServerTickingCompo
         }
         if (total <= 0)
             return null;
+        var candidates = new HashMap<String, Float>();
+        map.forEach((task, weight) -> candidates.put(task.name(), weight));
+        String selected = QuestEvents.SELECT_TASK.invoker().choose(player, candidates);
+        if (selected != null) return createTaskInstance(Task.valueOf(selected));
         float random = this.player.getRandom().nextFloat() * total;
         var entries = new ArrayList<>(map.entrySet());
         Collections.shuffle(entries);

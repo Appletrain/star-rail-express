@@ -122,6 +122,8 @@ class io/wifi/starrailexpress/cca/SREGameWorldComponent public java/lang/Object 
   method getPlayerCount public ()I - -
   method enableSkillsAndSync public ()V - -
   method disableSkillsAndSync public ()V - -
+  inner io/wifi/starrailexpress/cca/SREGameWorldComponent$AlivePlayerRoleTeamInfo public,static io/wifi/starrailexpress/cca/SREGameWorldComponent AlivePlayerRoleTeamInfo
+  method getAlivePlayerRoleTeamInfo public ()Lio/wifi/starrailexpress/cca/SREGameWorldComponent$AlivePlayerRoleTeamInfo; - -
   method getStartingPlayerCount public ()I - -
   method sync public ()V - -
   method getGameStatus public ()Lio/wifi/starrailexpress/cca/SREGameWorldComponent$GameStatus; - -
@@ -159,6 +161,12 @@ class io/wifi/starrailexpress/cca/SREGameWorldComponent$Allegiance public,interf
   inner io/wifi/starrailexpress/cca/SREGameWorldComponent$Allegiance public,static,interface,abstract io/wifi/starrailexpress/cca/SREGameWorldComponent Allegiance
   method converted public,abstract (Lnet/minecraft/world/level/Level;Ljava/util/UUID;)Z - -
   method display public (Lio/wifi/starrailexpress/api/SRERole;)Lio/wifi/starrailexpress/api/SRERole; - -
+
+class io/wifi/starrailexpress/cca/SREGameWorldComponent$AlivePlayerRoleTeamInfo public java/lang/Object - -
+  inner io/wifi/starrailexpress/cca/SREGameWorldComponent$AlivePlayerRoleTeamInfo public,static io/wifi/starrailexpress/cca/SREGameWorldComponent AlivePlayerRoleTeamInfo
+  field innocent public,final I -
+  field vigilante public,final I -
+  field killer public,final I -
 
 class io/wifi/starrailexpress/cca/SREGameWorldComponent$GameStatus public,final,enum java/lang/Enum - Ljava/lang/Enum<Lio/wifi/starrailexpress/cca/SREGameWorldComponent$GameStatus;>;
   inner io/wifi/starrailexpress/cca/SREGameWorldComponent$GameStatus public,static,final,enum io/wifi/starrailexpress/cca/SREGameWorldComponent GameStatus

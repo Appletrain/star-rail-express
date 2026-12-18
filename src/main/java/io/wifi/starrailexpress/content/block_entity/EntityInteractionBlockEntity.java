@@ -1787,7 +1787,13 @@ public class EntityInteractionBlockEntity extends BlockEntity {
         java.util.List<SREPlayerTaskComponent.Task> filteredTasks = availableTasks.stream()
                 .filter(t -> !taskComponent.tasks.containsKey(t)).collect(java.util.stream.Collectors.toList());
         if (filteredTasks.isEmpty()) { filteredTasks = new java.util.ArrayList<>(availableTasks); }
-        SREPlayerTaskComponent.Task randomTask = filteredTasks.get(player.getRandom().nextInt(filteredTasks.size()));
+        var candidates = new java.util.LinkedHashMap<String, Float>();
+        for (var task : filteredTasks) candidates.put(task.name(), 1f);
+        String selected = io.wifi.starrailexpress.contract.economy.QuestEvents.SELECT_TASK.invoker()
+                .choose(player, candidates);
+        SREPlayerTaskComponent.Task randomTask = selected == null
+                ? filteredTasks.get(player.getRandom().nextInt(filteredTasks.size()))
+                : SREPlayerTaskComponent.Task.valueOf(selected);
         return randomTask.setFunction.apply(new net.minecraft.nbt.CompoundTag());
     }
     @Override public CompoundTag getUpdateTag(HolderLookup.Provider registryLookup) {

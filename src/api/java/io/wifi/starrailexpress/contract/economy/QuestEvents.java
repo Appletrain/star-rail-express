@@ -9,6 +9,21 @@ import net.minecraft.core.BlockPos;
 public final class QuestEvents {
     private QuestEvents() {}
 
+    /** Choose an eligible task by name, or return null for normal selection.
+     * Weights include mood and prior modifiers. Interaction blocks supply equal weights. */
+    public interface TaskSelection {
+        String choose(Player player, java.util.Map<String, Float> candidates);
+    }
+    public static final Event<TaskSelection> SELECT_TASK = EventFactory.createArrayBacked(
+            TaskSelection.class, listeners -> (player, candidates) -> {
+                var view = java.util.Collections.unmodifiableMap(candidates);
+                for (var listener : listeners) {
+                    String task = listener.choose(player, view);
+                    if (task != null && candidates.containsKey(task)) return task;
+                }
+                return null;
+            });
+
     public interface RoundQuest { void accept(ServerPlayer player, String quest); }
     public static final Event<RoundQuest> ROUND_QUEST = EventFactory.createArrayBacked(
             RoundQuest.class, listeners -> (player, quest) -> {

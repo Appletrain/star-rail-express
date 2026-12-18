@@ -33,6 +33,18 @@ public final class WeaponCombatEvents {
 
     private WeaponCombatEvents() {}
 
+    /** Server-side ordinary and tipped arrows after safety checks. Returning true consumes
+     * the hit. SRE discards the arrow and skips all remaining role and vanilla handling. */
+    public interface ArrowHit {
+        boolean handle(ServerPlayer shooter, ServerPlayer target, net.minecraft.world.entity.projectile.Arrow arrow);
+    }
+
+    public static final Event<ArrowHit> ARROW_HIT = EventFactory.createArrayBacked(
+            ArrowHit.class, listeners -> (shooter, target, arrow) -> {
+                for (var listener : listeners) if (listener.handle(shooter, target, arrow)) return true;
+                return false;
+            });
+
     // =========================================================================
     // 1. 远程枪械开火契约 (Revolver / Sniper / Bandit / 015 / Executioner / ShortShotgun)
     // =========================================================================
