@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package io.wifi.starrailexpress;
+import io.wifi.starrailexpress.contract.combat.PlayerEliminationEvents;
 import io.wifi.starrailexpress.contract.match.GameLifecycleEvents;
 import java.util.Iterator;
 import java.util.List;
@@ -45,6 +46,8 @@ public class PlayerJoinUtils {
     }
     public static void register() {
         ServerTickEvents.END_SERVER_TICK.register(PlayerJoinUtils::tick);
+        // A successful revival supersedes the delayed spectator placement from login.
+        PlayerEliminationEvents.AFTER_REVIVE.register(player -> pendingJoins.remove(player.getUUID()));
         net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents.SERVER_STOPPED.register(server -> pendingJoins.clear());
         OnGameInitialized.EVENT.register((t) -> {
             pendingJoins.clear();
@@ -69,7 +72,11 @@ public class PlayerJoinUtils {
             long joinTime = entry.getValue();
             if (now - joinTime >= WAITING_TIME) {
                 ServerPlayer player = server.getPlayerList().getPlayer(uuid);
-                if (player != null) { adjustPlayerPosition(player); }
+                // Rest and direct game-mode revivals also take precedence over the login snapshot.
+                if (player != null && !PlayerEliminationEvents.IS_RESTING.invoker().matches(player)
+                        && (player.isSpectator() || SREGameWorldComponent.KEY.get(player.level()).getGameStatus() != GameStatus.ACTIVE)) {
+                    adjustPlayerPosition(player);
+                }
                 it.remove();
             }
         }
