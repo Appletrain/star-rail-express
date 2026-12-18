@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package org.agmas.harpymodloader.commands.argument;
+import io.wifi.starrailexpress.api.RoleCatalog;
 import com.google.gson.JsonObject;
 import com.mojang.brigadier.StringReader;
 import com.mojang.brigadier.arguments.ArgumentType;
@@ -44,7 +45,7 @@ public class RoleArgumentType implements ArgumentType<SRERole> {
         } catch (CommandSyntaxException ignored) {
         }
         List<SRERole> matchRoles = new ArrayList<>();
-        for (final SRERole role : TMMRoles.ROLES.values()) {
+        for (final SRERole role : RoleCatalog.active().visible(TMMRoles.ROLES.values())) {
             if (skipVanilla && Harpymodloader.VANNILA_ROLES.contains(role)) { continue; }
             if (role.identifier().equals(roleId) || role.identifier().getPath().startsWith(input)) { matchRoles.add(role); }
         }
@@ -55,7 +56,7 @@ public class RoleArgumentType implements ArgumentType<SRERole> {
     @Override
     public <S> CompletableFuture<Suggestions> listSuggestions(final CommandContext<S> context, final SuggestionsBuilder builder) {
         final String remaining = builder.getRemainingLowerCase();
-        for (var role : TMMRoles.ROLES.values()) {
+        for (var role : RoleCatalog.active().visible(TMMRoles.ROLES.values())) {
             if (role == null)
                 continue;
             if (skipVanilla)

@@ -15,7 +15,6 @@ import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.resources.SkinManager;
 import net.minecraft.network.chat.Component;
-import org.agmas.noellesroles.mixin.SkinManagerAccessor;
 import org.jetbrains.annotations.Nullable;
 import org.lwjgl.glfw.GLFW;
 
@@ -186,8 +185,7 @@ public class ClientUtilScreen extends Screen {
                         return;
                     }
                     SkinManager skinManager = client.getSkinManager();
-                    SkinManagerAccessor accessor = (SkinManagerAccessor) skinManager;
-                    var cache = accessor.getSkinCache();
+                    var cache = skinManager.skinCache;
                     ArrayList<SkinManager.CacheKey> allKeys = new ArrayList<>(cache.asMap().keySet());
                     for (SkinManager.CacheKey key : allKeys) {
                         cache.invalidate(key);

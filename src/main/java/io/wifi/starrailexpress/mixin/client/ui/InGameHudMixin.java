@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package io.wifi.starrailexpress.mixin.client.ui;
 
+import io.wifi.starrailexpress.contract.client.HudVisibilityGate;
 import com.llamalad7.mixinextras.injector.wrapmethod.WrapMethod;
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
@@ -42,9 +43,9 @@ public class InGameHudMixin {
     private Minecraft minecraft;
 
     @Unique
-    private static final ResourceLocation TMM_HOTBAR_TEXTURE = SRE.watheId("hud/hotbar");
+    private static final ResourceLocation TMM_HOTBAR_TEXTURE = ResourceLocation.fromNamespaceAndPath("wathe", "hud/hotbar");
     @Unique
-    private static final ResourceLocation TMM_HOTBAR_SELECTION_TEXTURE = SRE.watheId("hud/hotbar_selection");
+    private static final ResourceLocation TMM_HOTBAR_SELECTION_TEXTURE = ResourceLocation.fromNamespaceAndPath("wathe", "hud/hotbar_selection");
 
     @Unique
     private boolean tmm$shouldYieldBottomHudToInventory() {
@@ -74,6 +75,7 @@ public class InGameHudMixin {
 
     @WrapMethod(method = "renderHotbarAndDecorations")
     private void tmm$hideHotbarDuringCinematic(GuiGraphics context, DeltaTracker tickCounter, Operation<Void> original) {
+        if (HudVisibilityGate.suppressed(HudVisibilityGate.Layer.HOTBAR)) return;
         if (AdvancedCameraDirector.shouldHideHudForCamera()) {
             return;
         }
@@ -89,6 +91,7 @@ public class InGameHudMixin {
 
     @WrapMethod(method = "renderCrosshair")
     private void tmm$renderHud(GuiGraphics context, DeltaTracker tickCounter, Operation<Void> original) {
+        if (HudVisibilityGate.suppressed(HudVisibilityGate.Layer.CROSSHAIR)) return;
         if (AdvancedCameraDirector.shouldHideHudForCamera()) {
             return;
         }
@@ -100,6 +103,11 @@ public class InGameHudMixin {
         if (player == null)
             return;
         CrosshairRenderer.renderCrosshair(this.minecraft, player, context, tickCounter);
+    }
+
+    @Inject(method = "renderEffects", at = @At("HEAD"), cancellable = true)
+    private void tmm$gateEffects(GuiGraphics graphics, DeltaTracker delta, CallbackInfo ci) {
+        if (HudVisibilityGate.suppressed(HudVisibilityGate.Layer.EFFECTS)) ci.cancel();
     }
 
     @WrapMethod(method = "renderPlayerHealth")
@@ -129,24 +137,17 @@ public class InGameHudMixin {
         }
     }
 
-    @WrapOperation(method = "renderItemHotbar", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/gui/GuiGraphics;blitSprite(Lnet/minecraft/resources/ResourceLocation;IIII)V", ordinal = 0))
+    @WrapOperation(method = "renderItemHotbar", at = @At(value = "INVOKE",
+            target = "Lnet/minecraft/client/gui/GuiGraphics;blitSprite(Lnet/minecraft/resources/ResourceLocation;IIII)V"))
     private void tmm$overrideHotbarTexture(GuiGraphics instance, ResourceLocation texture, int x, int y, int width,
             int height, @NotNull Operation<Void> original) {
-        if (SREClient.shouldRenderVanillaChrome()) {
+        if (!SREClient.shouldRenderVanillaChrome() && texture.equals(ResourceLocation.withDefaultNamespace("hud/hotbar"))) {
+            TrainHudChrome.renderTrainHotbar(instance, this.minecraft.font, x, y, width, height, this.minecraft.player);
+        } else if (!SREClient.shouldRenderVanillaChrome() && texture.equals(ResourceLocation.withDefaultNamespace("hud/hotbar_selection"))) {
+            TrainHudChrome.renderTrainHotbarSelection(instance, x, y, width, height);
+        } else {
             original.call(instance, texture, x, y, width, height);
-            return;
         }
-        TrainHudChrome.renderTrainHotbar(instance, this.minecraft.font, x, y, width, height, this.minecraft.player);
-    }
-
-    @WrapOperation(method = "renderItemHotbar", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/gui/GuiGraphics;blitSprite(Lnet/minecraft/resources/ResourceLocation;IIII)V", ordinal = 1))
-    private void tmm$overrideHotbarSelectionTexture(GuiGraphics instance, ResourceLocation texture, int x, int y,
-            int width, int height, @NotNull Operation<Void> original) {
-        if (SREClient.shouldRenderVanillaChrome()) {
-            original.call(instance, texture, x, y, width, height);
-            return;
-        }
-        TrainHudChrome.renderTrainHotbarSelection(instance, x, y, width, height);
     }
 
     @WrapMethod(method = "renderCameraOverlays")

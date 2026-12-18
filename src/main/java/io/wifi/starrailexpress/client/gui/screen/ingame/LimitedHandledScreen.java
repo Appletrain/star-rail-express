@@ -118,7 +118,7 @@ public abstract class LimitedHandledScreen<T extends AbstractContainerMenu> exte
                 itemStack = itemStack.copyWithCount(this.draggedStackRemainder);
                 if (itemStack.isEmpty()) { string = ChatFormatting.YELLOW + "0"; }
             }
-            this.drawItem(context, itemStack, mouseX - i - 8, mouseY - j - l, string);
+            this.drawCarriedStack(context, itemStack, mouseX - i - 8, mouseY - j - l, string);
         }
         if (!this.touchDropReturningStack.isEmpty()) {
             float f = (float) (Util.getMillis() - this.touchDropTime) / 100.0F;
@@ -240,6 +240,9 @@ public abstract class LimitedHandledScreen<T extends AbstractContainerMenu> exte
         return false;
     }
     protected List<Component> getTooltipFromItem(ItemStack stack) { return getTooltipFromItem(this.minecraft, stack); }
+    protected void drawCarriedStack(GuiGraphics graphics, ItemStack stack, int x, int y, String amountText) {
+        drawItem(graphics, stack, x, y, amountText);
+    }
     private void drawItem(GuiGraphics context, ItemStack stack, int x, int y, String amountText) {
         context.pose().pushPose();
         context.pose().translate(0.0F, 0.0F, 232.0F);

@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package io.wifi.starrailexpress.client.gui;
 
+import io.wifi.starrailexpress.contract.client.NocturnalDesignTokens;
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.vertex.BufferBuilder;
 import com.mojang.blaze3d.vertex.BufferUploader;
@@ -42,7 +43,7 @@ public final class NocturnalUiMotion {
      * 45-degree beveled octagon inset by perpendicular thickness {@code d}:
      * {@code c_inner = max(0, c_outer - d * CHAMFER_INSET_K)}.
      */
-    public static final float CHAMFER_INSET_K = 2.0f - (float) Math.sqrt(2.0);
+    public static final float CHAMFER_INSET_K = NocturnalDesignTokens.CHAMFER_INSET_K;
 
     // ==================== 2. Four-Tier Material Elevation Palette ====================
 
@@ -59,9 +60,9 @@ public final class NocturnalUiMotion {
     public static final int NAMEPLATE_BG = 0xFF070B16;
 
     /** Dual-layer antique brushed brass border & directional lighting tokens. */
-    public static final int BRASS_HI = 0xFFF4D894;
-    public static final int BRASS = 0xFFD0A658;
-    public static final int BRASS_DIM = 0xFF8A6A35;
+    public static final int BRASS_HI = NocturnalDesignTokens.COLOR_BRASS_SPECULAR;
+    public static final int BRASS = NocturnalDesignTokens.COLOR_BRASS_PRIMARY;
+    public static final int BRASS_DIM = NocturnalDesignTokens.COLOR_BRASS_AGED;
     public static final int BRASS_SHADOW = 0xFF47371F;
     public static final int BRASS_INNER_HAIRLINE = 0x668A6A35;
 
@@ -708,76 +709,14 @@ public final class NocturnalUiMotion {
 
     /**
      * Frame-rate independent 1D damped harmonic spring integrated with a fixed {@code <= 2ms}
-     * 2nd-order midpoint (RK2) sub-step loop so {@code 30 FPS} and {@code 240 FPS} converge
+     * fourth-order (RK4) sub-step loop so {@code 30 FPS} and {@code 240 FPS} converge
      * identically while preserving continuous velocity across mid-flight target reversals.
      */
-    public static final class Spring1D {
-        public static final float MAX_SUBSTEP_SEC = 0.002f;
-        public static final float MAX_DT_SEC = 0.1f;
+    public static final class Spring1D extends NocturnalDesignTokens.Spring1D {
+        public static final float MAX_DT_SEC = MAX_FRAME_DT_SEC;
 
-        private float pos;
-        private float vel;
-
-        public Spring1D() {
-            this(0.0f);
-        }
-
-        public Spring1D(float initialPos) {
-            this.pos = initialPos;
-            this.vel = 0.0f;
-        }
-
-        public float pos() {
-            return pos;
-        }
-
-        public float vel() {
-            return vel;
-        }
-
-        public void snap(float value) {
-            this.pos = value;
-            this.vel = 0.0f;
-        }
-
-        public boolean isAtRest(float target, float posEps, float velEps) {
-            return Math.abs(target - pos) <= posEps && Math.abs(vel) <= velEps;
-        }
-
-        public float step(float target, float dtSec, float omega, float zeta, boolean lowMotion) {
-            if (lowMotion || omega <= 0.0f) {
-                this.pos = target;
-                this.vel = 0.0f;
-                return this.pos;
-            }
-            if (Float.isNaN(dtSec) || dtSec <= 0.0f) {
-                return this.pos;
-            }
-            float totalDt = Math.min(dtSec, MAX_DT_SEC);
-            int substeps = Math.max(1, (int) Math.ceil(totalDt / MAX_SUBSTEP_SEC));
-            float h = totalDt / substeps;
-            float w2 = omega * omega;
-            float twoZetaW = 2.0f * Math.max(0.0f, zeta) * omega;
-
-            float x = this.pos;
-            float v = this.vel;
-            for (int i = 0; i < substeps; i++) {
-                float a0 = -w2 * (x - target) - twoZetaW * v;
-                float xMid = x + 0.5f * h * v;
-                float vMid = v + 0.5f * h * a0;
-                float aMid = -w2 * (xMid - target) - twoZetaW * vMid;
-                x += h * vMid;
-                v += h * aMid;
-            }
-
-            if (Math.abs(target - x) < 1.0e-4f && Math.abs(v) < 1.0e-3f) {
-                x = target;
-                v = 0.0f;
-            }
-            this.pos = x;
-            this.vel = v;
-            return this.pos;
-        }
+        public Spring1D() {}
+        public Spring1D(float initialPos) { super(initialPos); }
     }
 
     /**

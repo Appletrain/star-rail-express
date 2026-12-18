@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package io.wifi.starrailexpress.client.gui;
 
+import io.wifi.starrailexpress.contract.client.HudVisibilityGate;
 import dev.doctor4t.ratatouille.util.TextUtils;
 import io.wifi.ConfigCompact.ui.ClientUtilScreen;
 import io.wifi.ConfigCompact.ui.SettingMenuScreen;
@@ -202,6 +203,7 @@ public class LobbyPlayersRenderer {
     }
 
     public static void renderHud(Font font, @NotNull LocalPlayer player, @NotNull FakeGuiGraphics guiGraphics) {
+        if (HudVisibilityGate.suppressed(HudVisibilityGate.Layer.LOBBY)) return;
         Minecraft mc = Minecraft.getInstance();
         if (mc != null && shouldSuppressForScreen(mc.screen)) {
             return;

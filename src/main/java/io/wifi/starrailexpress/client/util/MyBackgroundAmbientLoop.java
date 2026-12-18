@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package io.wifi.starrailexpress.client.util;
+
+import io.wifi.starrailexpress.contract.client.HudVisibilityGate;
 import dev.doctor4t.ratatouille.client.util.ambience.BackgroundAmbience;
 import dev.doctor4t.ratatouille.client.util.ambience.BackgroundAmbience.PlayPredicate;
 import dev.doctor4t.ratatouille.client.util.ambience.BackgroundAmbientLoop;
@@ -19,14 +21,20 @@ public class MyBackgroundAmbientLoop extends BackgroundAmbientLoop {
         this.player = player;
         this.looping = true;
         this.delay = 0;
-        this.volume = volume;
+        this.volume = 0.0f;
         this.maxVolume = volume;
         this.relative = true;
         this.playPredicate = playPredicate;
         this.fadeIn = fadeIn;
         this.fadeOut = fadeOut;
     }
+    @Override public boolean canStartSilent() { return true; }
     @Override public void tick() {
+        if (HudVisibilityGate.suppressed(HudVisibilityGate.Layer.AMBIENCE)) {
+            volume = 0.0f;
+            stop();
+            return;
+        }
         if (!this.player.isRemoved() && this.transitionTimer >= 0) {
             int fadeTime;
             if (this.playPredicate.shouldPlay(this.player)) {

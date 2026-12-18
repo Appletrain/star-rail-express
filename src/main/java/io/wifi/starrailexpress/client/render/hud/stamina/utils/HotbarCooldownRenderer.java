@@ -20,7 +20,7 @@ import net.minecraft.world.item.ItemStack;
 public class HotbarCooldownRenderer {
     private static float lastCooldown = 0f;
     private static boolean playedCooldownSound = false;
-    private static ItemStack lastMainHandStack = ItemStack.EMPTY;
+    private static ItemStack lastMainHandStack;
     private static final int SLOT_WIDTH = 20;
 
     public static void render(GuiGraphics context, float delta) {
@@ -79,6 +79,7 @@ public class HotbarCooldownRenderer {
     }
 
     public static void renderMainHandCooldown(GuiGraphics context, LocalPlayer player, float delta) {
+        if (lastMainHandStack == null) lastMainHandStack = ItemStack.EMPTY;
         ItemStack mainHandStack = player.getMainHandItem();
         ItemCooldowns cooldowns = player.getCooldowns();
         float cooldown = cooldowns.getCooldownPercent(mainHandStack.getItem(), delta);

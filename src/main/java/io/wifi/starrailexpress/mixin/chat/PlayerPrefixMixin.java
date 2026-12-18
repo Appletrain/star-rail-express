@@ -12,21 +12,14 @@ import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 @Mixin(Player.class)
 public class PlayerPrefixMixin {
-    @Unique
-    private static MutableComponent somePrefix(Player mainPlayer) {
-        if (mainPlayer instanceof ServerPlayer){
-            var component = NameTagInventoryComponent.KEY.get(mainPlayer).generate();
-            return component != null ? component : Component.literal("");
-        }
-        return Component.literal("");
-    }
-    @Inject(method = "getDisplayName", at = @At("HEAD"), cancellable = true)
-    public void getDisplayName(CallbackInfoReturnable<Component> cir) {
-        Player mainPlayer = (Player) (Object) this;
-        if (mainPlayer instanceof ServerPlayer ){
-            Component originalName = cir.getReturnValue();
-            if (originalName == null) { originalName = Component.literal(mainPlayer.getName().getString()); }
-            cir.setReturnValue(somePrefix(mainPlayer).append(originalName));
-        }
+    @Inject(method = "getDisplayName", at = @At("RETURN"), cancellable = true)
+    private void sre$prefix(CallbackInfoReturnable<Component> cir) {
+        Player player = (Player) (Object) this;
+        if (!(player instanceof ServerPlayer) && !io.wifi.starrailexpress.contract.record.TitleProviderSpi.EVENT.invoker().publicTitle()) return;
+        var tags = NameTagInventoryComponent.KEY.maybeGet(player).orElse(null);
+        if (tags == null) return;
+        MutableComponent prefix = tags.generate();
+        Component base = cir.getReturnValue() == null ? player.getName() : cir.getReturnValue();
+        if (prefix != null && !base.getString().startsWith(prefix.getString().trim())) cir.setReturnValue(prefix.append(base));
     }
 }

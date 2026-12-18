@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package org.agmas.noellesroles.client;
+import io.wifi.starrailexpress.contract.client.AbilityKeyEvents;
 import com.google.common.collect.Maps;
 import com.mojang.blaze3d.platform.InputConstants;
 import dev.doctor4t.ratatouille.util.TextUtils;
@@ -257,6 +258,8 @@ public class NoellesrolesClient implements ClientModInitializer {
     public static Player targetPlayer;
     public static PlayerBodyEntity targetBody;
     @Override public void onInitializeClient() {
+        io.wifi.starrailexpress.internal.BuiltinRoleClientHooks.install(new RoleClientEffects());
+        org.agmas.noellesroles.client.panel.BuiltinInventoryPanels.register();
         NoellesrolesClientAmbientSounds.register();
         org.agmas.noellesroles.game.roles.killer.dream.client.DreamClientHandler.register();
         org.agmas.noellesroles.client.map.AreaMapManager.register();
@@ -446,6 +449,7 @@ public class NoellesrolesClient implements ClientModInitializer {
         CommonClientHudRenderer.registerRenderersEvent();
         WorldRenderEvents.AFTER_TRANSLUCENT.register((renderContext) -> {
             TaskBlockOverlayRenderer.render(renderContext);
+            TaskBlockOverlayRenderer.AFTER.invoker().accept(renderContext);
             TwoDimensionalTaskArrowRenderer.render(renderContext);
             PointerGuidanceRenderer.render(renderContext);
             org.agmas.noellesroles.gunfx.GunTracerRenderer.render(renderContext);
@@ -987,7 +991,8 @@ public class NoellesrolesClient implements ClientModInitializer {
                     ClientPlayNetworking.send(new io.wifi.starrailexpress.network.MapIntroRequestPayload());
                 });
             }
-            boolean abilityPressed = ABILITY_KEY_LATCH.consumeRisingEdge(client, abilityBind);
+            boolean abilityPressed = ABILITY_KEY_LATCH.consumeRisingEdge(client, abilityBind)
+                    && !AbilityKeyEvents.PRESSED.invoker().consume(client.player);
             boolean foolPrayerPressed = FOOL_PRAYER_KEY_LATCH.consumeRisingEdge(client, foolPrayerBind);
             if (NEXT_ABILITY_KEY_LATCH.consumeRisingEdge(client, nextAbilityBind)) { ClientAbilityHandler.selectNextSkill(client); }
             ClientAbilityHandler.tickContinuousInput(client);

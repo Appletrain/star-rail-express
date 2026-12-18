@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package org.agmas.noellesroles.game.roles.killer.ninja;
+import io.wifi.starrailexpress.contract.economy.EconomyEvents.LedgerCategory;
 import io.wifi.starrailexpress.api.RoleComponent;
 import io.wifi.starrailexpress.cca.SREGameWorldComponent;
 import io.wifi.starrailexpress.cca.SREPlayerShopComponent;
@@ -146,7 +147,7 @@ public class NinjaPlayerComponent implements RoleComponent, ServerTickingCompone
                 return;
             if (killer instanceof ServerPlayer sp) {
                 SREPlayerShopComponent shopComp = SREPlayerShopComponent.KEY.get(sp);
-                shopComp.addToBalance(BOUNTY_AMOUNT);
+                shopComp.award(BOUNTY_AMOUNT, LedgerCategory.KILL_BOUNTY);
                 shopComp.sync();
                 sp.displayClientMessage(Component.translatable("message.noellesroles.ninja.bounty", BOUNTY_AMOUNT)
                                 .withStyle(ChatFormatting.GOLD), true);

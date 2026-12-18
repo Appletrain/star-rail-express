@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package io.wifi.starrailexpress.game;
+import io.wifi.starrailexpress.api.RoleCatalog;
 import io.wifi.starrailexpress.SREConfig;
 import io.wifi.starrailexpress.api.SRERole;
 import io.wifi.starrailexpress.api.TMMRoles;
@@ -73,7 +74,7 @@ public class ShopContent {
         } else {
             if (sreRole.canUseKiller()) { result = getDefaultKnifeEntries(); }
         }
-        return result;
+        return RoleCatalog.active().resolvedShop(role, result);
     }
     public static ShopEntry createSheriffBulletEntry() {
         return new ShopEntry(ModItems.BULLET.getDefaultInstance(), SREConfig.instance().sheriffBulletPrice,

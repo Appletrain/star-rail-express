@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package org.agmas.noellesroles.content.entity;
+import io.wifi.starrailexpress.contract.combat.ProjectileImpactEvents;
 import io.wifi.starrailexpress.content.entity.no_water_influenced.NoHeavyWaterInfluencedThrowableItemProjectile;
 import io.wifi.starrailexpress.game.GameUtils;
 import net.minecraft.core.particles.ParticleTypes;
@@ -24,6 +25,7 @@ public class FlashGrenadeEntity extends NoHeavyWaterInfluencedThrowableItemProje
     }
     @Override protected Item getDefaultItem() { return ModItems.FLASH_GRENADE; }
     @Override protected void onHit(net.minecraft.world.phys.HitResult hitResult) {
+        ProjectileImpactEvents.GRENADE_EXPLODE.invoker().explode(this, hitResult.getLocation());
         super.onHit(hitResult);
         if (this.level() instanceof ServerLevel world) {
             world.playSound(null, this.blockPosition(), SoundEvents.FIREWORK_ROCKET_LARGE_BLAST, SoundSource.PLAYERS, 1.0f, 1.0f);

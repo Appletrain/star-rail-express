@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package io.wifi.starrailexpress.cca;
+import io.wifi.starrailexpress.game.ProductionBalance;
+import io.wifi.starrailexpress.contract.match.RoleBalancePreset.Role;
 import io.wifi.starrailexpress.api.RoleComponent;
 import io.wifi.starrailexpress.api.RoleMethodDispatcher;
 import io.wifi.starrailexpress.api.RolePassive;
@@ -46,15 +48,16 @@ public class SREAbilityPlayerComponent
     public SREAbilityPlayerComponent(Player player) { this.player = player; }
     @Override public void init() { init(true); }
     public void init(boolean sync) {
+        int initialStatus = ProductionBalance.assigned(player, Role.EXAMPLER) ? 0 : -1;
         boolean dirty = this.targetUUID != null || this.duration != 0 || this.cooldown != 0
-                || this.charges != -1 || this.maxCharges != -1 || this.status != -1
+                || this.charges != -1 || this.maxCharges != -1 || this.status != initialStatus
                 || !this.skillStates.isEmpty() || this.selectedSkill != 0 || this.castingSkill != null;
         this.targetUUID = null;
         this.duration = 0;
         this.cooldown = 0;
         this.charges = -1;
         this.maxCharges = -1;
-        this.status = -1;
+        this.status = initialStatus;
         this.skillStates.clear();
         this.selectedSkill = 0;
         this.castingSkill = null;

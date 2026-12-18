@@ -213,7 +213,7 @@ public final class NocturnalBlackoutLighting {
             return true;
         }
         SRERole role = SREClient.gameComponent != null
-                ? SREClient.gameComponent.getRole(player)
+                ? SREClient.gameComponent.getDisplayRole(player)
                 : SREClient.getCachedPlayerRole();
         if (role != null && (role.canUseKiller() || role.isNeutralForKiller() || role.canIgnoreBlackout(player))) {
             return true;

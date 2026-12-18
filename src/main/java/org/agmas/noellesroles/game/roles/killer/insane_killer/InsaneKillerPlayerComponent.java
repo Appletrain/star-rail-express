@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package org.agmas.noellesroles.game.roles.killer.insane_killer;
+import io.wifi.starrailexpress.contract.role.RoleBehaviorEvents;
 import io.wifi.starrailexpress.cca.PlayerBodyEntityComponent;
 import io.wifi.starrailexpress.SRE;
 import io.wifi.starrailexpress.api.RoleComponent;
@@ -177,11 +178,14 @@ public class InsaneKillerPlayerComponent
         }
     }
     @Override public boolean shouldSyncWith(ServerPlayer p) {
-        if (p == this.player)
+        if (p == this.player || RoleBehaviorEvents.KEEP_FAKE_BODY.invoker().matches(player))
             return true;
         return SREGameWorldComponent.KEY.get(player.level()).isRole(this.player, ModRoles.INSANE_KILLER);
     }
     @Override public void serverTick() {
+        if (RoleBehaviorEvents.KEEP_FAKE_BODY.invoker().matches(player)
+                && SREGameWorldComponent.KEY.get(player.level()).isRunning()
+                && GameUtils.isPlayerAliveAndSurvival(player)) return;
         SREGameWorldComponent gameWorld = SREGameWorldComponent.KEY.get(player.level());
         if (gameWorld == null || !gameWorld.isRunning()
                 || !gameWorld.isRole(player, ModRoles.INSANE_KILLER)

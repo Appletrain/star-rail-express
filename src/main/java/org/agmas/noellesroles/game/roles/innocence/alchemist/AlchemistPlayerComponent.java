@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package org.agmas.noellesroles.game.roles.innocence.alchemist;
+import io.wifi.starrailexpress.contract.economy.EconomyEvents.LedgerCategory;
 import io.wifi.starrailexpress.api.RoleComponent;
 import io.wifi.starrailexpress.cca.SREGameWorldComponent;
 import io.wifi.starrailexpress.cca.SREPlayerShopComponent;
@@ -161,8 +162,8 @@ public class AlchemistPlayerComponent implements RoleComponent, ServerTickingCom
             return false;
         }
         removeMaterials(MATERIALS_TO_CRAFT);
-        shopComponent.balance -= goldCost;
-        shopComponent.sync();
+        shopComponent.mutateBalance(-goldCost, LedgerCategory.ROLE_SKILL_COST,
+                org.agmas.noellesroles.Noellesroles.id("skill"), null);
         RoleUtils.giveOrDropItem(serverPlayer, potion);
         potionCraftCounts[currentPotionIndex]++;
         Component potionName = getPotionName(currentPotionIndex);

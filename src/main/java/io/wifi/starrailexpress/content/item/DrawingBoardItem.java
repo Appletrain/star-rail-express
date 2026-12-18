@@ -15,6 +15,7 @@ public class DrawingBoardItem extends Item {
     public DrawingBoardItem() { super(new Properties().stacksTo(4)); }
     @Override public InteractionResultHolder<ItemStack> use(Level level, Player player, InteractionHand hand) {
         ItemStack stack = player.getItemInHand(hand);
+        if (level.isClientSide) io.wifi.starrailexpress.content.ClientItemActions.get().openDrawingBoard(stack);
         return InteractionResultHolder.sidedSuccess(stack, level.isClientSide);
     }
     public static byte[][] getPixelData(ItemStack stack) {

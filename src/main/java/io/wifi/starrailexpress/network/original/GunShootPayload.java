@@ -1,5 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package io.wifi.starrailexpress.network.original;
+import io.wifi.starrailexpress.internal.BuiltinRoleModuleHooks;
+import io.wifi.starrailexpress.internal.ServerWeaponPipeline;
+import io.wifi.starrailexpress.contract.combat.WeaponCombatEvents.GunKind;
 import io.wifi.starrailexpress.SRE;
 import io.wifi.starrailexpress.cca.SREGameWorldComponent;
 import io.wifi.starrailexpress.cca.SREPlayerMoodComponent;
@@ -34,10 +37,6 @@ import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
-import org.agmas.noellesroles.content.effects.TimeStopEffect;
-import org.agmas.noellesroles.content.item.SheriffRevolverItem;
-import org.agmas.noellesroles.init.ModEffects;
-import org.agmas.noellesroles.init.ModItems;
 import org.jetbrains.annotations.NotNull;
 public record GunShootPayload(int target) implements CustomPacketPayload {
     public static final Type<GunShootPayload> ID = new Type<>(SRE.id("gunshoot"));
@@ -47,39 +46,42 @@ public record GunShootPayload(int target) implements CustomPacketPayload {
     public static class Receiver implements ServerPlayNetworking.PlayPayloadHandler<GunShootPayload> {
         @Override public void receive(@NotNull GunShootPayload payload, ServerPlayNetworking.@NotNull Context context) {
             ServerPlayer player = context.player();
+            var hooks = BuiltinRoleModuleHooks.get();
             if (!GameUtils.isPlayerAliveAndSurvivalOrCreative(player)) return;
             ItemStack mainHandStack = player.getMainHandItem();
-            if (!mainHandStack.is(TMMItemTags.GUNS) && !mainHandStack.is(ModItems.SHERIFF_REVOLVER) && !mainHandStack.is(TMMItems.DERRINGER)) return;
-            if (mainHandStack.is(ModItems.FAKE_REVOLVER)) return;
+            if (!mainHandStack.is(TMMItemTags.GUNS) && !hooks.sheriff(mainHandStack) && !mainHandStack.is(TMMItems.DERRINGER)) return;
+            if (hooks.fakeRevolver(mainHandStack)) return;
             SREGameWorldComponent game = SREGameWorldComponent.KEY.get(player.level());
             if (!player.isCreative()) {
                 if (game == null || !game.isRunning()) return;
-                if (player.hasEffect(ModEffects.SAFE_TIME)
-                        || player.hasEffect(ModEffects.USED_BANED)
-                        || (player.hasEffect(ModEffects.TIME_STOP)
-                            && !TimeStopEffect.canMovePlayers.contains(player.getUUID()))) {
+                if (hooks.combatBlocked(player)) {
                     return;
                 }
             }
             if (player.getCooldowns().isOnCooldown(mainHandStack.getItem())) return;
-            if (mainHandStack.is(ModItems.SHERIFF_REVOLVER)) {
-                if (!SheriffRevolverItem.isLoaded(mainHandStack)) { return; }
-                if (!player.isCreative()) { SheriffRevolverItem.markEmpty(mainHandStack); }
+            if (hooks.sheriff(mainHandStack)) {
+                if (!hooks.loaded(mainHandStack)) { return; }
             }
-            boolean isOnceRevolver = mainHandStack.is(ModItems.ONCE_REVOLVER);
+            boolean isOnceRevolver = hooks.onceRevolver(mainHandStack);
             if (isOnceRevolver && mainHandStack.isDamageableItem()
                     && mainHandStack.getDamageValue() >= mainHandStack.getMaxDamage()) {
                 return;
             }
-            player.level().playSound(null, player.getX(), player.getEyeY(), player.getZ(),
+            if (mainHandStack.is(TMMItems.DERRINGER) && Boolean.TRUE.equals(mainHandStack.getOrDefault(SREDataComponentTypes.USED, false))) return;
+            int baseCooldown = GameConstants.ITEM_COOLDOWNS.getOrDefault(mainHandStack.getItem(),
+                    GameConstants.ITEM_COOLDOWNS.getOrDefault(TMMItems.REVOLVER, 0));
+            var shot = ServerWeaponPipeline.begin(player, mainHandStack, GunKind.REVOLVER,
+                    player.serverLevel().getEntity(payload.target()), baseCooldown, 0);
+            if (shot == null) return;
+            if (hooks.sheriff(mainHandStack) && !player.isCreative() && shot.verdict().consumeAmmoOrDurability()) {
+                hooks.consumeRound(mainHandStack);
+            }
+            if (!shot.verdict().suppressSound()) player.level().playSound(null, player.getX(), player.getEyeY(), player.getZ(),
                     TMMSounds.ITEM_REVOLVER_CLICK, SoundSource.PLAYERS, 0.5f, 1f + player.getRandom().nextFloat() * .1f - .05f);
-            Boolean isUsed = mainHandStack.getOrDefault(SREDataComponentTypes.USED, false);
-            if (mainHandStack.is(TMMItems.DERRINGER)) {
-                if (isUsed == null) { isUsed = false; }
-                if (isUsed) { return; }
+            if (mainHandStack.is(TMMItems.DERRINGER) && shot.verdict().consumeAmmoOrDurability()) {
                 if (!player.isCreative()) { mainHandStack.set(SREDataComponentTypes.USED, true); }
             }
-            Entity hitEntity = player.serverLevel().getEntity(payload.target());
+            Entity hitEntity = shot.verdict().resolvedTarget();
             if (mainHandStack.is(TMMItemTags.GUNS) && hitEntity instanceof ServerPlayer target
                     && target != player && GameUtils.isPlayerAliveAndSurvivalIgnoreShitSplit(target)
                     && WeaponRaycastUtils.hasWeaponLineOfSight(player.level(), player, target, 30.0D, false)) {
@@ -87,12 +89,12 @@ public record GunShootPayload(int target) implements CustomPacketPayload {
                 boolean isDerringer = mainHandStack.is(TMMItems.DERRINGER);
                 ResourceLocation deathReason = isDerringer ? GameConstants.DeathReasons.DERRINGER
                         : GameConstants.DeathReasons.REVOLVER;
-                if (mainHandStack.is(ModItems.EXECUTIONER_GUN)) { deathReason = GameConstants.DeathReasons.EXECUTE; }
+                if (hooks.executioner(mainHandStack)) { deathReason = GameConstants.DeathReasons.EXECUTE; }
                 boolean backfire = false;
                 final var role = game.getRole(player);
                 if (role != null) {
                     if (!role.onGunHit(player, target)) {
-                        if (isOnceRevolver && !player.isCreative()) {
+                        if (isOnceRevolver && !player.isCreative() && shot.verdict().consumeAmmoOrDurability()) {
                             mainHandStack.hurtAndBreak(1, player, EquipmentSlot.MAINHAND);
                         }
                         return;
@@ -102,6 +104,7 @@ public record GunShootPayload(int target) implements CustomPacketPayload {
                 boolean shouldDropRevolver = game.isInnocent(target) && !player.isCreative()
                         && mainHandStack.is(TMMItemTags.GUNS) && !mainHandStack.is(TMMItems.DERRINGER);
                 var dropresult = AllowShootRevolverDrop.EVENT.invoker().allowDrop(player, target);
+                dropresult = io.wifi.starrailexpress.game.ProductionBalance.gunDrop(player, target, dropresult);
                 if (dropresult.equals(TrueFalseResult.FALSE)) {
                     shouldDropRevolver = false;
                 } else if (dropresult.equals(TrueFalseResult.TRUE)) { shouldDropRevolver = true; }
@@ -119,7 +122,7 @@ public record GunShootPayload(int target) implements CustomPacketPayload {
                                     flag = true;
                                 } else if (SREItemUtils.clearItem(player, TMMItems.REVOLVER, 1) >= 1) {
                                     flag = true;
-                                } else if (SREItemUtils.clearItem(player, ModItems.BANDIT_REVOLVER, 1) >= 1) { flag = true; }
+                                } else if (hooks.clearBandit(player)) { flag = true; }
                                 if (flag) {
                                     ItemEntity item = shouldDropBrokenKillerGun
                                             ? BrokenGunDropUtils.dropBrokenGun(player, false)
@@ -137,7 +140,7 @@ public record GunShootPayload(int target) implements CustomPacketPayload {
                 }
                 if (!backfire) { GameUtils.killPlayer(target, true, player, deathReason); }
                 OnRevolverUsed.EVENT.invoker().onPlayerShoot(player, target);
-            } else {
+            } else if (!(hitEntity instanceof io.wifi.starrailexpress.contract.combat.WeaponCombatEvents.GunTarget)) {
                 OnRevolverUsed.EVENT.invoker().onPlayerShoot(player, null);
                 HorseDamageUtil.tryDamageHorse(hitEntity, player, 8.0F, 30.0);
                 if (hitEntity != null && !hitEntity.isRemoved()
@@ -145,20 +148,22 @@ public record GunShootPayload(int target) implements CustomPacketPayload {
                     io.wifi.starrailexpress.event.OnGunHitEntity.EVENT.invoker().onGunHit(player, hitEntity, mainHandStack);
                 }
             }
-            player.level().playSound(null, player.getX(), player.getEyeY(), player.getZ(),
-                    TMMSounds.ITEM_REVOLVER_SHOOT, SoundSource.PLAYERS, 2.2f, 1f + player.getRandom().nextFloat() * .1f - .05f);
-            for (ServerPlayer tracking : PlayerLookup.tracking(player))
-                PacketTracker.sendToClient(tracking, new ShootMuzzleS2CPayload(player.getId()));
-            PacketTracker.sendToClient(player, new ShootMuzzleS2CPayload(player.getId()));
+            if (!shot.verdict().suppressSound()) player.level().playSound(null, player.getX(), player.getEyeY(), player.getZ(),
+                    TMMSounds.ITEM_REVOLVER_SHOOT, SoundSource.PLAYERS,
+                    hitEntity instanceof io.wifi.starrailexpress.contract.combat.WeaponCombatEvents.GunTarget ? 5f : 2.2f, 1f + player.getRandom().nextFloat() * .1f - .05f);
+            if (!shot.verdict().suppressMuzzleFlash()) {
+                for (ServerPlayer tracking : PlayerLookup.tracking(player))
+                    PacketTracker.sendToClient(tracking, new ShootMuzzleS2CPayload(player.getId()));
+                PacketTracker.sendToClient(player, new ShootMuzzleS2CPayload(player.getId()));
+            }
             if (!player.isCreative() && mainHandStack.is(TMMItemTags.COOLDOWN_GUNS)) {
                 var cooldowns = player.getCooldowns();
                 if (!cooldowns.isOnCooldown(mainHandStack.getItem())) {
-                    cooldowns.addCooldown(mainHandStack.getItem(),
-                            GameConstants.ITEM_COOLDOWNS.getOrDefault(mainHandStack.getItem(),
-                                    GameConstants.ITEM_COOLDOWNS.getOrDefault(TMMItems.REVOLVER, 0)));
+                    cooldowns.addCooldown(mainHandStack.getItem(), shot.cooldown(baseCooldown));
                 }
             }
-            if (isOnceRevolver && !player.isCreative()) {
+            shot.finish();
+            if (isOnceRevolver && !player.isCreative() && shot.verdict().consumeAmmoOrDurability()) {
                 mainHandStack.hurtAndBreak(1, player, EquipmentSlot.MAINHAND);
             }
         }

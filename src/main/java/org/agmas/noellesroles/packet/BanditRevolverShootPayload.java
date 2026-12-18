@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package org.agmas.noellesroles.packet;
+import io.wifi.starrailexpress.internal.ServerWeaponPipeline;
+import io.wifi.starrailexpress.contract.combat.WeaponCombatEvents.GunKind;
 import io.wifi.starrailexpress.cca.SREGameWorldComponent;
 import io.wifi.starrailexpress.game.GameConstants;
 import io.wifi.starrailexpress.game.GameUtils;
@@ -59,7 +61,11 @@ public record BanditRevolverShootPayload(int target) implements CustomPacketPayl
                 }
             }
             if (!player.getCooldowns().isOnCooldown(mainHandStack.getItem())) {
-                player.level().playSound((Player) null, player.getX(), player.getEyeY(), player.getZ(),
+                int baseCooldown = ShootingFrenzyPlayerComponent.isInFrenzy(player) ? 100 : GameConstants.getRevolverDefaultTicks();
+                var shot = ServerWeaponPipeline.begin(player, mainHandStack, GunKind.BANDIT, var6, baseCooldown, 0);
+                if (shot == null) return;
+                var6 = shot.verdict().resolvedTarget();
+                if (!shot.verdict().suppressSound()) player.level().playSound((Player) null, player.getX(), player.getEyeY(), player.getZ(),
                         TMMSounds.ITEM_REVOLVER_CLICK, SoundSource.PLAYERS, 0.5F,
                         1.0F + player.getRandom().nextFloat() * 0.1F - 0.05F);
                 if (var6 instanceof Player) {
@@ -100,20 +106,19 @@ public record BanditRevolverShootPayload(int target) implements CustomPacketPayl
                         if (!backfire) { GameUtils.killPlayer(target, true, player, GameConstants.DeathReasons.REVOLVER); }
                     }
                 }
-                player.level().playSound((Player) null, player.getX(), player.getEyeY(), player.getZ(),
+                if (!shot.verdict().suppressSound()) player.level().playSound((Player) null, player.getX(), player.getEyeY(), player.getZ(),
                         TMMSounds.ITEM_REVOLVER_SHOOT, SoundSource.PLAYERS, 2.2F,
                         1.0F + player.getRandom().nextFloat() * 0.1F - 0.05F);
                 if (!player.isCreative()) {
-                    if (ShootingFrenzyPlayerComponent.isInFrenzy(player)) {
-                        player.getCooldowns().addCooldown(ModItems.BANDIT_REVOLVER, 20 * 5);
-                    }else{
-                        player.getCooldowns().addCooldown(ModItems.BANDIT_REVOLVER, GameConstants.getRevolverDefaultTicks());
+                    player.getCooldowns().addCooldown(ModItems.BANDIT_REVOLVER, shot.cooldown(baseCooldown));
+                }
+                if (!shot.verdict().suppressMuzzleFlash()) {
+                    for (ServerPlayer tracking : PlayerLookup.tracking(player)) {
+                        ServerPlayNetworking.send(tracking, new ShootMuzzleS2CPayload(player.getId()));
                     }
+                    ServerPlayNetworking.send(player, new ShootMuzzleS2CPayload(player.getId()));
                 }
-                for (ServerPlayer tracking : PlayerLookup.tracking(player)) {
-                    ServerPlayNetworking.send(tracking, new ShootMuzzleS2CPayload(player.getId()));
-                }
-                ServerPlayNetworking.send(player, new ShootMuzzleS2CPayload(player.getId()));
+                shot.finish();
             }
         }
     }

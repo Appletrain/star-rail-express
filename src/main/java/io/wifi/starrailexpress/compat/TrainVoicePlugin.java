@@ -5,6 +5,7 @@ import de.maxhenkel.voicechat.api.events.ClientVoicechatConnectionEvent;
 import de.maxhenkel.voicechat.api.events.EventRegistration;
 import de.maxhenkel.voicechat.api.events.VoicechatServerStartedEvent;
 import io.wifi.starrailexpress.SRE;
+import net.minecraft.server.level.ServerPlayer;
 import org.jetbrains.annotations.NotNull;
 import java.util.UUID;
 public class TrainVoicePlugin implements VoicechatPlugin {
@@ -25,6 +26,7 @@ public class TrainVoicePlugin implements VoicechatPlugin {
         return false;
     }
     public static void addPlayer(@NotNull UUID player) {
+        if (io.wifi.starrailexpress.api.WorldInteractionRules.skipDeathChannel(player)) return;
         if (isVoiceChatMissing())
             return;
         VoicechatConnection connection = SERVER_API.getConnectionOf(player);
@@ -35,6 +37,10 @@ public class TrainVoicePlugin implements VoicechatPlugin {
             if (GROUP != null)
                 connection.setGroup(GROUP);
         }
+    }
+    /** Clear the spectator group on revive, including while the voice server is still starting. */
+    public static void resetPlayerVoiceState(@NotNull ServerPlayer player) {
+        resetPlayer(player.getUUID());
     }
     public static void resetPlayer(@NotNull UUID player) {
         if (isVoiceChatMissing())

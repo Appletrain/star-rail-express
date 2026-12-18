@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package org.agmas.noellesroles.client;
+import io.wifi.starrailexpress.contract.client.AbilityKeyEvents;
 import io.wifi.starrailexpress.cca.SREAbilityPlayerComponent;
 import io.wifi.starrailexpress.cca.SREGameWorldComponent;
 import io.wifi.starrailexpress.client.gui.screen.map_dev.MapBuildHelperScreen;
@@ -114,6 +115,7 @@ public class RicesRoleRhapsodyClient implements ClientModInitializer {
         }
     }
     public static boolean onAbilityKeyPressed(Minecraft client) {
+        if (client != null && client.player != null && AbilityKeyEvents.DEFER.invoker().defer(() -> onAbilityKeyPressed(client))) return false;
         if (client.player == null || client.level == null)
             return true;
         SREGameWorldComponent gameWorld = SREGameWorldComponent.KEY.getNullable(client.player.level());

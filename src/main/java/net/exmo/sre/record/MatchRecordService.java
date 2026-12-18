@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package net.exmo.sre.record;
+import io.wifi.starrailexpress.contract.record.MatchRecordStorageSpi;
 import io.wifi.starrailexpress.SRE;
 import io.wifi.starrailexpress.SREConfig;
 import io.wifi.starrailexpress.api.SRERole;
@@ -29,11 +30,13 @@ public final class MatchRecordService {
     private MatchRecordService() {
     }
     public static void recordFinishedMatch(ServerLevel level) {
-        if (level == null || !MatchRecordStore.isAvailable() || !SREConfig.instance().isStatsSyncEnabled) { return; }
+        MatchRecordStore.provider().beforeBuild(level);
+        if (level == null || !MatchRecordStore.isAvailable()) return;
         GameReplayManager manager = SRE.REPLAY_MANAGER;
         if (manager == null || manager.currentReplayData == null) { return; }
         try {
             MatchRecord record = build(manager, manager.currentReplayData, level.registryAccess());
+            if (record != null) record.matchId = MatchRecordStorageSpi.BEFORE_STORE.invoker().resolveMatchId(level, record.matchId);
             MatchRecordStore.saveAsync(record).whenComplete((ok, err) -> {
                 if (err != null) {
                     logger.warn("异步保存全局战绩失败。", err);
@@ -93,6 +96,7 @@ public final class MatchRecordService {
             matchEvent.hidden = event.hidden();
             record.events.add(matchEvent);
         }
+        MatchRecordStore.provider().enrich(data, record, registryAccess);
         return record;
     }
     private static int factionOf(String roleId) {
@@ -130,7 +134,8 @@ public final class MatchRecordService {
                 String json = (err != null || record == null || record.isEmpty())
                         ? ""
                         : record.get().toJson();
-                ServerPlayNetworking.send(player, new RecordReplayS2CPayload(matchId, json));
+                var payload = new RecordReplayS2CPayload(matchId, json);
+                if (!MatchRecordStore.provider().send(player, payload)) ServerPlayNetworking.send(player, payload);
             });
         });
     }

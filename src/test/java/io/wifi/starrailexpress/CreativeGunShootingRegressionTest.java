@@ -49,6 +49,30 @@ class CreativeGunShootingRegressionTest {
         return calls;
     }
 
+    @ParameterizedTest
+    @org.junit.jupiter.params.provider.ValueSource(strings = {
+            "PuppeteerBodyEntity", "MorphlingKnifeDummyEntity", "PigeonEntity", "TripwireTrapEntity", "UndeadEntity"
+    })
+    void specialTargetsShareTheCreativeShooterGuard(String target) throws IOException {
+        var node = new org.objectweb.asm.tree.ClassNode();
+        try (var stream = getClass().getResourceAsStream("/org/agmas/noellesroles/BuiltinCombatHooks.class")) {
+            assertNotNull(stream);
+            new ClassReader(stream).accept(node, ClassReader.SKIP_DEBUG);
+        }
+        var method = node.methods.stream().filter(m -> m.name.equals("hitEntity")).findFirst().orElseThrow();
+        boolean guard = false;
+        for (var op : method.instructions) {
+            if (op instanceof org.objectweb.asm.tree.MethodInsnNode call && call.owner.equals(GAME_UTILS)
+                    && call.name.equals("isPlayerAliveAndSurvivalOrCreative")) guard = true;
+            if (op instanceof org.objectweb.asm.tree.TypeInsnNode check && check.getOpcode() == Opcodes.INSTANCEOF
+                    && check.desc.equals("org/agmas/noellesroles/content/entity/" + target)) {
+                assertTrue(guard, target);
+                return;
+            }
+        }
+        fail("Missing special target " + target);
+    }
+
     @Test
     void helperRejectsNullAndPreservesAliveSpectatorChecks() throws IOException {
         assertFalse(GameUtils.isPlayerAliveAndSurvivalOrCreative(null));
@@ -73,11 +97,7 @@ class CreativeGunShootingRegressionTest {
             "org/agmas/noellesroles/content/item/ZeroOneFiveGunItem, isShooterAllowed",
             "org/agmas/noellesroles/game/roles/innocence/fool/FoolExecutionerGunShootC2SPacket$Receiver, receive",
             "org/agmas/noellesroles/content/item/TrapperNetGunItem, use",
-            "org/agmas/noellesroles/mixin/roles/puppeteer/PuppeteerBodyGunPayloadMixin, handlePuppeteerBodyTarget",
-            "org/agmas/noellesroles/mixin/roles/morphling/MorphlingDummyGunPayloadMixin, noe$handleMorphlingDummyTarget",
-            "org/agmas/noellesroles/mixin/roles/courier/PigeonGunPayloadMixin, handlePigeonTarget",
-            "org/agmas/noellesroles/mixin/roles/trapper/TrapperTrapGunPayloadMixin, handleTripwireTarget",
-            "org/agmas/noellesroles/mixin/roles/undead_lord/UndeadGunPayloadMixin, handleUndeadTarget"
+            "org/agmas/noellesroles/BuiltinCombatHooks, hitEntity"
     })
     void gunShooterGuardsAllowCreativeMode(String internalClassName, String methodName) throws IOException {
         List<MethodCall> calls = collectCalls(internalClassName, methodName);

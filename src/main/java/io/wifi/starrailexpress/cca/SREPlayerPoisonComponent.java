@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package io.wifi.starrailexpress.cca;
+import io.wifi.starrailexpress.contract.record.ReplayTelemetryEvents;
 import io.wifi.starrailexpress.SRE;
 import io.wifi.starrailexpress.api.RoleComponent;
 import io.wifi.starrailexpress.game.GameConstants;
@@ -102,7 +103,18 @@ public class SREPlayerPoisonComponent implements RoleComponent, ServerTickingCom
             } else { this.poisonPulseCooldown--; }
         } else { this.poisonPulseCooldown = 0; }
     }
+    private boolean canBePoisoned() {
+        var game = SREGameWorldComponent.KEY.getNullable(player.level());
+        var role = game == null ? null : game.getRole(player);
+        return role == null || role.canBePoisoned();
+    }
+
     @Override public void serverTick() {
+        if (poisonTicks > 0 && !canBePoisoned()) {
+            poisonTicks = -1;
+            poisoner = null;
+            fakePoison = false;
+        }
         if (!checkIsGameRunning()) {
             this.poisonTicks = 0;
             this.poisonPulseCooldown = 0;
@@ -131,14 +143,18 @@ public class SREPlayerPoisonComponent implements RoleComponent, ServerTickingCom
         }
     }
     public void setPoisonTicks(int ticks, @NotNull UUID poisoner) {
+        if (!canBePoisoned()) return;
         this.poisoner = poisoner;
         this.poisonTicks = ticks;
         this.fakePoison = false;
         if (this.initialPoisonTicks == 0)
             this.initialPoisonTicks = ticks;
         this.sync();
+        if (ticks > 0 && player instanceof ServerPlayer serverPlayer)
+            ReplayTelemetryEvents.EVENT.invoker().poison(serverPlayer, poisoner);
     }
     public void setFakePoisonTicks(int ticks, @NotNull UUID poisoner) {
+        if (!canBePoisoned()) return;
         this.poisoner = poisoner;
         this.poisonTicks = ticks;
         this.fakePoison = true;

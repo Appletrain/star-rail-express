@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package org.agmas.noellesroles.content.entity;
+import io.wifi.starrailexpress.contract.record.ReplayTelemetryEvents;
 import io.wifi.starrailexpress.game.GameUtils;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
 import net.minecraft.server.level.ServerLevel;
@@ -16,6 +17,7 @@ public class ServerSmokeAreaManager {
     private static final List<SmokeArea> activeAreas = new ArrayList<>();
     private static final int BLINDNESS_DURATION = 60;
     public static void createSmokeArea(ServerLevel world, Vec3 position, double radius, int durationTicks) {
+        ReplayTelemetryEvents.EVENT.invoker().smoke(world, position, radius, durationTicks);
         for (ServerPlayer player : world.players()) {
             ServerPlayNetworking.send(player, new CreateClientSmokeAreaPacket(position, radius, durationTicks));
         }

@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package io.wifi.starrailexpress.client.gui;
 
+import io.wifi.starrailexpress.contract.client.HudVisibilityGate;
 import io.wifi.starrailexpress.api.SRERole;
 import io.wifi.starrailexpress.cca.SREGameWorldComponent;
-import io.wifi.starrailexpress.cca.SREPlayerShopComponent;
 import io.wifi.utils.client.betterrender.FakeGuiGraphics;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.player.LocalPlayer;
@@ -15,6 +15,7 @@ public class HudStoreRenderer {
     public static float offsetDelta = 0f;
 
     public static void renderHud(Font renderer, @NotNull LocalPlayer player, @NotNull FakeGuiGraphics context, float delta) {
+        if (HudVisibilityGate.suppressed(HudVisibilityGate.Layer.COINS)) return;
         SREGameWorldComponent gameWorldComponent = SREGameWorldComponent.KEY.get(player.level());
         SRERole role = gameWorldComponent.getRole(player);
         if (role == null) {
@@ -23,7 +24,7 @@ public class HudStoreRenderer {
             return;
         }
         boolean showCoin = role.canSeeCoin();
-        int balance = showCoin ? SREPlayerShopComponent.KEY.get(player).balance : 0;
+        int balance = showCoin ? TrainHudChrome.walletBalance(player) : 0;
         if (showCoin && view.getTarget() != balance) {
             offsetDelta = balance > view.getTarget() ? .6f : -.6f;
             view.setTarget(balance);

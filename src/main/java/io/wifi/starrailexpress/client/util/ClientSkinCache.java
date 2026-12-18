@@ -11,10 +11,11 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.UUID;
-import org.agmas.noellesroles.mixin.SkinManagerAccessor;
 public class ClientSkinCache {
     public static final Map<UUID, PlayerInfo> PLAYER_ENTRIES_CACHE = new HashMap<>();
     public static PlayerInfo getCachedPlayerInfo(UUID uid) {
+        var recorded = io.wifi.starrailexpress.client.gui.ClientPresentation.active().replaySkin(uid);
+        if (recorded != null) return recorded;
         if (uid == null)
             return null;
         PlayerInfo pf = PLAYER_ENTRIES_CACHE.getOrDefault(uid, null);
@@ -39,8 +40,7 @@ public class ClientSkinCache {
                 return;
             UUID localUuid = client.player.getUUID();
             SkinManager skinManager = client.getSkinManager();
-            SkinManagerAccessor accessor = (SkinManagerAccessor) skinManager;
-            var cache = accessor.getSkinCache();
+            var cache = skinManager.skinCache;
             ArrayList<SkinManager.CacheKey> allKeys = new ArrayList<>(cache.asMap().keySet());
             for (SkinManager.CacheKey key : allKeys) {
                 if (!key.profileId().equals(localUuid)) { cache.invalidate(key); }

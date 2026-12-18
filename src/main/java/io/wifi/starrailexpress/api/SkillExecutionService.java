@@ -1,5 +1,7 @@
 package io.wifi.starrailexpress.api;
 
+import io.wifi.starrailexpress.contract.role.RoleCatalogBridgeSpi;
+
 import io.wifi.starrailexpress.api.RoleSkill.Definition;
 import io.wifi.starrailexpress.api.RoleSkill.Phase;
 import io.wifi.starrailexpress.api.RoleSkill.RoleSkillContext;
@@ -49,6 +51,12 @@ public final class SkillExecutionService {
                 || !available(player, game, possessed)) {
             return Result.BLOCKED;
         }
+        if (RoleCatalogBridgeSpi.isBlocked(player, target, role.identifier())) {
+            if (SkillExtensions.hasTargetHandler(role.identifier())) {
+                return Result.INVALID_TARGET;
+            }
+            target = null;
+        }
         Result registered = RoleSkill.useLegacy(role, player, target);
         if (registered != Result.UNHANDLED) return registered;
         if (target != null) {
@@ -83,6 +91,10 @@ public final class SkillExecutionService {
         if (applicable.isEmpty()) return Result.UNHANDLED;
         int slot = requestedSlot < 0 ? ability.getSelectedSkill() : requestedSlot;
         var definition = applicable.get(Math.floorMod(slot, applicable.size()));
+        if (RoleCatalogBridgeSpi.isBlocked(player, target, definition.id())) {
+            if (definition.withTarget()) return Result.INVALID_TARGET;
+            target = null;
+        }
         ability.ensureSkills(definitions);
         if (phase == Phase.HOLD && (!definition.continuous()
                 || !ability.shouldRunHold(definition.id(), definition.holdIntervalTicks()))) return Result.BLOCKED;

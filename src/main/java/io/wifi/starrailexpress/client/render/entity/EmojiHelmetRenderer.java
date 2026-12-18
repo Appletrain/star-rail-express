@@ -2,7 +2,6 @@
 package io.wifi.starrailexpress.client.render.entity;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
-import io.wifi.starrailexpress.SRE;
 import io.wifi.starrailexpress.content.item.EmojiHelmetItem;
 import net.minecraft.client.renderer.LightTexture;
 import net.minecraft.client.renderer.MultiBufferSource;
@@ -13,9 +12,9 @@ import net.minecraft.world.item.ItemStack;
 import org.joml.Matrix4f;
 public final class EmojiHelmetRenderer {
     private static final ResourceLocation[] TEXTURES = new ResourceLocation[] {
-            SRE.id("textures/item/emoji/emoji_0.png"), SRE.id("textures/item/emoji/emoji_1.png"),
-            SRE.id("textures/item/emoji/emoji_2.png"), SRE.id("textures/item/emoji/emoji_3.png"),
-            SRE.id("textures/item/emoji/emoji_4.png")
+            ResourceLocation.fromNamespaceAndPath("starrailexpress", "textures/item/emoji/emoji_0.png"), ResourceLocation.fromNamespaceAndPath("starrailexpress", "textures/item/emoji/emoji_1.png"),
+            ResourceLocation.fromNamespaceAndPath("starrailexpress", "textures/item/emoji/emoji_2.png"), ResourceLocation.fromNamespaceAndPath("starrailexpress", "textures/item/emoji/emoji_3.png"),
+            ResourceLocation.fromNamespaceAndPath("starrailexpress", "textures/item/emoji/emoji_4.png")
     };
     private EmojiHelmetRenderer() {
     }

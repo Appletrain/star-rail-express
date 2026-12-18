@@ -1,5 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package io.wifi.starrailexpress.api;
+import io.wifi.starrailexpress.game.ProductionBalance;
+import io.wifi.starrailexpress.contract.economy.EconomyEvents.LedgerCategory;
+import io.wifi.starrailexpress.contract.combat.PlayerEliminationEvents;
 import io.wifi.starrailexpress.DeathInfo;
 import io.wifi.starrailexpress.SRE;
 import io.wifi.starrailexpress.SREConfig;
@@ -180,6 +183,12 @@ public abstract class GameMode {
     }
     public void killPlayer(Player victim, boolean spawnBody, @Nullable Player _killer,
             ResourceLocation deathReason, boolean forceDeath) {
+        int entered = 0;
+        try {
+            for (var scope : deathScopes) {
+                scope.enter(victim, forceDeath);
+                entered++;
+            }
         Player trueKiller = EarlyKillPlayer.FIND_KILLER_EVENT.invoker().findTrueKiller(victim, _killer, deathReason, forceDeath);
         Player killer;
         if (trueKiller != null)
@@ -187,6 +196,8 @@ public abstract class GameMode {
         else
             killer = _killer;
         _killer = killer;
+        // Snapshot before any death listener can reassign the target. Only confirmed kills earn the supplement.
+        boolean executionTarget = !forceDeath && ProductionBalance.executionTarget(killer, victim);
         {
             var c = OnKillPlayerTriggered.EVENT.invoker().onKillPlayerTriggered(victim, spawnBody, killer, deathReason,
                     forceDeath);
@@ -276,6 +287,10 @@ public abstract class GameMode {
                 GameUtils.recordPlayerKill(killer, victim, deathReason, false);
                 return;
             }
+        }
+        boolean checkShields = !forceDeath && !ArmorRules.isShieldPiercingShot(victim, killer, deathReason)
+                && !ProductionBalance.contractAttack(_killer, victim);
+        if (checkShields) {
             if (killer instanceof ServerPlayer spkiller) {
                 SREArmorPlayerComponent bartenderPlayerComponent = SREArmorPlayerComponent.KEY.get(victim);
                 if (bartenderPlayerComponent != null && bartenderPlayerComponent.getArmor() > 0) {
@@ -316,7 +331,7 @@ public abstract class GameMode {
             }
         }
         if (psychocca.getPsychoTicks() > 0) {
-            if (!forceDeath && psychocca.getArmour() > 0) {
+            if (checkShields && psychocca.getArmour() > 0) {
                 psychocca.setArmour(psychocca.getArmour() - 1);
                 if (SRE.REPLAY_MANAGER != null) { SRE.REPLAY_MANAGER.breakArmor(victim.getUUID()); }
                 victim.displayClientMessage(Component.translatable("message.bartender.armor_broke_self")
@@ -369,7 +384,9 @@ public abstract class GameMode {
                 killerRole.onKill(victim, spawnBody, killer, deathReason);
                 if (shouldRecordPlayerStats()) {
                     killerStats.getOrCreateRoleStats(killerRole.identifier()).incrementKillsAsRole();
-                    if (killerRole.isVigilanteTeam()) {
+                    if (gameWorldComponent.isConverted(serverKiller.getUUID())) {
+                        killerStats.incrementTotalNeutralKills();
+                    } else if (killerRole.isVigilanteTeam()) {
                         killerStats.incrementTotalSheriffKills();
                     } else if (killerRole.canUseKiller()) {
                         killerStats.incrementTotalKillerKills();
@@ -391,7 +408,8 @@ public abstract class GameMode {
                             OnTeammateKilledTeammate.EVENT.invoker().playerKilled(serverVictim, serverKiller, true, deathReason);
                         }
                         if (isTeamKill) {
-                            if (shouldRecordPlayerStats()) {
+                            if (shouldRecordPlayerStats() && !gameWorldComponent.isConverted(serverKiller.getUUID())
+                                    && !gameWorldComponent.isConverted(serverVictim.getUUID())) {
                                 killerStats.incrementTotalTeamKills();
                                 killerStats.getOrCreateRoleStats(killerRole.identifier()).incrementTeamKillsAsRole();
                             }
@@ -410,7 +428,9 @@ public abstract class GameMode {
                 if (victimRole != null) {
                     if (shouldRecordPlayerStats()) {
                         victimStats.getOrCreateRoleStats(victimRole.identifier()).incrementDeathsAsRole();
-                        if (victimRole.isVigilanteTeam()) {
+                        if (gameWorldComponent.isConverted(serverVictim.getUUID())) {
+                            victimStats.incrementTotalNeutralDeaths();
+                        } else if (victimRole.isVigilanteTeam()) {
                             victimStats.incrementTotalSheriffDeaths();
                         } else if (victimRole.canUseKiller()) {
                             victimStats.incrementTotalKillerDeaths();
@@ -456,8 +476,9 @@ public abstract class GameMode {
                 if (killerRole != null) {
                     if (shouldGiveKillerBalance(victim, killer, deathReason)) {
                         int gift = OnGiveKillerBalance.EVENT.invoker().onGiveKillerBalance(victim, killer, deathReason);
-                        gift += GameConstants.getMoneyPerKill();
-                        SREPlayerShopComponent.KEY.get(killer).addToBalance(gift);
+                        int baseReward = GameConstants.getMoneyPerKill();
+                        gift += executionTarget ? Math.max(150, baseReward) : baseReward;
+                        SREPlayerShopComponent.KEY.get(killer).award(gift, LedgerCategory.KILL_BOUNTY);
                     }
                     {
                         killerRole.grantKillCoin(killer);
@@ -484,6 +505,11 @@ public abstract class GameMode {
                 TrainVoicePlugin.addPlayer(victim.getUUID());
             }
             GameUtils.recordPlayerKill(killer, victim, deathReason, true);
+            PlayerEliminationEvents.AFTER_KILL.invoker().killed(
+                    new PlayerEliminationEvents.Kill(victim, spawnBody, killer, deathReason, forceDeath));
+        }
+        } finally {
+            while (entered > 0) deathScopes.get(--entered).exit();
         }
     }
     public boolean shouldReloadDerringer(Player victim, Player killer, ResourceLocation deathReason) {
@@ -499,4 +525,11 @@ public abstract class GameMode {
     }
     public boolean canAllPeopleSeeTime() { return false; }
     public abstract boolean canHaveMeeting();
+
+    public interface DeathScope {
+        void enter(Player victim, boolean forced);
+        void exit();
+    }
+    private static final java.util.List<DeathScope> deathScopes = new java.util.concurrent.CopyOnWriteArrayList<>();
+    public static void registerDeathScope(DeathScope scope) { deathScopes.add(scope); }
 }

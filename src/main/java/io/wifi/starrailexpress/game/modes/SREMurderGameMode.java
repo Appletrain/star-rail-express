@@ -1,5 +1,12 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package io.wifi.starrailexpress.game.modes;
+
+import io.wifi.starrailexpress.contract.record.RoleCardProviderSpi;
+import io.wifi.starrailexpress.contract.match.PlayerRuleEvents;
+import io.wifi.starrailexpress.contract.economy.EconomyEvents.LedgerCategory;
+import io.wifi.starrailexpress.contract.match.GameLifecycleEvents;
+
+import io.wifi.starrailexpress.api.RoleCatalog;
 import io.wifi.starrailexpress.SRE;
 import io.wifi.starrailexpress.SREConfig;
 import io.wifi.starrailexpress.api.GameMode;
@@ -90,12 +97,24 @@ public class SREMurderGameMode extends GameMode {
     public static void assignRole(ServerLevel serverWorld, SREGameWorldComponent gameWorldComponent, List<ServerPlayer> players) {
         var current = GameLifecycleManager.assignmentGuard(serverWorld);
         if (!current.getAsBoolean()) return;
+        beforeAssignment.accept(serverWorld, players);
+        var cards = RoleCardProviderSpi.EVENT.invoker();
+        try {
+            cards.beforeAssignment(players);
+            assignWithReservations(serverWorld, gameWorldComponent, players, current);
+        } finally {
+            cards.afterAssignment();
+        }
+    }
+
+    private static void assignWithReservations(ServerLevel serverWorld, SREGameWorldComponent gameWorldComponent,
+                                               List<ServerPlayer> players, java.util.function.BooleanSupplier current) {
         Map<Player, SRERole> roleAssignments = assignRolesToPlayers(serverWorld, players);
         if (!current.getAsBoolean()) return;
         OnGamePlayerRolesConfirm.EVENT.invoker().beforeAssignRole(serverWorld, roleAssignments);
         if (!current.getAsBoolean()) return;
         long killCount = roleAssignments.values().stream()
-                .filter(role -> role != null && role != TMMRoles.CIVILIAN && role.isKiller()).count();
+                .filter(role -> role != null && role != RoleCatalog.active().resolveOrOriginal(TMMRoles.CIVILIAN) && role.isKiller()).count();
         for (Map.Entry<Player, SRERole> entry : roleAssignments.entrySet()) {
             final var key = entry.getKey();
             final var value = entry.getValue();
@@ -105,20 +124,24 @@ public class SREMurderGameMode extends GameMode {
                 if (value.canUseKiller()) {
                     SREPlayerShopComponent playerShopComponent = SREPlayerShopComponent.KEY.get(key);
                     if (playerShopComponent.balance < GameConstants.getMoneyStart())
-                        playerShopComponent.setBalance(GameConstants.getMoneyStart());
+                        playerShopComponent.initializeBalance(GameConstants.getMoneyStart());
                 }
             } else {
-                gameWorldComponent.addRole(key, TMMRoles.CIVILIAN, false);
-                Harpymodloader.LOGGER.debug("Assigned role " + TMMRoles.CIVILIAN.getIdentifier() + " to " + key.getName());
+                gameWorldComponent.addRole(key, RoleCatalog.active().resolveOrOriginal(TMMRoles.CIVILIAN), false);
+                Harpymodloader.LOGGER.debug("Assigned role " + RoleCatalog.active().resolveOrOriginal(TMMRoles.CIVILIAN).getIdentifier() + " to " + key.getName());
             }
         }
         gameWorldComponent.syncRoles();
+        int announcedKillers = (int) killCount
+                + (int) players.stream().filter(p -> gameWorldComponent.isRole(p, ModRoles.MAGICIAN)).count();
         for (ServerPlayer player : players) {
             var role = gameWorldComponent.getRole(player);
             var roleType = PlayerRoleWeightManager.getRoleType(role);
             PlayerRoleWeightManager.addWeight(player, roleType, 1);
-            ServerPlayNetworking.send(player, new AnnounceWelcomePayload(role.getIdentifier().toString(), (int) killCount,
-                            (int) (players.size() - killCount)));
+            if (!GameLifecycleEvents.KEEP_START_POSITION.invoker().test(player)) {
+                ServerPlayNetworking.send(player, new AnnounceWelcomePayload(role.getIdentifier().toString(), announcedKillers,
+                        (int) (players.size() - killCount)));
+            }
             ModdedRoleAssigned.EVENT.invoker().assignModdedRole(player, role);
             if (!current.getAsBoolean()) return;
         }
@@ -270,17 +293,17 @@ public class SREMurderGameMode extends GameMode {
         RoleAssignmentPool killerPool = RoleAssignmentPool.create("Killer",
                 role -> !Harpymodloader.VANNILA_ROLES.contains(role) && !role.isOtherModeRole() &&
                         !role.isNeutrals() && !role.isNeutralForKiller() && role.canUseKiller() && !role.isInnocent() &&
-                        role != TMMRoles.CIVILIAN);
+                        role != RoleCatalog.active().resolveOrOriginal(TMMRoles.CIVILIAN));
         RoleAssignmentPool vigilantePool = RoleAssignmentPool.create("Vigilante",
                 role -> !Harpymodloader.VANNILA_ROLES.contains(role) && role.isVigilanteTeam() && !role.isOtherModeRole());
         RoleAssignmentPool neutralsPool = RoleAssignmentPool.create("Neutrals",
                 role -> (!Harpymodloader.VANNILA_ROLES.contains(role) && !role.isOtherModeRole() && ((!role.canUseKiller() &&
-                                !role.isInnocent()) || role.isNeutrals()) && role != TMMRoles.CIVILIAN));
+                                !role.isInnocent()) || role.isNeutrals()) && role != RoleCatalog.active().resolveOrOriginal(TMMRoles.CIVILIAN)));
         RoleAssignmentPool civilianPool = RoleAssignmentPool.create("Civilian",
                 role -> !Harpymodloader.VANNILA_ROLES.contains(role) && !role.isOtherModeRole() && !role.isVigilanteTeam() &&
                         !role.canUseKiller() && !role.isNeutrals() && role.isInnocent() &&
-                        (enableCivilianInPool || role != TMMRoles.CIVILIAN));
-        if (enableCivilianInPool) { Harpymodloader.setRoleMaximum(TMMRoles.CIVILIAN.getIdentifier(), 1); }
+                        (enableCivilianInPool || role != RoleCatalog.active().resolveOrOriginal(TMMRoles.CIVILIAN)));
+        if (enableCivilianInPool) { Harpymodloader.setRoleMaximum(RoleCatalog.active().resolveOrOriginal(TMMRoles.CIVILIAN).getIdentifier(), 1); }
         return getAllRoles(killerCount, vigilanteCount, neutralsCount, playerSize, forcedRoleSize, killerPool,
                 neutralsPool, vigilantePool, civilianPool, true);
     }
@@ -325,7 +348,8 @@ public class SREMurderGameMode extends GameMode {
         if (haveOccupationRoles) { resultRoleInstances = RoleAssignmentManager.expandWithCompanionRoles(newRoleInstantList); }
         int needCivilian = (playerSize - forcedRoleSize) - resultRoleInstances.size();
         for (int i = 0; i < needCivilian; i++)
-            resultRoleInstances.add(new RoleInstance(UUID.randomUUID(), TMMRoles.CIVILIAN));
+            resultRoleInstances.add(new RoleInstance(UUID.randomUUID(), RoleCatalog.active().resolveOrOriginal(TMMRoles.CIVILIAN)));
+        if (haveOccupationRoles) io.wifi.starrailexpress.api.RoleSelectionRules.adjust(resultRoleInstances);
         return resultRoleInstances;
     }
     private static Map<Player, SRERole> assignRolesToPlayers(ServerLevel serverWorld, List<ServerPlayer> players) {
@@ -333,7 +357,7 @@ public class SREMurderGameMode extends GameMode {
         for (Player player : players) { roleAssignments.put(player, null); }
         Map<UUID, SRERole> forcedRoles = new HashMap<>(Harpymodloader.FORCED_MODDED_ROLE_FLIP);
         int killerCount = RoleCountManager.getKillerCount(players.size());
-        int vigilanteCount = RoleCountManager.getVigilanteCount(players.size());
+        int vigilanteCount = RoleCatalog.active().vigilanteCount(players.size(), RoleCountManager.getVigilanteCount(players.size()));
         int neutralsCount = RoleCountManager.getNeutralCount(players.size());
         for (Map.Entry<UUID, SRERole> entry : forcedRoles.entrySet()) {
             Player player = serverWorld.getPlayerByUUID(entry.getKey());
@@ -449,8 +473,8 @@ public class SREMurderGameMode extends GameMode {
             }
         }
         for (var up : unassignedPlayers) {
-            roleAssignments.put(up, TMMRoles.CIVILIAN);
-            ProgressionDataManager.onRoleAssigned((ServerPlayer) up, TMMRoles.CIVILIAN);
+            roleAssignments.put(up, RoleCatalog.active().resolveOrOriginal(TMMRoles.CIVILIAN));
+            ProgressionDataManager.onRoleAssigned((ServerPlayer) up, RoleCatalog.active().resolveOrOriginal(TMMRoles.CIVILIAN));
         }
         return roleAssignments;
     }
@@ -473,16 +497,25 @@ public class SREMurderGameMode extends GameMode {
             ServerPlayer player = levelPlayers.get(i);
             SRERole role = gameWorldComponent.getRole(player);
             if (passiveBalanceToAdd > 0 && role != null && role.canAutoAddMoney()) {
-                SREPlayerShopComponent.KEY.get(player).addToBalance(passiveBalanceToAdd);
+                var shop = SREPlayerShopComponent.KEY.get(player);
+                try (var ignored = shop.classify(LedgerCategory.NATURAL_PASSIVE_INCOME)) {
+                    shop.addToBalance(passiveBalanceToAdd);
+                }
             }
             // Core can keep eliminated players in adventure mode in the same dimension (/rest).
-            boolean payVigilante = vigilantePayTick && role == TMMRoles.VIGILANTE;
+            boolean payVigilante = vigilantePayTick && role == RoleCatalog.active().resolveOrOriginal(TMMRoles.VIGILANTE);
+            boolean counts = PlayerRuleEvents.WIN_POPULATION.invoker().counts(player);
             if (role != null && (!civilianAlive || !killerAlive || payVigilante) && !GameUtils.isPlayerEliminated(player)) {
-                if (payVigilante) SREPlayerShopComponent.KEY.get(player).addToBalance(VIGILANTE_PASSIVE_MONEY_AMOUNT);
-                if (!civilianAlive) civilianAlive = role.canIncreaseSurvivingInnocents();
-                if (!killerAlive) killerAlive = role.canIncreaseSurvivingKillers();
+                if (payVigilante) {
+                    var shop = SREPlayerShopComponent.KEY.get(player);
+                    try (var ignored = shop.classify(LedgerCategory.ROLE_PASSIVE_INCOME)) {
+                        shop.addToBalance(VIGILANTE_PASSIVE_MONEY_AMOUNT);
+                    }
+                }
+                if (counts && !civilianAlive) civilianAlive = gameWorldComponent.canIncreaseSurvivingInnocents(player);
+                if (counts && !killerAlive) killerAlive = gameWorldComponent.canIncreaseSurvivingKillers(player);
             }
-            if (!anyAlive && GameUtils.isPlayerAliveAndSurvival(player, worldModifiers)) {
+            if (counts && !anyAlive && GameUtils.isPlayerAliveAndSurvival(player, worldModifiers)) {
                 anyAlive = true;
             }
             if (!payTick && civilianAlive && killerAlive && anyAlive) {
@@ -492,7 +525,13 @@ public class SREMurderGameMode extends GameMode {
         if (!anyAlive) {
             winStatus = GameUtils.WinStatus.NO_PLAYER;
         } else if (!civilianAlive) {
-            winStatus = GameUtils.WinStatus.KILLERS;
+            boolean onlyConverted = false;
+            for (var survivor : levelPlayers) {
+                if (GameUtils.isPlayerEliminated(survivor)) continue;
+                onlyConverted = gameWorldComponent.isConverted(survivor.getUUID());
+                if (!onlyConverted) break;
+            }
+            winStatus = onlyConverted ? GameUtils.WinStatus.PASSENGERS : GameUtils.WinStatus.KILLERS;
         } else if (!killerAlive) { winStatus = GameUtils.WinStatus.PASSENGERS; }
         ServerPlayer looseEndWinnerPlayer = null;
         if (winStatus != GameUtils.WinStatus.NONE) {
@@ -500,7 +539,7 @@ public class SREMurderGameMode extends GameMode {
             ServerPlayer lastLooseEnd = null;
             int looseEndCount = 0;
             for (ServerPlayer player : serverWorld.players()) {
-                if (gameWorldComponent.isRole(player, TMMRoles.LOOSE_END) && !GameUtils.isPlayerEliminated(player)) {
+                if (gameWorldComponent.isRole(player, RoleCatalog.active().resolveOrOriginal(TMMRoles.LOOSE_END)) && !GameUtils.isPlayerEliminated(player)) {
                     hasLooseEndAlive = true;
                     looseEndCount++;
                     lastLooseEnd = player;
@@ -509,7 +548,7 @@ public class SREMurderGameMode extends GameMode {
             if (hasLooseEndAlive && looseEndCount == 1 && lastLooseEnd != null) {
                 boolean hasOtherAlive = false;
                 for (ServerPlayer player : serverWorld.players()) {
-                    if (!gameWorldComponent.isRole(player, TMMRoles.LOOSE_END) && !GameUtils.isPlayerEliminated(player)) {
+                    if (!gameWorldComponent.isRole(player, RoleCatalog.active().resolveOrOriginal(TMMRoles.LOOSE_END)) && !GameUtils.isPlayerEliminated(player)) {
                         hasOtherAlive = true;
                         break;
                     }
@@ -526,11 +565,18 @@ public class SREMurderGameMode extends GameMode {
         if (!modifiedWinStatus.equals(GameUtils.WinStatus.NOT_MODIFY)) { winStatus = modifiedWinStatus; }
         if (winStatus != GameUtils.WinStatus.NONE
                 && gameWorldComponent.getGameStatus() == SREGameWorldComponent.GameStatus.ACTIVE) {
+            // Only claim an actual ending, after neutral continuation checks have run.
+            if (!isLooseEndMode() && (winStatus == GameUtils.WinStatus.PASSENGERS
+                    || winStatus == GameUtils.WinStatus.KILLERS || winStatus == GameUtils.WinStatus.TIME
+                    || winStatus == GameUtils.WinStatus.NIAN_SHOU)
+                    && org.agmas.noellesroles.game.roles.neutral.cuckoo.CuckooPlayerComponent.checkCuckooVictory(serverWorld)) {
+                winStatus = GameUtils.WinStatus.CUSTOM;
+            }
             var roundEnd = SREGameRoundEndComponent.KEY.get(serverWorld);
             if (winStatus == GameUtils.WinStatus.LOOSE_END) {
                 if (looseEndWinnerPlayer == null) {
                     for (ServerPlayer player : serverWorld.players()) {
-                        if (gameWorldComponent.isRole(player, TMMRoles.LOOSE_END) && !GameUtils.isPlayerEliminated(player)) {
+                        if (gameWorldComponent.isRole(player, RoleCatalog.active().resolveOrOriginal(TMMRoles.LOOSE_END)) && !GameUtils.isPlayerEliminated(player)) {
                             looseEndWinnerPlayer = player;
                             break;
                         }
@@ -547,7 +593,15 @@ public class SREMurderGameMode extends GameMode {
     }
     public GameUtils.WinStatus allowGameEnd(ServerLevel serverWorld, GameUtils.WinStatus winStatus,
             boolean isLooseEndsMode, SREGameWorldComponent gameWorldComponent) {
+        if (!GameLifecycleEvents.ALLOW_GAME_END.invoker().allow(serverWorld, winStatus.name(), isLooseEndsMode)) {
+            return GameUtils.WinStatus.NONE;
+        }
         return AllowGameEnd.EVENT.invoker().allowGameEnd(serverWorld, winStatus, isLooseEndsMode);
     }
     @Override public boolean canHaveMeeting() { return true; }
+
+    private static java.util.function.BiConsumer<ServerLevel, List<ServerPlayer>> beforeAssignment = (level, roster) -> {};
+    public static void registerBeforeAssignment(java.util.function.BiConsumer<ServerLevel, List<ServerPlayer>> handler) {
+        beforeAssignment = beforeAssignment.andThen(handler);
+    }
 }

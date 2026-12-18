@@ -1,5 +1,10 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package io.wifi.starrailexpress.util;
+import io.wifi.starrailexpress.util.SniperProjectileUtil;
+import net.minecraft.world.entity.projectile.ProjectileUtil;
+import net.minecraft.world.phys.EntityHitResult;
+import net.minecraft.world.entity.player.Player;
+import io.wifi.starrailexpress.contract.combat.WeaponUsePredicates;
 
 import io.wifi.starrailexpress.index.SREBlocks;
 import io.wifi.starrailexpress.index.TMMBlocks;
@@ -27,6 +32,17 @@ public final class WeaponRaycastUtils {
     private static final double BARRIER_STEP_EPSILON = 0.05D;
 
     private WeaponRaycastUtils() {}
+
+    public static HitResult includeExtraTargets(Player player, HitResult original, float range, boolean sniper) {
+        var extra = WeaponUsePredicates.EXTRA_TARGET.invoker();
+        HitResult hit = sniper ? SniperProjectileUtil.getSniperHitResult(player, extra::accepts, range)
+                : ProjectileUtil.getHitResultOnViewVector(player, extra::accepts, range);
+        if (hit instanceof EntityHitResult && (original == null || original.getType() == HitResult.Type.MISS
+                || player.getEyePosition().distanceToSqr(hit.getLocation()) < player.getEyePosition().distanceToSqr(original.getLocation()))) {
+            return hit;
+        }
+        return original;
+    }
 
     public static boolean isPassThroughBarrier(Level level, BlockPos pos) {
         BlockState state = level.getBlockState(pos);

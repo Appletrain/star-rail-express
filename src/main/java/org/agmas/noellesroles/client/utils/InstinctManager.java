@@ -36,8 +36,16 @@ import pro.fazeclan.river.stupid_express.StupidExpress;
 import pro.fazeclan.river.stupid_express.constants.SERoles;
 public class InstinctManager {
     public static OptionalInt getInstinctHighlight(Entity target) {
+        if (target != null) {
+            OptionalInt override = io.wifi.starrailexpress.client.gui.ClientPresentation.active().highlight(target, false);
+            if (override != null) return override;
+        }
         Minecraft client = Minecraft.getInstance();
         if (client == null || client.player == null || SREClient.gameComponent == null) { return OptionalInt.empty(); }
+        // Evaluate the server veto before addon callbacks can supply an early color.
+        if (target instanceof Player && SREClient.gameComponent.isInstinctHidden(target.getUUID())) {
+            return OptionalInt.empty();
+        }
         boolean instinctEnabled = SREClient.isInstinctEnabled();
         {
             int deathPenaltyType = SREClient.getDeathPenaltyType(client.player);
@@ -144,10 +152,6 @@ public class InstinctManager {
                 return TrueFalseAndCustomResult.custom(color);
             } else if (result.isFalse()) { return TrueFalseAndCustomResult.disallow(); }
         }
-        if (target instanceof Player targetPlayer
-                && SREClient.gameComponent.isInstinctHidden(targetPlayer.getUUID())) {
-            return TrueFalseAndCustomResult.disallow();
-        }
         {
             ArrayList<InnerRoleInstinctFunction> funcs = RoleInstinctEvents.OBSERVER_HIGHLIGHT_EVENT
                     .getFunctions(selfRole.getIdentifier());
@@ -189,7 +193,7 @@ public class InstinctManager {
                 return TrueFalseAndCustomResult.custom(color);
             } else if (result.isFalse()) { return TrueFalseAndCustomResult.disallow(); }
         }
-        if (instinctEnabled && selfRole.isKillerTeam() && selfRole.canUseInstinct()) {
+        if (instinctEnabled && !selfRole.isVigilanteTeam() && selfRole.isKillerTeam() && selfRole.canUseInstinct()) {
             return getDefaultKillerAliveInstinct(self, target, selfRole, targetRole);
         }
         return TrueFalseAndCustomResult.pass();

@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package io.wifi.starrailexpress.api.replay;
+
+import net.exmo.sre.record.MatchRecordStore;
 import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
 import io.wifi.starrailexpress.SRE;
@@ -60,6 +62,7 @@ public class GameReplayManager implements IGameReplayRecorder {
     this.storage = null;
   }
   public void resetReplay() {
+    MatchRecordStore.provider().reset();
     this.replayFinalized = false;
     this.publicReplay = false;
     this.currentReplayData = new GameReplayData();
@@ -404,6 +407,7 @@ public class GameReplayManager implements IGameReplayRecorder {
   }
   protected ReplayTimelineEvent buildTimelineEvent(GameReplayData.ReplayEvent dataEvent, ReplayEvent replayEvent,
       Component eventText) {
+    eventText = MatchRecordStore.provider().timeline(this, dataEvent, replayEvent, eventText);
     Component text = eventText != null ? eventText
         : Component.literal(dataEvent.getType().name()).withStyle(ChatFormatting.DARK_GRAY);
     long startTime = session.startTimestamp();

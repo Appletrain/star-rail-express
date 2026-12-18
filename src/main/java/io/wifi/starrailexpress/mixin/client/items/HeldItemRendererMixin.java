@@ -49,7 +49,8 @@ public class HeldItemRendererMixin {
         }
     }
     @ModifyExpressionValue(method = "tick", at = @At(value = "INVOKE", target = "Lnet/minecraft/world/item/ItemStack;matches(Lnet/minecraft/world/item/ItemStack;Lnet/minecraft/world/item/ItemStack;)Z"))
-    private boolean tmm$ignoreNbtUpdateForRevolver(boolean original, @Local(ordinal = 0) ItemStack newItemStack) {
+    private boolean tmm$ignoreNbtUpdateForRevolver(boolean original) {
+        ItemStack newItemStack = minecraft.player.getMainHandItem();
         if (SRE.isLobby)
             return original;
         if (!original) {

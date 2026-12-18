@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package net.exmo.sre.meeting;
+import io.wifi.starrailexpress.contract.match.GameLifecycleEvents;
 import io.wifi.starrailexpress.SRE;
 import io.wifi.starrailexpress.SREConfig;
 import io.wifi.starrailexpress.api.AreasSettings;
@@ -164,6 +165,7 @@ public final class MeetingManager {
     }
     public static boolean startMeeting(ServerLevel serverLevel, ServerPlayer reporter, @Nullable String victim,
             boolean emergency) {
+        if (!GameLifecycleEvents.ALLOW_MEETING_START.invoker().allow(serverLevel, reporter)) return false;
         if (RefugeeComponent.KEY.get(serverLevel).isAnyRevivals || SREGameWorldComponent.getInstance(serverLevel).isPsychoActive()
                 || !SREGameWorldComponent.getInstance(serverLevel).isSkillAvailable) {
             reporter.displayClientMessage(

@@ -13,6 +13,7 @@ import io.wifi.starrailexpress.event.client.OnRenderRoleName;
 import io.wifi.starrailexpress.game.GameUtils;
 import io.wifi.starrailexpress.util.TrueFalseResult;
 import io.wifi.utils.client.betterrender.FakeGuiGraphics;
+import net.minecraft.ChatFormatting;
 import net.minecraft.client.DeltaTracker;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.player.LocalPlayer;
@@ -36,12 +37,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 
-/**
- * Crosshair target nameplate, faction tag, puppeteer body, and note inspection HUD.
- *
- * <p>Renders at crisp {@code 1.0f} integer-pixel scale inside compact {@link TrainHudChrome}
- * Midnight-Morocco &amp; Antique-Brass micro-plaques with zero {@code 0.6f} fractional CJK scaling.</p>
- */
+/** Crosshair player labels and inspection panels for puppets and notes. */
 public class RoleNameRenderer {
     private static TrainRole targetRoleType = TrainRole.BYSTANDER;
     private static SRERole targetRole;
@@ -157,8 +153,7 @@ public class RoleNameRenderer {
                     MutableComponent temp = Component.literal("");
                     var modifiers = SREClient.modifierComponent.getModifiers(target);
                     for (SREModifier modifier : modifiers) {
-                        int liftedModCol = NocturnalUiMotion.liftColorHsl(modifier.color, 0.62f, 0.35f, 0.85f);
-                        temp = temp.append(Component.translatable(" [%s]", modifier.getName()).withColor(liftedModCol));
+                        temp = temp.append(Component.translatable(" [%s]", modifier.getName()).withColor(modifier.color));
                     }
                     modifierText = temp;
                 }
@@ -176,23 +171,25 @@ public class RoleNameRenderer {
             }
             targetRole = component.getVisibleRole(target.getUUID());
 
-            List<TagLine> lines = new ArrayList<>(4);
+            ctx.pose().pushPose();
+            ctx.pose().translate(ctx.guiWidth() / 2f, ctx.guiHeight() / 2f + 6, 0);
+            ctx.pose().scale(SREClient.playerHUDScale, SREClient.playerHUDScale, 1f);
             if (!nametag.getString().isEmpty()) {
-                lines.add(new TagLine(nametag, TrainHudChrome.TEXT_PRIMARY));
+                ctx.drawString(font, nametag, -font.width(nametag) / 2, 16, 0xFFFFFFFF);
             }
             if (!component.isRunning() && !SREClient.isInLobby()
                     && !ParticipationComponent.KEY.get(self.level()).isParticipating(target)) {
-                lines.add(new TagLine(
-                        Component.translatable("hud.sre.participation.not_participating"),
-                        TrainHudChrome.STATE_WARN));
+                Component tag = Component.translatable("hud.sre.participation.not_participating")
+                        .withStyle(ChatFormatting.GOLD);
+                ctx.drawString(font, tag, -font.width(tag) / 2, 16 + font.lineHeight + 2, 0xFFFFAF00);
             }
+            ctx.pose().translate(0, 20, 0);
 
             TrainRole selfRoleType = TrainRole.BYSTANDER;
             if (component.canUseKillerFeatures(self) || component.isNeutralForKiller(self)) {
                 selfRoleType = TrainRole.KILLER;
             }
 
-            int borderAccent = TrainHudChrome.activeBrassDim();
             if (targetRole != null) {
                 boolean allowRenderRole = true;
                 var result = OnRenderRoleName.RENDER_PLAYER_ROLE.invoker().allowRender(
@@ -209,13 +206,7 @@ public class RoleNameRenderer {
                     roleText1 = RoleUtils.getRoleName(targetRole.identifier());
                 }
                 if (allowRenderRole && roleText1 != null && !roleText1.getString().isEmpty()) {
-                    int roleCol = targetRoleType == TrainRole.KILLER
-                            ? TrainHudChrome.STATE_DANGER_TEXT
-                            : NocturnalUiMotion.liftColorHsl(targetRole.color(), 0.64f, 0.35f, 0.85f);
-                    lines.add(new TagLine(roleText1, roleCol));
-                    if (targetRoleType == TrainRole.KILLER) {
-                        borderAccent = TrainHudChrome.STATE_DANGER;
-                    }
+                    drawPlayerLine(ctx, font, roleText1, 0xFFFF0000);
                 }
             }
 
@@ -234,22 +225,14 @@ public class RoleNameRenderer {
                                     && component.canSeeKillerTeammate(self) && SREClient.isPlayerAliveAndInSurvival());
                 }
                 if (allowRenderCohort && !cohortText.getString().isEmpty()) {
-                    lines.add(new TagLine(cohortText, TrainHudChrome.STATE_DANGER_TEXT));
-                    borderAccent = TrainHudChrome.STATE_DANGER;
+                    drawPlayerLine(ctx, font, cohortText, 0xFFFF0000);
                 }
             }
 
-            if (SREClient.isPlayerSpectatingOrCreative() && targetRole != null) {
-                MutableComponent specRoleName = RoleUtils.getRoleName(targetRole);
-                int liftedRoleCol = NocturnalUiMotion.liftColorHsl(targetRole.color(), 0.65f, 0.38f, 0.88f);
-                lines.add(new TagLine(specRoleName, liftedRoleCol));
+            if (OnRenderRoleName.showSpectatorRole() && SREClient.isPlayerSpectatingOrCreative() && targetRole != null) {
+                drawPlayerLine(ctx, font, RoleUtils.getRoleName(targetRole), 0xFF000000 | targetRole.color());
             }
 
-            int bottomAfterPlaque = renderTagStackPlaque(ctx, font, centerX, startY, lines, borderAccent);
-
-            // Preserve 1.0f integer origin at (centerX, bottomAfterPlaque - 14) for RENDER_PLAYER_EXTRA listeners
-            ctx.pose().pushPose();
-            ctx.pose().translate(centerX, Math.max(startY, bottomAfterPlaque - 14), 0.0f);
             OnRenderRoleName.RENDER_PLAYER_EXTRA.invoker().renderExtra(self, target, ctx, tickCounter, font);
             ctx.pose().popPose();
         }
@@ -269,7 +252,7 @@ public class RoleNameRenderer {
             UUID uid = pbe.getOwnerUuid().orElse(null);
             String ownerName = SREClientUtils.getPlayerNameByUid(uid);
             List<TagLine> puppetLines = new ArrayList<>(2);
-            puppetLines.add(new TagLine(
+            if (pbe.showPuppetTypeLabel()) puppetLines.add(new TagLine(
                     Component.translatable("entity.noellesroles.puppeteer_body"),
                     TrainHudChrome.TEXT_SECONDARY));
             if (ownerName != null && !ownerName.isEmpty()) {
@@ -302,6 +285,11 @@ public class RoleNameRenderer {
         ctx.pose().pushPose();
         OnRenderRoleName.RENDER_END.invoker().render(self, range, ctx, tickCounter, font);
         ctx.pose().popPose();
+    }
+
+    private static void drawPlayerLine(FakeGuiGraphics ctx, Font font, Component text, int color) {
+        ctx.pose().translate(0, 12, 0);
+        ctx.drawString(font, text, -font.width(text) / 2, 0, color);
     }
 
     private static int renderTagStackPlaque(

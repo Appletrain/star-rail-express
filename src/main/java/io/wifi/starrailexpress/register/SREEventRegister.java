@@ -35,10 +35,12 @@ public class SREEventRegister {
         PlayerMountainHandler.register();
         OnGameEnd.EVENT.register((serverLevel, __cca) -> {
             RefugeeComponent.KEY.get(serverLevel).clear();
-            if (!SREGameWorldComponent.perPlayerDarknessTime.isEmpty()) {
-                for (ServerPlayer sp : serverLevel.players()) {
-                    SREGameWorldComponent.perPlayerDarknessTime.remove(sp.getUUID());
-                }
+            // During settlement the level's entity list may already be empty while the
+            // player is still connected. Send once per online player in this dimension.
+            for (ServerPlayer player : serverLevel.getServer().getPlayerList().getPlayers()) {
+                if (!player.level().dimension().equals(serverLevel.dimension())) continue;
+                SREGameWorldComponent.perPlayerDarknessTime.remove(player.getUUID());
+                PacketTracker.sendToClient(player, new OnGameFinishedPayload());
             }
         });
         net.fabricmc.fabric.api.event.player.PlayerBlockBreakEvents.AFTER.register((world, player, pos, state, blockEntity) -> {

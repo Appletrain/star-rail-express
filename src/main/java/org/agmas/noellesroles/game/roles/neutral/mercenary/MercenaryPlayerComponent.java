@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package org.agmas.noellesroles.game.roles.neutral.mercenary;
+import io.wifi.starrailexpress.game.ProductionBalance;
+import io.wifi.starrailexpress.contract.match.RoleBalancePreset.Role;
 import io.wifi.starrailexpress.api.RoleComponent;
 import io.wifi.starrailexpress.cca.SREArmorPlayerComponent;
 import io.wifi.starrailexpress.cca.SREGameWorldComponent;
@@ -77,8 +79,14 @@ public class MercenaryPlayerComponent implements RoleComponent, ServerTickingCom
         sync();
     }
     public void sync() { KEY.sync(player); }
-    public boolean isContractTarget(Player target) { return contractActive && matchesTrackedName(contractTargetName, target); }
-    public boolean isForcedTarget(Player target) { return matchesTrackedName(forcedTargetName, target); }
+    public boolean isContractTarget(Player target) {
+        if (ProductionBalance.assigned(player, Role.MERCENARY)) return ProductionBalance.contractAttack(player, target);
+        return contractActive && matchesTrackedName(contractTargetName, target);
+    }
+    public boolean isForcedTarget(Player target) {
+        if (ProductionBalance.assigned(player, Role.MERCENARY)) return ProductionBalance.preset().canRetaliate(player, target);
+        return matchesTrackedName(forcedTargetName, target);
+    }
     private static boolean matchesTrackedName(String trackedName, Player target) {
         if (target == null || trackedName == null || trackedName.isBlank()) { return false; }
         String expected = normalizeName(trackedName);
@@ -91,6 +99,10 @@ public class MercenaryPlayerComponent implements RoleComponent, ServerTickingCom
         return isContractTarget(target) || isForcedTarget(target);
     }
     public void setForcedTarget(Player target) {
+        if (ProductionBalance.assigned(player, Role.MERCENARY)) {
+            if (target != null && player != target) ProductionBalance.preset().rememberAttacker(player, target);
+            return;
+        }
         if (target == null || target == player || !GameUtils.isPlayerAliveAndSurvivalIgnoreShitSplit(target)) { return; }
         this.forcedTargetUuid = target.getUUID();
         this.forcedTargetName = target.getScoreboardName();
@@ -134,6 +146,7 @@ public class MercenaryPlayerComponent implements RoleComponent, ServerTickingCom
         return true;
     }
     public void onContractTargetKilled() {
+        if (ProductionBalance.assigned(player, Role.MERCENARY)) return;
         if (!contractActive) { return; }
         contractKillCount++;
         contractActive = false;
@@ -152,6 +165,7 @@ public class MercenaryPlayerComponent implements RoleComponent, ServerTickingCom
         sync();
     }
     public void onContractTargetLost() {
+        if (ProductionBalance.assigned(player, Role.MERCENARY)) return;
         if (!contractActive) { return; }
         contractActive = false;
         contractTargetUuid = null;
@@ -208,6 +222,7 @@ public class MercenaryPlayerComponent implements RoleComponent, ServerTickingCom
         player.removeEffect(MobEffects.GLOWING);
     }
     private void enterIdleState(boolean forceGrant) {
+        if (ProductionBalance.assigned(player, Role.MERCENARY)) return;
         SREArmorPlayerComponent armor = SREArmorPlayerComponent.KEY.get(player);
         if (forceGrant || !idleShieldsGranted) {
             int current = Math.max(armor.getArmor(), 0);
@@ -219,6 +234,7 @@ public class MercenaryPlayerComponent implements RoleComponent, ServerTickingCom
         player.addEffect(new MobEffectInstance(MobEffects.GLOWING, GLOW_REFRESH_TICKS, 0, false, false, false));
     }
     @Override public void serverTick() {
+        if (ProductionBalance.assigned(player, Role.MERCENARY)) return;
         SREGameWorldComponent gwc = SREGameWorldComponent.KEY.get(player.level());
         if (!gwc.isRole(player, ModRoles.MERCENARY)) { return; }
         if (!gwc.isRunning() || !GameUtils.isPlayerAliveAndSurvival(player)) { return; }

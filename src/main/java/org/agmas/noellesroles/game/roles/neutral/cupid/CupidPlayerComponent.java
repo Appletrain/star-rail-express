@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package org.agmas.noellesroles.game.roles.neutral.cupid;
+import io.wifi.starrailexpress.contract.match.PlayerRuleEvents;
 import io.wifi.starrailexpress.api.RoleComponent;
 import io.wifi.starrailexpress.api.SRERole;
 import io.wifi.starrailexpress.cca.SREGameWorldComponent;
@@ -92,6 +93,13 @@ public class CupidPlayerComponent implements RoleComponent {
         if (!(player instanceof ServerPlayer cupid)) { return; }
         ServerLevel level = cupid.serverLevel();
         if (target.equals(cupid)) { return; }
+        var guard = PlayerRuleEvents.ALLOW_TARGET.invoker();
+        if (!guard.allow(cupid, target, PlayerRuleEvents.Interaction.CUPID_LINK)) return;
+        if (markedPlayer != null && level.getPlayerByUUID(markedPlayer) instanceof ServerPlayer first
+                && !guard.allow(cupid, first, PlayerRuleEvents.Interaction.CUPID_LINK)) {
+            clearMark();
+            return;
+        }
         WorldModifierComponent modifiers = WorldModifierComponent.KEY.get(level);
         if (!canBecomeLover(target, level, modifiers)) {
             clearMarkIfTarget(target.getUUID());

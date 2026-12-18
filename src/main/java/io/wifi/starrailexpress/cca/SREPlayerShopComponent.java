@@ -1,6 +1,16 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package io.wifi.starrailexpress.cca;
+import io.wifi.starrailexpress.game.ProductionBalance;
+import io.wifi.starrailexpress.contract.match.RoleBalancePreset.Role;
+import io.wifi.starrailexpress.game.SuccessfulShopEffectScope;
+
+import io.wifi.starrailexpress.contract.role.RoleBehaviorEvents;
+import io.wifi.starrailexpress.api.RoundRules;
 import io.wifi.starrailexpress.SRE;
+import io.wifi.starrailexpress.internal.BuiltinRoleModuleHooks;
+import io.wifi.starrailexpress.contract.economy.EconomyEvents;
+import io.wifi.starrailexpress.contract.economy.EconomyEvents.*;
+import net.minecraft.world.item.ItemStack;
 import io.wifi.starrailexpress.SREConfig;
 import io.wifi.starrailexpress.api.RoleComponent;
 import io.wifi.starrailexpress.game.GameConstants;
@@ -22,9 +32,6 @@ import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemCooldowns;
-import org.agmas.noellesroles.init.ModEffects;
-import org.agmas.noellesroles.init.ModItems;
-import org.agmas.noellesroles.init.NRSounds;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.ladysnake.cca.api.v3.component.ComponentKey;
@@ -63,117 +70,197 @@ public class SREPlayerShopComponent implements RoleComponent, ServerTickingCompo
         return r;
     }
     @Override public boolean shouldSyncWith(ServerPlayer player) { return this.player == player; }
+    // The old addToBalance(I)V call site is still intercepted by Lottery, Shion and Xiaoyu.
+    // Consume this classification once. Closing the scope also handles a cancelled legacy call.
+    private LedgerCategory pendingCategory;
+    public final class IncomeScope implements AutoCloseable {
+        private final LedgerCategory previous = pendingCategory;
+        private IncomeScope(LedgerCategory category) { pendingCategory = category; }
+        @Override public void close() { pendingCategory = previous; }
+    }
+    public IncomeScope classify(LedgerCategory category) { return new IncomeScope(category); }
+
+    public void award(int amount, LedgerCategory category) {
+        try (var ignored = classify(category)) {
+            addToBalance(amount);
+        }
+    }
+    public void initializeBalance(int amount) {
+        try (var ignored = classify(LedgerCategory.INITIAL_GRANT)) {
+            setBalance(amount);
+        }
+    }
+
+    @Deprecated(since = "5.1.0", forRemoval = true)
     public void addToBalance(int amount) {
-        if (tryConvertWizardBalance(amount)) { return; }
-        this.setBalance(this.balance + amount);
+        LedgerCategory category = pendingCategory == null ? LedgerCategory.MODIFIER_EFFECT : pendingCategory;
+        pendingCategory = null;
+        mutateBalance(amount, category, EconomyEvents.ADDITION, null);
     }
+    @Deprecated(since = "5.1.0", forRemoval = true)
     public void setBalance(int amount) {
-        if (tryConvertWizardBalance(amount)) { return; }
-        if (this.balance != amount) {
-            this.balance = amount;
-            this.sync();
+        LedgerCategory category = pendingCategory == null ? LedgerCategory.MODIFIER_EFFECT : pendingCategory;
+        pendingCategory = null;
+        if (!(player instanceof ServerPlayer)) {
+            balance = amount;
+            return;
         }
+        // Administrative replacements and round initialization are not earned income.
+        mutateBalance(Math.subtractExact(amount, balance), category,
+                EconomyEvents.REPLACEMENT, null);
     }
-    private boolean tryConvertWizardBalance(int amount) {
-        if (this.player.level().isClientSide) { return false; }
-        SREGameWorldComponent gameWorld = SREGameWorldComponent.KEY.get(this.player.level());
-        if (gameWorld == null) { return false; }
-        var role = gameWorld.getRole(this.player);
-        if (role == null || !role.hasNoCoinSystem()) { return false; }
-        if (role == org.agmas.noellesroles.role.ModRoles.WIZARD && amount > 0) {
-            org.agmas.noellesroles.component.ModComponents.WIZARD.get(this.player).addMana(
-                    amount * org.agmas.noellesroles.config.NoellesRolesConfig.HANDLER.instance().wizardManaPerCoin);
+
+    public int mutateBalance(int requestedDelta, LedgerCategory category, ResourceLocation sourceId,
+            @Nullable ServerPlayer counterparty) {
+        if (!(player instanceof ServerPlayer serverPlayer)) {
+            balance += requestedDelta;
+            return requestedDelta;
         }
-        if (this.balance != 0) {
-            this.balance = 0;
-            this.sync();
+        if (!serverPlayer.serverLevel().getServer().isSameThread()) {
+            throw new IllegalStateException("Shop mutations require the server thread");
         }
-        return true;
-    }
-    public void tryBuy(int index) {
-        if (index < 0 || index >= getShopEntries().size())
-            return;
-        ShopEntry entry = getShopEntries().get(index);
-        if (this.player.hasEffect(ModEffects.SAFE_TIME)) {
-            this.player.displayClientMessage(Component.translatable("message.tip.purchase_failed_with_reason",
-                                    Component.translatable("message.tip.purchase_failed.safe_time"))
-                            .withStyle(ChatFormatting.DARK_RED), true);
-            if (this.player instanceof ServerPlayer serverPlayer) {
-                serverPlayer.connection.send(new ClientboundSoundPacket(
-                        BuiltInRegistries.SOUND_EVENT.wrapAsHolder(TMMSounds.UI_SHOP_BUY_FAIL),
-                        SoundSource.PLAYERS, serverPlayer.getX(), serverPlayer.getY(), serverPlayer.getZ(), 1.0f,
-                        0.9f + this.player.getRandom().nextFloat() * 0.2f, serverPlayer.getRandom().nextLong()));
-            }
-            return;
-        }
-        if (this.player.hasEffect(ModEffects.SHOP_BANNED)) {
-            this.player.displayClientMessage(Component.translatable("message.tip.purchase_failed_with_reason",
-                                    Component.translatable("message.tip.purchase_failed.shop_banned"))
-                            .withStyle(ChatFormatting.DARK_RED), true);
-            if (this.player instanceof ServerPlayer serverPlayer) {
-                serverPlayer.connection.send(new ClientboundSoundPacket(
-                        BuiltInRegistries.SOUND_EVENT.wrapAsHolder(TMMSounds.UI_SHOP_BUY_FAIL),
-                        SoundSource.PLAYERS, serverPlayer.getX(), serverPlayer.getY(), serverPlayer.getZ(), 1.0f,
-                        0.9f + this.player.getRandom().nextFloat() * 0.2f, serverPlayer.getRandom().nextLong()));
-            }
-            return;
-        }
-        if (entry.stack().is(TMMItems.GRENADE) && this.grenadeLastPurchaseTime == 0L) {
-            this.purchaseCooldowns.removeCooldown(BuiltInRegistries.ITEM.getKey(TMMItems.GRENADE));
-            this.grenadeLastPurchaseTime = Long.MIN_VALUE;
-        }
-        final int price = DynamicShopComponent.KEY.get(this.player).effectivePrice(entry);
-        boolean isOnCooldown = this.isShopOnCooldown(entry);
-        boolean haveEnoughBalance = this.balance >= price;
-        entry.setFailedMessage(null);
-        if (haveEnoughBalance && !isOnCooldown
-                && entry.canDisplay(this.player) && entry.canBuy(this.player) && !entry.isSafeTime(this.player)
-                && entry.onBuy(this.player)) {
-            this.total_cost += price;
-            this.balance -= price;
-            if (entry.stack().is(TMMItems.GRENADE)) { this.grenadeLastPurchaseTime = player.level().getGameTime(); }
-            applyPurchaseCooldownOnBuy(entry);
-            if (this.player instanceof ServerPlayer player) {
-                player.connection.send(
-                        new ClientboundSoundPacket(BuiltInRegistries.SOUND_EVENT.wrapAsHolder(TMMSounds.UI_SHOP_BUY),
-                                SoundSource.PLAYERS, player.getX(), player.getY(), player.getZ(), 1.0f,
-                                0.9f + this.player.getRandom().nextFloat() * 0.2f, player.getRandom().nextLong()));
-                SRE.REPLAY_MANAGER.recordStoreBuy(player.getUUID(),
-                        BuiltInRegistries.ITEM.getKey(entry.stack().getItem()), entry.stack().getCount(), price);
-            }
+        int previous = balance;
+        // Negative balances are intentional in Evil War and some add-ons.
+        var context = new BalanceMutationContext(serverPlayer, previous, requestedDelta, Integer.MIN_VALUE,
+                category, sourceId, counterparty);
+        var plan = EconomyEvents.MODIFY_BALANCE_MUTATION.invoker().modifyMutation(context,
+                new BalanceMutationPlan(requestedDelta, context.defaultMinBalanceFloor()));
+        var game = SREGameWorldComponent.KEY.getNullable(player.level());
+        var role = game == null ? null : game.getRole(player);
+        if (role != null && role.hasNoCoinSystem()) {
+            if (plan.adjustedDelta() > 0) BuiltinRoleModuleHooks.get().convertCoins(player, plan.adjustedDelta());
+            balance = 0;
         } else {
-            Component reason = null;
-            boolean customMessageShown = false;
-            if (isOnCooldown) {
-                int remainingSec = this.getShopCooldownRemainingSeconds(entry);
-                if (remainingSec > 0 && !usesItemCooldownAsShopCooldown(entry)) {
-                    this.player.displayClientMessage(Component.translatable("message.tip.purchase_cooldown",
-                                    remainingSec).withStyle(ChatFormatting.DARK_RED), true);
-                    customMessageShown = true;
-                } else {
-                    reason = Component.translatable("message.tip.purchase_failed.cooldown");
-                }
-            } else if (!haveEnoughBalance) {
-                reason = Component.translatable("message.tip.purchase_failed.not_enough_money");
-            } else { reason = entry.getFailedMessage(); }
-            if (!customMessageShown) {
-                if (reason != null) {
-                    this.player.displayClientMessage(Component.translatable("message.tip.purchase_failed_with_reason", reason)
-                                    .withStyle(ChatFormatting.DARK_RED), true);
-                } else {
-                    this.player.displayClientMessage(
-                            Component.translatable("message.tip.purchase_failed").withStyle(ChatFormatting.DARK_RED), true);
-                }
-            }
-            if (this.player instanceof ServerPlayer player) {
-                player.connection.send(new ClientboundSoundPacket(
-                        BuiltInRegistries.SOUND_EVENT.wrapAsHolder(TMMSounds.UI_SHOP_BUY_FAIL), SoundSource.PLAYERS,
-                        player.getX(), player.getY(), player.getZ(), 1.0f,
-                        0.9f + this.player.getRandom().nextFloat() * 0.2f, player.getRandom().nextLong()));
-            }
+            balance = plan.applyTo(previous);
         }
-        this.sync();
+        int applied = Math.subtractExact(balance, previous);
+        if (applied != 0) {
+            sync();
+            EconomyEvents.BALANCE_COMMITTED.invoker().onBalanceCommitted(context, applied, balance);
+        }
+        return applied;
     }
+
+    public void tryBuy(int index) {
+        try (var scope = SuccessfulShopEffectScope.begin(player)) {
+            if (!(player instanceof ServerPlayer buyer) || index < 0 || index >= getShopEntries().size())
+                return;
+            ShopEntry entry = getShopEntries().get(index);
+            if (BuiltinRoleModuleHooks.get().safeTime(player)) {
+                this.player.displayClientMessage(Component.translatable("message.tip.purchase_failed_with_reason",
+                                        Component.translatable("message.tip.purchase_failed.safe_time"))
+                                .withStyle(ChatFormatting.DARK_RED), true);
+                if (this.player instanceof ServerPlayer serverPlayer) {
+                    serverPlayer.connection.send(new ClientboundSoundPacket(
+                            BuiltInRegistries.SOUND_EVENT.wrapAsHolder(TMMSounds.UI_SHOP_BUY_FAIL),
+                            SoundSource.PLAYERS, serverPlayer.getX(), serverPlayer.getY(), serverPlayer.getZ(), 1.0f,
+                            0.9f + this.player.getRandom().nextFloat() * 0.2f, serverPlayer.getRandom().nextLong()));
+                }
+                return;
+            }
+            if (BuiltinRoleModuleHooks.get().shopBanned(player)) {
+                this.player.displayClientMessage(Component.translatable("message.tip.purchase_failed_with_reason",
+                                        Component.translatable("message.tip.purchase_failed.shop_banned"))
+                                .withStyle(ChatFormatting.DARK_RED), true);
+                if (this.player instanceof ServerPlayer serverPlayer) {
+                    serverPlayer.connection.send(new ClientboundSoundPacket(
+                            BuiltInRegistries.SOUND_EVENT.wrapAsHolder(TMMSounds.UI_SHOP_BUY_FAIL),
+                            SoundSource.PLAYERS, serverPlayer.getX(), serverPlayer.getY(), serverPlayer.getZ(), 1.0f,
+                            0.9f + this.player.getRandom().nextFloat() * 0.2f, serverPlayer.getRandom().nextLong()));
+                }
+                return;
+            }
+            if (entry.stack().is(TMMItems.GRENADE) && this.grenadeLastPurchaseTime == 0L) {
+                this.purchaseCooldowns.removeCooldown(BuiltInRegistries.ITEM.getKey(TMMItems.GRENADE));
+                this.grenadeLastPurchaseTime = Long.MIN_VALUE;
+            }
+            int quote = DynamicShopComponent.KEY.get(this.player).effectivePrice(entry);
+            var itemId = BuiltInRegistries.ITEM.getKey(entry.stack().getItem());
+            List<Runnable> afterSuccess = new java.util.ArrayList<>();
+            var context = new ShopPurchaseContext(buyer, itemId, index, quote,
+                    entry.stack().copy(), player.level().getGameTime(), entry, afterSuccess::add);
+            var verdict = EconomyEvents.BEFORE_SHOP_PURCHASE.invoker().onBeforePurchase(context,
+                    new ShopPurchaseVerdict.AllowStandardItem(quote, entry.stack().copy(), -1));
+            if (verdict instanceof ShopPurchaseVerdict.Deny deny) {
+                if (deny.denialReasonTranslationKey() != null) {
+                    buyer.displayClientMessage(Component.translatable(deny.denialReasonTranslationKey())
+                            .withStyle(ChatFormatting.DARK_RED), true);
+                }
+                if (deny.triggerClientDenialShake()) {
+                    buyer.playNotifySound(TMMSounds.UI_SHOP_BUY_FAIL, SoundSource.PLAYERS, 1, 1);
+                }
+                return;
+            }
+            int price = verdict.finalPrice();
+            if (price < 0) return;
+            boolean isOnCooldown = this.isShopOnCooldown(entry);
+            boolean haveEnoughBalance = this.balance >= price;
+            entry.setFailedMessage(null);
+            if (haveEnoughBalance && !isOnCooldown
+                    && entry.canDisplay(this.player) && entry.canBuy(this.player) && !entry.isSafeTime(this.player)
+                    && EconomyEvents.ALLOW_PURCHASE.invoker().allow(context, price)
+                    && grantPurchase(entry, verdict)) {
+                this.total_cost += price;
+                if (entry.stack().is(TMMItems.GRENADE)) { this.grenadeLastPurchaseTime = player.level().getGameTime(); }
+                if (verdict.postPurchaseCooldownTicks() < 0) applyPurchaseCooldownOnBuy(entry);
+                else this.purchaseCooldowns.addCooldown(itemId, verdict.postPurchaseCooldownTicks());
+                // Record the offer first. The committed balance delta is authoritative for accounting.
+                SRE.REPLAY_MANAGER.recordStoreBuy(buyer.getUUID(), itemId, entry.stack().getCount(), price);
+                int applied = mutateBalance(-price, LedgerCategory.SHOP_PURCHASE, itemId, null);
+                if (this.player instanceof ServerPlayer player) {
+                    player.connection.send(
+                            new ClientboundSoundPacket(BuiltInRegistries.SOUND_EVENT.wrapAsHolder(TMMSounds.UI_SHOP_BUY),
+                                    SoundSource.PLAYERS, player.getX(), player.getY(), player.getZ(), 1.0f,
+                                    0.9f + this.player.getRandom().nextFloat() * 0.2f, player.getRandom().nextLong()));
+                    EconomyEvents.PURCHASE_COMMITTED.invoker().committed(context, price);
+                    afterSuccess.forEach(Runnable::run);
+                }
+                if (applied != 0) return; // mutateBalance already synchronized balance and cooldown.
+            } else {
+                Component reason = null;
+                boolean customMessageShown = false;
+                if (isOnCooldown) {
+                    int remainingSec = this.getShopCooldownRemainingSeconds(entry);
+                    if (remainingSec > 0 && !usesItemCooldownAsShopCooldown(entry)) {
+                        this.player.displayClientMessage(Component.translatable("message.tip.purchase_cooldown",
+                                        remainingSec).withStyle(ChatFormatting.DARK_RED), true);
+                        customMessageShown = true;
+                    } else {
+                        reason = Component.translatable("message.tip.purchase_failed.cooldown");
+                    }
+                } else if (!haveEnoughBalance) {
+                    reason = Component.translatable("message.tip.purchase_failed.not_enough_money");
+                } else { reason = entry.getFailedMessage(); }
+                if (!customMessageShown) {
+                    if (reason != null) {
+                        this.player.displayClientMessage(Component.translatable("message.tip.purchase_failed_with_reason", reason)
+                                        .withStyle(ChatFormatting.DARK_RED), true);
+                    } else {
+                        this.player.displayClientMessage(
+                                Component.translatable("message.tip.purchase_failed").withStyle(ChatFormatting.DARK_RED), true);
+                    }
+                }
+                if (this.player instanceof ServerPlayer player) {
+                    player.connection.send(new ClientboundSoundPacket(
+                            BuiltInRegistries.SOUND_EVENT.wrapAsHolder(TMMSounds.UI_SHOP_BUY_FAIL), SoundSource.PLAYERS,
+                            player.getX(), player.getY(), player.getZ(), 1.0f,
+                            0.9f + this.player.getRandom().nextFloat() * 0.2f, player.getRandom().nextLong()));
+                }
+            }
+            this.sync();
+        }
+    }
+    private boolean grantPurchase(ShopEntry entry, ShopPurchaseVerdict verdict) {
+        if (verdict instanceof ShopPurchaseVerdict.AllowInstantEffect effect) {
+            if (effect.instantServerEffect() instanceof EconomyEvents.CheckedEffect checked) return checked.activate();
+            effect.instantServerEffect().run();
+            return true;
+        }
+        var standard = (ShopPurchaseVerdict.AllowStandardItem) verdict;
+        return ItemStack.matches(entry.stack(), standard.grantedStack())
+                ? entry.onBuy(player) : entry.grantStack(player, standard.grantedStack());
+    }
+
     /**
      * Instant-trigger shop skill items (non-handheld abilities whose personal/global cooldown lives on {@link ItemCooldowns}).
      * Physical weapons/tools are excluded so handheld usage CD never blocks or displays on shop cards.
@@ -183,11 +270,7 @@ public class SREPlayerShopComponent implements RoleComponent, ServerTickingCompo
         return item == TMMItems.PSYCHO_MODE
                 || item == TMMItems.BLACKOUT
                 || item == TMMItems.MONITOR_BROKEN
-                || item == ModItems.LIGHTUP
-                || item == ModItems.MONITOR_RECOVERY
-                || item == ModItems.DREAM_BLACKOUT
-                || item == ModItems.TAOMUDING
-                || item == ModItems.SINGER_MUSIC_DISC;
+                || BuiltinRoleModuleHooks.get().isInstantSkill(item);
     }
     public static boolean usesItemCooldownAsShopCooldown(@Nullable ShopEntry entry) {
         if (entry == null || entry.stack().isEmpty()) { return false; }
@@ -199,15 +282,15 @@ public class SREPlayerShopComponent implements RoleComponent, ServerTickingCompo
         int dedicatedTicks = -1;
         if (item == TMMItems.GRENADE || item == TMMItems.STICKY_GRENADE || item == TMMItems.TIMED_GRENADE) {
             dedicatedTicks = Math.max(0, SREConfig.instance().grenadePurchaseCooldown) * 20;
-        } else if (item == ModItems.SHORT_SHOTGUN) {
-            dedicatedTicks = 30 * 20;
+        } else {
+            dedicatedTicks = BuiltinRoleModuleHooks.get().dedicatedCooldown(item);
         }
         int tableTicks = 0;
         Integer coreCd = GameConstants.ITEM_COOLDOWNS.get(item);
         if (coreCd != null && coreCd > 0) {
             tableTicks = coreCd;
         } else {
-            Integer nrCd = ModItems.ITEM_COOLDOWNS.get(item);
+            Integer nrCd = BuiltinRoleModuleHooks.get().itemCooldown(item);
             if (nrCd != null && nrCd > 0) {
                 tableTicks = nrCd;
             }
@@ -328,17 +411,29 @@ public class SREPlayerShopComponent implements RoleComponent, ServerTickingCompo
         return useBlackout(player, (int) ((double) SREWorldBlackoutComponent.getMaxDuration(player.level()) * multtiplier));
     }
     public static boolean useBlackout(@NotNull Player player, int duration) {
+        boolean ninja = ProductionBalance.active(player, Role.NINJA);
+        if (ninja) duration = 10 * 20;
+        var override = RoleBehaviorEvents.blackoutFor(player);
+        if (override != null) return override.activate(player, duration);
         SREWorldBlackoutComponent blackCCA = SREWorldBlackoutComponent.KEY.get(player.level());
         if (blackCCA.blackOutRemainingTicks > 0)
             return false;
         boolean triggered = blackCCA.triggerBlackout(true, duration);
         if (triggered) {
-            player.level().players().forEach(
-                    p -> p.getCooldowns().addCooldown(TMMItems.BLACKOUT, GameConstants.getBlackoutCooldownGlobal()));
+            int cooldown = RoundRules.active().blackoutCooldown(GameConstants.getBlackoutCooldownGlobal());
+            if (cooldown > 0) player.level().players().forEach(p -> {
+                if (RoleBehaviorEvents.blackoutFor(p) == null) p.getCooldowns().addCooldown(TMMItems.BLACKOUT, cooldown);
+            });
             SRE.REPLAY_MANAGER.recordSkillUsed(player.getUUID(), BuiltInRegistries.ITEM.getKey(TMMItems.BLACKOUT));
             player.getCooldowns().addCooldown(TMMItems.BLACKOUT, GameConstants.ITEM_COOLDOWNS.getOrDefault(TMMItems.BLACKOUT, 0));
         }
+        if (ninja && triggered) completeCooldown(player, Role.NINJA, TMMItems.BLACKOUT, 45 * 20);
         return triggered;
+    }
+    private static void completeCooldown(Player player, Role role, Item item, int ticks) {
+        SuccessfulShopEffectScope.completeSuccessfulEffect(player, () -> {
+            if (ProductionBalance.active(player, role)) player.getCooldowns().addCooldown(item, ticks);
+        });
     }
     public static boolean useMonitorBroken(@NotNull Player player, int duration) {
         SREMonitorWorldComponent monitorCCA = SREMonitorWorldComponent.KEY.get(player.level());
@@ -346,8 +441,7 @@ public class SREPlayerShopComponent implements RoleComponent, ServerTickingCompo
             return false;
         boolean triggered = monitorCCA.triggerBroken(true, duration);
         if (triggered) {
-            player.level().playSound(null, player.getX(), player.getY(), player.getZ(),
-                    NRSounds.SHORT_CIRCUIT, SoundSource.MASTER, 5.0F, 1.0F);
+            BuiltinRoleModuleHooks.get().monitorSound(player);
             player.level().players().forEach(p -> p.getCooldowns().addCooldown(TMMItems.MONITOR_BROKEN,
                             GameConstants.getMonitorBrokenCooldownGlobal()));
             SRE.REPLAY_MANAGER.recordSkillUsed(player.getUUID(), BuiltInRegistries.ITEM.getKey(TMMItems.MONITOR_BROKEN));
@@ -375,7 +469,11 @@ public class SREPlayerShopComponent implements RoleComponent, ServerTickingCompo
             player.getCooldowns().addCooldown(TMMItems.PSYCHO_MODE,
                     GameConstants.ITEM_COOLDOWNS.getOrDefault(TMMItems.PSYCHO_MODE, 0));
             addGlobalPsychoCooldown(player);
+            BuiltinRoleModuleHooks.get().psychoStarted(player);
             SRE.REPLAY_MANAGER.recordSkillUsed(player.getUUID(), BuiltInRegistries.ITEM.getKey(TMMItems.PSYCHO_MODE));
+        }
+        if (started && ProductionBalance.active(player, Role.BLOOD_FEUDIST)) {
+            completeCooldown(player, Role.BLOOD_FEUDIST, TMMItems.PSYCHO_MODE, 90 * 20);
         }
         return started;
     }

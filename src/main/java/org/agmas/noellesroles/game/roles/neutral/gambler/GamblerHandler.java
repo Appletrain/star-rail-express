@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package org.agmas.noellesroles.game.roles.neutral.gambler;
+import io.wifi.starrailexpress.contract.combat.PlayerEliminationEvents;
 import io.wifi.starrailexpress.api.SRERole;
 import io.wifi.starrailexpress.api.TMMRoles;
 import io.wifi.starrailexpress.cca.AreasWorldComponent;
@@ -37,7 +38,14 @@ public class GamblerHandler {
             if (!gameWorldComponent.isRunning() || !GameUtils.isPlayerAliveAndSurvival(victim)) {
                 return true;
             }
-            if (gameWorldComponent.isRole(victim, ModRoles.GAMBLER)) { return onGamblerDeath(victim, killer, deathReason); }
+            if (gameWorldComponent.isRole(victim, ModRoles.GAMBLER)) {
+                if (!(victim instanceof ServerPlayer player)) return onGamblerDeath(victim, killer, deathReason);
+                var observers = PlayerEliminationEvents.GAMBLER_DECISION.invoker();
+                observers.before(player, deathReason);
+                boolean died = onGamblerDeath(victim, killer, deathReason);
+                observers.after(player, died);
+                return died;
+            }
             return true;
         });
     }

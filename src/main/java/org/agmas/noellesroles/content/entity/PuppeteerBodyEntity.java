@@ -26,6 +26,9 @@ import org.jspecify.annotations.Nullable;
 import java.util.Optional;
 import java.util.UUID;
 public class PuppeteerBodyEntity extends LivingEntity {
+    /** Subclasses with a distinct entity type may supply their own registered renderer. */
+    public boolean useDefaultPuppetRenderer() { return true; }
+    public boolean showPuppetTypeLabel() { return true; }
     @Override public void kill() { this.discard(); }
     private static final EntityDataAccessor<Optional<UUID>> OWNER_UUID = SynchedEntityData.defineId(
             PuppeteerBodyEntity.class, EntityDataSerializers.OPTIONAL_UUID);

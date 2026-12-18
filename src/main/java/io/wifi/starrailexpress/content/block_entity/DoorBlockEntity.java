@@ -76,6 +76,9 @@ public abstract class DoorBlockEntity extends SyncingBlockEntity {
     public float getYaw() { return 180 - this.getFacing().toYRot(); }
     public boolean getOpen() { return this.getBlockState().getValue(BlockStateProperties.OPEN); }
     public Direction getFacing() { return this.getBlockState().getValue(BlockStateProperties.HORIZONTAL_FACING); }
+    public void setReplayAge(int tick) {
+        if (level != null && level.isClientSide) this.age = tick;
+    }
     public int getAge() { return this.age; }
     @Override public boolean triggerEvent(int type, int data) {
         if (this.level != null && type == 1) {

@@ -15,7 +15,6 @@ import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.Mth;
 import net.minecraft.world.item.ItemStack;
-import org.agmas.noellesroles.Noellesroles;
 import org.jetbrains.annotations.NotNull;
 
 public class StaminaMCStyleRenderer {
@@ -100,13 +99,13 @@ public class StaminaMCStyleRenderer {
 
     public static class StaminaBarRenderer {
         final int ICON_SIZE = 9;
-        private static final ResourceLocation STAMINA_EMPTY = Noellesroles.id("stamina/stamina_mc_empty_icon");
-        private static final ResourceLocation STAMINA_1 = Noellesroles.id("stamina/stamina_mc_1_icon");
-        private static final ResourceLocation STAMINA_2 = Noellesroles.id("stamina/stamina_mc_2_icon");
-        private static final ResourceLocation STAMINA_3 = Noellesroles.id("stamina/stamina_mc_3_icon");
-        private static final ResourceLocation STAMINA_4 = Noellesroles.id("stamina/stamina_mc_4_icon");
-        private static final ResourceLocation STAMINA_5 = Noellesroles.id("stamina/stamina_mc_5_icon");
-        private static final ResourceLocation STAMINA_FULL = Noellesroles.id("stamina/stamina_mc_icon");
+        private static final ResourceLocation STAMINA_EMPTY = ResourceLocation.fromNamespaceAndPath("noellesroles", "stamina/stamina_mc_empty_icon");
+        private static final ResourceLocation STAMINA_1 = ResourceLocation.fromNamespaceAndPath("noellesroles", "stamina/stamina_mc_1_icon");
+        private static final ResourceLocation STAMINA_2 = ResourceLocation.fromNamespaceAndPath("noellesroles", "stamina/stamina_mc_2_icon");
+        private static final ResourceLocation STAMINA_3 = ResourceLocation.fromNamespaceAndPath("noellesroles", "stamina/stamina_mc_3_icon");
+        private static final ResourceLocation STAMINA_4 = ResourceLocation.fromNamespaceAndPath("noellesroles", "stamina/stamina_mc_4_icon");
+        private static final ResourceLocation STAMINA_5 = ResourceLocation.fromNamespaceAndPath("noellesroles", "stamina/stamina_mc_5_icon");
+        private static final ResourceLocation STAMINA_FULL = ResourceLocation.fromNamespaceAndPath("noellesroles", "stamina/stamina_mc_icon");
         private float target;
         private float currentValue;
         private float lastValue;

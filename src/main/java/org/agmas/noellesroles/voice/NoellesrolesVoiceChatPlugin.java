@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package org.agmas.noellesroles.voice;
+import io.wifi.starrailexpress.api.WorldInteractionRules;
 import de.maxhenkel.voicechat.api.VoicechatApi;
 import de.maxhenkel.voicechat.api.VoicechatConnection;
 import de.maxhenkel.voicechat.api.VoicechatPlugin;
@@ -31,6 +32,12 @@ public class NoellesrolesVoiceChatPlugin implements VoicechatPlugin {
   @Override public void initialize(VoicechatApi api) { VoicechatPlugin.super.initialize(api); }
   public static boolean isAlive(Player player) { return GameUtils.isPlayerAliveAndSurvivalIgnoreShitSplit(player); }
   public static boolean shouldBanVoice(VoicechatConnection senderConnection, VoicechatConnection receiverConnection) {
+        if (senderConnection != null && receiverConnection != null && senderConnection.getPlayer() != null
+                && receiverConnection.getPlayer() != null && senderConnection.getPlayer().getPlayer() instanceof ServerPlayer from
+                && receiverConnection.getPlayer().getPlayer() instanceof ServerPlayer to) {
+            Boolean rule = WorldInteractionRules.blockVoice(from, to);
+            if (rule != null) return rule;
+        }
     if (senderConnection == null || receiverConnection == null)
       return false;
     if (!(senderConnection.getPlayer().getPlayer() instanceof Player senderPlayer))
@@ -95,6 +102,24 @@ public class NoellesrolesVoiceChatPlugin implements VoicechatPlugin {
     }
   }
   public void paranoidEvent(MicrophonePacketEvent event) {
+        var senderConnection = event.getSenderConnection();
+        if (senderConnection != null && senderConnection.getPlayer() != null
+                && senderConnection.getPlayer().getPlayer() instanceof ServerPlayer sender) {
+            var partnerId = WorldInteractionRules.voicePartner(sender);
+            if (partnerId != null) {
+                event.cancel();
+                var partner = sender.getServer() == null ? null : sender.getServer().getPlayerList().getPlayer(partnerId);
+                if (partner == null || sender.level() != partner.level() || !GameUtils.isGameRunning(sender.level())) return;
+                var voice = event.getVoicechat();
+                var recipient = voice.getConnectionOf(partnerId);
+                if (recipient != null && recipient.isInstalled() && recipient.isConnected()) {
+                    voice.sendLocationalSoundPacketTo(recipient, event.getPacket().locationalSoundPacketBuilder()
+                            .position(voice.createPosition(partner.getX(), partner.getY(), partner.getZ()))
+                            .distance((float) voice.getVoiceChatDistance()).build());
+                }
+                return;
+            }
+        }
     VoicechatServerApi api = event.getVoicechat();
     var connection = event.getSenderConnection();
     if (connection != null && connection.isInstalled() && connection.isConnected()) {

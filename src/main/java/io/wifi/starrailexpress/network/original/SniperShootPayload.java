@@ -1,5 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package io.wifi.starrailexpress.network.original;
+import io.wifi.starrailexpress.contract.combat.WeaponUsePredicates;
+import io.wifi.starrailexpress.internal.BuiltinRoleModuleHooks;
+import io.wifi.starrailexpress.internal.ServerWeaponPipeline;
+import io.wifi.starrailexpress.contract.combat.WeaponCombatEvents.GunKind;
 import io.wifi.starrailexpress.SRE;
 import io.wifi.starrailexpress.cca.SREGameWorldComponent;
 import io.wifi.starrailexpress.cca.SREPlayerMoodComponent;
@@ -33,9 +37,6 @@ import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
-import org.agmas.noellesroles.content.block.scene.TrainTargetBlock;
-import org.agmas.noellesroles.content.effects.TimeStopEffect;
-import org.agmas.noellesroles.init.ModEffects;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 public record SniperShootPayload(Action action, int targetOrShooterId, @Nullable BlockPos hitBlockPos)
@@ -60,6 +61,7 @@ public record SniperShootPayload(Action action, int targetOrShooterId, @Nullable
     public static class Receiver implements ServerPlayNetworking.PlayPayloadHandler<SniperShootPayload> {
         @Override public void receive(@NotNull SniperShootPayload payload, ServerPlayNetworking.@NotNull Context context) {
             ServerPlayer player = context.player();
+            var hooks = BuiltinRoleModuleHooks.get();
             if (!GameUtils.isPlayerAliveAndSurvivalOrCreative(player))
                 return;
             ItemStack mainHandStack = player.getMainHandItem();
@@ -69,51 +71,51 @@ public record SniperShootPayload(Action action, int targetOrShooterId, @Nullable
             if (!player.isCreative()) {
                 if (game == null || !game.isRunning())
                     return;
-                if (player.hasEffect(ModEffects.SAFE_TIME)
-                        || player.hasEffect(ModEffects.USED_BANED)
-                        || (player.hasEffect(ModEffects.TIME_STOP)
-                            && !TimeStopEffect.canMovePlayers.contains(player.getUUID()))) {
+                if (hooks.combatBlocked(player)) {
                     return;
                 }
             }
+            if (payload.action() != Action.SHOOT && !WeaponUsePredicates.ALLOW_WEAPON_USE.invoker().allow(player, mainHandStack)) return;
             switch (payload.action()) {
                 case SHOOT -> {
                     if (player.getCooldowns().isOnCooldown(mainHandStack.getItem()))
                         return;
                     if (SniperRifleItem.getAmmoCount(mainHandStack) <= 0)
                         return;
+                    int baseCooldown = GameConstants.ITEM_COOLDOWNS.getOrDefault(mainHandStack.getItem(), 0);
+                    var shot = ServerWeaponPipeline.begin(player, mainHandStack, GunKind.SNIPER,
+                            player.serverLevel().getEntity(payload.targetOrShooterId()), baseCooldown, 0);
+                    if (shot == null) return;
                     if (!player.isCreative()) {
-                        player.getCooldowns().addCooldown(mainHandStack.getItem(),
-                                GameConstants.ITEM_COOLDOWNS.getOrDefault(mainHandStack.getItem(), 0));
+                        player.getCooldowns().addCooldown(mainHandStack.getItem(), shot.cooldown(baseCooldown));
                     }
-                    SniperRifleItem.consumeAmmo(mainHandStack);
+                    if (shot.verdict().consumeAmmoOrDurability()) SniperRifleItem.consumeAmmo(mainHandStack);
                     player.inventoryMenu.broadcastChanges();
-                    player.level().playSound(null, player.getX(), player.getY(), player.getZ(),
+                    if (!shot.verdict().suppressSound()) player.level().playSound(null, player.getX(), player.getY(), player.getZ(),
                             TMMSounds.ITEM_SNIPER_RIFLE_SHOOT, SoundSource.PLAYERS, 3.5f,
                             1f + player.getRandom().nextFloat() * .1f - .05f);
-                    for (ServerPlayer tracking : PlayerLookup.tracking(player))
+                    if (!shot.verdict().suppressMuzzleFlash()) for (ServerPlayer tracking : PlayerLookup.tracking(player))
                         PacketTracker.sendToClient(tracking, new ShootMuzzleS2CPayload(player.getId()));
                     if (payload.hitBlockPos() != null && player.serverLevel() != null
                             && player.serverLevel().isLoaded(payload.hitBlockPos())
                             && payload.hitBlockPos().distToCenterSqr(player.position()) <= 210.0 * 210.0
-                            && player.serverLevel().getBlockState(payload.hitBlockPos())
-                                    .getBlock() instanceof TrainTargetBlock) {
+                            && hooks.trainingTarget(player.serverLevel(), payload.hitBlockPos())) {
                         BlockHitResult targetLos = player.level().clip(new ClipContext(
                                 player.getEyePosition(), Vec3.atCenterOf(payload.hitBlockPos()),
                                 ClipContext.Block.VISUAL, ClipContext.Fluid.NONE, player));
                         if (targetLos.getType() == HitResult.Type.MISS
                                 || targetLos.getBlockPos().equals(payload.hitBlockPos())) {
-                            TrainTargetBlock.onHit(player.serverLevel(), payload.hitBlockPos());
+                            hooks.hitTrainingTarget(player.serverLevel(), payload.hitBlockPos());
                         }
                     }
-                    Entity hitEntity = player.serverLevel().getEntity(payload.targetOrShooterId());
+                    Entity hitEntity = shot.verdict().resolvedTarget();
                     if (hitEntity instanceof Player target && target != player
                             && target.level() == player.level()
                             && GameUtils.isPlayerAliveAndSurvivalIgnoreShitSplit(target)
                             && WeaponRaycastUtils.hasWeaponLineOfSight(player.level(), player, target, 200.0D, true)) {
                         final var role = game != null ? game.getRole(player) : null;
                         if (role != null) {
-                            if (!role.onGunHit(player, target)) { return; }
+                            if (!role.onGunHit(player, target)) { shot.finish(); return; }
                         }
                         double distance = player.distanceTo(target);
                         boolean longRangeKill = distance >= 50.0;
@@ -162,6 +164,7 @@ public record SniperShootPayload(Action action, int targetOrShooterId, @Nullable
                             && WeaponRaycastUtils.hasWeaponLineOfSight(player.level(), player, hitEntity, 200.0D, true)) {
                         HorseDamageUtil.tryDamageHorse(hitEntity, player, 20.0F, 200.0);
                     }
+                    shot.finish();
                 }
                 case RELOAD -> {
                     if (player.getCooldowns().isOnCooldown(mainHandStack.getItem()))

@@ -1,5 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package org.agmas.noellesroles.game.roles.neutral.thief;
+import io.wifi.starrailexpress.contract.match.PlayerRuleEvents;
+import io.wifi.starrailexpress.contract.economy.EconomyEvents.LedgerCategory;
+import io.wifi.starrailexpress.api.CoinOperationApi;
+import io.wifi.starrailexpress.api.CoinOperationApi.Operation;
 import io.wifi.starrailexpress.api.RoleComponent;
 import io.wifi.starrailexpress.cca.SREGameWorldComponent;
 import io.wifi.starrailexpress.cca.SREPlayerShopComponent;
@@ -187,6 +191,7 @@ public class ThiefPlayerComponent implements RoleComponent, ServerTickingCompone
                             .withStyle(ChatFormatting.RED), true);
             return false;
         }
+        if (CoinOperationApi.isBlocked(Operation.THEFT, targetPlayer, serverPlayer)) return true;
         SREPlayerShopComponent targetShop = SREPlayerShopComponent.KEY.get(target);
         int targetBalance = targetShop.balance;
         int stealAmount = Math.max(STEAL_MONEY_AMOUNT, targetBalance * 40 / 100);
@@ -195,11 +200,12 @@ public class ThiefPlayerComponent implements RoleComponent, ServerTickingCompone
                             target.getName()).withStyle(ChatFormatting.RED), true);
             return false;
         }
-        targetShop.balance -= stealAmount;
-        targetShop.sync();
+        stealAmount = -targetShop.mutateBalance(-stealAmount, LedgerCategory.THEFT_OR_ROBBERY,
+                org.agmas.noellesroles.Noellesroles.id("thief"), serverPlayer);
+        if (stealAmount <= 0) return false;
         SREPlayerShopComponent thiefShop = SREPlayerShopComponent.KEY.get(player);
-        thiefShop.balance += stealAmount;
-        thiefShop.sync();
+        thiefShop.mutateBalance(stealAmount, LedgerCategory.THEFT_OR_ROBBERY,
+                org.agmas.noellesroles.Noellesroles.id("thief"), targetPlayer);
         serverPlayer.displayClientMessage(Component.translatable("message.noellesroles.thief.stole_money", target.getName(),
                         stealAmount).withStyle(ChatFormatting.GOLD), true);
         pendingNotifications.add(new PendingNotification(targetPlayer.getUUID(), "message.noellesroles.thief.money_stolen",
@@ -264,7 +270,9 @@ public class ThiefPlayerComponent implements RoleComponent, ServerTickingCompone
             this.sync();
             return true;
         }
-        boolean canAdd = RoleUtils.insertStackInFreeSlot(serverPlayer, stoleninfo.itemStack.copy());
+        ItemStack transferred = stoleninfo.itemStack.copy();
+        PlayerRuleEvents.PREPARE_STOLEN_STACK.invoker().prepare(transferred);
+        boolean canAdd = RoleUtils.insertStackInFreeSlot(serverPlayer, transferred);
         if (!canAdd) {
             serverPlayer.displayClientMessage(Component.translatable("message.noellesroles.thief.inventory_full")
                             .withStyle(ChatFormatting.RED), true);
@@ -280,7 +288,7 @@ public class ThiefPlayerComponent implements RoleComponent, ServerTickingCompone
         return true;
     }
     private boolean canStealItem(ItemStack stack, Player target, SREGameWorldComponent gameWorldComponent) {
-        if (stack.isEmpty() || stack.is(Items.GOLD_INGOT))
+        if (stack.isEmpty() || stack.is(Items.GOLD_INGOT) || !PlayerRuleEvents.ALLOW_THEFT.invoker().allow(stack))
             return false;
         if (stack.is(ModItems.BANDIT_REVOLVER) || stack.is(ModItems.ONCE_REVOLVER))
             return true;
@@ -305,8 +313,8 @@ public class ThiefPlayerComponent implements RoleComponent, ServerTickingCompone
         Component itemName = heldItem.getDisplayName().copy();
         heldItem.shrink(1);
         SREPlayerShopComponent thiefShop = SREPlayerShopComponent.KEY.get(player);
-        thiefShop.balance += 50;
-        thiefShop.sync();
+        thiefShop.mutateBalance(50, LedgerCategory.ROLE_PASSIVE_INCOME,
+                org.agmas.noellesroles.Noellesroles.id("thief_sale"), null);
         serverPlayer.displayClientMessage(Component.translatable("message.noellesroles.thief.item_sold", itemName, 50)
                         .withStyle(ChatFormatting.GREEN), true);
         return true;

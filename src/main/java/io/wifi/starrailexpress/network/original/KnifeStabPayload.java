@@ -1,5 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package io.wifi.starrailexpress.network.original;
+import io.wifi.starrailexpress.contract.combat.ItemCooldownModifierApi;
+import io.wifi.starrailexpress.internal.BuiltinRoleModuleHooks;
+import io.wifi.starrailexpress.contract.combat.WeaponCombatEvents.MeleeActionKind;
+import io.wifi.starrailexpress.internal.ServerWeaponPipeline;
 import io.wifi.starrailexpress.SRE;
 import io.wifi.starrailexpress.api.TMMRoles;
 import io.wifi.starrailexpress.cca.SREGameWorldComponent;
@@ -28,6 +32,11 @@ public record KnifeStabPayload(int target) implements CustomPacketPayload {
     public static class Receiver implements ServerPlayNetworking.PlayPayloadHandler<KnifeStabPayload> {
         @Override public void receive(@NotNull KnifeStabPayload payload, ServerPlayNetworking.@NotNull Context context) {
             ServerPlayer player = context.player();
+            var candidate = player.serverLevel().getEntity(payload.target());
+            if (candidate instanceof io.wifi.starrailexpress.contract.combat.WeaponCombatEvents.KnifeTarget target) {
+                if (!candidate.isRemoved() && candidate.distanceTo(player) <= 4.25 && player.hasLineOfSight(candidate)) target.stab(player);
+                return;
+            }
             if (!GameUtils.isPlayerAliveAndSurvival(player)) return;
             if (player.hasEffect(org.agmas.noellesroles.init.ModEffects.SAFE_TIME)
                     || player.hasEffect(org.agmas.noellesroles.init.ModEffects.USED_BANED)) return;
@@ -38,7 +47,10 @@ public record KnifeStabPayload(int target) implements CustomPacketPayload {
                     && !knife.is(TMMItems.KNIFE)
                     && !knife.is(io.wifi.starrailexpress.index.tag.TMMItemTags.KNIVES)) return;
             if (player.getCooldowns().isOnCooldown(knife.getItem()) || player.getCooldowns().isOnCooldown(TMMItems.KNIFE)) return;
-            if (!(player.serverLevel().getEntity(payload.target()) instanceof ServerPlayer target)) return;
+            int base = GameConstants.ITEM_COOLDOWNS.getOrDefault(TMMItems.KNIFE, 600);
+            if (candidate == null || candidate == player || candidate.distanceTo(player) > 4.25) return;
+            var attack = ServerWeaponPipeline.melee(player, InteractionHand.MAIN_HAND, MeleeActionKind.KNIFE_STAB, candidate, base);
+            if (attack == null || !(attack.resolvedTarget() instanceof ServerPlayer target) || target.level() != player.level()) return;
             if (target == player || !GameUtils.isPlayerAliveAndSurvivalIgnoreShitSplit(target)) return;
             if (target.distanceTo(player) > 4.25) return;
             if (!io.wifi.starrailexpress.util.WeaponRaycastUtils.hasWeaponLineOfSight(
@@ -61,11 +73,15 @@ public record KnifeStabPayload(int target) implements CustomPacketPayload {
                 player.displayClientMessage(
                         Component.translatable("message.sre.knife.broken").withStyle(ChatFormatting.DARK_RED), true);
             }
+            if (attack.consumeWeaponStack() && !player.isCreative()) knife.shrink(1);
             player.swing(InteractionHand.MAIN_HAND);
             var cooldowns = player.getCooldowns();
             if (!player.isCreative() && !SREGameWorldComponent.KEY.get(player.level()).isRole(player, TMMRoles.LOOSE_END)
                     && !SREGameWorldComponent.KEY.get(player.level()).isRole(player, SpecialGameModeRoles.SUPER_LOOSE_END)) {
-                cooldowns.addCooldown(TMMItems.KNIFE, GameConstants.ITEM_COOLDOWNS.get(TMMItems.KNIFE));
+                BuiltinRoleModuleHooks.get().knifeCooldown(player, target, base);
+                var item = ItemCooldownModifierApi.KNIFE_COOLDOWN_TARGET.invoker().resolve(player, knife, TMMItems.KNIFE);
+                cooldowns.addCooldown(item, attack.resolvedCooldownTicks());
+                io.wifi.starrailexpress.api.WorldInteractionRules.knifeUsed(player, knife);
             }
         }
     }

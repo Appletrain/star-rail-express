@@ -68,6 +68,9 @@ public class StandardRevolverItem extends SkinableItem {
     }
     @Environment(EnvType.CLIENT)
     public static void spawnHandParticle() {
+        var shooter = net.minecraft.client.Minecraft.getInstance().player;
+        if (shooter != null && io.wifi.starrailexpress.contract.client.ClientWeaponEffectEvents.FLASH
+                .invoker().suppress(shooter)) return;
         HandParticle handParticle = new HandParticle().setTexture(StarRailExpressID.watheId("textures/particle/gunshot.png"))
                 .setPos(0.1f, 0.275f, -0.2f).setMaxAge(3).setSize(0.5f).setVelocity(0f, 0f, 0f).setLight(15, 15)
                 .setAlpha(1f, 0.1f).setRenderLayer(TMMRenderLayers::additive);

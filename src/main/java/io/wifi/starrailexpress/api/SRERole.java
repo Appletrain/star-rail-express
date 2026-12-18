@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package io.wifi.starrailexpress.api;
+import io.wifi.starrailexpress.contract.economy.EconomyEvents.LedgerCategory;
 import io.wifi.starrailexpress.SRE;
 import io.wifi.starrailexpress.api.data.RoleData;
 import io.wifi.starrailexpress.api.data.RoleDataContext;
@@ -610,13 +611,16 @@ public abstract class SRERole extends SREAbstractInfoClass {
     public InteractionResult rightClickEntity(Player player, Entity victim) { return InteractionResult.PASS; }
     public InteractionResult leftClickEntity(Player player, Entity victim) { return InteractionResult.PASS; }
     @Nullable
-    public List<ShopEntry> getShopEntries() { return null; }
+    public List<ShopEntry> getShopEntries() { return RoleCatalog.active().shop(this); }
     public boolean onUseGun(Player player) { return true; }
     public boolean onUseDerringer(Player player) { return true; }
     public boolean onGunHit(Player killer, Player victim) { return true; }
     public boolean onUseKnife(Player player) { return true; }
     public boolean onUseKnifeHit(Player player, Player target) { return true; }
-    public List<ItemStack> getDefaultItems() { return new ArrayList<>(); }
+    public List<ItemStack> getDefaultItems() {
+        var items = RoleCatalog.active().initialItems(this, null);
+        return items == null ? new ArrayList<>() : items;
+    }
     public void onInit(MinecraftServer server, ServerPlayer serverPlayer) { clearTaskRewardTracking(serverPlayer.getUUID()); }
     public static SREAbilityPlayerComponent getAbilityComponent(Player player) {
         return SREAbilityPlayerComponent.KEY.get(player);
@@ -693,6 +697,7 @@ public abstract class SRERole extends SREAbstractInfoClass {
     public boolean canUseKiller() { return canUseKiller; }
     public MoodType getMoodType() { return moodType; }
     public int getMaxSprintTime(Player player) {
+        if (player != null && SREGameWorldComponent.KEY.get(player.level()).isConverted(player.getUUID())) return Integer.MAX_VALUE;
         if (this.customSprintTimeGetter != null) { return this.customSprintTimeGetter.applyAsInt(player); }
         return maxSprintTime;
     }
@@ -789,9 +794,11 @@ public abstract class SRERole extends SREAbstractInfoClass {
         return TMMItems.BAT;
     };
     public ResourceLocation getNormalSkin(Player player, boolean isSlim) {
-        return null;
+        return RoleCatalog.active().skin(this, player, false, isSlim);
     };
     public ResourceLocation getPsychoSkin(Player player, boolean isSlim) {
+        var override = RoleCatalog.active().skin(this, player, true, isSlim);
+        if (override != null) return override;
         String suffix = isSlim ? "_thin" : "";
         ResourceLocation texture = SRE.watheId("textures/entity/psycho" + suffix + ".png");
         return texture;
@@ -830,16 +837,20 @@ public abstract class SRERole extends SREAbstractInfoClass {
     public boolean playerBodyQuickMoveStack(Player player, int index) { return true; }
     public InteractionResult onDropItem(Player player, ItemStack item) { return InteractionResult.PASS; }
     @Override public Component getName() {
+        var override = RoleCatalog.active().displayName(this);
+        if (override != null) return override;
         String translationKey = "announcement.star.role." + this.identifier().getPath();
         return Component.translatable(translationKey);
     }
     @Override public Component getDescription() {
         var id = this.identifier();
         String path = "info.screen.roleid." + id.getPath();
-        if (!Language.getInstance().has(path)) { return Component.translatable("info.screen.role.desc.error", path); }
-        return Component.translatable(path);
+        Component base = Language.getInstance().has(path) ? Component.translatable(path)
+                : Component.translatable("info.screen.role.desc.error", path);
+        return RoleCatalog.active().description(this, base, false);
     }
     @Override public boolean hasSimpleDescription() {
+        if (RoleCatalog.active().hasSimpleDescription(this)) return true;
         var id = this.identifier();
         String path = "info.screen.roleid." + id.getPath() + ".simple";
         if (!Language.getInstance().has(path)) { return false; }
@@ -848,10 +859,9 @@ public abstract class SRERole extends SREAbstractInfoClass {
     public Component getSimpleDescription() {
         var id = this.identifier();
         String path = "info.screen.roleid." + id.getPath() + ".simple";
-        if (!Language.getInstance().has(path) || Language.getInstance().getOrDefault(path, "").isEmpty()) {
-            return getDescription();
-        }
-        return Component.translatable(path);
+        Component base = !Language.getInstance().has(path) || Language.getInstance().getOrDefault(path, "").isEmpty()
+                ? getDescription() : Component.translatable(path);
+        return RoleCatalog.active().description(this, base, true);
     }
     public boolean hasOccupationRole() { return !this.occupationRoles.isEmpty(); }
     public boolean hasOccupationedRole() { return !this.occupationedRoles.isEmpty(); }
@@ -1017,7 +1027,7 @@ public abstract class SRERole extends SREAbstractInfoClass {
     }
     public int getKillCoinExtraAwards() { return killCoin; }
     public void grantKillCoin(Player killer) {
-        if (killCoin > 0) { SREPlayerShopComponent.KEY.get(killer).addToBalance(killCoin); }
+        if (killCoin > 0) { SREPlayerShopComponent.KEY.get(killer).award(killCoin, LedgerCategory.KILL_BOUNTY); }
     }
     protected int initialCoinCount = -1;
     public SRERole setInitialCoinCount(int coins) {
@@ -1033,12 +1043,14 @@ public abstract class SRERole extends SREAbstractInfoClass {
     public void onEat(Player p, ItemStack item) {
     }
     public boolean canBeXiaonao(Player victim, Player killer, ResourceLocation deathReason) {
+        if (victim != null && SREGameWorldComponent.KEY.get(victim.level()).isConverted(victim.getUUID())) return true;
         if (this.canBeXiaonaoOverride) {
             return this.canBeXiaonao;
         }
         return this.canUseKiller() || !this.isInnocent() || this.isNeutrals();
     }
     public boolean canXiaonao(Player victim, Player killer, ResourceLocation deathReason) {
+        if (killer != null && SREGameWorldComponent.KEY.get(killer.level()).isConverted(killer.getUUID())) return true;
         if (this.canXiaonaoOverride) {
             return this.canXiaonao;
         }

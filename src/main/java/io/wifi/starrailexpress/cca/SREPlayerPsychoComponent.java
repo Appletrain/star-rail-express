@@ -1,5 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package io.wifi.starrailexpress.cca;
+import io.wifi.starrailexpress.game.ProductionBalance;
+import io.wifi.starrailexpress.contract.match.RoleBalancePreset.Role;
+import io.wifi.starrailexpress.contract.combat.PsychoEvents;
 import io.wifi.starrailexpress.SRE;
 import io.wifi.starrailexpress.api.RoleComponent;
 import io.wifi.starrailexpress.api.SRERole;
@@ -97,6 +100,10 @@ public class SREPlayerPsychoComponent implements RoleComponent, ServerTickingCom
         }
     }
     @Override public void serverTick() {
+        if (psychoTicks > 0 && PsychoEvents.SHOULD_STOP.invoker().stop(player)) {
+            stopPsychoAndSync();
+            return;
+        }
         if (!checkIsGameRunning()) {
             if (this.psychoTicks > 0) { this.stopPsycho(); }
             return;
@@ -118,12 +125,16 @@ public class SREPlayerPsychoComponent implements RoleComponent, ServerTickingCom
     }
     public boolean startPsycho() { return startPsycho(1d, GameConstants.getPsychoModeArmour()); }
     public boolean startPsycho_time(int time, int armour) {
+        var preset = ProductionBalance.preset();
+        if (preset != null && preset.obsoletePsycho(player)) preset.psychoStopped(player);
         if (this.psychoTicks > 0)
             return false;
         SRERole role = SRERoleWorldComponent.KEY.get(this.player.level()).getRole(this.player);
         boolean success = false;
         if (role != null) {
-            success = role.onPsychoGiveItem(player, this);
+            Boolean granted = PsychoEvents.GRANT_ITEM.invoker().grant(player);
+            success = granted != null ? granted : (ProductionBalance.active(player, Role.EXECUTIONER)
+                    || ProductionBalance.active(player, Role.STALKER) || role.onPsychoGiveItem(player, this));
         } else { success = RoleUtils.insertStackInFreeSlot(player, new ItemStack(TMMItems.BAT)); }
         if (success) {
             if (role != null && (role.hasCustomPsychoSkin() || hasRegisteredCustomPsychoSkin(role.identifier()))) {
@@ -131,7 +142,7 @@ public class SREPlayerPsychoComponent implements RoleComponent, ServerTickingCom
             } else {
                 this.psychoSkinRoleId = null;
             }
-            this.setPsychoTicks(time);
+            this.setPsychoTicks(PsychoEvents.DURATION.invoker().ticks(player, time));
             this.setArmour(armour);
             SREGameWorldComponent gameWorldComponent = SREGameWorldComponent.KEY.get(this.player.level());
             gameWorldComponent.setPsychosActive(gameWorldComponent.getPsychosActive() + 1);
@@ -139,6 +150,8 @@ public class SREPlayerPsychoComponent implements RoleComponent, ServerTickingCom
                 ServerPlayNetworking.send(serverPlayer, new TriggerStatusBarPayload("Psycho"));
             }
             if (role != null) { role.onPsychoStart(player, this); }
+            PsychoEvents.STARTED.invoker().accept(player);
+            if (preset != null) preset.psychoStarted(player);
             return true;
         }
         return false;
@@ -153,6 +166,11 @@ public class SREPlayerPsychoComponent implements RoleComponent, ServerTickingCom
         return result;
     }
     public int stopPsycho() {
+        var preset = ProductionBalance.preset();
+        if (preset != null && preset.obsoletePsycho(player)) {
+            preset.psychoStopped(player);
+            return 0;
+        }
         SREGameWorldComponent gameWorldComponent = SREGameWorldComponent.KEY.get(this.player.level());
         int result = gameWorldComponent.getPsychosActive();
         if (result >= 1) { gameWorldComponent.setPsychosActive(result - 1); }
@@ -164,12 +182,20 @@ public class SREPlayerPsychoComponent implements RoleComponent, ServerTickingCom
         Item psychoItem = TMMItems.BAT;
         SRERole role = SRERoleWorldComponent.KEY.get(this.player.level()).getRole(player);
         if (role != null) { psychoItem = role.getPsychoItem(); }
-        MCItemsUtils.clearItem(player, psychoItem);
+        if (preset != null && (preset.ownsPsychoEquipment(player)
+                || ProductionBalance.assigned(player, Role.STALKER)
+                || (psychoItem == TMMItems.REVOLVER && ProductionBalance.assigned(player, Role.EXECUTIONER)))) {
+            preset.clearFrenzyEquipment(player);
+        } else {
+            MCItemsUtils.clearItem(player, psychoItem);
+        }
         if (checkIsGameRunning()) {
             if (GameUtils.isPlayerAliveAndSurvival(player)) {
                 if (role != null) { role.onPsychoOver(player, this); }
             }
         }
+        PsychoEvents.STOPPED.invoker().accept(player);
+        if (preset != null) preset.psychoStopped(player);
         return result;
     }
     public void stopPsychoAndRefreshPsychoCount(boolean shouldSync) {

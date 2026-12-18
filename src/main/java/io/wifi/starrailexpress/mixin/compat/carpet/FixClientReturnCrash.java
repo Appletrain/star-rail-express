@@ -1,42 +1,20 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package io.wifi.starrailexpress.mixin.compat.carpet;
-import carpet.CarpetExtension;
+
 import carpet.CarpetServer;
-import carpet.logging.HUDController;
-import carpet.logging.LoggerRegistry;
-import carpet.network.ServerNetworkHandler;
-import carpet.script.CarpetScriptServer;
-import carpet.script.external.Vanilla;
-import carpet.script.utils.ParticleParser;
+import com.llamalad7.mixinextras.injector.wrapmethod.WrapMethod;
+import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import net.minecraft.server.MinecraftServer;
-import org.spongepowered.asm.mixin.Final;
 import org.spongepowered.asm.mixin.Mixin;
-import org.spongepowered.asm.mixin.Overwrite;
 import org.spongepowered.asm.mixin.Shadow;
-import java.util.List;
-@Mixin(value = CarpetServer.class)
+
+@Mixin(value = CarpetServer.class, remap = false)
 public class FixClientReturnCrash {
-    @Shadow
-    public static MinecraftServer minecraft_server;
-    @Shadow
-    public static CarpetScriptServer scriptServer;
-    @Shadow
-    @Final
-    public static List<CarpetExtension> extensions;
-    @Overwrite
-    public static void onServerClosed(MinecraftServer server) {
-        if (minecraft_server != null) {
-            if (scriptServer != null) { scriptServer.onClose(); }
-            if (!Vanilla.MinecraftServer_getScriptServer(minecraft_server).stopAll) {
-                Vanilla.MinecraftServer_getScriptServer(minecraft_server).onClose();
-            }
-            scriptServer = null;
-            ServerNetworkHandler.close();
-            LoggerRegistry.stopLoggers();
-            HUDController.resetScarpetHUDs();
-            ParticleParser.resetCache();
-            extensions.forEach((e) -> e.onServerClosed(minecraft_server));
-            minecraft_server = null;
-        }
+    @Shadow public static MinecraftServer minecraft_server;
+
+    @WrapMethod(method = "onServerClosed")
+    private static void sre$closeActiveServer(MinecraftServer server, Operation<Void> original) {
+        // Carpet 1.4.147 dereferences the argument even on client disconnect.
+        if (minecraft_server != null) original.call(minecraft_server);
     }
 }

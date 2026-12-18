@@ -159,7 +159,16 @@ public final class RoleVisibilityService {
         UUID self = viewer.getUUID();
         SRERole own = roles.get(self);
         if (own != null) visible.put(self, own);
-        if (access == Access.SELF || (own == null && access == Access.PLAYING)) return view;
+        if (access == Access.SELF) {
+            // A living restricted viewer (e.g. split personality) must still honor hidden targets.
+            if (own != null && SREGameWorldComponent.KEY.get(world).isRunning()) {
+                computeInstinctVisibility(viewer, own, roles, instinctHidden, new HashMap<>());
+            }
+            return view;
+        }
+        if (own == null && access == Access.PLAYING) return view;
+        var game = SREGameWorldComponent.KEY.get(world);
+        boolean convertedViewer = game.isConverted(self);
         var authorized = grants.getOrDefault(self, Map.of());
         for (var entry : roles.entrySet()) {
             UUID target = entry.getKey();
@@ -174,15 +183,15 @@ public final class RoleVisibilityService {
                 visible.put(target, role);
                 inspected.add(target);
             }
-            if (own.isKillerTeam() && !own.isHideRoleInfoWhenSeen() && !role.isHideRoleInfoWhenSeen()) {
+            if ((convertedViewer || own.isKillerTeam()) && !own.isHideRoleInfoWhenSeen() && !role.isHideRoleInfoWhenSeen()) {
                 var disguise = DISGUISES.get(role.identifier());
                 SRERole seenRole = role;
                 if (disguise != null) {
                     seenRole = world.getPlayerByUUID(target) instanceof ServerPlayer player ? disguise.apply(player) : null;
                 }
-                if (seenRole != null && seenRole.isVisibleKillerTeammate()) {
+                if (seenRole != null && (game.isConverted(target) || seenRole.isVisibleKillerTeammate())) {
                     teammates.add(target);
-                    if (!inspectedTarget && own.canSeeTeammateKillerRole()) visible.put(target, seenRole);
+                    if (!inspectedTarget && (convertedViewer || own.canSeeTeammateKillerRole())) visible.put(target, seenRole);
                 }
             }
         }
@@ -259,12 +268,14 @@ public final class RoleVisibilityService {
                         || !valid(viewer, entry.getKey(), entry.getValue()));
                 if (authorized.isEmpty()) grants.remove(id);
             }
-            if (!changed && checkInstinct && access == Access.PLAYING && sentAccess.containsKey(id)) {
+            if (!changed && checkInstinct && sentAccess.containsKey(id)
+                    && (access == Access.PLAYING || (access == Access.SELF && SREGameWorldComponent.KEY.get(world).isRunning()))) {
                 SRERole own = roles.get(id);
                 var hidden = new HashSet<UUID>();
                 var colors = new HashMap<UUID, Integer>();
                 if (own != null) {
                     computeInstinctVisibility(viewer, own, roles, hidden, colors);
+                    if (access == Access.SELF) colors.clear();
                 }
                 if (!Objects.equals(sentInstinctHidden.getOrDefault(id, Set.of()), hidden)
                         || !Objects.equals(sentInstinctColors.getOrDefault(id, Map.of()), colors)) {

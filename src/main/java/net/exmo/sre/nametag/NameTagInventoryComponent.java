@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package net.exmo.sre.nametag;
+import io.wifi.starrailexpress.contract.record.TitleProviderSpi;
 import io.wifi.starrailexpress.SRE;
 import io.wifi.starrailexpress.api.RoleComponent;
 import net.minecraft.core.HolderLookup;
@@ -25,6 +26,8 @@ public class NameTagInventoryComponent implements RoleComponent {
     public static void disableGlobalNetworkSync() {}
     public void disableNetworkSync() {}
     public MutableComponent generate() {
+        var prefix = TitleProviderSpi.EVENT.invoker().prefix(player, CurrentNameTag);
+        if (prefix != null) return prefix.getString().isEmpty() ? null : prefix.copy();
         ArrayList<MutableComponent> toAddNameTags = new ArrayList<>();
         if (getPlayer().isSpectator()) { toAddNameTags.add(Component.translatable("starrailexpress.tag.spectator")); }
         if (CurrentNameTag != null && !CurrentNameTag.isBlank()) { toAddNameTags.add(Component.translatable(CurrentNameTag)); }
@@ -33,7 +36,7 @@ public class NameTagInventoryComponent implements RoleComponent {
         }
         return null;
     }
-    @Override public boolean shouldSyncWith(ServerPlayer p) { return this.player == p; }
+    @Override public boolean shouldSyncWith(ServerPlayer p) { return this.player == p || TitleProviderSpi.EVENT.invoker().publicTitle(); }
     @Override public void readFromNbt(CompoundTag tag, HolderLookup.Provider provider) {
         nameTags.clear();
         nameTags.addAll(tag.getList("nameTags", Tag.TAG_STRING).stream().map(Tag::getAsString).toList());
@@ -49,26 +52,30 @@ public class NameTagInventoryComponent implements RoleComponent {
     @Override public void init() {
         this.nameTags.clear();
         this.CurrentNameTag = "";
-        this.sync();
+        syncChange();
     }
     @Override public void clear() { this.init(); }
+    private void syncChange() {
+        sync();
+        if (!player.level().isClientSide()) TitleProviderSpi.EVENT.invoker().changed(player);
+    }
     public void sync() { if (!this.player.level().isClientSide()) KEY.sync(this.player); }
     public void addNameTag(String nameTag) {
         if (!nameTags.contains(nameTag)) {
             nameTags.add(nameTag);
-            this.sync();
+            syncChange();
         }
     }
     public void removeNameTag(String nameTag) {
         if (nameTags.remove(nameTag)) {
             if (nameTag.equals(CurrentNameTag)) CurrentNameTag = "";
-            this.sync();
+            syncChange();
         }
     }
     public void setCurrentNameTag(String nameTag) {
         if (nameTags.contains(nameTag)) {
             CurrentNameTag = nameTag;
-            this.sync();
+            syncChange();
         }
     }
     public String getCurrentNameTag() { return CurrentNameTag; }

@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package org.agmas.noellesroles.game.roles.innocence.fool;
+import io.wifi.starrailexpress.internal.ServerWeaponPipeline;
+import io.wifi.starrailexpress.contract.combat.WeaponCombatEvents.GunKind;
 import io.wifi.starrailexpress.SRE;
 import io.wifi.starrailexpress.cca.SREGameWorldComponent;
 import io.wifi.starrailexpress.game.GameConstants;
@@ -43,27 +45,38 @@ public record FoolExecutionerGunShootC2SPacket(int targetId) implements CustomPa
             if (!shooter.isCreative() && !game.isRunning()) { return; }
             if (!game.isRole(shooter, ModRoles.THE_FOOL)) { return; }
             if (payload.targetId() < 0) { return; }
-            if (!(shooter.serverLevel().getEntity(payload.targetId()) instanceof ServerPlayer foundTarget)
-                    || foundTarget == shooter
-                    || foundTarget.level() != shooter.level()
+            var candidate = shooter.serverLevel().getEntity(payload.targetId());
+            boolean trainingTarget = candidate instanceof io.wifi.starrailexpress.contract.combat.WeaponCombatEvents.GunTarget;
+            if (!trainingTarget && (!(candidate instanceof ServerPlayer foundTarget)
+                    || foundTarget == shooter || foundTarget.level() != shooter.level()
                     || !GameUtils.isPlayerAliveAndSurvivalIgnoreShitSplit(foundTarget)
-                    || !WeaponRaycastUtils.hasWeaponLineOfSight(shooter.level(), shooter, foundTarget, 16.0D, false)) {
+                    || !WeaponRaycastUtils.hasWeaponLineOfSight(shooter.level(), shooter, foundTarget, 16.0D, false))) {
                 return;
             }
-            if (!shooter.isCreative()) { shooter.getCooldowns().addCooldown(ModItems.EXECUTIONER_GUN, 5 * 20); }
-            final var role = game.getRole(shooter);
-            if (role != null && role.onGunHit(shooter, foundTarget)) {
-                shooter.level().playSound(null, shooter.getX(), shooter.getEyeY(), shooter.getZ(),
+            var shot = ServerWeaponPipeline.begin(shooter, gunStack, GunKind.EXECUTIONER, candidate, 100, 0);
+            if (shot == null) return;
+            if (trainingTarget) {
+                if (shot.verdict().resolvedTarget() == candidate) shot.finish();
+                return;
+            }
+            if (!(shot.verdict().resolvedTarget() instanceof ServerPlayer resolved)) return;
+            if (!shooter.isCreative()) { shooter.getCooldowns().addCooldown(ModItems.EXECUTIONER_GUN, shot.cooldown(100)); }
+            // This packet always represents the executioner gun, even with another gun in the main hand.
+            if (ExecutionerGunItem.handleServerShoot(shooter, resolved)) {
+                if (!shot.verdict().suppressSound()) shooter.level().playSound(null, shooter.getX(), shooter.getEyeY(), shooter.getZ(),
                         TMMSounds.ITEM_REVOLVER_CLICK, SoundSource.PLAYERS, 0.5f,
                         1f + shooter.getRandom().nextFloat() * .1f - .05f);
-                GameUtils.killPlayer(foundTarget, true, shooter, GameConstants.DeathReasons.EXECUTE);
-                shooter.level().playSound(null, shooter.getX(), shooter.getEyeY(), shooter.getZ(),
+                GameUtils.killPlayer(resolved, true, shooter, GameConstants.DeathReasons.EXECUTE);
+                if (!shot.verdict().suppressSound()) shooter.level().playSound(null, shooter.getX(), shooter.getEyeY(), shooter.getZ(),
                         TMMSounds.ITEM_REVOLVER_SHOOT, SoundSource.PLAYERS, 5f,
                         1f + shooter.getRandom().nextFloat() * .1f - .05f);
-                for (ServerPlayer tracking : PlayerLookup.tracking(shooter)) {
-                    PacketTracker.sendToClient(tracking, new ShootMuzzleS2CPayload(shooter.getId()));
+                if (!shot.verdict().suppressMuzzleFlash()) {
+                    for (ServerPlayer tracking : PlayerLookup.tracking(shooter)) {
+                        PacketTracker.sendToClient(tracking, new ShootMuzzleS2CPayload(shooter.getId()));
+                    }
+                    PacketTracker.sendToClient(shooter, new ShootMuzzleS2CPayload(shooter.getId()));
                 }
-                PacketTracker.sendToClient(shooter, new ShootMuzzleS2CPayload(shooter.getId()));
+                shot.finish();
             }
         }
     }

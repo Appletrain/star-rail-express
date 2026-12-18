@@ -2,11 +2,14 @@
 package org.agmas.noellesroles.config;
 import com.google.gson.*;
 import com.google.gson.reflect.TypeToken;
+import net.fabricmc.loader.api.FabricLoader;
+import net.fabricmc.loader.api.metadata.CustomValue;
 import net.minecraft.resources.ResourceLocation;
 import org.agmas.noellesroles.config.SpawnInfoConfig.SpawnInfo;
 import org.agmas.noellesroles.config.SpawnInfoConfig.RoleSpawnInfoEntries;
 import java.lang.reflect.Type;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.Map;
 public class RoleSpawnInfoEntriesAdapter
         implements JsonSerializer<RoleSpawnInfoEntries>, JsonDeserializer<RoleSpawnInfoEntries> {
@@ -46,7 +49,37 @@ public class RoleSpawnInfoEntriesAdapter
             result.maps = resultMap;
             return result;
         }
-        JsonArray array = entriesElement.getAsJsonArray();
+        applyEntries(entriesElement.getAsJsonArray(), resultMap, legacyIds(type), context);
+        RoleSpawnInfoEntries result = new RoleSpawnInfoEntries();
+        result.type = type;
+        result.maps = resultMap;
+        return result;
+    }
+
+    // Addons can migrate their own spawn settings across a namespace change.
+    // Only listed legacy paths are considered. The destination always belongs to that addon.
+    private static Map<ResourceLocation, ResourceLocation> legacyIds(int type) {
+        Map<ResourceLocation, ResourceLocation> aliases = new HashMap<>();
+        for (var mod : FabricLoader.getInstance().getAllMods()) {
+            var metadata = mod.getMetadata();
+            var declared = metadata.getCustomValue("starrailexpress:legacy_spawn_ids");
+            if (declared == null || declared.getType() != CustomValue.CvType.OBJECT) continue;
+            var ids = declared.getAsObject().get(type == 1 ? "roles" : "modifiers");
+            if (ids == null || ids.getType() != CustomValue.CvType.ARRAY) continue;
+            for (var id : ids.getAsArray()) {
+                if (id.getType() != CustomValue.CvType.STRING) continue;
+                var legacy = ResourceLocation.tryParse(id.getAsString());
+                if (legacy != null) {
+                    aliases.put(legacy, ResourceLocation.fromNamespaceAndPath(metadata.getId(), legacy.getPath()));
+                }
+            }
+        }
+        return aliases;
+    }
+
+    static void applyEntries(JsonArray array, Map<ResourceLocation, SpawnInfo> resultMap,
+                             Map<ResourceLocation, ResourceLocation> aliases, JsonDeserializationContext context) {
+        var explicit = new HashSet<ResourceLocation>();
         for (JsonElement element : array) {
             if (!element.isJsonObject())
                 continue;
@@ -58,17 +91,16 @@ public class RoleSpawnInfoEntriesAdapter
             ResourceLocation rl = ResourceLocation.tryParse(keyStr);
             if (rl == null)
                 continue;
+            JsonElement value = obj.get("value");
+            if (value == null) continue;
+            // Never redirect a registered role. Explicit settings beat migrated values in either order.
             if (resultMap.containsKey(rl)) {
-                JsonElement valueElement = obj.get("value");
-                if (valueElement == null)
-                    continue;
-                SpawnInfo spawnInfo = context.deserialize(valueElement, SPAWN_INFO_TYPE);
-                resultMap.put(rl, spawnInfo);
+                explicit.add(rl);
+            } else {
+                rl = aliases.get(rl);
+                if (rl == null || !resultMap.containsKey(rl) || explicit.contains(rl)) continue;
             }
+            resultMap.put(rl, context.deserialize(value, SPAWN_INFO_TYPE));
         }
-        RoleSpawnInfoEntries result = new RoleSpawnInfoEntries();
-        result.type = type;
-        result.maps = resultMap;
-        return result;
     }
 }

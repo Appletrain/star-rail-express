@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package io.wifi.starrailexpress.backpack;
+import io.wifi.starrailexpress.contract.record.RoleCardProviderSpi;
 import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
 import io.wifi.starrailexpress.network.PlayerDataPartSyncPayload;
@@ -41,8 +42,11 @@ public final class BackpackManager {
         int current = entry.state.cards.getOrDefault(type, 0);
         entry.state.cards.put(type, Math.max(0, current + count));
         markDirty(player, entry);
+        RoleCardProviderSpi.EVENT.invoker().changed(player, type.name(), entry.state.cards.get(type) - current);
     }
     public static boolean activateCard(ServerPlayer player, FactionCardType type) {
+        var decision = RoleCardProviderSpi.EVENT.invoker().activate(player, type.name());
+        if (decision != RoleCardProviderSpi.Result.PASS) return decision == RoleCardProviderSpi.Result.ACCEPT;
         Entry entry = getEntry(player.getUUID());
         int current = entry.state.cards.getOrDefault(type, 0);
         if (type == FactionCardType.NONE || current < 1
@@ -50,6 +54,7 @@ public final class BackpackManager {
         PlayerRoleWeightManager.ForcePlayerTeam.put(player.getUUID(), type.getTypeRoleId());
         entry.state.cards.put(type, current - 1);
         markDirty(player, entry);
+        RoleCardProviderSpi.EVENT.invoker().changed(player, type.name(), -1);
         Component message = Component.translatable("message.sre.progression.faction_card_activated",
                 Component.translatable(type.displayName));
         player.sendSystemMessage(message);
@@ -58,7 +63,9 @@ public final class BackpackManager {
     }
     public static void resend(ServerPlayer player) { send(player, getEntry(player.getUUID())); }
     public static boolean isLoaded(UUID playerUuid) { Entry e = ENTRIES.get(playerUuid); return e != null && e.loaded; }
-    public static boolean flushBlocking(UUID playerUuid) { return false; }
+    public static boolean flushBlocking(UUID playerUuid) {
+        return RoleCardProviderSpi.EVENT.invoker().flush(playerUuid) == RoleCardProviderSpi.Result.ACCEPT;
+    }
     public static void migrateIfNeeded(ServerPlayer player) {}
     private static Entry getEntry(UUID uuid) { return ENTRIES.computeIfAbsent(uuid, ignored -> new Entry()); }
     private static void markDirty(ServerPlayer player, Entry entry) {

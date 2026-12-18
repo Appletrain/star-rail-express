@@ -74,7 +74,7 @@ public class EntityRendererDispatchMixin {
     }
     @Inject(method = "getRenderer", at = @At("HEAD"), cancellable = true)
     public <T extends Entity> void tmm$addPuppeteerBodyRenderer(T entity, CallbackInfoReturnable<EntityRenderer<? super T>> cir) {
-        if (entity instanceof PuppeteerBodyEntity body) {
+        if (entity instanceof PuppeteerBodyEntity body && body.useDefaultPuppetRenderer()) {
             PlayerInfo playerListEntry = ClientSkinCache.getCachedPlayerInfo(body.getOwnerUuid().orElse(null));
             if (playerListEntry == null) {
                 cir.setReturnValue((EntityRenderer<? super T>) this.puppeteerBodyModelRenderers.get(PlayerSkin.Model.WIDE));

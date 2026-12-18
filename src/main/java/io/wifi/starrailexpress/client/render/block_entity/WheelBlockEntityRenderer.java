@@ -71,7 +71,7 @@ public class WheelBlockEntityRenderer extends AnimatableBlockEntityRenderer<Whee
         if (!shouldRender(entity)) { return; }
         matrices.translate(0, 0.3f, .5f);
         matrices.mulPose(Axis.ZP
-                .rotationDegrees((SREClient.trainComponent.getTime() + tickDelta) * (SREClient.getTrainSpeed() * .9f)));
+                .rotationDegrees(((SREClient.trainComponent == null ? 0.0F : SREClient.trainComponent.getTime()) + tickDelta) * (SREClient.getTrainSpeed() * .9f)));
         super.render(entity, tickDelta, matrices, vertexConsumers, light, overlay);
     }
     @Override public void setAngles(WheelBlockEntity entity, float animationProgress) {

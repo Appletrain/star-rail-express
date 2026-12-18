@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package io.wifi.starrailexpress.client.model;
+import net.minecraft.resources.ResourceLocation;
 import org.agmas.noellesroles.init.ModSceneBlocks;
-import io.wifi.starrailexpress.SRE;
 import io.wifi.starrailexpress.client.model.entity.PlayerSkeletonEntityModel;
 import io.wifi.starrailexpress.client.render.block_entity.PlaneSmallDoorBlockEntityRenderer;
 import io.wifi.starrailexpress.client.render.block_entity.SmallDoorBlockEntityRenderer;
@@ -41,6 +41,6 @@ public interface TMMModelLayers {
         EntityModelLayerRegistry.registerModelLayer(WHEEL, WheelBlockEntityRenderer::getTexturedModelData);
         EntityModelLayerRegistry.registerModelLayer(PLAYER_SKELETON, PlayerSkeletonEntityModel::getTexturedModelData);
     }
-    public static ModelLayerLocation layer(String id, String name) { return new ModelLayerLocation(SRE.watheId(id), name); }
-    public static ModelLayerLocation layer(String id) { return new ModelLayerLocation(SRE.watheId(id), "main"); }
+    public static ModelLayerLocation layer(String id, String name) { return new ModelLayerLocation(ResourceLocation.fromNamespaceAndPath("wathe", id), name); }
+    public static ModelLayerLocation layer(String id) { return new ModelLayerLocation(ResourceLocation.fromNamespaceAndPath("wathe", id), "main"); }
 }

@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package pro.fazeclan.river.stupid_express.role.avaricious;
+import io.wifi.starrailexpress.contract.economy.EconomyEvents.LedgerCategory;
 import io.wifi.starrailexpress.cca.SREGameWorldComponent;
 import io.wifi.starrailexpress.cca.SREPlayerShopComponent;
 import io.wifi.starrailexpress.event.OnGameEnd;
@@ -104,7 +105,7 @@ public class AvariciousGoldHandler {
             double avgDistance = totalDistance / nearbyPlayers;
             int payoutPerPlayer = calculatePayout(totalAlivePlayers, nearbyPlayers, avgDistance);
             int totalPayout = Math.min(nearbyPlayers * payoutPerPlayer, 150);
-            SREPlayerShopComponent.KEY.get(player).addToBalance(totalPayout);
+            SREPlayerShopComponent.KEY.get(player).award(totalPayout, LedgerCategory.ROLE_PASSIVE_INCOME);
             player.playNotifySound(TMMSounds.UI_SHOP_BUY, SoundSource.PLAYERS, 10.0f, 0.5f);
         }
     }

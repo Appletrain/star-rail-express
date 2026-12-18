@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package pro.fazeclan.river.stupid_express.modifier.magnate;
+import io.wifi.starrailexpress.contract.economy.EconomyEvents.LedgerCategory;
 import io.wifi.starrailexpress.api.SRERole;
 import io.wifi.starrailexpress.cca.SREGameWorldComponent;
 import io.wifi.starrailexpress.cca.SREPlayerShopComponent;
@@ -22,7 +23,7 @@ public class MagnatePassiveIncomeHandler {
             SRERole role = gameWorld.getRole(player);
             if (role == null) { continue; }
             SREPlayerShopComponent shop = SREPlayerShopComponent.KEY.get(player);
-            shop.addToBalance(PASSIVE_INCOME_AMOUNT);
+            shop.award(PASSIVE_INCOME_AMOUNT, LedgerCategory.ROLE_PASSIVE_INCOME);
             shop.sync();
         }
     }

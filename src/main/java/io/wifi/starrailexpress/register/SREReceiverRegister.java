@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package io.wifi.starrailexpress.register;
+
+import io.wifi.starrailexpress.api.RoundRules;
 import io.wifi.starrailexpress.SRE;
 import io.wifi.starrailexpress.SREConfig;
 import io.wifi.starrailexpress.compat.TrainVoicePlugin;
@@ -158,6 +160,7 @@ public class SREReceiverRegister {
         for (ServerPlayer online : server.getPlayerList().getPlayers()) ServerPlayNetworking.send(online, payload);
     }
     private static void sendMapIntro(ServerPlayer player) {
+        if (!RoundRules.active().allowIntro(player)) return;
         ArrayList<MapIntroSyncPayload.MapJson> maps = new ArrayList<>();
         ArrayList<MapIntroSyncPayload.VoteMap> voteMaps = new ArrayList<>();
         Path mapsDir = player.server.getWorldPath(LevelResource.ROOT).resolve("train_maps").toAbsolutePath().normalize();
@@ -182,6 +185,7 @@ public class SREReceiverRegister {
         var config = org.agmas.noellesroles.config.NoellesRolesConfig.HANDLER.instance();
         ServerPlayNetworking.send(player, new MapIntroSyncPayload(maps, voteMaps, config.maChenXuMaps, config.swastMaps,
                 config.underwaterRolesMaps, config.airRolesMaps, config.trapRolesMaps, config.horseRolesMaps));
+        RoundRules.active().sentIntro(player);
     }
     private static void executeDialogueCommand(ServerPlayNetworking.Context context, String command, boolean runOnServer) {
         if (!runOnServer || command == null || command.isBlank()) return;

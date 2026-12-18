@@ -2,7 +2,6 @@
 package io.wifi.starrailexpress.client.audio;
 
 import com.mojang.blaze3d.audio.SoundBuffer;
-import io.wifi.starrailexpress.mixin.client.SoundBufferAccessor;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
 import net.minecraft.client.resources.sounds.SoundInstance;
@@ -80,9 +79,8 @@ public final class PositionalStereoSoundSupport {
         if (buffer == null) {
             return null;
         }
-        SoundBufferAccessor accessor = (SoundBufferAccessor) buffer;
-        AudioFormat format = accessor.sre$getFormat();
-        ByteBuffer data = accessor.sre$getData();
+        AudioFormat format = buffer.format;
+        ByteBuffer data = buffer.data;
         if (format == null || data == null || format.getChannels() != 2 || format.getSampleSizeInBits() != 16) {
             return buffer;
         }

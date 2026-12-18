@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package org.agmas.noellesroles.game.roles.neutral.pelican;
+import io.wifi.starrailexpress.contract.match.PlayerRuleEvents;
 import io.wifi.starrailexpress.api.RoleComponent;
 import io.wifi.starrailexpress.api.TMMRoles;
 import io.wifi.starrailexpress.cca.SREGameWorldComponent;
@@ -66,7 +67,14 @@ public class PelicanPlayerComponent implements RoleComponent, ServerTickingCompo
     private int computeRequiredEaten(SREGameWorldComponent gameWorld) {
         int totalParticipants = gameWorld.getPlayerCount();
         double percent = org.agmas.noellesroles.config.NoellesRolesConfig.HANDLER.instance().pelicanEatPercentage;
-        return Math.max(1, (int) Math.ceil(totalParticipants * (percent / 100.0D)) - 1);
+        int required = (int) Math.ceil(totalParticipants * (percent / 100.0D)) - 1;
+        if (player instanceof ServerPlayer sp) {
+            for (ServerPlayer other : sp.serverLevel().players()) {
+                if (!PlayerRuleEvents.WIN_POPULATION.invoker().counts(other)
+                        && GameUtils.isPlayerAliveAndSurvival(other)) required--;
+            }
+        }
+        return Math.max(1, required);
     }
     private void rebuildBellyNames(ServerPlayer sp) {
         bellyNames.clear();
@@ -119,6 +127,7 @@ public class PelicanPlayerComponent implements RoleComponent, ServerTickingCompo
                 || sp.hasEffect(ModEffects.SKILL_FREEZED)) return false;
         if (!GameUtils.isPlayerAliveAndSurvival(target)) return false;
         if (target.getUUID().equals(player.getUUID())) return false;
+        if (!PlayerRuleEvents.ALLOW_TARGET.invoker().allow(sp, target, PlayerRuleEvents.Interaction.DEVOUR)) return false;
         requiredEaten = computeRequiredEaten(gameWorld);
         if (eatCooldownUntil > 0 && player.level().getGameTime() < eatCooldownUntil) {
             long remaining = Math.max(1, (eatCooldownUntil - player.level().getGameTime() + 19) / 20);

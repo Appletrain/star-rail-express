@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package org.agmas.noellesroles.content.entity;
+import io.wifi.starrailexpress.contract.combat.ProjectileImpactEvents;
 import io.wifi.starrailexpress.cca.SREGameWorldComponent;
 import io.wifi.starrailexpress.game.GameUtils;
 import net.minecraft.core.particles.ParticleTypes;
@@ -112,6 +113,7 @@ public class ThrowingKnifeEntity extends AbstractArrow {
                 }
             }
             GameUtils.killPlayer(serverPlayer, true, owner instanceof ServerPlayer sp ? sp : null, deathReason);
+            ProjectileImpactEvents.THROWING_KNIFE_HIT.invoker().hit(this, serverPlayer);
             this.discard();
         } else {
             this.discard();

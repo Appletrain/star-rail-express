@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package org.agmas.noellesroles.client;
+import io.wifi.starrailexpress.contract.role.RoleCatalogBridgeSpi;
+import org.agmas.noellesroles.Noellesroles;
 import com.mojang.blaze3d.platform.Window;
 import net.exmo.sre.camera.client.AdvancedCameraDirector;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
@@ -65,7 +67,9 @@ public final class PointerClientHandle {
         if (target == null) { return; }
         lookAt(player, aimPoint(target));
         client.hitResult = target.hitResult();
-        client.crosshairPickEntity = target.entity();
+        client.crosshairPickEntity = RoleCatalogBridgeSpi.checkTargetAllowed(player, target.entity(),
+                Noellesroles.id("pointer"), true) instanceof RoleCatalogBridgeSpi.TargetVerdict.Blocked
+                ? null : target.entity();
     }
     public static boolean onMouseMove(double x, double y) {
         Minecraft client = Minecraft.getInstance();

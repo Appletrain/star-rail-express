@@ -1,5 +1,10 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package io.wifi.starrailexpress.mixin.client;
+import io.wifi.starrailexpress.contract.client.PlayerPoseRenderRegistry;
+import io.wifi.starrailexpress.contract.client.PlayerDimensionsAndRenderApi;
+import net.minecraft.client.player.AbstractClientPlayer;
+import org.spongepowered.asm.mixin.injection.Inject;
+import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import com.mojang.blaze3d.vertex.PoseStack;
@@ -19,6 +24,14 @@ import org.spongepowered.asm.mixin.injection.At;
 @Mixin(LivingEntityRenderer.class)
 public abstract class LivingEntityRendererMixin<T extends LivingEntity, M extends EntityModel<T>, X extends Entity> extends EntityRenderer<T> {
     protected LivingEntityRendererMixin(EntityRendererProvider.Context ctx) { super(ctx); }
+    @Inject(method = "setupRotations", at = @At("TAIL"))
+    private void sre$playerRotations(T entity, PoseStack poses, float age, float yaw, float partialTick,
+                                     float scale, CallbackInfo ci) {
+        if (entity instanceof AbstractClientPlayer player) {
+            PlayerPoseRenderRegistry.AFTER_ROTATIONS.invoker().apply(player, poses, yaw, partialTick);
+        }
+    }
+
     @WrapOperation(method = "render(Lnet/minecraft/world/entity/LivingEntity;FFLcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/MultiBufferSource;I)V", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/renderer/entity/layers/RenderLayer;render(Lcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/MultiBufferSource;ILnet/minecraft/world/entity/Entity;FFFFFF)V"))
     public void tmm$noFeaturesOnPsycho(
             RenderLayer<T, M> instance, PoseStack matrixStack, MultiBufferSource vertexConsumerProvider, int i, X t,
@@ -26,8 +39,19 @@ public abstract class LivingEntityRendererMixin<T extends LivingEntity, M extend
             float headPitch, Operation<Void> original, T livingEntity) {
         boolean isPsycho = livingEntity instanceof Player player && SREPlayerPsychoComponent.KEY.get(player).getPsychoTicks() > 0;
         boolean isItemRenderer = instance instanceof ItemInHandLayer<?, ?>;
+        if (livingEntity instanceof Player player && PlayerDimensionsAndRenderApi.HIDE_PLAYER.invoker().test(player)) return;
         if (!isPsycho || isItemRenderer) {
             original.call(instance, matrixStack, vertexConsumerProvider, i, t, limbAngle, limbDistance, tickDelta, animationProgress, headYaw, headPitch);
+        }
+    }
+
+    @Inject(method = "render(Lnet/minecraft/world/entity/LivingEntity;FFLcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/MultiBufferSource;I)V",
+            at = @At("HEAD"), cancellable = true)
+    private void sre$beforePlayerRender(T entity, float yaw, float partialTick, PoseStack poses,
+                                        MultiBufferSource buffers, int light, CallbackInfo ci) {
+        if (entity instanceof AbstractClientPlayer player
+                && PlayerPoseRenderRegistry.BEFORE_PLAYER.invoker().render(player, partialTick, poses, buffers, light)) {
+            ci.cancel();
         }
     }
 }

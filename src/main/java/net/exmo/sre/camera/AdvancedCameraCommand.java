@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package net.exmo.sre.camera;
+import io.wifi.starrailexpress.contract.match.GameLifecycleEvents;
 import com.google.gson.JsonParseException;
 import com.mojang.brigadier.CommandDispatcher;
 import com.mojang.brigadier.arguments.DoubleArgumentType;
@@ -89,6 +90,7 @@ public final class AdvancedCameraCommand {
         return new AdvancedCameraSequence(nodes, true, true, false);
     }
     public static void sendIntro(ServerPlayer player, int durationTicks, double distance, double height) {
+        if (GameLifecycleEvents.KEEP_START_POSITION.invoker().test(player)) return;
         AdvancedCameraSequence sequence = buildIntro(player, durationTicks, distance, height);
         PacketTracker.sendToClient(player, AdvancedCameraPayload.play(sequence.toJson()));
     }

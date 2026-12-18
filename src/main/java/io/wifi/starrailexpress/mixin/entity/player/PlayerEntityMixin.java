@@ -1,5 +1,10 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package io.wifi.starrailexpress.mixin.entity.player;
+import io.wifi.starrailexpress.api.WorldInteractionRules;
+import io.wifi.starrailexpress.api.PlayerActionRules;
+import io.wifi.starrailexpress.contract.client.PlayerDimensionsAndRenderApi;
+import net.minecraft.world.entity.EntityDimensions;
+import net.minecraft.world.entity.Pose;
 import com.llamalad7.mixinextras.injector.ModifyReturnValue;
 import com.llamalad7.mixinextras.injector.wrapmethod.WrapMethod;
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
@@ -53,6 +58,11 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 import java.util.UUID;
 @Mixin(Player.class)
 public abstract class PlayerEntityMixin extends LivingEntity implements PlayerStaminaGetter, SRECollisionCacheHolder {
+    @ModifyReturnValue(method = "getDefaultDimensions", at = @At("RETURN"))
+    private EntityDimensions sre$dimensions(EntityDimensions original, Pose pose) {
+        return PlayerDimensionsAndRenderApi.DIMENSIONS.invoker().apply((Player) (Object) this, pose, original);
+    }
+
     @Shadow
     public abstract float getAttackStrengthScale(float baseTime);
     @Override public float starrailexpress$getStamina() { return sprintingTicks; }
@@ -131,7 +141,7 @@ public abstract class PlayerEntityMixin extends LivingEntity implements PlayerSt
                 if (speedModifier < 0)
                     speedModifier = 0;
             }
-            return this.isSprinting() ? 0.1f * speedModifier : 0.07f * speedModifier;
+            return WorldInteractionRules.movementSpeed(player, this.isSprinting() ? 0.1f * speedModifier : 0.07f * speedModifier);
         } else { return original; }
     }
     @Inject(method = "aiStep", at = @At("HEAD"))
@@ -158,8 +168,16 @@ public abstract class PlayerEntityMixin extends LivingEntity implements PlayerSt
             }
         }
     }
+    @WrapMethod(method = "hurt")
+    private boolean sre$adjustDamage(net.minecraft.world.damagesource.DamageSource source, float amount, Operation<Boolean> original) {
+        return original.call(source, PlayerActionRules.damage((Player) (Object) this, source, amount));
+    }
+
     @WrapMethod(method = "attack")
     public void attack(Entity ttarget, Operation<Void> original) {
+        if ((Object) this instanceof ServerPlayer actor && PlayerActionRules.attack(actor, ttarget)) return;
+        // A prop must never reach melee damage, knockback or role hit hooks.
+        if (this.getMainHandItem().getItem() instanceof org.agmas.noellesroles.content.item.FakeKnifeItem) return;
         if (SRE.isLobby) {
             original.call(ttarget);
             return;
@@ -272,6 +290,7 @@ public abstract class PlayerEntityMixin extends LivingEntity implements PlayerSt
     @Inject(method = "eat(Lnet/minecraft/world/level/Level;Lnet/minecraft/world/item/ItemStack;Lnet/minecraft/world/food/FoodProperties;)Lnet/minecraft/world/item/ItemStack;", at = @At("HEAD"))
     private void tmm$eat(Level world, ItemStack stack, FoodProperties foodComponent,
             @NotNull CallbackInfoReturnable<ItemStack> cir) {
+        if ((Object) this instanceof net.minecraft.server.level.ServerPlayer eater) WorldInteractionRules.onEat(eater, stack);
         if (SRE.isLobby) { return; }
         if (stack.getItem() instanceof CocktailItem) { return; }
         if (stack.getItem() instanceof PotionItem || stack.getItem() instanceof HoneyBottleItem) {
@@ -287,4 +306,15 @@ public abstract class PlayerEntityMixin extends LivingEntity implements PlayerSt
     private void tmm$saveData(CompoundTag nbt, CallbackInfo ci) { nbt.putFloat("sprintingTicks", this.sprintingTicks); }
     @Inject(method = "readAdditionalSaveData", at = @At("TAIL"))
     private void tmm$readData(CompoundTag nbt, CallbackInfo ci) { this.sprintingTicks = nbt.getFloat("sprintingTicks"); }
+
+    @Inject(method = "blockActionRestricted", at = @At("HEAD"), cancellable = true)
+    private void sre$allowDoorPry(net.minecraft.world.level.Level level, net.minecraft.core.BlockPos pos,
+            net.minecraft.world.level.GameType type, CallbackInfoReturnable<Boolean> cir) {
+        if (io.wifi.starrailexpress.contract.match.PlayerRuleEvents.ALLOW_PRY.invoker().allow((Player) (Object) this, level, pos)) cir.setReturnValue(false);
+    }
+    @Inject(method = "updatePlayerPose", at = @At("TAIL"))
+    private void sre$overridePose(CallbackInfo ci) {
+        Player player = (Player) (Object) this;
+        if (io.wifi.starrailexpress.contract.match.PlayerRuleEvents.MAINTAIN_FLIGHT.invoker().test(player)) player.setPose(net.minecraft.world.entity.Pose.SWIMMING);
+    }
 }

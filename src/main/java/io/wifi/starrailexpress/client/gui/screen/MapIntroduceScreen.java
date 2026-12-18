@@ -428,7 +428,20 @@ public class MapIntroduceScreen extends Screen {
         return false;
     }
 
+    public static final net.fabricmc.fabric.api.event.Event<IntroUpdated> UPDATED =
+            net.fabricmc.fabric.api.event.EventFactory.createArrayBacked(IntroUpdated.class,
+                    listeners -> payload -> { for (var listener : listeners) listener.updated(payload); });
+    private static java.util.function.UnaryOperator<MapIntroSyncPayload> filter = java.util.function.UnaryOperator.identity();
+    private static java.util.function.Consumer<MapIntroduceScreen> beforeInit = screen -> {};
+    public static void installCache(java.util.function.UnaryOperator<MapIntroSyncPayload> sanitize,
+                                    java.util.function.Consumer<MapIntroduceScreen> initialize) {
+        filter = sanitize;
+        beforeInit = initialize;
+    }
+    public interface IntroUpdated { void updated(MapIntroSyncPayload payload); }
     public void updateFromPacket(MapIntroSyncPayload payload) {
+        payload = filter.apply(payload);
+        UPDATED.invoker().updated(payload);
         if (payload == null) {
             return;
         }
@@ -491,6 +504,7 @@ public class MapIntroduceScreen extends Screen {
 
     @Override
     protected void init() {
+        beforeInit.accept(this);
         super.init();
         if (openedAtMs < 0L) {
             openedAtMs = Util.getMillis();

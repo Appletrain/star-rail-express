@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package io.wifi.starrailexpress.cca;
+import io.wifi.starrailexpress.contract.economy.EconomyEvents.LedgerCategory;
+import io.wifi.starrailexpress.contract.economy.QuestEvents;
 import io.wifi.starrailexpress.SRE;
 import io.wifi.starrailexpress.SREConfig;
 import io.wifi.starrailexpress.api.RoleComponent;
@@ -97,7 +99,31 @@ public class SREPlayerMinigameTaskComponent implements RoleComponent, ServerTick
             this.sync();
         }
     }
+    public interface AssignmentPolicy {
+        String select(AreasWorldComponent areas, Player player);
+        boolean enabled(String id, AreasWorldComponent areas);
+    }
+
+    private static volatile AssignmentPolicy assignmentPolicy;
+    public static void setAssignmentPolicy(AssignmentPolicy policy) {
+        assignmentPolicy = java.util.Objects.requireNonNull(policy);
+    }
+
     @Override public void serverTick() {
+        tickAssignments();
+        // Recheck even on rotation ticks so live map settings cannot strand an assigned task.
+        AssignmentPolicy policy = assignmentPolicy;
+        if (policy == null || targetMinigameId == null || targetMinigameId.isEmpty()) return;
+        var areas = AreasWorldComponent.KEY.get(player.level());
+        if (policy.enabled(targetMinigameId, areas)) return;
+        targetMinigameId = policy.select(areas, player);
+        if (targetMinigameId == null) pendingMinigameTasks = Math.max(0, pendingMinigameTasks - 1);
+        taskGeneration++;
+        sync();
+    }
+
+    private void tickAssignments() {
+        if (!QuestEvents.ALLOW_MINIGAME.invoker().allow(player)) return;
         if (!(this.player instanceof ServerPlayer sp) || !(sp.level() instanceof ServerLevel serverLevel)) { return; }
         if (!SREGameWorldComponent.KEY.get(serverLevel).isRunning() || !GameUtils.isPlayerAliveAndSurvivalIgnoreShitSplit(sp)
                 || !AreasWorldComponent.KEY.get(serverLevel).areasSettings.minigameQuestEnabled) {
@@ -118,17 +144,20 @@ public class SREPlayerMinigameTaskComponent implements RoleComponent, ServerTick
         }
     }
     private boolean dispatchMinigameTask(ServerPlayer sp, ServerLevel serverLevel) {
+        if (!QuestEvents.ALLOW_MINIGAME.invoker().allow(sp)) return false;
         var areas = AreasWorldComponent.KEY.get(serverLevel);
-        if (!areas.availableMinigameIds.isEmpty()) {
-            this.pendingMinigameTasks++;
-            this.taskGeneration++;
+        AssignmentPolicy policy = assignmentPolicy;
+        if (policy != null) {
+            targetMinigameId = policy.select(areas, sp);
+        } else {
             List<String> ids = new ArrayList<>(areas.availableMinigameIds);
-            this.targetMinigameId = ids.get(sp.getRandom().nextInt(ids.size()));
-            this.sync();
-            return true;
+            targetMinigameId = ids.isEmpty() ? null : ids.get(sp.getRandom().nextInt(ids.size()));
         }
-        this.targetMinigameId = null;
-        return false;
+        if (targetMinigameId == null) return false;
+        pendingMinigameTasks++;
+        taskGeneration++;
+        sync();
+        return true;
     }
     public static boolean isRotationModeActive(ServerLevel serverLevel) {
         return SREConfig.instance().minigameTaskRotationMode
@@ -246,9 +275,14 @@ public class SREPlayerMinigameTaskComponent implements RoleComponent, ServerTick
         addTokens(reward);
         if (isRotationModeActive(serverLevel)) {
             SREPlayerShopComponent shop = SREPlayerShopComponent.KEY.get(sp);
-            if (shop != null) { shop.addToBalance(SREConfig.instance().minigameRotationCoinBonus); }
+            if (shop != null) {
+                try (var ignored = shop.classify(LedgerCategory.MINIGAME_REWARD)) {
+                    shop.addToBalance(SREConfig.instance().minigameRotationCoinBonus);
+                }
+            }
         }
         this.sync();
+        QuestEvents.AFTER_MINIGAME.invoker().complete(sp, pos, reward, blockMinigameId);
         return true;
     }
     @Override public void writeToSyncNbt(@NotNull CompoundTag tag, HolderLookup.Provider registryLookup) {

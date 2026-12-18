@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package org.agmas.noellesroles.game.roles.killer.silencer;
+import io.wifi.starrailexpress.contract.role.RoleCatalogBridgeSpi;
 import io.wifi.starrailexpress.api.RoleComponent;
 import io.wifi.starrailexpress.cca.SREGameWorldComponent;
 import io.wifi.starrailexpress.cca.SREPlayerMoodComponent;
@@ -109,6 +110,7 @@ public class SilencerPlayerComponent implements RoleComponent, ServerTickingComp
         }
     }
     public boolean startSkill(UUID targetId) {
+        if (RoleCatalogBridgeSpi.isBlocked(getPlayer(), targetId, Noellesroles.id("silencer"))) return false;
         if (targetId == null || targetId.equals(player.getUUID())) return false;
         if (skillCooldownTicks != 0) return false;
         if (phase != 0) return false;

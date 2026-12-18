@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package org.agmas.noellesroles.game.roles.neutral.voice_changer;
+import io.wifi.starrailexpress.contract.role.RoleCatalogBridgeSpi;
 import io.wifi.starrailexpress.api.RoleComponent;
 import io.wifi.starrailexpress.cca.SREGameWorldComponent;
 import io.wifi.starrailexpress.game.GameUtils;
@@ -54,6 +55,7 @@ public class VoiceChangerPlayerComponent implements RoleComponent, ServerTicking
     @Override public void clear() { this.init(); }
     public boolean markTarget() { return markTarget(null); }
     public boolean markTarget(UUID crosshairTarget) {
+        if (RoleCatalogBridgeSpi.isBlocked(getPlayer(), crosshairTarget, Noellesroles.id("voice_changer"))) return false;
         if (!(player instanceof ServerPlayer serverPlayer)) { return false; }
         SREGameWorldComponent gameWorld = SREGameWorldComponent.KEY.get(serverPlayer.level());
         if (!gameWorld.isRunning() || !gameWorld.isSkillAvailable

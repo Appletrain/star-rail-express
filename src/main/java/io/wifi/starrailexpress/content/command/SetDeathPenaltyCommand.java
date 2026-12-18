@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package io.wifi.starrailexpress.content.command;
+import io.wifi.starrailexpress.contract.combat.PlayerEliminationEvents;
 import com.mojang.brigadier.CommandDispatcher;
 import com.mojang.brigadier.arguments.BoolArgumentType;
 import com.mojang.brigadier.arguments.IntegerArgumentType;
@@ -25,7 +26,9 @@ public class SetDeathPenaltyCommand {
                   }
                   ServerPlayer player = source.getPlayer();
                   DeathPenaltyComponent.KEY.get(player).init();
-                  source.sendSuccess(() -> Component.translatable("Stop Penalty for %s", player.getName()), true);
+                  Component feedback = PlayerEliminationEvents.PENALTY_CLEARED.invoker().cleared(player,
+                          Component.translatable("Stop Penalty for %s", player.getName()));
+                  source.sendSuccess(() -> feedback, true);
                   return 1;
                 })).then(Commands.literal("start").then(Commands.argument("time", IntegerArgumentType.integer(-1))
                         .then(Commands.argument("after_detection", BoolArgumentType.bool())

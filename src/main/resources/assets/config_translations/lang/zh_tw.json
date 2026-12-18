@@ -174,6 +174,8 @@
   "text.autoconfig.starrailexpress.option.roleRotationPerPlayerPerRoleTime": "輪抽模式：每個玩家的選擇時間乘數（最終時間=可選擇職業數量*此乘數，單位：秒）",
   "text.autoconfig.starrailexpress.option.roleRotationForceRoleSettings": "輪抽模式：強制應用職業的綁定/對立設定",
   "text.autoconfig.starrailexpress.option.roleRotationForceRoleSettings.@Tooltip": "如果禁用，將不會讓職業池中剩餘的平民職業替換多餘的2個平民（但非平民依然會替換）。啟用將會讓職業池剩下的所有職業替換多餘的2個平民。",
+  "text.autoconfig.starrailexpress.option.enforceMatchGuards": "對局保護",
+  "text.autoconfig.starrailexpress.option.enforceMatchGuards.@Tooltip": "非對局狀態下禁止普通擊殺，開局時晚加入的玩家進入旁觀模式。",
   "text.autoconfig.starrailexpress.option.hideRandomRoleInRoleRotation": "輪抽模式：隱藏玩家選擇隨機時的職業（玩家選擇隨機時不會展示職業）",
   "text.autoconfig.starrailexpress.option.hideRandomRoleInRoleRotation.@Tooltip": "啟用後，在職業輪選模式中，如果玩家選擇了隨機，GUI左側的玩家列表將顯示“隨機”不是實際分配的職業。",
   "text.autoconfig.starrailexpress.option.enableNoLimitLoversInLoverMode": "戀人模式：不限制單個人的戀人數量（允許多重鏈子存在）",

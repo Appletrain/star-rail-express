@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package org.agmas.noellesroles.game.roles.neutral.slippery_ghost;
+import io.wifi.starrailexpress.contract.economy.EconomyEvents.LedgerCategory;
 import io.wifi.starrailexpress.api.RoleComponent;
 import io.wifi.starrailexpress.cca.SREGameWorldComponent;
 import io.wifi.starrailexpress.cca.SREPlayerShopComponent;
@@ -42,7 +43,7 @@ public class SlipperyGhostPlayerComponent implements RoleComponent, ServerTickin
         if (tickCounter >= PASSIVE_INCOME_INTERVAL) {
             tickCounter = 0;
             SREPlayerShopComponent shopComponent = SREPlayerShopComponent.KEY.get(player);
-            shopComponent.addToBalance(PASSIVE_INCOME_AMOUNT);
+            shopComponent.award(PASSIVE_INCOME_AMOUNT, LedgerCategory.ROLE_PASSIVE_INCOME);
             shopComponent.sync();
         }
     }

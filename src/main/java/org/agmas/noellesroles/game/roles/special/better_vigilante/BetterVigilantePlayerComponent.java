@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package org.agmas.noellesroles.game.roles.special.better_vigilante;
+import io.wifi.starrailexpress.game.ProductionBalance;
+import io.wifi.starrailexpress.contract.match.RoleBalancePreset.Role;
 import io.wifi.starrailexpress.api.RoleComponent;
 import io.wifi.starrailexpress.api.SRERole;
 import io.wifi.starrailexpress.cca.SREGameWorldComponent;
@@ -75,6 +77,7 @@ public class BetterVigilantePlayerComponent implements RoleComponent, ServerTick
         serverPlayer.displayClientMessage(Component.translatable("message.noellesroles.better_vigilante.last_stand_activated")
                         .withStyle(style -> style.withColor(0xFF0000).withBold(true)), true);
         this.sync();
+        if (ProductionBalance.active(player, Role.BETTER_VIGILANTE)) ProductionBalance.preset().lastStand(serverPlayer);
     }
     public void sync() { ModComponents.BETTER_VIGILANTE.sync(this.player); }
     @Override public void serverTick() {

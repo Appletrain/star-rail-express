@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package org.agmas.noellesroles.role.touhou;
+import io.wifi.starrailexpress.contract.economy.EconomyEvents.LedgerCategory;
 import org.agmas.noellesroles.role.touhou.roles.*;
 import io.wifi.starrailexpress.api.SRERole;
 import io.wifi.starrailexpress.api.TMMRoles;
@@ -37,7 +38,7 @@ public class THMiscRoles {
       false, false, SRERole.MoodType.REAL, Integer.MAX_VALUE, true)).setNeutrals(true).setDefaultEnableNeededPlayerCount(12)
       .setDefaultEnableChance(100).setCanUseInstinctAndNightVision(false).setCanPickUpRevolver(false)
       .addTwoWayOpposingRole(MountainRoles.NITORI).setServerGameTickEvent((player, cca) -> {
-        if (player.level().getGameTime() % (20 * 60) == 0) { SREPlayerShopComponent.KEY.get(player).addToBalance(50); }
+        if (player.level().getGameTime() % (20 * 60) == 0) { SREPlayerShopComponent.KEY.get(player).award(50, LedgerCategory.ROLE_PASSIVE_INCOME); }
       });
   public static void init() {
   }

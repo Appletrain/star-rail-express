@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package io.wifi.starrailexpress.register;
+import io.wifi.starrailexpress.SREConfig;
+import net.minecraft.commands.Commands;
 import io.wifi.starrailexpress.SRE;
 import io.wifi.starrailexpress.content.command.*;
 import io.wifi.starrailexpress.content.command.argument.GameModeArgumentType;
@@ -20,6 +22,18 @@ public class SRECommandRegister {
     public static void registerCommands() {
         StreamingSpectatorCommand.registerEvents();
         CommandRegistrationCallback.EVENT.register((dispatcher, registryAccess, environment) -> {
+            // Brigadier merges children but keeps the original requirement if the node already exists.
+            var root = dispatcher.getRoot();
+            var kill = root.getChild("kill");
+            if (kill != null) {
+                var replacement = Commands.literal("kill")
+                        .requires(source -> source.hasPermission(source.isPlayer()
+                                ? SREConfig.instance().gameKillRequiredPermission : 2))
+                        .executes(kill.getCommand());
+                kill.getChildren().forEach(replacement::then);
+                root.getChildren().remove(kill);
+                dispatcher.register(replacement);
+            }
             ServerUtilsCommands.register(dispatcher, registryAccess, environment);
             ModWhitelistCommand.registerGlobal(dispatcher);
             SREHelpCommand.register(dispatcher);

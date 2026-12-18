@@ -1,5 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package org.agmas.noellesroles.content.item;
+import io.wifi.starrailexpress.contract.economy.EconomyEvents.LedgerCategory;
+import io.wifi.starrailexpress.api.CoinOperationApi;
+import io.wifi.starrailexpress.api.CoinOperationApi.Operation;
 import io.wifi.starrailexpress.cca.SREPlayerShopComponent;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.component.DataComponents;
@@ -33,6 +36,7 @@ public class PassbookItem extends Item {
         return InteractionResultHolder.success(itemStack);
     }
     private void depositMoney(ServerPlayer player, ItemStack itemStack) {
+        if (CoinOperationApi.isBlocked(Operation.DEPOSIT, player, player)) return;
         SREPlayerShopComponent shopComponent = SREPlayerShopComponent.KEY.get(player);
         int balance = shopComponent.balance;
         if (balance <= 0) {
@@ -41,19 +45,23 @@ public class PassbookItem extends Item {
             return;
         }
         int depositAmount = Math.min(balance, MAX_STORED_BALANCE);
-        shopComponent.balance -= depositAmount;
-        shopComponent.sync();
+        depositAmount = -shopComponent.mutateBalance(-depositAmount, LedgerCategory.BANK_PASSBOOK_TRANSFER,
+                org.agmas.noellesroles.Noellesroles.id("passbook"), null);
+        if (depositAmount <= 0) return;
         setStoredBalance(itemStack, depositAmount);
         player.displayClientMessage(Component.translatable("message.noellesroles.passbook.deposited", depositAmount)
                         .withStyle(ChatFormatting.GOLD), true);
     }
     private void withdrawMoney(ServerPlayer player, ItemStack itemStack, int balance, InteractionHand hand) {
         SREPlayerShopComponent shopComponent = SREPlayerShopComponent.KEY.get(player);
-        shopComponent.balance += balance;
-        shopComponent.sync();
-        player.displayClientMessage(Component.translatable("message.noellesroles.passbook.withdrawn", balance)
+        int withdrawn = shopComponent.mutateBalance(balance, LedgerCategory.BANK_PASSBOOK_TRANSFER,
+                org.agmas.noellesroles.Noellesroles.id("passbook"), null);
+        if (withdrawn <= 0) return;
+        player.displayClientMessage(Component.translatable("message.noellesroles.passbook.withdrawn", withdrawn)
                         .withStyle(ChatFormatting.GREEN), true);
-        player.setItemInHand(hand, ItemStack.EMPTY);
+        if (withdrawn < balance) setStoredBalance(itemStack, balance - withdrawn);
+        else player.setItemInHand(hand, ItemStack.EMPTY);
+        CoinOperationApi.AFTER_WITHDRAWAL.invoker().afterWithdrawal(player, withdrawn);
     }
     private static int getStoredBalance(ItemStack stack) {
         CustomData customData = stack.getOrDefault(DataComponents.CUSTOM_DATA, CustomData.EMPTY);

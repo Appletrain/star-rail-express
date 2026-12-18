@@ -64,6 +64,7 @@ public class InfectedPlayerComponent implements RoleComponent, ServerTickingComp
     }
     @Override public void clear() { this.init(); }
     public void infect(Player infectorPlayer) {
+        if (SREGameWorldComponent.KEY.get(player.level()).isRole(player, ModRoles.GLITCH_ROBOT)) return;
         if (this.infectedTicks <= 0) {
             this.infectedTicks = 1;
             this.infector = infectorPlayer.getUUID();

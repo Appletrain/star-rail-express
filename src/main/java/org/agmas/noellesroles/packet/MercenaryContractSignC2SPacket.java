@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package org.agmas.noellesroles.packet;
+import io.wifi.starrailexpress.contract.role.RoleCatalogBridgeSpi;
 import io.wifi.starrailexpress.cca.SREGameWorldComponent;
 import io.wifi.starrailexpress.cca.SREPlayerShopComponent;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
@@ -24,6 +25,7 @@ public record MercenaryContractSignC2SPacket(UUID targetUuid) implements CustomP
     public void write(FriendlyByteBuf buf) { buf.writeUUID(targetUuid); }
     @Override public Type<? extends CustomPacketPayload> type() { return TYPE; }
     public static void handle(MercenaryContractSignC2SPacket payload, ServerPlayNetworking.Context context) {
+        if (RoleCatalogBridgeSpi.isBlocked(context.player(), payload.targetUuid(), Noellesroles.id("mercenary"))) return;
         ServerPlayer signer = context.player();
         context.server().execute(() -> {
             SREGameWorldComponent gameWorld = SREGameWorldComponent.KEY.get(signer.level());

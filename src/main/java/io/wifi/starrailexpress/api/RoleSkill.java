@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package io.wifi.starrailexpress.api;
+import io.wifi.starrailexpress.contract.economy.QuestEvents;
+import io.wifi.starrailexpress.contract.record.ReplayTelemetryEvents;
 import io.wifi.starrailexpress.api.RoleSkill.AnnounceInfo.AnnounceContext;
 import io.wifi.starrailexpress.api.RoleSkill.AnnounceInfo.AnnounceType;
 import io.wifi.starrailexpress.cca.SREAbilityPlayerComponent;
@@ -274,7 +276,7 @@ public final class RoleSkill {
         if (player == null) { return true; }
         if (SkillExtensions.blocksInput(player, possessed)) { return true; }
         SREGameWorldComponent gameWorld = SREGameWorldComponent.KEY.get(player.level());
-        if (gameWorld == null || !gameWorld.isRunning()) { return true; }
+        if (gameWorld == null || !gameWorld.isGameRunning(player)) { return true; }
         if (!player.isSpectator()) { return false; }
         SRERole role = gameWorld.getRole(player);
         if (role != null && role.canUseSkillWhileSpectator()) { return false; }
@@ -301,10 +303,27 @@ public final class RoleSkill {
     }
     public static boolean beginUse(ServerPlayer player, @Nullable UUID target, int requestedSlot, Phase phase,
             boolean shifted, boolean possessed) {
+        if (actorScopes.isEmpty()) return beginScoped(player, target, requestedSlot, phase, shifted, possessed);
+        var scope = new java.util.ArrayDeque<Runnable>();
+        try {
+            for (var listener : actorScopes) scope.push(listener.apply(player));
+            return beginScoped(player, target, requestedSlot, phase, shifted, possessed);
+        } finally {
+            while (!scope.isEmpty()) scope.pop().run();
+        }
+    }
+    private static final java.util.List<java.util.function.Function<ServerPlayer, Runnable>> actorScopes = new java.util.concurrent.CopyOnWriteArrayList<>();
+    public static void registerActorScope(java.util.function.Function<ServerPlayer, Runnable> enter) { actorScopes.add(enter); }
+    private static boolean beginScoped(ServerPlayer player, @Nullable UUID target, int requestedSlot, Phase phase,
+            boolean shifted, boolean possessed) {
+        if (!QuestEvents.ALLOW_SKILL_USE.invoker().allow(player)) return false;
         return SkillExecutionService.execute(player, target, requestedSlot, phase, shifted, possessed).succeeded();
     }
     static boolean useUnified(RoleSkillContext context) {
-        return context.definition().handler().use(context);
+        boolean used = context.definition().handler().use(context);
+        if (used && context.phase() == Phase.PRESS)
+            ReplayTelemetryEvents.EVENT.invoker().skill(context.player(), context.target(), context.skillId());
+        return used;
     }
     static SkillExecutionService.Result useLegacy(SRERole role, ServerPlayer player, @Nullable UUID target) {
         var handler = LEGACY_SKILLS.get(role.identifier());
@@ -313,9 +332,15 @@ public final class RoleSkill {
     public static boolean unregister(ResourceLocation role) {
         if (role == null) { return false; }
         boolean legacy = LEGACY_SKILLS.remove(role) != null;
+        return unregisterUnified(role) || legacy;
+    }
+
+    /** Clear only unified definitions, leaving a legacy ability intact. */
+    public static boolean unregisterUnified(ResourceLocation role) {
+        if (role == null) return false;
         boolean unified = UNIFIED_SKILLS.remove(role) != null;
         boolean registry = SKILL_REGISTRY.values().removeIf(entry -> role.equals(entry.roleId()));
-        return legacy || unified || registry;
+        return unified || registry;
     }
     public static boolean tryRegister(ResourceLocation role, Consumer<RoleSkillContext> handler) {
         if (role == null || handler == null || isRegistered(role)) { return false; }

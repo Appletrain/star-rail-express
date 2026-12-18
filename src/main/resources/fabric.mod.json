@@ -1,6 +1,7 @@
 {
   "schemaVersion": 1,
   "id": "starrailexpress",
+  "provides": ["starrailexpress_coin_api", "noellesroles", "stupid_express"],
   "version": "${version}",
   "name": "StarRailExpress",
   "description": "Appletrain team modified edition of StarRailExpress (based on upstream Catmoon Train Team / catmoon-train/StarRailExpress).",
@@ -109,7 +110,6 @@
   "mixins": [
     "noellesroles.mixins.json",
     "stupid_express.mixins.json",
-    "harpymodloader.mixins.json",
     "starrailexpress.mixins.json",
     "starrailexpress_exmo.mixins.json",
     "wathe_blocker.mixins.json"
@@ -118,11 +118,13 @@
     "minecraft": "1.21.1",
     "wathe": "*",
     "cloth-config": "*",
-    "modmenu": "*",
     "voicechat": "*",
     "architectury": "*",
     "exposure": "*",
     "sre_resource": "*"
+  },
+  "suggests": {
+    "modmenu": "*"
   },
   "recommends": {
     "exposure_polaroid": "*",

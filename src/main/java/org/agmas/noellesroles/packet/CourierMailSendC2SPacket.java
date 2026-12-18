@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package org.agmas.noellesroles.packet;
+import io.wifi.starrailexpress.contract.role.RoleCatalogBridgeSpi;
 import io.wifi.starrailexpress.cca.SREPlayerShopComponent;
 import io.wifi.starrailexpress.index.TMMItems;
 import org.agmas.noellesroles.content.item.CourierMailItem;
@@ -38,6 +39,7 @@ public record CourierMailSendC2SPacket(boolean mainHand, UUID targetUuid, byte[]
     }
     @Override public @NotNull Type<? extends CustomPacketPayload> type() { return TYPE; }
     public static void handle(CourierMailSendC2SPacket p, ServerPlayNetworking.Context ctx) {
+        if (RoleCatalogBridgeSpi.isBlocked(ctx.player(), p.targetUuid(), Noellesroles.id("courier"))) return;
         ServerPlayer player = ctx.player();
         if (!io.wifi.starrailexpress.network.ServerPacketPreconditions.canCombatAction(player, true)) return;
         if (p.targetUuid == null) return;

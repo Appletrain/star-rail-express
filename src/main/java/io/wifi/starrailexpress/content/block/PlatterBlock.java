@@ -1,10 +1,13 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package io.wifi.starrailexpress.content.block;
+import io.wifi.starrailexpress.contract.world.PlatterSubstanceRegistry;
+import net.minecraft.server.level.ServerPlayer;
 import com.mojang.serialization.MapCodec;
 import io.wifi.starrailexpress.SRE;
 import io.wifi.starrailexpress.content.block_entity.PlateTrayBlockEntity;
 import io.wifi.starrailexpress.index.SREDataComponentTypes;
 import io.wifi.starrailexpress.index.TMMItems;
+import io.wifi.starrailexpress.internal.BuiltinRoleModuleHooks;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.component.DataComponents;
@@ -32,8 +35,6 @@ import net.minecraft.world.level.block.state.properties.Property;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.shapes.CollisionContext;
 import net.minecraft.world.phys.shapes.VoxelShape;
-import org.agmas.harpymodloader.component.WorldModifierComponent;
-import org.agmas.noellesroles.game.modifier.NRModifiers;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import java.util.HashSet;
@@ -78,6 +79,24 @@ public abstract class PlatterBlock extends BaseEntityBlock {
         if (world.isClientSide) { return InteractionResult.SUCCESS; }
         if (!(world.getBlockEntity(pos) instanceof PlateTrayBlockEntity blockEntity))
             return InteractionResult.PASS;
+        if (player instanceof ServerPlayer serverPlayer) {
+            var held = player.getMainHandItem();
+            for (var spec : PlatterSubstanceRegistry.allSpecs()) {
+                if (spec.canApplyOnInteract().canApply(serverPlayer, held, blockEntity)) {
+                    var data = spec.onAppliedToPlatter().apply(serverPlayer, held, blockEntity);
+                    if (data != null) blockEntity.attachSubstance(spec.substanceId(), data);
+                    return InteractionResult.SUCCESS;
+                }
+            }
+        }
+        if (!player.isCreative() && blockEntity.getPoisoner() == null
+                && BuiltinRoleModuleHooks.get().delusionVial(player.getMainHandItem())) {
+            blockEntity.isPoisonFake = true;
+            blockEntity.setPoisoner(player.getStringUUID());
+            player.getMainHandItem().shrink(1);
+            player.playNotifySound(SoundEvents.BREWING_STAND_BREW, SoundSource.BLOCKS, 0.5f, 1f);
+            return InteractionResult.SUCCESS;
+        }
         if (player.isCreative()) {
             ItemStack heldItem = player.getItemInHand(InteractionHand.MAIN_HAND);
             if (!heldItem.isEmpty()) {
@@ -134,9 +153,7 @@ public abstract class PlatterBlock extends BaseEntityBlock {
                 }
                 if (platterTypes.contains(invItem.getItem())) { heldFromPlatter += invItem.getCount(); }
             }
-            int takeLimit = 1;
-            WorldModifierComponent modifierComponent = WorldModifierComponent.KEY.get(world);
-            if (modifierComponent != null && modifierComponent.isModifier(player, NRModifiers.HUNGRY)) { takeLimit = 2; }
+            int takeLimit = BuiltinRoleModuleHooks.get().platterTakeLimit(player);
             if (heldFromPlatter < takeLimit && !platter.isEmpty()) {
                 ItemStack randomItem = platter.get(world.random.nextInt(platter.size())).copy();
                 randomItem.setCount(1);
@@ -161,6 +178,7 @@ public abstract class PlatterBlock extends BaseEntityBlock {
                     blockEntity.setWeakArmorer(null);
                 }
                 player.playNotifySound(SoundEvents.ITEM_PICKUP, SoundSource.BLOCKS, 1f, 1f);
+                blockEntity.transferTo(randomItem);
                 player.setItemInHand(InteractionHand.MAIN_HAND, randomItem);
             }
         }

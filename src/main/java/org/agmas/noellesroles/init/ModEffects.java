@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package org.agmas.noellesroles.init;
+import io.wifi.starrailexpress.contract.match.PlayerRuleEvents;
 import io.wifi.starrailexpress.api.TMMRoles;
 import io.wifi.starrailexpress.cca.SREGameWorldComponent;
 import io.wifi.starrailexpress.event.AllowPlayerDeathWithKiller;
@@ -193,7 +194,15 @@ public class ModEffects {
         MobEffectInstance instance = entity.getEffect(effect);
         return instance != null ? instance.getAmplifier() : -1;
     }
+    public interface MoodDrain { float apply(LivingEntity entity, float base); }
+    private static final java.util.List<MoodDrain> DRAIN_RULES = new java.util.concurrent.CopyOnWriteArrayList<>();
+    public static void registerMoodDrain(MoodDrain rule) { DRAIN_RULES.add(rule); }
     public static float getMoodDrainMultiplier(LivingEntity entity) {
+        float multiplier = baseMoodDrain(entity);
+        for (var rule : DRAIN_RULES) multiplier = rule.apply(entity, multiplier);
+        return multiplier;
+    }
+    private static float baseMoodDrain(LivingEntity entity) {
         if (entity.hasEffect(MOOD_DRAIN_IMMUNITY)) { return 0f; }
         int amp = getAmplifier(entity, MOOD_DRAIN_REDUCTION);
         if (amp < 0) { return 1f; }
@@ -207,13 +216,13 @@ public class ModEffects {
     public static boolean hasInfiniteStamina(LivingEntity entity) { return entity.hasEffect(INFINITE_STAMINA); }
     public static float getStaminaCapacityMultiplier(LivingEntity entity) {
         int amp = getAmplifier(entity, STAMINA_BOOST);
-        if (amp < 0) { return 1f; }
-        return 1f + 0.35f * (amp + 1);
+        float base = amp < 0 ? 1f : 1f + 0.35f * (amp + 1);
+        return PlayerRuleEvents.MODIFY_STAMINA.invoker().modify(entity, PlayerRuleEvents.Stamina.CAPACITY, base);
     }
     public static float getStaminaRecoveryMultiplier(LivingEntity entity) {
         int amp = getAmplifier(entity, STAMINA_RECOVERY);
-        if (amp < 0) { return 1f; }
-        return 1f + 0.75f * (amp + 1);
+        float base = amp < 0 ? 1f : 1f + 0.75f * (amp + 1);
+        return PlayerRuleEvents.MODIFY_STAMINA.invoker().modify(entity, PlayerRuleEvents.Stamina.RECOVERY, base);
     }
     public static float getLowSanShaderResistance(LivingEntity entity) {
         int amp = getAmplifier(entity, LOW_SAN_SHADER_RESISTANCE);

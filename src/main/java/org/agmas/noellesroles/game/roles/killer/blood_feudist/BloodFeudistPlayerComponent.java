@@ -1,5 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package org.agmas.noellesroles.game.roles.killer.blood_feudist;
+import io.wifi.starrailexpress.game.ProductionBalance;
+import io.wifi.starrailexpress.contract.match.RoleBalancePreset.Role;
+import io.wifi.starrailexpress.contract.economy.EconomyEvents.LedgerCategory;
 import io.wifi.starrailexpress.api.RoleComponent;
 import io.wifi.starrailexpress.cca.SREGameWorldComponent;
 import io.wifi.starrailexpress.cca.SREPlayerShopComponent;
@@ -70,6 +73,7 @@ public class BloodFeudistPlayerComponent implements RoleComponent, CommonTicking
     @Override public void clear() { this.init(); }
     public void sync() { ModComponents.BLOOD_FEUDIST.sync(this.player); }
     @Override public void tick() {
+        if (ProductionBalance.assigned(player, Role.BLOOD_FEUDIST)) return;
         if (player.level().isClientSide) { return; }
         var gwc = SREGameWorldComponent.KEY.get(this.player.level());
         if (!gwc.isRunning() || !gwc.isRole(player, ModRoles.BLOOD_FEUDIST)) {
@@ -107,6 +111,7 @@ public class BloodFeudistPlayerComponent implements RoleComponent, CommonTicking
         player.removeEffect(MobEffects.GLOWING);
     }
     public void onAccidentalKill() {
+        if (ProductionBalance.assigned(player, Role.BLOOD_FEUDIST)) return;
         if (player.level().isClientSide())
             return;
         var gwc = SREGameWorldComponent.KEY.get(this.player.level());
@@ -116,7 +121,7 @@ public class BloodFeudistPlayerComponent implements RoleComponent, CommonTicking
         }
         accidentalKillCount++;
         SREPlayerShopComponent shop = SREPlayerShopComponent.KEY.get(player);
-        shop.addToBalance(100);
+        shop.award(100, LedgerCategory.KILL_BOUNTY);
         if (player instanceof ServerPlayer sp) {
             ConfigWorldComponent.onPlayerUsedSkill( sp);
             sp.sendSystemMessage(Component.translatable("message.noellesroles.blood_feudist.accidental_kill_bonus", 100)
@@ -145,7 +150,7 @@ public class BloodFeudistPlayerComponent implements RoleComponent, CommonTicking
         if (accidentalKillCount >= 3 && !gotExtra150) {
             gotExtra150 = true;
             SREPlayerShopComponent shop = SREPlayerShopComponent.KEY.get(player);
-            shop.addToBalance(150);
+            shop.award(150, LedgerCategory.KILL_BOUNTY);
             if (player instanceof ServerPlayer sp) {
                 sp.sendSystemMessage(Component.translatable("message.noellesroles.blood_feudist.extra150")
                         .withStyle(net.minecraft.ChatFormatting.GOLD));
@@ -201,11 +206,29 @@ public class BloodFeudistPlayerComponent implements RoleComponent, CommonTicking
             }
         });
     }
-    public int getAccidentalKillCount() { return accidentalKillCount; }
-    public boolean hasSpeed1() { return gotSpeed1; }
-    public boolean hasHaste2() { return gotHaste2; }
-    public boolean hasSpeed2() { return gotSpeed2; }
-    public boolean hasImmunity() { return gotImmunity; }
+    private io.wifi.starrailexpress.contract.match.RoleBalancePreset.Benefits benefits() {
+        return ProductionBalance.assigned(player, Role.BLOOD_FEUDIST) ? ProductionBalance.preset().benefits(player) : null;
+    }
+    public int getAccidentalKillCount() {
+        var state = benefits();
+        return state == null ? accidentalKillCount : state.progress();
+    }
+    public boolean hasSpeed1() {
+        var state = benefits();
+        return state == null ? gotSpeed1 : state.progress() >= 1;
+    }
+    public boolean hasHaste2() {
+        var state = benefits();
+        return state == null ? gotHaste2 : state.progress() >= 2;
+    }
+    public boolean hasSpeed2() {
+        var state = benefits();
+        return state == null ? gotSpeed2 : state.progress() >= 4;
+    }
+    public boolean hasImmunity() {
+        var state = benefits();
+        return state == null ? gotImmunity : state.progress() >= 5;
+    }
     public void toggleEffects() { tryToggleEffects(); }
     public boolean tryToggleEffects() {
         if (player.level().isClientSide())
@@ -244,8 +267,14 @@ public class BloodFeudistPlayerComponent implements RoleComponent, CommonTicking
         }
         return true;
     }
-    public boolean isSpeedEnabled() { return speedEnabled; }
-    public boolean isHasteEnabled() { return hasteEnabled; }
+    public boolean isSpeedEnabled() {
+        var state = benefits();
+        return state == null ? speedEnabled : state.enabled() && state.progress() >= 1;
+    }
+    public boolean isHasteEnabled() {
+        var state = benefits();
+        return state == null ? hasteEnabled : state.enabled() && state.progress() >= 2;
+    }
     @Override public void writeToSyncNbt(@NotNull CompoundTag tag, @NotNull HolderLookup.Provider registryLookup) {
         tag.putInt("accidentalKillCount", this.accidentalKillCount);
         tag.putBoolean("gotSpeed1", this.gotSpeed1);

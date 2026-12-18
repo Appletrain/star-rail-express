@@ -538,6 +538,10 @@ public final class AmonPlayerComponent implements RoleComponent, ServerTickingCo
         bodycca.playerRole = ModRoles.AMON.identifier();
         bodycca.sync();
     }
+    /** Current server-side skin owner, or null if no disguise is active. */
+    public UUID getDisguiseTarget() {
+        return disguiseTarget;
+    }
     private void setDisguise(UUID hostUuid) {
         disguiseTarget = hostUuid;
         if (!(player instanceof ServerPlayer amon) || !(amon.level() instanceof ServerLevel level))

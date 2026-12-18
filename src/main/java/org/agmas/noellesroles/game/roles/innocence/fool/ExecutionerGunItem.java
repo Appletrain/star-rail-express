@@ -63,8 +63,7 @@ public class ExecutionerGunItem extends Item {
         SREGameWorldComponent gameComponent = SREGameWorldComponent.KEY.get(shooter.level());
         if (!gameComponent.isRole(shooter, ModRoles.THE_FOOL)) { return false; }
         FoolPlayerComponent comp = FoolPlayerComponent.KEY.get(shooter);
-        long currentTick = shooter.level().getGameTime();
-        if (comp.hasActiveHeretic(currentTick) && comp.hereticTarget != null && target.getUUID().equals(comp.hereticTarget)) {
+        if (comp.isCurrentHeretic(target)) {
             return true;
         }
         shooter.level().playSound(null, shooter.getX(), shooter.getY(), shooter.getZ(),
@@ -82,6 +81,7 @@ public class ExecutionerGunItem extends Item {
     }
     public static HitResult getGunTarget(Player user) {
         return ProjectileUtil.getHitResultOnViewVector(user, entity -> {
+            if (io.wifi.starrailexpress.contract.combat.WeaponUsePredicates.EXTRA_TARGET.invoker().accepts(entity)) return true;
             if (entity instanceof Player player) { return GameUtils.isPlayerAliveAndSurvival(player); }
             return false;
         }, 15.0);

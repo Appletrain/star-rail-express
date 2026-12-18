@@ -26,7 +26,7 @@ public abstract class CreativeInventoryScreenMixin extends EffectRenderingInvent
             return;
         }
         if (SREClient.isPlayerAliveAndInSurvival()) {
-            this.minecraft.setScreen(new LimitedInventoryScreen(this.minecraft.player));
+            this.minecraft.setScreen(LimitedInventoryScreen.create(this.minecraft.player));
         } else { original.call(); }
     }
 }

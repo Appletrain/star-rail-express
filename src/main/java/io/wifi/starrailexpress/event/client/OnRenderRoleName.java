@@ -1,5 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package io.wifi.starrailexpress.event.client;
+import net.minecraft.client.player.AbstractClientPlayer;
+import com.mojang.blaze3d.vertex.PoseStack;
+import net.minecraft.client.renderer.MultiBufferSource;
 import io.wifi.starrailexpress.content.entity.NoteEntity;
 import io.wifi.starrailexpress.util.TrueFalseAndCustomResult;
 import io.wifi.starrailexpress.util.TrueFalseResult;
@@ -125,4 +128,30 @@ public class OnRenderRoleName {
     public interface RenderPlayerExtraInterface {
         void renderExtra(Player player, Player target, FakeGuiGraphics context, DeltaTracker tickCounter, Font renderer);
     }
+
+    private static java.util.function.BooleanSupplier hideSpectatorRole = () -> false;
+    public static void suppressSpectatorRoleWhen(java.util.function.BooleanSupplier predicate) {
+        var previous = hideSpectatorRole;
+        hideSpectatorRole = () -> previous.getAsBoolean() || predicate.getAsBoolean();
+    }
+    public static boolean showSpectatorRole() { return !hideSpectatorRole.getAsBoolean(); }
+
+    private static java.util.function.Predicate<net.minecraft.world.entity.Entity> hidden = entity -> false;
+    public static void hideEntityWhen(java.util.function.Predicate<net.minecraft.world.entity.Entity> predicate) {
+        hidden = hidden.or(predicate);
+    }
+    public static boolean hideEntity(net.minecraft.world.entity.Entity entity) { return hidden.test(entity); }
+
+    /** A replacement draws the complete player model and returns true to skip vanilla rendering. */
+    public interface PlayerRenderer {
+        boolean draw(AbstractClientPlayer player, float yaw, float tickDelta, PoseStack poses,
+                     MultiBufferSource buffers, int light);
+    }
+    public static final Event<PlayerRenderer> RENDER_MODEL = EventFactory.createArrayBacked(PlayerRenderer.class,
+            listeners -> (player, yaw, tickDelta, poses, buffers, light) -> {
+                for (var renderer : listeners) {
+                    if (renderer.draw(player, yaw, tickDelta, poses, buffers, light)) return true;
+                }
+                return false;
+            });
 }

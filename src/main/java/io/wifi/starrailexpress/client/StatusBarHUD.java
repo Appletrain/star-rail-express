@@ -79,6 +79,7 @@ public class StatusBarHUD {
             return;
         int screenWidth = mc.getWindow().getGuiScaledWidth();
         int currentY = TrainHudChrome.resolveStatusBarStartY(mc);
+        if (mc.player != null && mc.player.hasEffect(org.agmas.noellesroles.init.ModEffects.TIME_STOP)) currentY += 30;
         cleanupExpiredBars();
         List<Map.Entry<String, StatusBar>> sortedBars = new ArrayList<>(statusBars.entrySet());
         sortedBars.sort(Comparator.comparingLong(entry -> entry.getValue().creationTime));

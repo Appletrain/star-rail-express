@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package org.agmas.noellesroles.content.item;
+import io.wifi.starrailexpress.internal.ServerWeaponPipeline;
+import io.wifi.starrailexpress.contract.combat.WeaponCombatEvents.GunKind;
 import io.wifi.starrailexpress.cca.SREGameWorldComponent;
 import io.wifi.starrailexpress.content.item.api.SREItemProperties.HeldLikeBat;
 import io.wifi.starrailexpress.content.item.api.SREItemProperties.TrainWeapon;
@@ -72,14 +74,16 @@ public class ShortShotgunItem extends Item implements HeldLikeBat, TrainWeapon {
     }
     @Override public int getUseDuration(ItemStack stack, LivingEntity user) { return 72000; }
     @Override public void releaseUsing(ItemStack stack, Level world, LivingEntity user, int remainingUseTicks) {
-        if (world.isClientSide || !(user instanceof Player player)) { return; }
+        if (world.isClientSide || !(user instanceof net.minecraft.server.level.ServerPlayer player)) { return; }
         if (!canUseShotgun(world, player) || player.getCooldowns().isOnCooldown(this)) { return; }
         if (remainingUseTicks > this.getUseDuration(stack, user) - MIN_CHARGE_TICKS) { return; }
         ServerLevel serverLevel = (ServerLevel) world;
         int chargeTicks = this.getUseDuration(stack, user) - remainingUseTicks;
         double killRange = getKillRange(chargeTicks);
-        world.playSound(null, player.blockPosition(), NRSounds.SHOTGUN_FIRE, SoundSource.PLAYERS, 1.0F, 1.0F);
-        spawnFlameParticles(serverLevel, player, killRange);
+        var shot = ServerWeaponPipeline.begin(player, stack, GunKind.SHORT_SHOTGUN, null, 600, killRange);
+        if (shot == null) return;
+        if (!shot.verdict().suppressSound()) world.playSound(null, player.blockPosition(), NRSounds.SHOTGUN_FIRE, SoundSource.PLAYERS, 1.0F, 1.0F);
+        if (!shot.verdict().suppressMuzzleFlash()) spawnFlameParticles(serverLevel, player, killRange);
         Vec3 look = player.getLookAngle();
         Vec3 l2 = new Vec3(look.x, 0, look.z);
         double llen = Math.sqrt(l2.x * l2.x + l2.z * l2.z);
@@ -91,9 +95,10 @@ public class ShortShotgunItem extends Item implements HeldLikeBat, TrainWeapon {
         }
         if (!player.isCreative()) {
             InteractionHand usedHand = player.getUsedItemHand();
-            stack.hurtAndBreak(1, player, usedHand == InteractionHand.MAIN_HAND ? EquipmentSlot.MAINHAND : EquipmentSlot.OFFHAND);
-            player.getCooldowns().addCooldown(ModItems.SHORT_SHOTGUN, 30 * 20);
+            if (shot.verdict().consumeAmmoOrDurability()) stack.hurtAndBreak(1, player, usedHand == InteractionHand.MAIN_HAND ? EquipmentSlot.MAINHAND : EquipmentSlot.OFFHAND);
+            player.getCooldowns().addCooldown(ModItems.SHORT_SHOTGUN, shot.cooldown(600));
         }
+        shot.finish();
     }
     private static double getKillRange(int chargeTicks) {
         double chargeProgress = Math.min(1.0, Math.max(0.0,

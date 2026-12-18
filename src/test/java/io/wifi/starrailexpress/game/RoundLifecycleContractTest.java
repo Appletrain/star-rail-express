@@ -16,6 +16,13 @@ import java.util.List;
 import static org.junit.jupiter.api.Assertions.*;
 
 class RoundLifecycleContractTest {
+    @Test
+    void lifecycleRegistersBothClientNotificationsOnce() throws IOException {
+        var handlers = calls("register/SREEventRegister", "registerEventHandlers");
+        assertEquals(1, Collections.frequency(handlers, "OnGameStartedPayload.<init>"));
+        assertEquals(1, Collections.frequency(handlers, "OnGameFinishedPayload.<init>"));
+    }
+
     private static List<String> calls(String type, String method) throws IOException {
         ClassNode owner = new ClassNode();
         try (var stream = RoundLifecycleContractTest.class.getResourceAsStream("/io/wifi/starrailexpress/" + type + ".class")) {
@@ -32,7 +39,8 @@ class RoundLifecycleContractTest {
                 .findFirst().orElseThrow().instructions) {
             if (instruction instanceof MethodInsnNode call) {
                 result.add(call.owner.substring(call.owner.lastIndexOf('/') + 1) + "." + call.name);
-            } else if (method.equals("rollbackInitialization") && instruction instanceof InvokeDynamicInsnNode dynamic
+            } else if ((method.equals("rollbackInitialization") || method.equals("registerEventHandlers"))
+                    && instruction instanceof InvokeDynamicInsnNode dynamic
                     && dynamic.bsmArgs.length > 1 && dynamic.bsmArgs[1] instanceof Handle target) {
                 if (target.getOwner().equals(owner.name) && target.getName().startsWith("lambda$")) {
                     appendCalls(owner, target.getName(), result);
@@ -55,6 +63,8 @@ class RoundLifecycleContractTest {
     @Test
     void addonsCanPatchWinnersBeforeStatsAndObserveResultsBeforeRoleCleanup() throws IOException {
         var finish = calls("game/GameUtils", "finalizeGame");
+        inOrder(finish, "GameLifecycleEvents$Finalization.begin", "RoundCleanup.onWorld",
+                "MatchRecordService.recordFinishedMatch", "GameLifecycleEvents$FinalizationScope.markCompleted");
         inOrder(finish, "RoundCleanup.onWorld", "OnGameEnd.onGameEnd", "GameMode.recordWinStats", "RoundSettlementService.commit",
                 "RoleMethodDispatcher.onEndGame", "SREGameWorldComponent.setPlayerCount", "GameMode.finalizeGame",
                 "GameReplayData.setPlayerResults", "GameReplayManager.finalizeReplay",
@@ -117,7 +127,7 @@ class RoundLifecycleContractTest {
     void failedMapAndCancelledResetUseTheNativeConfirmationHookWithoutStarting() throws IOException {
         inOrder(calls("game/GameUtils", "startGame"), "MapManager.loadRandomMap", "MapManager.loadMap",
                 "GameUtils.cancelPendingStart", "MapResetManager.loadArea", "GameUtils.queueResetTask");
-        inOrder(calls("game/GameUtils", "cancelPendingStart"), "GameUtils.trueStartGame", "GameUtils.releaseStart");
+        inOrder(calls("game/GameUtils", "cancelPendingStart"), "GameLifecycleEvents$StartResult.confirmed", "GameUtils.releaseStart");
         inOrder(calls("game/GameUtils", "trueStartGame"), "GameUtils.hasEnoughPlayers",
                 "GameUtils.executeFunction", "SREGameTimeComponent.setResetTime", "SREGameWorldComponent.setGameStatus");
         for (String task : List.of("FullTrainResetTask", "OnlySomeBlockResetTask")) {

@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package org.agmas.noellesroles.utils;
+import io.wifi.starrailexpress.cca.SREPlayerTaskComponent;
 
 import com.google.gson.Gson;
 import com.google.gson.JsonObject;
@@ -339,6 +340,11 @@ public class MapScannerManager {
     }
 
     public static void loadOrScanAndSaveScannerArea(ServerLevel serverWorld, AreasWorldComponent areas) {
+        loadOrScan(serverWorld, areas);
+        SREPlayerTaskComponent.onTaskBlocksReady(serverWorld, areas);
+    }
+
+    private static void loadOrScan(ServerLevel serverWorld, AreasWorldComponent areas) {
         if (serverWorld == null || areas == null || areas.areasSettings.noReset) return;
         ScanContext ctx = buildContext(serverWorld, areas);
         if (ctx == null) return;

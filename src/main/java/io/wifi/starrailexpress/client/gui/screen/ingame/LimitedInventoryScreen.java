@@ -4,7 +4,6 @@ import java.util.ArrayList;
 import java.util.List;
 import org.agmas.noellesroles.client.hud.CommonClientHudRenderer;
 import org.jetbrains.annotations.NotNull;
-import io.wifi.starrailexpress.SRE;
 import io.wifi.starrailexpress.SREClientConfig;
 import io.wifi.starrailexpress.api.SRERole;
 import io.wifi.starrailexpress.cca.DynamicShopComponent;
@@ -43,31 +42,70 @@ import net.minecraft.world.item.ItemStack;
 @Environment(EnvType.CLIENT)
 public class LimitedInventoryScreen extends LimitedHandledScreen<InventoryMenu>
         implements org.agmas.noellesroles.client.PlayerPaginationHelper.ScreenWithChildren {
-    public static final ResourceLocation BACKGROUND_TEXTURE = SRE.watheId("textures/gui/container/limited_inventory.png");
-    public static final ResourceLocation WAITED_INVENTORY_2_TEXTURE = SRE.id("textures/gui/waiting_inventory_2.png");
+    public static final ResourceLocation BACKGROUND_TEXTURE = ResourceLocation.fromNamespaceAndPath("wathe", "textures/gui/container/limited_inventory.png");
+    public static final ResourceLocation WAITED_INVENTORY_2_TEXTURE = ResourceLocation.fromNamespaceAndPath("starrailexpress", "textures/gui/waiting_inventory_2.png");
     private static final int SHOP_ITEM_SPACING_X = 38;
     private static final int SHOP_ITEM_SPACING_Y = 52;
     private int SHOP_MAX_ROWS_PER_PAGE = 1;
     private static final int SHOP_TOP_SAFE_Y = 20;
+    public interface PanelAdapter {
+        default void beforeInit() {}
+        default void renderShopOverlay(GuiGraphics graphics, ShopEntry entry, int x, int y, float delta) {}
+        default void afterInit() {}
+        default void beforeRender(GuiGraphics graphics, int mouseX, int mouseY, float delta) {}
+        default void afterRender(GuiGraphics graphics, int mouseX, int mouseY, float delta) {}
+        default void updateMenuButtons(List<? extends Button> buttons) {}
+        default void renderWaitingButton(GuiGraphics graphics, Button button) {}
+    }
+
+    private static final List<java.util.function.Function<LimitedInventoryScreen, PanelAdapter>> PANEL_FACTORIES =
+            new ArrayList<>();
+    private final List<PanelAdapter> panels = new ArrayList<>();
+
+    /** Register at client initialization. A new adapter is created for every screen and survives resizes. */
+    public static void registerPanelAdapter(java.util.function.Function<LimitedInventoryScreen, PanelAdapter> factory) {
+        PANEL_FACTORIES.add(java.util.Objects.requireNonNull(factory));
+    }
+
+    public <T> java.util.Optional<T> findPanel(Class<T> type) {
+        return panels.stream().filter(type::isInstance).map(type::cast).findFirst();
+    }
+
+    public void rebuildPanels() {
+        clearWidgets();
+        init();
+    }
+
+    private static java.util.function.Function<LocalPlayer, LimitedInventoryScreen> factory = LimitedInventoryScreen::new;
+
+    public static void setScreenFactory(java.util.function.Function<LocalPlayer, LimitedInventoryScreen> factory) {
+        LimitedInventoryScreen.factory = java.util.Objects.requireNonNull(factory);
+    }
+
+    public static LimitedInventoryScreen create(LocalPlayer player) {
+        return factory.apply(player);
+    }
+
     public final LocalPlayer player;
     public LimitedInventoryScreen(@NotNull LocalPlayer player) {
         super(player.inventoryMenu, player.getInventory(), Component.empty());
         this.player = player;
+        for (var factory : PANEL_FACTORIES) panels.add(factory.apply(this));
     }
     public Button menuButton = null;
     public static final int menuButtonHeight = 20;
     public static final int menuButtonWidth = 100;
     public ArrayList<Button> menuSelections = new ArrayList<>();
     public boolean isMenuOpen = false;
-    private final ArrayList<StoreItemWidget> shopWidgets = new ArrayList<>();
-    private int shopCurrentPage = 0;
-    private int shopTotalPages = 1;
+    protected final ArrayList<StoreItemWidget> shopWidgets = new ArrayList<>();
+    protected int shopCurrentPage = 0;
+    protected int shopTotalPages = 1;
     private int shopColumns = 1;
     private int shopRowsOnCurrentPage = 1;
     private int shopGridStartY = 0;
-    private int shopNavY = 0;
-    private Button shopPrevPageButton = null;
-    private Button shopNextPageButton = null;
+    protected int shopNavY = 0;
+    protected Button shopPrevPageButton = null;
+    protected Button shopNextPageButton = null;
     private static final float PANEL_SCALE = 1.25F;
     private static final int PANEL_W = 176;
     private static final int PANEL_H = 176;
@@ -80,19 +118,19 @@ public class LimitedInventoryScreen extends LimitedHandledScreen<InventoryMenu>
     private static final String FOUR_CJK_CHARACTERS = "中中中中";
     private static final int HOTBAR_FIRST_X = 7, HOTBAR_Y = 141, HOTBAR_STEP = 18;
     private static final int NAV_Y = 70;
-    private final ArrayList<WaitingMenuCellButton> waitingMenuButtons = new ArrayList<>();
-    private Button waitingPrevPageButton = null;
-    private Button waitingNextPageButton = null;
+    protected final ArrayList<WaitingMenuCellButton> waitingMenuButtons = new ArrayList<>();
+    protected Button waitingPrevPageButton = null;
+    protected Button waitingNextPageButton = null;
     private int waitingMenuPage = 0;
     private int waitingMenuPages = 1;
     private FakeGuiGraphics fakeGraphics = null;
-    private Button participationButton = null;
+    protected Button participationButton = null;
     private static final int PARTICIPATION_BTN_W = 40;
     private static final int PARTICIPATION_BTN_H = 20;
     private static int scaled(int value) { return Math.round(value * PANEL_SCALE); }
     private int panelLeft() { return (this.width - scaled(PANEL_W)) / 2; }
     private int panelTop() { return (this.height - scaled(PANEL_H)) / 2; }
-    private boolean isGameActive() { return SREClient.gameComponent != null && SREClient.gameComponent.isRunning(); }
+    protected boolean isGameActive() { return SREClient.gameComponent != null && SREClient.gameComponent.isRunning(); }
     private boolean isParticipating() {
         if (this.player == null) { return true; }
         return ParticipationComponent.KEY.get(this.player.level()).isParticipating(this.player);
@@ -154,6 +192,7 @@ public class LimitedInventoryScreen extends LimitedHandledScreen<InventoryMenu>
         public int index = 0;
     }
     @Override protected void init() {
+        for (var panel : panels) panel.beforeInit();
         super.init();
         initMenuSelections();
         shopWidgets.clear();
@@ -167,7 +206,7 @@ public class LimitedInventoryScreen extends LimitedHandledScreen<InventoryMenu>
                 if (role != null && role.getAddChild() != null) { role.getAddChild().accept(this); }
             }
             for (var t : displayAbleEntries) {
-                var widget = new StoreItemWidget(this, 0, 0, t, t.index);
+                var widget = createShopWidget(t, t.index);
                 shopWidgets.add(widget);
                 this.addRenderableWidget(widget);
             }
@@ -185,7 +224,12 @@ public class LimitedInventoryScreen extends LimitedHandledScreen<InventoryMenu>
         refreshShopLayout();
         initWaitingMenu();
         updateWaitingMenuVisibility();
+        for (var panel : panels) panel.afterInit();
     }
+    protected StoreItemWidget createShopWidget(ShopEntry entry, int index) {
+        return new StoreItemWidget(this, 0, 0, entry, index);
+    }
+
     private void initWaitingMenu() {
         waitingMenuButtons.clear();
         waitingMenuPage = 0;
@@ -241,7 +285,7 @@ public class LimitedInventoryScreen extends LimitedHandledScreen<InventoryMenu>
         }
         updateWaitingMenuVisibility();
     }
-    private void updateWaitingMenuVisibility() {
+    protected void updateWaitingMenuVisibility() {
         boolean show = !isGameActive();
         if (menuButton != null) {
             menuButton.visible = !show;
@@ -272,7 +316,16 @@ public class LimitedInventoryScreen extends LimitedHandledScreen<InventoryMenu>
             waitingNextPageButton.visible = paging;
             waitingNextPageButton.active = paging && waitingMenuPage < waitingMenuPages - 1;
         }
+        updatePanelPermissions();
     }
+
+    private void updatePanelPermissions() {
+        for (var panel : panels) {
+            panel.updateMenuButtons(menuSelections);
+            panel.updateMenuButtons(waitingMenuButtons);
+        }
+    }
+
     public void initMenuSelections() {
         menuButton = GameMenuEntries.createQuickMenuToggleButton(
                 width, height, btn -> toggleViewMenu(!this.isMenuOpen));
@@ -289,7 +342,7 @@ public class LimitedInventoryScreen extends LimitedHandledScreen<InventoryMenu>
             refreshShopLayout();
         }
     }
-    private void refreshShopLayout() {
+    protected void refreshShopLayout() {
         SHOP_MAX_ROWS_PER_PAGE = Math.max(1, Math.min((this.y - SHOP_TOP_SAFE_Y - 24) / SHOP_ITEM_SPACING_Y, 4));
         int count = shopWidgets.size();
         if (count <= 0) {
@@ -406,22 +459,32 @@ public class LimitedInventoryScreen extends LimitedHandledScreen<InventoryMenu>
         layoutWaitingMenu();
     }
     @Override public void render(GuiGraphics context, int mouseX, int mouseY, float delta) {
-        super.render(context, mouseX, mouseY, delta);
+        for (var panel : panels) panel.beforeRender(context, mouseX, mouseY, delta);
+        renderContainer(context, mouseX, mouseY, delta);
         renderOverlayMessageOnScreen(context, mouseX, mouseY, delta);
-        if (shopTotalPages > 1) {
+        if (shopTotalPages > 1 && showShopPageLabel()) {
             Component pageText = Component.literal((shopCurrentPage + 1) + " / " + shopTotalPages);
             int textX = this.width / 2 - this.font.width(pageText) / 2;
             int textY = shopNavY + (20 - this.font.lineHeight) / 2;
             context.drawString(this.font, pageText, textX, textY, 0xFFFFFF, false);
         }
         this.drawMouseoverTooltip(context, mouseX, mouseY);
-        StoreRenderer.renderHud(this.font, this.player, context, delta);
+        renderStoreHud(this.font, this.player, context, delta);
         if (SREClientConfig.instance().showInfoLinesInInventory && !isGameActive() && this.minecraft != null) {
             if (fakeGraphics == null || fakeGraphics.getDefaultGuiGraphics() != context) {
                 fakeGraphics = new FakeGuiGraphics(context, true);
             }
             CommonClientHudRenderer.renderMessagesBelowMoney(this.minecraft, fakeGraphics, DeltaTracker.ONE, true);
         }
+        for (var panel : panels) panel.afterRender(context, mouseX, mouseY, delta);
+        updatePanelPermissions();
+    }
+    protected void renderContainer(GuiGraphics context, int mouseX, int mouseY, float delta) {
+        super.render(context, mouseX, mouseY, delta);
+    }
+    protected boolean showShopPageLabel() { return true; }
+    protected void renderStoreHud(Font font, LocalPlayer player, GuiGraphics graphics, float delta) {
+        StoreRenderer.renderHud(font, player, graphics, delta);
     }
     private void renderOverlayMessageOnScreen(GuiGraphics context, int mouseX, int mouseY, float delta) {
         var message = minecraft.gui.overlayMessageString;
@@ -493,6 +556,7 @@ public class LimitedInventoryScreen extends LimitedHandledScreen<InventoryMenu>
                 context.pose().popPose();
                 textY += Math.round(font.lineHeight * PANEL_SCALE);
             }
+            for (var panel : panels) panel.renderWaitingButton(context, this);
         }
         @Override public void renderString(GuiGraphics context, Font textRenderer, int color) {
         }
@@ -551,8 +615,7 @@ public class LimitedInventoryScreen extends LimitedHandledScreen<InventoryMenu>
                     liveEntry.stack(), basePrice);
             int effectivePrice = basePrice;
             if (clientPlayer != null) {
-                effectivePrice = DynamicShopComponent.KEY.get(clientPlayer).effectivePrice(
-                        net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(liveEntry.stack().getItem()), basePrice);
+                effectivePrice = effectivePrice(clientPlayer, liveEntry, basePrice);
             }
             MutableComponent price = Component.literal(effectivePrice + "\uE781");
             int displayX = this.getX() - 4 - this.screen.font.width(price) / 2;
@@ -570,7 +633,15 @@ public class LimitedInventoryScreen extends LimitedHandledScreen<InventoryMenu>
                         .withStyle(net.minecraft.ChatFormatting.RED));
             }
             renders.add(price);
-            context.renderComponentTooltip(this.screen.font, renders, displayX, displayY);
+            renderPrice(context, this.screen.font, renders, displayX, displayY);
+            for (var panel : screen.panels) panel.renderShopOverlay(context, liveEntry, getX(), getY(), delta);
+        }
+        protected int effectivePrice(LocalPlayer player, ShopEntry entry, int base) {
+            return DynamicShopComponent.KEY.get(player).effectivePrice(
+                    net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(entry.stack().getItem()), base);
+        }
+        protected void renderPrice(GuiGraphics graphics, Font font, List<Component> lines, int x, int y) {
+            graphics.renderComponentTooltip(font, lines, x, y);
         }
         private void drawShopSlotHighlight(GuiGraphics context, int x, int y, int z) {
             int color = 0x90FFBF49;

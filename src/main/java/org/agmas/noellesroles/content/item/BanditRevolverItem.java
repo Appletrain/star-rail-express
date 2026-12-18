@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package org.agmas.noellesroles.content.item;
+import io.wifi.starrailexpress.util.WeaponRaycastUtils;
 import io.wifi.starrailexpress.cca.SREGameWorldComponent;
 import io.wifi.starrailexpress.client.SREClient;
 import io.wifi.starrailexpress.content.item.SkinableItem;
@@ -57,7 +58,7 @@ public class BanditRevolverItem extends SkinableItem {
         return InteractionResultHolder.consume(stack);
     }
     public static HitResult getGunTarget(Player user) {
-        return ProjectileUtil.getHitResultOnViewVector(user, (entity) -> {
+        HitResult hit = ProjectileUtil.getHitResultOnViewVector(user, (entity) -> {
             boolean var10000;
             if (entity instanceof Player player) {
                 if (GameUtils.isPlayerAliveAndSurvival(player)) {
@@ -68,6 +69,7 @@ public class BanditRevolverItem extends SkinableItem {
             var10000 = false;
             return var10000;
         }, (double) 20.0F);
+        return WeaponRaycastUtils.includeExtraTargets(user, hit, 20, false);
     }
     @Override public String getItemSkinType() { return "revolver"; }
 }

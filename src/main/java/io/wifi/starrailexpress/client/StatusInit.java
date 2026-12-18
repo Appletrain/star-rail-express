@@ -18,5 +18,11 @@ public class StatusInit {
            return playerPsychoComponent.getPsychoTicks() / (float) GameConstants.getPsychoTimer();
        }));
    }
-   public static StatusBar getStatusBar(String id) { return statusBars.get(id); }
+    private static final java.util.List<java.util.function.UnaryOperator<StatusBar>> formatters = new java.util.concurrent.CopyOnWriteArrayList<>();
+    public static void registerFormatter(java.util.function.UnaryOperator<StatusBar> formatter) { formatters.add(formatter); }
+    public static StatusBar getStatusBar(String id) {
+        var bar = statusBars.get(id);
+        if (bar != null) for (var formatter : formatters) bar = formatter.apply(bar);
+        return bar;
+    }
 }

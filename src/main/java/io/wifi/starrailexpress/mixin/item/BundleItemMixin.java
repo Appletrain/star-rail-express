@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package io.wifi.starrailexpress.mixin.item;
+import org.spongepowered.asm.mixin.injection.Slice;
 import com.llamalad7.mixinextras.injector.ModifyExpressionValue;
 import com.llamalad7.mixinextras.injector.ModifyReturnValue;
 import io.wifi.starrailexpress.SRE;
@@ -28,7 +29,9 @@ public class BundleItemMixin {
             cir.cancel();
         }
     }
-    @ModifyConstant(method = "appendHoverText", constant = @Constant(intValue = 64, ordinal = 1))
+    @ModifyConstant(method = "appendHoverText", slice = @Slice(from = @At(value = "INVOKE",
+            target = "Lnet/minecraft/util/Mth;mulAndTruncate(Lorg/apache/commons/lang3/math/Fraction;I)I")),
+            constant = @Constant(intValue = 64))
     private int modifyTooltipMaxWeight(int original) { return 64 * 4; }
     @ModifyReturnValue(method = "getFullnessDisplay", at = @At("RETURN"))
     private static float modifyFullnessDisplay(float original, ItemStack stack) {

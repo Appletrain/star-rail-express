@@ -1,5 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package io.wifi.starrailexpress.content.entity;
+import io.wifi.starrailexpress.api.WorldInteractionRules;
+import io.wifi.starrailexpress.contract.economy.EconomyEvents.LedgerCategory;
+import io.wifi.starrailexpress.contract.combat.ProjectileImpactEvents;
 import io.wifi.starrailexpress.SREConfig;
 import io.wifi.starrailexpress.cca.SREPlayerShopComponent;
 import io.wifi.starrailexpress.content.entity.no_water_influenced.NoHeavyWaterInfluencedThrowableItemProjectile;
@@ -35,14 +38,17 @@ public class GrenadeEntity extends NoHeavyWaterInfluencedThrowableItemProjectile
     public GrenadeEntity(EntityType<?> ignored, Level world) { super(TMMEntities.GRENADE, world); }
     @Override protected Item getDefaultItem() { return TMMItems.GRENADE; }
     @Override protected void onHit(HitResult hitResult) {
+        ProjectileImpactEvents.GRENADE_EXPLODE.invoker().explode(this, hitResult.getLocation());
         super.onHit(hitResult);
         if (this.level() instanceof ServerLevel world) {
             world.playSound(null, this.blockPosition(), TMMSounds.ITEM_GRENADE_EXPLODE, SoundSource.PLAYERS, 5f,
                     1f + this.getRandom().nextFloat() * .1f - .05f);
-            world.sendParticles(TMMParticles.BIG_EXPLOSION, this.getX(), this.getY() + .1f, this.getZ(), 1, 0, 0, 0, 0);
-            world.sendParticles(ParticleTypes.SMOKE, this.getX(), this.getY() + .1f, this.getZ(), 100, 0, 0, 0, .2f);
-            world.sendParticles(new ItemParticleOption(ParticleTypes.ITEM, this.getDefaultItem().getDefaultInstance()),
-                    this.getX(), this.getY() + .1f, this.getZ(), 100, 0, 0, 0, 1f);
+            if (!ProjectileImpactEvents.REPLACE_GRENADE_BURST.invoker().replace(this)) {
+                world.sendParticles(TMMParticles.BIG_EXPLOSION, this.getX(), this.getY() + .1f, this.getZ(), 1, 0, 0, 0, 0);
+                world.sendParticles(ParticleTypes.SMOKE, this.getX(), this.getY() + .1f, this.getZ(), 100, 0, 0, 0, .2f);
+                world.sendParticles(new ItemParticleOption(ParticleTypes.ITEM, this.getDefaultItem().getDefaultInstance()),
+                        this.getX(), this.getY() + .1f, this.getZ(), 100, 0, 0, 0, 1f);
+            }
             Vec3 explosionPos = this.position();
             var hitted_players = new HashSet<Entity>();
             double[] yOffsets = {0.0, 0.5, -0.5, 1.0, -1.0};
@@ -95,7 +101,7 @@ public class GrenadeEntity extends NoHeavyWaterInfluencedThrowableItemProjectile
                 int targetReward = count * grenadePerKill;
                 if (maxReward > 0 && targetReward > maxReward) { targetReward = maxReward; }
                 int adjustment = targetReward - moneyEarned;
-                if (adjustment != 0) { killerShop.addToBalance(adjustment); }
+                if (adjustment != 0) { killerShop.award(adjustment, LedgerCategory.KILL_BOUNTY); }
             }
             this.discard();
         }
@@ -125,8 +131,9 @@ public class GrenadeEntity extends NoHeavyWaterInfluencedThrowableItemProjectile
                 affected.add(player);
             }
             if (entity instanceof PuppeteerBodyEntity puppeteerBodyEntity) {
-                var owner = puppeteerBodyEntity.getOwner();
-                if (owner instanceof Player player) {
+                var owner = WorldInteractionRules.blastOwner(puppeteerBodyEntity, puppeteerBodyEntity.getOwner());
+                if (owner != null) {
+                    Player player = owner;
                     if (!GameUtils.isPlayerAliveAndSurvival(player))
                         continue;
                     double distance = Math.sqrt(puppeteerBodyEntity.distanceToSqr(center));

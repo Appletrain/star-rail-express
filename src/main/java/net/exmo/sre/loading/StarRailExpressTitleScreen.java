@@ -100,7 +100,7 @@ public class StarRailExpressTitleScreen extends Screen {
     }
     private long screenOpenTime;
     private float panoramaFade = 1.0F;
-    private static final AtomicBoolean waitingForContinue = new AtomicBoolean(true);
+    protected static final AtomicBoolean waitingForContinue = new AtomicBoolean(true);
     private float continueAlpha = 0.0F;
     private float menuAnimProgress = 0.0F;
     private float fadeOutProgress = 0.0F;
@@ -125,7 +125,7 @@ public class StarRailExpressTitleScreen extends Screen {
     private int cPanelX;
     private int cPanelW;
     private int cTextMaxW;
-    private boolean showChangelog;
+    protected boolean showChangelog;
     private final List<MenuEntry> menuEntries = new ArrayList<>();
     public StarRailExpressTitleScreen() { this(false); }
     public StarRailExpressTitleScreen(boolean fading) { this(fading, null); }
@@ -162,6 +162,8 @@ public class StarRailExpressTitleScreen extends Screen {
         } catch (Exception e) { LOGGER.error("[SRE] Failed to load update_logs.md", e); }
         return List.of("# Load logs error.", "Make sure assets/starrailexpress/texts/update_logs.md is existed!");
     }
+    protected void customizeMenu(List<MenuEntry> entries) {}
+
     @Override protected void init() {
         this.screenOpenTime = Util.getMillis();
         this.menuEntries.clear();
@@ -203,6 +205,7 @@ public class StarRailExpressTitleScreen extends Screen {
                         this.minecraft.setScreen(ModMenuApi.createModsScreen(this));
                 }));
         this.menuEntries.add(new MenuEntry(Component.translatable("menu.sre.quit"), () -> this.minecraft.stop()));
+        customizeMenu(this.menuEntries);
         for (int i = 0; i < this.menuEntries.size(); i++) {
             MenuEntry e = this.menuEntries.get(i);
             e.x = menuBaseX;
@@ -615,13 +618,13 @@ public class StarRailExpressTitleScreen extends Screen {
             this.shadow = shadow;
         }
     }
-    private static class MenuEntry {
-        final Component text;
-        final Runnable onPress;
+    public static final class MenuEntry {
+        public final Component text;
+        public final Runnable onPress;
         int x, y, index;
         float hoverAnim = 0.0F;
         int renderX, renderY, renderWidth, renderHeight;
-        MenuEntry(Component text, Runnable onPress) {
+        public MenuEntry(Component text, Runnable onPress) {
             this.text = text;
             this.onPress = onPress;
         }

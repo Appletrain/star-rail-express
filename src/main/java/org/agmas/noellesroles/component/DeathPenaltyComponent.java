@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package org.agmas.noellesroles.component;
+import io.wifi.starrailexpress.contract.combat.IdentityRestrictions;
 import io.wifi.starrailexpress.api.RoleComponent;
 import io.wifi.starrailexpress.cca.SREGameWorldComponent;
 import io.wifi.starrailexpress.game.GameUtils;
@@ -51,7 +52,7 @@ public class DeathPenaltyComponent implements RoleComponent, ServerTickingCompon
     public static final io.wifi.starrailexpress.api.SparseRoleSlotKey<DeathPenaltyComponent> KEY = ModComponents.DEATH_PENALTY;
     public void clearAll() { this.init(); }
     public void check() {
-        if (!this.hasPenalty()) {
+        if (!this.hasTimedPenalty()) {
             return;
         } else {
             if (GameUtils.isPlayerAliveAndSurvival(this.player)) {
@@ -161,7 +162,11 @@ public class DeathPenaltyComponent implements RoleComponent, ServerTickingCompon
     public boolean hasStrictPenalty() {
         return this.hasPenalty() && (!chatEnabled || (this.limitCameraUUID != null || this.limitPos != null));
     }
+    public final IdentityRestrictions identityRestrictions = new IdentityRestrictions(this::sync);
     public boolean hasPenalty() {
+        return identityRestrictions.hidden(hasTimedPenalty());
+    }
+    private boolean hasTimedPenalty() {
         if (this.penaltyExpiry == 0)
             return false;
         if (this.penaltyExpiry < 0) { return true; }
@@ -193,6 +198,7 @@ public class DeathPenaltyComponent implements RoleComponent, ServerTickingCompon
     }
     @Override public void clear() { this.init(); }
     @Override public void readFromSyncNbt(CompoundTag tag, HolderLookup.Provider registryLookup) {
+        identityRestrictions.read(tag);
         this.penaltyExpiry = tag.getLong("penaltyExpiry");
         if (tag.contains("chatEnabled")) {
             this.chatEnabled = tag.getBoolean("chatEnabled");
@@ -202,13 +208,14 @@ public class DeathPenaltyComponent implements RoleComponent, ServerTickingCompon
         } else { this.limitPos = null; }
     }
     @Override public void writeToSyncNbt(CompoundTag tag, HolderLookup.Provider registryLookup) {
+        identityRestrictions.write(tag);
         tag.putLong("penaltyExpiry", this.penaltyExpiry);
         if (this.limitCameraUUID != null || this.limitPos != null) { tag.putBoolean("chatEnabled", false); }
         if (limitPos != null) { tag.put("pos", SRENBTUtils.vec3ToTag(limitPos)); }
     }
     @Override public void serverTick() {
         if (!SREGameWorldComponent.KEY.get(this.player.level()).isRunning()) {
-            if (this.hasPenalty()) { this.clear(); }
+            if (this.hasTimedPenalty()) { this.clear(); }
             return;
         }
         this.check();

@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package io.wifi.starrailexpress.client;
 
-import io.wifi.starrailexpress.SRE;
 import io.wifi.starrailexpress.cca.SREPlayerAFKComponent;
 import io.wifi.starrailexpress.client.gui.SleeperModalChrome;
 import io.wifi.starrailexpress.client.gui.TrainHudChrome;
@@ -24,7 +23,7 @@ import java.util.Random;
  * low-motion gating (suppressing particle motion, rapid eyelid blinking, and red pulsing).</p>
  */
 public class AFKRenderer {
-    private static final ResourceLocation AFK_TEXTURE = SRE.id("textures/gui/afk_effects.png");
+    private static final ResourceLocation AFK_TEXTURE = ResourceLocation.fromNamespaceAndPath("starrailexpress", "textures/gui/afk_effects.png");
     private static final Minecraft mc = Minecraft.getInstance();
 
     private static class BlinkAnimation {

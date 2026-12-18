@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package org.agmas.noellesroles.game.c4;
+import io.wifi.starrailexpress.contract.record.ReplayTelemetryEvents;
+import io.wifi.starrailexpress.contract.combat.ProjectileImpactEvents;
 import io.wifi.starrailexpress.cca.SREGameWorldComponent;
 import io.wifi.starrailexpress.content.entity.GrenadeEntity;
 import io.wifi.starrailexpress.event.OnGameEnd;
@@ -59,6 +61,8 @@ public final class C4Detonation {
             return;
         thrownCharges.put(entity.getUUID(), new ThrownCharge(owner, -1L, -1L, entity.position(), false,
                 entity.level().getGameTime(), true));
+        if (entity.level() instanceof ServerLevel server)
+            ReplayTelemetryEvents.EVENT.invoker().planted(server, owner, null, entity.position());
     }
     public static boolean isDefusableBlockCharge(ItemEntity entity) {
         return entity != null && !entity.isRemoved() && entity.getItem().is(ModItems.C4)
@@ -90,6 +94,7 @@ public final class C4Detonation {
         entity.discard();
         level.playSound(null, pos.x, pos.y, pos.z, SoundEvents.TRIPWIRE_CLICK_OFF, SoundSource.PLAYERS, 0.9F, 1.2F);
         level.playSound(null, pos.x, pos.y, pos.z, SoundEvents.SHEEP_SHEAR, SoundSource.PLAYERS, 1.0F, 1.2F);
+        ReplayTelemetryEvents.EVENT.invoker().defused(defuser, pos);
         return true;
     }
     public static boolean misfireBlockCharge(ServerLevel level, ItemEntity entity, Player attacker) {
@@ -404,6 +409,7 @@ public final class C4Detonation {
         detonateAt(level, carrier.position(), attacker);
     }
     public static void detonateAt(ServerLevel level, Vec3 blastCenter, Player attacker) {
+        ProjectileImpactEvents.C4_DETONATED.invoker().detonate(level, blastCenter, attacker);
         double x = blastCenter.x;
         double y = blastCenter.y + 0.1D;
         double z = blastCenter.z;

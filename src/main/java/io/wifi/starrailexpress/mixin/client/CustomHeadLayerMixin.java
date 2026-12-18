@@ -1,5 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package io.wifi.starrailexpress.mixin.client;
+import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
+import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
+import net.minecraft.client.renderer.ItemInHandRenderer;
+import net.minecraft.world.item.ItemDisplayContext;
 import com.mojang.blaze3d.vertex.PoseStack;
 import io.wifi.starrailexpress.SRE;
 import io.wifi.starrailexpress.client.SREClient;
@@ -41,5 +45,23 @@ public abstract class CustomHeadLayerMixin<T extends LivingEntity, M extends Ent
         this.getParentModel().getHead().translateAndRotate(poseStack);
         EmojiHelmetRenderer.renderOnFace(stack, poseStack, bufferSource);
         poseStack.popPose();
+    }
+
+    @WrapOperation(
+            method = "render",
+            at = @At(value = "INVOKE",
+                    target = "Lnet/minecraft/client/renderer/ItemInHandRenderer;renderItem("
+                            + "Lnet/minecraft/world/entity/LivingEntity;"
+                            + "Lnet/minecraft/world/item/ItemStack;"
+                            + "Lnet/minecraft/world/item/ItemDisplayContext;Z"
+                            + "Lcom/mojang/blaze3d/vertex/PoseStack;"
+                            + "Lnet/minecraft/client/renderer/MultiBufferSource;I)V"))
+    private void sre$renderHeadItem(ItemInHandRenderer renderer, LivingEntity entity, ItemStack stack,
+            ItemDisplayContext context, boolean leftHand, PoseStack pose, MultiBufferSource buffers, int light,
+            Operation<Void> original) {
+        if (!io.wifi.starrailexpress.contract.client.PlayerLayerEvents.HEAD_ITEM.invoker().draw(
+                renderer, entity, stack, context, leftHand, pose, buffers, light)) {
+            original.call(renderer, entity, stack, context, leftHand, pose, buffers, light);
+        }
     }
 }

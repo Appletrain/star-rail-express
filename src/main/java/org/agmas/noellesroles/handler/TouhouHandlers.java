@@ -1,6 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package org.agmas.noellesroles.handler;
+import io.wifi.starrailexpress.contract.economy.EconomyEvents.LedgerCategory;
 import io.wifi.starrailexpress.SRE;
+import io.wifi.starrailexpress.api.CoinOperationApi;
+import io.wifi.starrailexpress.api.CoinOperationApi.Operation;
 import io.wifi.starrailexpress.api.RoleComponent;
 import io.wifi.starrailexpress.api.RoleSkill;
 import io.wifi.starrailexpress.api.SparseRoleSlotKey;
@@ -241,7 +244,7 @@ public class TouhouHandlers {
         if (killerIsAliveKomachi) {
           int totaladd = Math.min(500, buyCosts + vshop.balance / 2);
           if (totaladd > 0) {
-            SREPlayerShopComponent.KEY.get(killer).addToBalance(totaladd);
+            SREPlayerShopComponent.KEY.get(killer).award(totaladd, LedgerCategory.KILL_BOUNTY);
           }
         }
         if (hasOtherAliveKomachi) {
@@ -252,7 +255,7 @@ public class TouhouHandlers {
                   && (killer == null || !p.getUUID().equals(killer.getUUID()))
                   && gameWorldComponent.isRole(p, THMiscRoles.KOMACHI)
                   && GameUtils.isPlayerAliveAndSurvival(p)) {
-                SREPlayerShopComponent.KEY.get(p).addToBalance(totaladd);
+                SREPlayerShopComponent.KEY.get(p).award(totaladd, LedgerCategory.KILL_BOUNTY);
               }
             }
           }
@@ -466,6 +469,7 @@ public class TouhouHandlers {
                 "message.noellesroles.nitori_exchange.failed.noitem"), true);
             return false;
           }
+          if (CoinOperationApi.isBlocked(Operation.FORCED_EXCHANGE, target, player)) return false;
           var targetShop = SREPlayerShopComponent.KEY.get(target);
           var selfShop = SREPlayerShopComponent.KEY.get(player);
           if (targetShop.balance < 200) {

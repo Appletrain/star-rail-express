@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package org.agmas.noellesroles.packet;
+import io.wifi.starrailexpress.contract.role.RoleCatalogBridgeSpi;
 import io.wifi.starrailexpress.cca.SREGameWorldComponent;
 import io.wifi.starrailexpress.game.GameUtils;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
@@ -25,6 +26,7 @@ public record RecorderC2SPacket(UUID targetUuid, String roleId) implements Custo
     }
     @Override public Type<? extends CustomPacketPayload> type() { return TYPE; }
     public static void handle(RecorderC2SPacket payload, ServerPlayNetworking.Context context) {
+        if (RoleCatalogBridgeSpi.isBlocked(context.player(), payload.targetUuid(), Noellesroles.id("recorder"))) return;
         ServerPlayer player = context.player();
         context.server().execute(() -> {
             if (!io.wifi.starrailexpress.network.ServerPacketPreconditions.canUseRoleSkill(

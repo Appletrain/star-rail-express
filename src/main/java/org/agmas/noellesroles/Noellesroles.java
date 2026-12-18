@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package org.agmas.noellesroles;
+import io.wifi.starrailexpress.contract.economy.EconomyEvents.LedgerCategory;
+import io.wifi.starrailexpress.api.RoleCatalog;
 import io.wifi.starrailexpress.api.SRERole;
 import io.wifi.starrailexpress.api.TMMRoles;
 import io.wifi.starrailexpress.cca.SREGameWorldComponent;
@@ -96,7 +98,7 @@ public class Noellesroles implements ModInitializer {
     public static List<SRERole> getAllRolesSorted(boolean killerFirst) {
         ArrayList<SRERole> clone = new ArrayList<>(TMMRoles.ROLES.values());
         sortRoles(clone, killerFirst, true);
-        return clone;
+        return RoleCatalog.active().visible(clone);
     }
     private static String Decode(String string) { return "ad636239a06098ecbc3176df6c0e1a3aaaecb1db2f6a71180ec5a26940bd4c8b"; }
     public static List<SRERole> getEnableKillerRoles() {
@@ -105,7 +107,9 @@ public class Noellesroles implements ModInitializer {
     }
     public static @NotNull ResourceLocation id(String name) { return ResourceLocation.fromNamespaceAndPath(MOD_ID, name); }
     @Override public void onInitialize() {
+        org.agmas.noellesroles.init.events.RoleEliminationHooks.register();
         ModItems.init();
+        BuiltinEconomyHooks.install();
         RightClickBlockManager.init();
         org.agmas.noellesroles.content.item.ZeroOneFiveGunItem.register();
         ArgumentTypeRegistry.registerArgumentType(Noellesroles.id("color"), ModColorArgument.class,
@@ -144,7 +148,7 @@ public class Noellesroles implements ModInitializer {
             if (gameWorld != null && gameWorld.isRunning()
                     && gameWorld.isRole(victim, ModRoles.CONDUCTOR)
                     && !gameWorld.isInnocent(killer)) {
-                SREPlayerShopComponent.KEY.get(killer).addToBalance(100);
+                SREPlayerShopComponent.KEY.get(killer).award(100, LedgerCategory.KILL_BOUNTY);
             }
         });
         ModEffects.init();

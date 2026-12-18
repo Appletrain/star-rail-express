@@ -1,5 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package io.wifi.starrailexpress.mixin.client;
+import io.wifi.starrailexpress.contract.client.RoleViewEvents;
+import net.minecraft.client.DeltaTracker;
+import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import io.wifi.starrailexpress.client.SREClient;
@@ -29,15 +32,20 @@ public class GameRendererMixin {
             return true;
         return original.call(instance);
     }
+    @Inject(method = "renderLevel", at = @At("HEAD"))
+    private void sre$beforeWorldCamera(DeltaTracker delta, CallbackInfo ci) {
+        RoleViewEvents.BEFORE_RENDER_LEVEL.invoker().beforeRender(delta);
+    }
     @Inject(method = "getFov", at = @At("RETURN"), cancellable = true)
     public void modifyFov(net.minecraft.client.Camera camera, float partialTick, boolean bobbing, CallbackInfoReturnable<Double> cir) {
+        double fov = cir.getReturnValue();
         if (ScopeOverlayRenderer.isInScopeView()) {
-            double original = cir.getReturnValue();
-            cir.setReturnValue(original / 3d);
-            return;
+            fov /= 3d;
+        } else {
+            float advancedFov = net.exmo.sre.camera.client.AdvancedCameraDirector.getFovOverride(partialTick);
+            if (advancedFov > 0f) fov = advancedFov;
         }
-        float advancedFov = net.exmo.sre.camera.client.AdvancedCameraDirector.getFovOverride(partialTick);
-        if (advancedFov > 0f) { cir.setReturnValue((double) advancedFov); }
+        cir.setReturnValue(bobbing ? io.wifi.starrailexpress.client.CameraEffects.fov(partialTick, fov) : fov);
     }
     @Inject(method = "getNightVisionScale", at = @At("RETURN"), cancellable = true)
     private static void sre$scaleInstinctIrisNightVision(LivingEntity entity, float partialTick, CallbackInfoReturnable<Float> cir) {

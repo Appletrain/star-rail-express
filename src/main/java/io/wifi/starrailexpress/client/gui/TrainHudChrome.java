@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package io.wifi.starrailexpress.client.gui;
 
+import io.wifi.starrailexpress.contract.client.BalanceDisplayMaskApi;
+import io.wifi.starrailexpress.api.CoinDisplayApi;
 import io.wifi.starrailexpress.api.SRERole;
 import io.wifi.starrailexpress.cca.SREGameWorldComponent;
 import io.wifi.starrailexpress.cca.SREPlayerMinigameTaskComponent;
@@ -386,7 +388,7 @@ public final class TrainHudChrome {
         }
         int y = 8;
         if (mc != null && mc.player != null && SREClient.gameComponent != null && SREClient.gameComponent.isRunning()) {
-            SRERole role = SREClient.gameComponent.getRole(mc.player);
+            SRERole role = SREClient.gameComponent.getDisplayRole(mc.player);
             boolean canSeeTime = (role != null && role.canSeeTime())
                     || GameUtils.isPlayerSpectatingOrCreative(mc.player)
                     || SREClient.cachedCanSeeTime;
@@ -1122,6 +1124,13 @@ public final class TrainHudChrome {
     /** 局外常驻 HUD 与背包商店共用的票币滚动状态，避免打开背包时重复从 0 滚动。 */
     public static final RollingBalanceModel SHARED_COIN_BALANCE = new RollingBalanceModel();
 
+    /** All wallet surfaces share this model. Never animate a newly hidden balance down from the real value. */
+    public static int walletBalance(LocalPlayer player) {
+        var balance = CoinDisplayApi.getDisplayedBalance(player);
+        if (balance.isEmpty()) SHARED_COIN_BALANCE.hideDigits();
+        return balance.orElse(0);
+    }
+
     public static final class RollingBalanceModel {
         private final java.util.ArrayList<DigitRoller> digits = new java.util.ArrayList<>(6);
         private double target;
@@ -1136,6 +1145,12 @@ public final class TrainHudChrome {
             this.lastClientPlayerTick = Integer.MIN_VALUE;
             this.digits.clear();
             this.digits.add(new DigitRoller(true));
+        }
+
+        void hideDigits() {
+            // A previous debit can still be rolling even when its target is already zero.
+            target = 0;
+            snapAllDigitsNow();
         }
 
         public void snapAllDigitsNow() {
@@ -1177,7 +1192,11 @@ public final class TrainHudChrome {
         }
 
         public void setTargetExact(double nextTarget) {
-            this.target = NumberSanitizer.sanitizeDouble(nextTarget);
+            this.target = Double.isFinite(nextTarget) ? nextTarget : 0;
+            if (target < 0) {
+                snapAllDigitsNow();
+                return;
+            }
             if (SleeperModalChrome.isLowMotion()) {
                 snapAllDigitsNow();
                 return;
@@ -1223,7 +1242,7 @@ public final class TrainHudChrome {
         }
 
         public long getTargetLong() {
-            return Math.max(0L, (long) Math.floor(this.target + 1.0e-6));
+            return (long) Math.floor(this.target + 1.0e-6);
         }
 
         public int activeDigitCount() {
@@ -1240,6 +1259,7 @@ public final class TrainHudChrome {
         }
 
         public int getWidth(Font font) {
+            if (target < 0) return font.width(BalanceDisplayMaskApi.formatDebt(getTargetLong()));
             return computePixelWidth(font.width(COIN_GLYPH), activeDigitCount());
         }
 
@@ -1254,6 +1274,11 @@ public final class TrainHudChrome {
         }
 
         public void renderFake(Font font, FakeGuiGraphics g, int rightIconX, int y, int digitColor, int iconColor, float delta) {
+            if (target < 0) {
+                var text = BalanceDisplayMaskApi.formatDebt(getTargetLong());
+                g.drawString(font, text, rightIconX - font.width(text), y, 0xFFFF5555, true);
+                return;
+            }
             if (SleeperModalChrome.isLowMotion()) {
                 snapAllDigitsNow();
             }
@@ -1268,6 +1293,11 @@ public final class TrainHudChrome {
         }
 
         public void renderReal(Font font, GuiGraphics g, int rightIconX, int y, int digitColor, int iconColor, float delta) {
+            if (target < 0) {
+                var text = BalanceDisplayMaskApi.formatDebt(getTargetLong());
+                g.drawString(font, text, rightIconX - font.width(text), y, 0xFFFF5555, true);
+                return;
+            }
             if (SleeperModalChrome.isLowMotion()) {
                 snapAllDigitsNow();
             }

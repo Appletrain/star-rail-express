@@ -59,17 +59,12 @@ public class RoleUtils extends MCItemsUtils {
     }
     public static void customWinnerWin(ServerLevel serverWorld, GameUtils.WinStatus WinStatus,
             @Nullable String winnerId, @Nullable OptionalInt winnerColor) {
-        var roundComponent = SREGameRoundEndComponent.KEY.get(serverWorld);
-        if (winnerId != null) {
-            if (roundComponent != null) { roundComponent.CustomWinnerID = winnerId; }
-        }
-        if (winnerColor != null) {
-            if (!winnerColor.isEmpty()) {
-                if (roundComponent != null) { roundComponent.CustomWinnerColor = winnerColor.getAsInt(); }
-            }
-        }
-        SREGameRoundEndComponent.KEY.get(serverWorld).setRoundEndData(serverWorld.players(), WinStatus);
-        GameUtils.stopGame(serverWorld);
+        GameUtils.stopWithWinner(serverWorld, winnerId, () -> {
+            var round = SREGameRoundEndComponent.KEY.get(serverWorld);
+            if (winnerId != null) round.CustomWinnerID = winnerId;
+            if (winnerColor != null && winnerColor.isPresent()) round.CustomWinnerColor = winnerColor.getAsInt();
+            round.setRoundEndData(serverWorld.players(), WinStatus);
+        });
     }
     public static void playSound(ServerPlayer serverPlayer, SoundEvent soundEvent, SoundSource soundSource, float volume,
             float pitch) {

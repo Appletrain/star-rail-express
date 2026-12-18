@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package io.wifi.starrailexpress.api;
 import io.wifi.starrailexpress.cca.SRERoleDataPlayerComponent;
+import io.wifi.starrailexpress.contract.state.SafeSparseRoleSlotKey;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.player.Player;
@@ -39,6 +40,18 @@ public final class SparseRoleSlotKey<C extends AutoSyncedComponent> {
         return (SparseRoleSlotKey<C>) REGISTRY.computeIfAbsent(id, k -> new SparseRoleSlotKey<>(k, componentClass, null));
     }
     public static @Nullable SparseRoleSlotKey<?> byId(ResourceLocation id) { return id == null ? null : REGISTRY.get(id); }
+    public static <C extends AutoSyncedComponent> SafeSparseRoleSlotKey<C> registerSafe(
+            ResourceLocation id, Class<C> type, Function<Player, C> factory) {
+        var registered = getOrCreate(id, type, Objects.requireNonNull(factory, "factory"));
+        if (registered.componentClass != type) throw new IllegalArgumentException("Conflicting slot type for " + id);
+        return SafeSparseRoleSlotKey.forRegistered(id, type);
+    }
+
+    /** Retain dirty tracking and recipient filters when binding a role or delivering packets. */
+    public static SparseRoleSlotKey<?> registered(SafeSparseRoleSlotKey<?> view) {
+        return Objects.requireNonNull(byId(view.slotId()), "Unregistered slot " + view.slotId());
+    }
+
     public static int registeredCount() { return REGISTRY.size(); }
     public void bindFactory(Function<Player, C> factory) { this.factory = Objects.requireNonNull(factory, "factory"); }
     public ResourceLocation getId() { return id; }
@@ -57,6 +70,16 @@ public final class SparseRoleSlotKey<C extends AutoSyncedComponent> {
         SRERoleDataPlayerComponent host = SRERoleDataPlayerComponent.KEY.getNullable(player);
         return host == null ? null : host.peekSlot(this);
     }
+    public C getOrCreate(ServerPlayer player) {
+        if (player.getServer() == null || !player.getServer().isSameThread())
+            throw new IllegalStateException("Off-thread sparse slot allocation: " + id);
+        return SRERoleDataPlayerComponent.KEY.get(player).getOrCreateSlot(this);
+    }
+
+    public @Nullable C peek(Player player) { return getNullable(player); }
+
+    /** @deprecated Allocates implicitly. Use peek for reads or getOrCreate for server writes. */
+    @Deprecated(since = "5.1.0")
     public C get(Object provider) {
         if (!(provider instanceof Player player)) {
             throw new NoSuchElementException(provider + " is not a Player for sparse role slot " + id);
@@ -69,6 +92,7 @@ public final class SparseRoleSlotKey<C extends AutoSyncedComponent> {
      * if none is present yet. Callers performing read-only queries must use {@link #getNullable(Object)}
      * or {@link #maybePeek(Object)} instead.
      */
+    @Deprecated(since = "5.1.0")
     public Optional<C> maybeGet(@Nullable Object provider) {
         if (!(provider instanceof Player player)) { return Optional.empty(); }
         SRERoleDataPlayerComponent host = SRERoleDataPlayerComponent.KEY.getNullable(player);

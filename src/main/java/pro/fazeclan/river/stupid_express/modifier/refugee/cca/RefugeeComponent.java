@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package pro.fazeclan.river.stupid_express.modifier.refugee.cca;
+import io.wifi.starrailexpress.contract.match.GameLifecycleEvents;
 import io.wifi.starrailexpress.SRE;
 import io.wifi.starrailexpress.SREConfig;
 import io.wifi.starrailexpress.api.TMMRoles;
@@ -201,6 +202,7 @@ public class RefugeeComponent implements AutoSyncedComponent, ServerTickingCompo
     }
     public void SavePlayersStats() {
         if (!(level instanceof ServerLevel serverLevel)) { return; }
+        GameLifecycleEvents.BEFORE_REFUGEE_SNAPSHOT.invoker().run(serverLevel);
         List<ServerPlayer> players = serverLevel.getServer().getPlayerList().getPlayers();
         players_stats.clear();
         for (var player : players) {

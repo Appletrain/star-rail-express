@@ -46,7 +46,8 @@ public class DreamDiamondSwordItem extends SwordItem implements SREItemPropertie
                     .withStyle(ChatFormatting.RED), true);
             return false;
         }
-        float damage = (float) attacker.getAttributeValue(Attributes.ATTACK_DAMAGE);
+        float damage = (float) attacker.getAttributeValue(Attributes.ATTACK_DAMAGE)
+                + org.agmas.noellesroles.game.roles.killer.dream.DreamPlayerComponent.swordBonus(attacker);
         float charge = attacker.getAttackStrengthScale(0.5F);
         damage *= 0.2F + charge * charge * 0.8F;
         attacker.resetAttackStrengthTicker();

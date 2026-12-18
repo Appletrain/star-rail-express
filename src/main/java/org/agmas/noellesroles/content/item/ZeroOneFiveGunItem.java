@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package org.agmas.noellesroles.content.item;
+import io.wifi.starrailexpress.util.WeaponRaycastUtils;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
 import io.wifi.StarRailExpressID;
@@ -209,10 +210,11 @@ public class ZeroOneFiveGunItem extends SkinableItem {
         SECOND_SHOT_WINDOWS.remove(playerUUID);
     }
     public static HitResult getGunTarget(Player user) {
-        return ProjectileUtil.getHitResultOnViewVector(user, entity -> {
+        HitResult hit = ProjectileUtil.getHitResultOnViewVector(user, entity -> {
             if (entity instanceof Player player) { return player != user && GameUtils.isPlayerAliveAndSurvival(player); }
             return false;
         }, RANGE);
+        return WeaponRaycastUtils.includeExtraTargets(user, hit, 30, false);
     }
     @Environment(EnvType.CLIENT)
     public static void spawnHandParticle() {

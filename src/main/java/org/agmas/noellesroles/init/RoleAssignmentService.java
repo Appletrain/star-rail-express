@@ -1,4 +1,5 @@
 package org.agmas.noellesroles.init;
+import io.wifi.starrailexpress.contract.economy.EconomyEvents.LedgerCategory;
 
 import io.wifi.starrailexpress.api.RoleMethodDispatcher;
 import io.wifi.starrailexpress.api.SRERole;
@@ -20,7 +21,12 @@ public final class RoleAssignmentService {
         ability.cooldown = initialCooldown(role);
         if (role.identifier().equals(ModRoles.EXAMPLER_ID)) ability.status = 0;
         int initialCoin = role.getInitialCoinCount();
-        if (initialCoin >= 0) SREPlayerShopComponent.KEY.get(player).setBalance(initialCoin);
+        if (initialCoin >= 0) {
+            var shop = SREPlayerShopComponent.KEY.get(player);
+            try (var ignored = shop.classify(LedgerCategory.INITIAL_GRANT)) {
+                shop.setBalance(initialCoin);
+            }
+        }
         RoleMethodDispatcher.onInit(role, player.getServer(), player);
     }
 

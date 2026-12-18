@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package io.wifi.starrailexpress.game.modes;
+import io.wifi.starrailexpress.contract.economy.EconomyEvents.LedgerCategory;
 
 import io.wifi.starrailexpress.SRE;
 import io.wifi.starrailexpress.SREConfig;
@@ -197,7 +198,7 @@ public class SREEvilWarGameMode extends GameMode {
             gameWorldComponent.addRole(player, role, false);
             SREPlayerShopComponent shop = SREPlayerShopComponent.KEY.get(player);
             if (shop.balance < GameConstants.getMoneyStart()) {
-                shop.setBalance(GameConstants.getMoneyStart());
+                shop.initializeBalance(GameConstants.getMoneyStart());
             }
         }
         gameWorldComponent.syncRoles();
@@ -297,9 +298,9 @@ public class SREEvilWarGameMode extends GameMode {
             armor.sync();
             player.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SPEED, 24000, 0, false, false, true));
         } else if (role == ModRoles.CONSPIRATOR) {
-            SREPlayerShopComponent.KEY.get(player).setBalance(-200);
+            SREPlayerShopComponent.KEY.get(player).initializeBalance(-200);
         } else if (role == ModRoles.DIO) {
-            SREPlayerShopComponent.KEY.get(player).setBalance(0);
+            SREPlayerShopComponent.KEY.get(player).initializeBalance(0);
         } else if (role == ModRoles.CLEANER) {
             for (int i = 0; i < 4; i++) {
                 RoleUtils.giveOrDropItem(player, ModItems.THROWING_KNIFE.getDefaultInstance());
@@ -309,7 +310,7 @@ public class SREEvilWarGameMode extends GameMode {
             RoleUtils.giveOrDropItem(player, ModItems.PATROLLER_REVOLVER.getDefaultInstance());
             RoleUtils.giveOrDropItem(player, ModItems.ONCE_REVOLVER.getDefaultInstance());
         } else if (role == ModRoles.DELAYER) {
-            SREPlayerShopComponent.KEY.get(player).setBalance(-100);
+            SREPlayerShopComponent.KEY.get(player).initializeBalance(-100);
             RoleUtils.giveOrDropItem(player, createShortTimeStopClock());
         } else if (role == ModRoles.EXECUTIONER) {
             refillExecutionerDerringers(player);
@@ -406,7 +407,7 @@ public class SREEvilWarGameMode extends GameMode {
             if (gameWorldComponent.canAutoAddMoney(player) || role.canUseKiller()) {
                 Integer balanceToAdd = GameConstants.getPassiveMoneyTicker().apply(serverWorld.getGameTime());
                 if (balanceToAdd != null && balanceToAdd > 0) {
-                    SREPlayerShopComponent.KEY.get(player).addToBalance(balanceToAdd);
+                    SREPlayerShopComponent.KEY.get(player).award(balanceToAdd, LedgerCategory.NATURAL_PASSIVE_INCOME);
                 }
             }
 
@@ -438,7 +439,7 @@ public class SREEvilWarGameMode extends GameMode {
                 } else if (role == ModRoles.BLOOD_FEUDIST) {
                     BloodFeudistPlayerComponent.KEY.get(player).onAccidentalKill();
                 } else if (role == SERoles.AVARICIOUS || role == ModRoles.PARTY_KILLER || role == ModRoles.NINJA) {
-                    SREPlayerShopComponent.KEY.get(player).addToBalance(200);
+                    SREPlayerShopComponent.KEY.get(player).award(200, LedgerCategory.ROLE_PASSIVE_INCOME);
                 } else if (role == ModRoles.POISONER) {
                     player.getCooldowns().removeCooldown(ModItems.CATALYST);
                     if (!hasItemInInventory(player, ModItems.CATALYST)) {
@@ -449,7 +450,7 @@ public class SREEvilWarGameMode extends GameMode {
 
             if (tick30s) {
                 if (role == ModRoles.CONSPIRATOR || role == ModRoles.DIO) {
-                    SREPlayerShopComponent.KEY.get(player).addToBalance(200);
+                    SREPlayerShopComponent.KEY.get(player).award(200, LedgerCategory.ROLE_PASSIVE_INCOME);
                 } else if (role == ModRoles.EXECUTIONER) {
                     refillExecutionerDerringers(player);
                 } else if (role == SERoles.NECROMANCER) {

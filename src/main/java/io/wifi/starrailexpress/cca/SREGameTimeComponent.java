@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package io.wifi.starrailexpress.cca;
 import io.wifi.starrailexpress.SRE;
+import io.wifi.starrailexpress.internal.BuiltinRoleClientHooks;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.world.level.Level;
@@ -54,7 +55,9 @@ public class SREGameTimeComponent implements AutoSyncedComponent, CommonTickingC
             this.sync();
     }
     public boolean hasTime() { return this.time > 0; }
-    public int getTime() { return this.time; }
+    public int getTime() {
+        return world.isClientSide ? BuiltinRoleClientHooks.get().displayTime(time) : time;
+    }
     public void addTime(int time) { this.setTime(this.time + time); }
     public void setResetTime(int time) { this.resetTime = time; }
     public void setTime(int time) {

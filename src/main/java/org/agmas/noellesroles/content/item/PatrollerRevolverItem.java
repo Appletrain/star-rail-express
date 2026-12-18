@@ -64,6 +64,7 @@ public class PatrollerRevolverItem extends SkinableItem {
     }
     public static HitResult getGunTarget(Player user) {
         return ProjectileUtil.getHitResultOnViewVector(user, (entity) -> {
+            if (io.wifi.starrailexpress.contract.combat.WeaponUsePredicates.EXTRA_TARGET.invoker().accepts(entity)) return true;
             boolean var10000;
             if (entity instanceof Player player) {
                 if (GameUtils.isPlayerAliveAndSurvival(player)) {

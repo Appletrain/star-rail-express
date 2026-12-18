@@ -4,7 +4,6 @@
   "compatibilityLevel": "JAVA_17",
   "mixins": [
     "BlockWathe",
-    "KillCommandMixin",
     "cca.CCAHttpBlocker",
     "cca.CCAWatheBlockMixin",
     "cca.ModComponentBlocker",
@@ -15,9 +14,6 @@
   },
   "client": [
     "client.BlockWatheClient",
-    "client.ClientTickMixin",
-    "client.GuiGraphicsAccessor",
-    "client.GuiRenderMixin",
     "client.IHateWatheModelLayers",
     "client.SignRendererMixin",
     "client.cca.MixinClientWorldMixin"

@@ -84,6 +84,9 @@ public class XiaoNaoHandler {
             "throwing_axe", "throwing_axe_hit", "dream_axe", "dream_mace",
             "dream_diamond_sword");
     public static boolean isXiaoNaoReason(ResourceLocation deathReason) {
-        return deathReason != null && XIAONAO_REASONS.contains(deathReason.getPath());
+        return deathReason != null && (extraReasons.contains(deathReason) || XIAONAO_REASONS.contains(deathReason.getPath()));
     }
+
+    private static final java.util.Set<ResourceLocation> extraReasons = java.util.concurrent.ConcurrentHashMap.newKeySet();
+    public static void registerReason(ResourceLocation reason) { extraReasons.add(reason); }
 }

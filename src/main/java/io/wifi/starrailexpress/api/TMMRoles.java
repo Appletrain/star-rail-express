@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package io.wifi.starrailexpress.api;
+import io.wifi.starrailexpress.contract.role.RoleCatalogBridgeSpi;
 import io.wifi.starrailexpress.SRE;
 import io.wifi.starrailexpress.game.GameConstants;
 import io.wifi.starrailexpress.index.TMMItems;
@@ -34,6 +35,8 @@ public class TMMRoles {
     public static class CACHE { public static final ArrayList<SRERole> MAFIA_ROLES = new ArrayList<>(); }
     public static SRERole registerRole(SRERole role, String... flags) { return registerRole(role.addFlag(flags)); }
     public static SRERole registerRole(SRERole role) {
+        var bridge = RoleCatalogBridgeSpi.bridge();
+        if (bridge != null && !bridge.onLegacyRoleRegisterAttempt(role.identifier())) return role;
         ROLES.put(role.identifier(), role);
         if (role.isMafiaTeam() && !CACHE.MAFIA_ROLES.contains(role)) CACHE.MAFIA_ROLES.add(role);
         if (role.getComponentKey() != null && !COMPONENT_KEYS.contains(role.getComponentKey())) COMPONENT_KEYS.add(role.getComponentKey());

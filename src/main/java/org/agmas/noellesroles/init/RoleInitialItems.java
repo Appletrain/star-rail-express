@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package org.agmas.noellesroles.init;
+import io.wifi.starrailexpress.api.RoleCatalog;
 import io.wifi.starrailexpress.api.SRERole;
 import io.wifi.starrailexpress.api.TMMRoles;
 import io.wifi.starrailexpress.index.TMMItems;
@@ -21,7 +22,16 @@ import java.util.Map;
 import java.util.function.Supplier;
 public class RoleInitialItems {
     public static final Map<SRERole, List<Supplier<ItemStack>>> INITIAL_ITEMS_MAP = new HashMap<>();
+    private static ArrayList<ItemStack> patchedItems(SRERole role, Player player) {
+        var patch = role == null ? null : RoleCatalog.active().initialItems(role, player);
+        if (patch == null) return null;
+        ArrayList<ItemStack> result = new ArrayList<>();
+        for (var stack : patch) if (stack != null && !stack.isEmpty()) result.add(stack.copy());
+        return result;
+    }
     public static List<ItemStack> getInitialItemsForRole(SRERole role, Player player) {
+        var patch = patchedItems(role, player);
+        if (patch != null) return patch;
         List<ItemStack> result = new ArrayList<>();
         if (role == null) { return result; }
         List<Supplier<ItemStack>> itemSuppliers = RoleInitialItems.INITIAL_ITEMS_MAP.get(role);
@@ -41,6 +51,11 @@ public class RoleInitialItems {
         return result;
     }
     public static void addInitialItemsForRole(Player player, SRERole role) {
+        var patch = patchedItems(role, player);
+        if (patch != null) {
+            for (var stack : patch) MCItemsUtils.insertStackInFreeSlot(player, stack);
+            return;
+        }
         List<Supplier<ItemStack>> itemSuppliers = RoleInitialItems.INITIAL_ITEMS_MAP.get(role);
         if (itemSuppliers != null) {
             for (Supplier<ItemStack> itemSupplier : itemSuppliers) {
@@ -61,6 +76,8 @@ public class RoleInitialItems {
         }
     }
     public static ArrayList<ItemStack> getInitialItemsForRole(SRERole role) {
+        var patch = patchedItems(role, null);
+        if (patch != null) return patch;
         ArrayList<ItemStack> result = new ArrayList<>();
         List<Supplier<ItemStack>> itemSuppliers = RoleInitialItems.INITIAL_ITEMS_MAP.get(role);
         if (itemSuppliers != null) {

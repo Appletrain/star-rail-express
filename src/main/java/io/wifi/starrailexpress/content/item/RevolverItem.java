@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package io.wifi.starrailexpress.content.item;
+import io.wifi.starrailexpress.util.WeaponRaycastUtils;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
 import io.wifi.StarRailExpressID;
@@ -61,13 +62,16 @@ public class RevolverItem extends SkinableItem implements HeldLikeRevolver {
     }
     @Environment(EnvType.CLIENT)
     public static void spawnHandParticle() {
+        var shooter = net.minecraft.client.Minecraft.getInstance().player;
+        if (shooter != null && io.wifi.starrailexpress.contract.client.ClientWeaponEffectEvents.FLASH
+                .invoker().suppress(shooter)) return;
         HandParticle handParticle = new HandParticle().setTexture(StarRailExpressID.watheId("textures/particle/gunshot.png"))
                 .setPos(0.1f, 0.275f, -0.2f).setMaxAge(3).setSize(0.5f).setVelocity(0f, 0f, 0f).setLight(15, 15)
                 .setAlpha(1f, 0.1f).setRenderLayer(TMMRenderLayers::additive);
         SREClient.handParticleManager.spawn(handParticle);
     }
     public static HitResult getGunTarget(Player user) {
-        return ProjectileUtil.getHitResultOnViewVector(user, entity -> {
+        HitResult hit = ProjectileUtil.getHitResultOnViewVector(user, entity -> {
                     return entity instanceof Player player && GameUtils.isPlayerAliveAndSurvivalIgnoreShitSplit(player)
                             || entity instanceof PuppeteerBodyEntity
                             || entity instanceof org.agmas.noellesroles.content.entity.PigeonEntity
@@ -75,6 +79,17 @@ public class RevolverItem extends SkinableItem implements HeldLikeRevolver {
                             || entity instanceof RainbowHorseEntity || entity instanceof CanyuesaHorseEntity
                             || entity instanceof SuperPigHorseEntity;
                 }, 20f);
+        if (!(hit instanceof EntityHitResult)) {
+            HitResult undead = ProjectileUtil.getHitResultOnViewVector(user, entity ->
+                    entity instanceof org.agmas.noellesroles.content.entity.UndeadEntity && !entity.isRemoved(), 20f);
+            if (undead instanceof EntityHitResult) hit = undead;
+            else {
+                HitResult wire = ProjectileUtil.getHitResultOnViewVector(user, entity ->
+                        entity instanceof org.agmas.noellesroles.content.entity.TripwireTrapEntity && !entity.isRemoved(), 20f);
+                if (wire instanceof EntityHitResult) hit = wire;
+            }
+        }
+        return WeaponRaycastUtils.includeExtraTargets(user, hit, 20, false);
     }
     @Override public String getItemSkinType() { return "revolver"; }
 }

@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package org.agmas.noellesroles.game.roles.killer.executioner;
+import io.wifi.starrailexpress.game.ProductionBalance;
 import io.wifi.starrailexpress.SRE;
 import io.wifi.starrailexpress.api.RoleComponent;
 import io.wifi.starrailexpress.cca.SREGameWorldComponent;
@@ -73,9 +74,22 @@ public class ShootingFrenzyPlayerComponent implements RoleComponent, ServerTicki
         CustomData data = stack.get(DataComponents.CUSTOM_DATA);
         return data != null && data.copyTag().getBoolean(FRENZY_GUN_TAG);
     }
+    /** Transfer the pre-frenzy item exactly once, including its restoration slot. */
+    public ItemStack takeSavedMainhand() {
+        ItemStack result = savedMainhandItem;
+        savedMainhandItem = ItemStack.EMPTY;
+        savedMainhandSlot = -1;
+        return result;
+    }
     private void cleanupFrenzyItems() {
         if (player == null || player.level().isClientSide())
             return;
+        var preset = ProductionBalance.preset();
+        if (preset != null && preset.hasFrenzyEquipment(player)) {
+            takeSavedMainhand();
+            preset.clearFrenzyEquipment(player);
+            return;
+        }
         Inventory inv = player.getInventory();
         for (int i = 0; i < inv.getContainerSize(); i++) {
             if (isTaggedFrenzyGun(inv.getItem(i))) {
@@ -96,6 +110,8 @@ public class ShootingFrenzyPlayerComponent implements RoleComponent, ServerTicki
         }
     }
     public boolean startFrenzy() {
+        var preset = ProductionBalance.preset();
+        if (preset != null && player != null && preset.obsoletePsycho(player)) preset.psychoStopped(player);
         if (player == null || player.level().isClientSide() || !GameUtils.isPlayerAliveAndSurvival(player))
             return false;
         SREGameWorldComponent gameWorldComponent = SREGameWorldComponent.KEY.get(player.level());
@@ -125,6 +141,10 @@ public class ShootingFrenzyPlayerComponent implements RoleComponent, ServerTicki
             ServerPlayNetworking.send(serverPlayer, new TriggerStatusBarPayload("Psycho"));
         }
         this.inFrenzy = true;
+        if (preset != null && player instanceof ServerPlayer owner && ProductionBalance.frenzy(owner)) {
+            preset.psychoStarted(owner);
+            preset.equipFrenzy(owner);
+        }
         this.sync();
         player.level().playSound(null, player.blockPosition(), SoundEvents.WARDEN_SONIC_BOOM, SoundSource.PLAYERS, 1.0F, 1.5F);
         if (player.level() instanceof ServerLevel serverLevel) {
@@ -183,12 +203,13 @@ public class ShootingFrenzyPlayerComponent implements RoleComponent, ServerTicki
     }
     public static void registerFrenzyCooldownEvent() {
         OnRevolverUsed.EVENT.register((player, target) -> {
-            if (isInFrenzy(player)) {
+            boolean production = ProductionBalance.frenzy(player);
+            if (production || isInFrenzy(player)) {
                 ItemStack mainHandStack = player.getMainHandItem();
                 if (mainHandStack.is(TMMItemTags.GUNS)) {
                     int baseCooldown = GameConstants.ITEM_COOLDOWNS.getOrDefault(mainHandStack.getItem(),
                             GameConstants.ITEM_COOLDOWNS.getOrDefault(TMMItems.REVOLVER, 0));
-                    player.getCooldowns().addCooldown(mainHandStack.getItem(), baseCooldown / 2);
+                    player.getCooldowns().addCooldown(mainHandStack.getItem(), production ? 75 : baseCooldown / 2);
                 }
                 if (target != null && player.level() instanceof ServerLevel serverLevel) {
                     serverLevel.sendParticles(ParticleTypes.FLAME, target.getX(), target.getY() + 1, target.getZ(),

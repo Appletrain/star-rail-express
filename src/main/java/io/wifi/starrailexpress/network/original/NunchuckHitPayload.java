@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package io.wifi.starrailexpress.network.original;
+
+import io.wifi.starrailexpress.api.RoundRules;
 import io.wifi.starrailexpress.SRE;
 import io.wifi.starrailexpress.cca.SREGameWorldComponent;
 import io.wifi.starrailexpress.cca.SREPlayerNunchuckComponent;
@@ -29,6 +31,7 @@ public record NunchuckHitPayload(int targetId, int direction) implements CustomP
             NunchuckHitPayload::targetId, ByteBufCodecs.INT, NunchuckHitPayload::direction, NunchuckHitPayload::new);
     @Override public Type<? extends CustomPacketPayload> type() { return ID; }
     public static void onHurt(ServerPlayer attacker, Player target, int direction_) {
+        if (!RoundRules.active().allowNunchuck(target)) return;
         if (direction_ < 0 || direction_ > 3) { return; }
         if (!GameUtils.isPlayerAliveAndSurvival(attacker)) { return; }
         if (attacker.getCooldowns().isOnCooldown(TMMItems.NUNCHUCK)) { return; }

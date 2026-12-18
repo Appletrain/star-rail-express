@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package io.wifi.starrailexpress.game.modes;
+import io.wifi.starrailexpress.contract.economy.EconomyEvents.LedgerCategory;
 
 import io.wifi.starrailexpress.SREConfig;
 import io.wifi.starrailexpress.api.GameMode;
@@ -66,7 +67,7 @@ public class SRESuperLooseEndGameMode extends GameMode {
             gameWorldComponent.addRole(player, SpecialGameModeRoles.SUPER_LOOSE_END, false);
             SREPlayerShopComponent shop = SREPlayerShopComponent.KEY.get(player);
             if (shop.balance < GameConstants.getMoneyStart()) {
-                shop.setBalance(GameConstants.getMoneyStart());
+                shop.initializeBalance(GameConstants.getMoneyStart());
             }
         }
         gameWorldComponent.syncRoles();
@@ -94,7 +95,7 @@ public class SRESuperLooseEndGameMode extends GameMode {
             if (gameWorldComponent.canAutoAddMoney(player)) {
                 Integer balanceToAdd = GameConstants.getPassiveMoneyTicker().apply(serverWorld.getGameTime());
                 if (balanceToAdd != null && balanceToAdd > 0) {
-                    SREPlayerShopComponent.KEY.get(player).addToBalance(balanceToAdd);
+                    SREPlayerShopComponent.KEY.get(player).award(balanceToAdd, LedgerCategory.NATURAL_PASSIVE_INCOME);
                 }
             }
             if (GameUtils.isPlayerAliveAndSurvivalIgnoreShitSplit(player)) {

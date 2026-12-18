@@ -14,14 +14,13 @@ import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.Mth;
 import net.minecraft.world.item.ItemStack;
-import org.agmas.noellesroles.Noellesroles;
 import org.jetbrains.annotations.NotNull;
 
 public class StaminaSplitStyleRenderer {
     private static float chargeDisplayValue = 0f;
     public static StaminaBarRenderer view = new StaminaBarRenderer();
     public static float offsetDelta = 0f;
-    private static final ResourceLocation STAMINA_ICON = Noellesroles.id("stamina/stamina_icon");
+    private static final ResourceLocation STAMINA_ICON = ResourceLocation.fromNamespaceAndPath("noellesroles", "stamina/stamina_icon");
     private static final int BAR_WIDTH = 120;
     private static final int ICON_SIZE = 9;
     private static final int ICON_GAP = 5;

@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package io.wifi.starrailexpress.content.command;
+import io.wifi.starrailexpress.contract.economy.EconomyEvents.LedgerCategory;
 import com.google.common.collect.ImmutableList;
 import com.mojang.brigadier.CommandDispatcher;
 import com.mojang.brigadier.arguments.IntegerArgumentType;
@@ -52,7 +53,7 @@ public class MoneyCommand {
       return 0;
     int total = 0;
     for (Entity target : targets) {
-      SREPlayerShopComponent.KEY.get(target).addToBalance(amount);
+      SREPlayerShopComponent.KEY.get(target).award(amount, LedgerCategory.ADMIN_OR_REFUND);
       total += SREPlayerShopComponent.KEY.get(target).balance;
     }
     if (targets.size() == 1) {

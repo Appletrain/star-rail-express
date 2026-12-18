@@ -165,8 +165,7 @@ public class WizardPlayerComponent implements RoleComponent, ServerTickingCompon
     private void clearCoins(ServerPlayer sp) {
         SREPlayerShopComponent shop = SREPlayerShopComponent.KEY.get(sp);
         if (shop.balance != 0) {
-            shop.balance = 0;
-            shop.sync();
+            shop.setBalance(0);
         }
     }
     public void cycleSpell() {

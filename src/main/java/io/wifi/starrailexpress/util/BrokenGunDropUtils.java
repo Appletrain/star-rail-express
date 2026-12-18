@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package io.wifi.starrailexpress.util;
+import io.wifi.starrailexpress.game.ProductionBalance;
+import io.wifi.starrailexpress.contract.combat.WeaponUsePredicates;
 import io.wifi.starrailexpress.SREConfig;
 import io.wifi.starrailexpress.cca.SREGameWorldComponent;
 import io.wifi.starrailexpress.index.TMMItems;
@@ -49,13 +51,14 @@ public final class BrokenGunDropUtils {
         SREConfig config = SREConfig.instance();
         if (!config.enableBrokenGunDropWhenKillerKillsGunHolder || killer == null || killer.equals(victim)
                 || !stack.is(TMMItemTags.GUNS) || isBrokenGun(stack)) { return false; }
-        return gameWorldComponent.canUseKillerFeatures(killer)
+        return WeaponUsePredicates.ALLOW_BROKEN_GUN_DROP.invoker().allow(killer, stack)
+                && gameWorldComponent.canUseKillerFeatures(killer)
                 && rollChance(victim.getRandom(), config.brokenGunDropChanceWhenKillerKillsGunHolder);
     }
     public static boolean shouldBreakKillerGunOnGunKill(SREGameWorldComponent gameWorldComponent, Player shooter,
             @Nullable Player target, ItemStack stack) {
         SREConfig config = SREConfig.instance();
-        if (!config.enableBrokenGunDropWhenKillerShootsPlayer || target == null || shooter.isCreative()
+        if (ProductionBalance.frenzy(shooter) || !config.enableBrokenGunDropWhenKillerShootsPlayer || target == null || shooter.isCreative()
                 || !stack.is(TMMItemTags.GUNS) || isBrokenGun(stack)) { return false; }
         return gameWorldComponent.canUseKillerFeatures(shooter)
                 && rollChance(shooter.getRandom(), config.brokenGunDropChanceWhenKillerShootsPlayer);

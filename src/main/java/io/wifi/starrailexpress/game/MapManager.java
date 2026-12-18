@@ -1,6 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package io.wifi.starrailexpress.game;
+import io.wifi.starrailexpress.cca.SREPlayerTaskComponent;
 import com.google.gson.*;
+import com.mojang.brigadier.exceptions.SimpleCommandExceptionType;
+import net.minecraft.network.chat.Component;
 import io.wifi.starrailexpress.SRE;
 import io.wifi.starrailexpress.SREConfig;
 import io.wifi.starrailexpress.api.AreasSettings;
@@ -40,6 +43,9 @@ public class MapManager {
     public static boolean saveCurrentMapWithoutTry(ServerLevel serverWorld, String mapName, boolean overwriteFile)
             throws Exception {
         AreasWorldComponent areas = AreasWorldComponent.KEY.get(serverWorld);
+        if (areas.getSpawnPos() == null || areas.getSpectatorSpawnPos() == null) {
+            throw new SimpleCommandExceptionType(Component.translatable("sre.area_manager.error.spawn_missing")).create();
+        }
         Path mapConfigPath = resolveMapConfigPath(serverWorld, mapName);
         File mapConfigFile = mapConfigPath.toFile();
         if (mapConfigFile.exists() && !overwriteFile) { return false; }
@@ -126,7 +132,11 @@ public class MapManager {
         jsonObject.add("resetTemplateArea", resetTemplateAreaObj);
         jsonObject.addProperty("roomCount", areas.getRoomCount());
         JsonObject roomPositionsObj = new JsonObject();
-        for (int i = 1; i <= areas.getRoomCount(); i++) {
+        for (int i : new java.util.TreeSet<>(areas.getRoomPositions().keySet())) {
+            if (i < 1 || i > areas.getRoomCount()) {
+                throw new SimpleCommandExceptionType(Component.translatable("sre.area_manager.error.room_range",
+                        i, areas.getRoomCount())).create();
+            }
             Vec3 roomPos = areas.getRoomPosition(i);
             if (roomPos != null) {
                 JsonObject posObj = new JsonObject();
@@ -169,6 +179,11 @@ public class MapManager {
         return mapConfig.displayName;
     }
     public static boolean loadMap(ServerLevel serverWorld, String mapName) {
+        boolean loaded = loadMapData(serverWorld, mapName);
+        SREPlayerTaskComponent.onMapLoaded(serverWorld, loaded);
+        return loaded;
+    }
+    private static boolean loadMapData(ServerLevel serverWorld, String mapName) {
         try {
             Path mapConfigPath = resolveMapConfigPath(serverWorld, mapName);
             File mapConfigFile = mapConfigPath.toFile();

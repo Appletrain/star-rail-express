@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package org.agmas.noellesroles.content.entity;
+import io.wifi.starrailexpress.contract.combat.ProjectileImpactEvents;
 import io.wifi.starrailexpress.content.entity.no_water_influenced.NoHeavyWaterInfluencedThrowableItemProjectile;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
@@ -18,6 +19,7 @@ public class WallBreakGrenadeEntity extends NoHeavyWaterInfluencedThrowableItemP
     }
     @Override protected Item getDefaultItem() { return ModItems.WALL_BREAK_GRENADE; }
     @Override protected void onHit(HitResult hitResult) {
+        ProjectileImpactEvents.GRENADE_EXPLODE.invoker().explode(this, hitResult.getLocation());
         super.onHit(hitResult);
         if (this.level() instanceof ServerLevel world) {
             BlockPos center = hitResult instanceof BlockHitResult blockHit

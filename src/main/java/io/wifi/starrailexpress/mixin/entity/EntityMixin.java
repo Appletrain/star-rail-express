@@ -1,6 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package io.wifi.starrailexpress.mixin.entity;
 
+import io.wifi.starrailexpress.api.WorldInteractionRules;
+import io.wifi.starrailexpress.contract.match.PlayerRuleEvents;
+import net.minecraft.sounds.SoundEvent;
 import com.llamalad7.mixinextras.injector.wrapmethod.WrapMethod;
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import io.wifi.starrailexpress.SRE;
@@ -33,6 +36,11 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 @Mixin(Entity.class)
 public class EntityMixin implements SRECollisionCacheHolder {
+    @Inject(method = "playSound(Lnet/minecraft/sounds/SoundEvent;FF)V", at = @At("HEAD"), cancellable = true)
+    private void sre$muteEntity(SoundEvent sound, float volume, float pitch, CallbackInfo ci) {
+        if (PlayerRuleEvents.MUTE_ENTITY.invoker().suppress((Entity) (Object) this, sound)) ci.cancel();
+    }
+
     @Shadow
     private Level level;
 
@@ -145,7 +153,7 @@ public class EntityMixin implements SRECollisionCacheHolder {
     public void addHurtTagToPlayerWithExplosion(Entity direct, CallbackInfo ci) {
     }
 
-    @Inject(method = "move", at = @At(value = "INVOKE", target = "Lnet/minecraft/world/entity/Entity;vibrationAndSoundEffectsFromBlock(Lnet/minecraft/core/BlockPos;Lnet/minecraft/world/level/block/state/BlockState;ZZLnet/minecraft/world/phys/Vec3;)Z", ordinal = 0))
+    @Inject(method = "move", at = @At(value = "INVOKE", target = "Lnet/minecraft/world/entity/Entity$MovementEmission;emitsSounds()Z"))
     public void moving(MoverType p_19973_, Vec3 p_19974_, CallbackInfo ci) {
         Entity self = (Entity) (Object) this;
         if (self instanceof ServerPlayer serverPlayer) {
@@ -205,6 +213,7 @@ public class EntityMixin implements SRECollisionCacheHolder {
 
     @Inject(method = "playStepSound", at = @At("HEAD"), cancellable = true)
     private void onPlayStepSound(BlockPos pos, BlockState state, CallbackInfo ci) {
+        if ((Object) this instanceof Player p && PlayerRuleEvents.SILENT_STEPS.invoker().test(p)) { ci.cancel(); return; }
         if (SRE.isLobby) {
             return;
         }
@@ -215,5 +224,18 @@ public class EntityMixin implements SRECollisionCacheHolder {
             }
         }
     }
-}
 
+    @Inject(method = "isInvisibleTo", at = @At("HEAD"), cancellable = true)
+    private void sre$restrictViewer(Player viewer, CallbackInfoReturnable<Boolean> result) {
+        var entity = (Entity) (Object) this;
+        if (entity instanceof Player p && PlayerRuleEvents.HIDE_FROM.invoker().hide(p, viewer)
+                || entity instanceof net.minecraft.world.entity.item.ItemEntity && WorldInteractionRules.hideDrop(entity, viewer)) {
+            result.setReturnValue(true);
+        }
+    }
+
+    @Inject(method = "broadcastToPlayer", at = @At("HEAD"), cancellable = true)
+    private void sre$limitTracking(ServerPlayer viewer, CallbackInfoReturnable<Boolean> cir) {
+        if (WorldInteractionRules.hideMarker((Entity) (Object) this, viewer)) cir.setReturnValue(false);
+    }
+}

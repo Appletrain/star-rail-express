@@ -9,7 +9,6 @@ import io.wifi.starrailexpress.game.GameConstants;
 import io.wifi.starrailexpress.game.GameLifecycleManager;
 import io.wifi.starrailexpress.index.tag.TMMItemTags;
 import io.wifi.starrailexpress.progression.ProgressionDataManager;
-import io.wifi.starrailexpress.util.SREItemUtils;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
@@ -22,7 +21,9 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.BlockHitResult;
-import org.agmas.noellesroles.init.ModItems;
+import io.wifi.starrailexpress.contract.combat.WeaponUsePredicates;
+import io.wifi.starrailexpress.contract.economy.QuestEvents;
+import io.wifi.starrailexpress.contract.economy.EconomyEvents.LedgerCategory;
 import org.jetbrains.annotations.Nullable;
 import org.ladysnake.cca.api.v3.component.ComponentKey;
 import java.util.List;
@@ -39,15 +40,36 @@ public class RoleMethodDispatcher {
     public static void callOnFinishQuest(Player player, String quest, int taskStreak) {
         callOnFinishQuest(player, quest, taskStreak, false);
     }
+    public interface QuestScope {
+        void finish(ServerPlayer player, String quest, Runnable dispatch);
+    }
+    private static final java.util.List<QuestScope> QUEST_SCOPES = new java.util.concurrent.CopyOnWriteArrayList<>();
+    public static void registerQuestScope(QuestScope scope) { QUEST_SCOPES.add(scope); }
+
     public static void callOnFinishQuest(Player player, String quest, int taskStreak, boolean isParallelTask) {
+        callOnFinishQuest(player, quest, taskStreak, isParallelTask, 0);
+    }
+
+    private static void callOnFinishQuest(Player player, String quest, int taskStreak, boolean isParallelTask,
+            int scopeIndex) {
+        if (player instanceof ServerPlayer server && scopeIndex < QUEST_SCOPES.size()) {
+            QUEST_SCOPES.get(scopeIndex).finish(server, quest,
+                    () -> callOnFinishQuest(player, quest, taskStreak, isParallelTask, scopeIndex + 1));
+            return;
+        }
+        if (QuestEvents.TAKE_OVER_QUEST.invoker().handled(player, quest, taskStreak, isParallelTask)) return;
         SRERole role = getCurrentRole(player);
         ProgressionDataManager.onRoundQuestFinished(player, quest);
         if (role != null) {
             int streakBonus = Math.min(taskStreak * GameConstants.STREAK_BONUS_PER_LEVEL, GameConstants.MAX_STREAK_BONUS);
             float rewardMultiplier = isParallelTask ? GameConstants.PARALLEL_TASK_REWARD_MULTIPLIER : 1f;
             if (role.isInnocent() || role.isNeutrals()) {
-                SREPlayerShopComponent.KEY.get(player).addToBalance(
-                        (int) ((SREConfig.instance().civilianTaskReward + streakBonus) * rewardMultiplier));
+                var shop = SREPlayerShopComponent.KEY.get(player);
+                int reward = (int) ((SREConfig.instance().civilianTaskReward + streakBonus) * rewardMultiplier);
+                try (var ignored = shop.classify(LedgerCategory.QUEST_REWARD)) {
+                    int adjusted = QuestEvents.MODIFY_QUEST_REWARD.invoker().modify(player, quest, reward);
+                    shop.addToBalance(QuestEvents.ADJUST_REWARD.invoker().adjust(player, quest, adjusted, isParallelTask));
+                }
                 int killerGain = (int) (SREConfig.instance().killerTaskIncome * rewardMultiplier);
                 if (killerGain > 0) {
                     List<? extends Player> levelPlayers = player.level().players();
@@ -55,17 +77,24 @@ public class RoleMethodDispatcher {
                         Player a = levelPlayers.get(i);
                         SRERole aRole = getCurrentRole(a);
                         if (aRole != null && aRole.canUseKiller() && !aRole.isNeutrals() && !aRole.isInnocent()) {
-                            SREPlayerShopComponent.KEY.get(a).addToBalance(killerGain);
+                            var killerShop = SREPlayerShopComponent.KEY.get(a);
+                            try (var ignored = killerShop.classify(LedgerCategory.QUEST_REWARD)) {
+                                killerShop.addToBalance(killerGain);
+                            }
                         }
                     }
                 }
             }
             role.onFinishQuest(player, quest);
         }
+        QuestEvents.AFTER_QUEST.invoker().finish(player, quest, taskStreak, isParallelTask);
     }
     public static void callOnFinishQuest(Player player, String quest) { callOnFinishQuest(player, quest, 0); }
     public static void onStartGame(ServerLevel serverLevel) { resetAllRoleStates(serverLevel); }
-    public static void onEndGame(ServerLevel serverLevel) { resetAllRoleStates(serverLevel); }
+    public static void onEndGame(ServerLevel serverLevel) {
+        io.wifi.starrailexpress.contract.match.GameLifecycleEvents.BEFORE_ROLE_RESET.invoker().run(serverLevel);
+        resetAllRoleStates(serverLevel);
+    }
     private static void resetAllRoleStates(ServerLevel serverLevel) {
         List<ServerPlayer> players = serverLevel.players();
         for (int i = 0, n = players.size(); i < n; i++) {
@@ -82,7 +111,7 @@ public class RoleMethodDispatcher {
         }
     }
     public static InteractionResult callOnPickupItem(Player player, ItemStack item) {
-        if (item.is(TMMItemTags.GUNS) && SREItemUtils.hasItem(player, ModItems.SHERIFF_REVOLVER)) {
+        if (item.is(TMMItemTags.GUNS) && !WeaponUsePredicates.ALLOW_GUN_PICKUP.invoker().allow(player, item)) {
             return InteractionResult.FAIL;
         }
         SRERole role = getCurrentRole(player);
@@ -163,7 +192,7 @@ public class RoleMethodDispatcher {
         SRERole role = getCurrentRole(player);
         return role != null ? role.onUseBlock(player, world, hand, hitResult) : InteractionResult.PASS;
     }
-    private static SRERole getCurrentRole(Player player) {
+    public static SRERole getCurrentRole(Player player) {
         return player.level() == null ? null : SREGameWorldComponent.KEY.get(player.level()).getRole(player);
     }
 }

@@ -23,6 +23,17 @@ import java.util.ArrayList;
 import java.util.function.Consumer;
 
 public class GameMenuEntries {
+    @FunctionalInterface
+    public interface MenuAdapter {
+        void populate(Minecraft client, Screen parent, Consumer<Boolean> toggle, ArrayList<MenuEntry> entries, boolean lobby);
+    }
+
+    private static final java.util.List<MenuAdapter> ADAPTERS = new ArrayList<>();
+
+    public static void registerAdapter(MenuAdapter adapter) {
+        ADAPTERS.add(java.util.Objects.requireNonNull(adapter));
+    }
+
     public static final int menuButtonHeight = 19;
     public static final int menuButtonWidth = 108;
     public static final int MENU_EDGE_MARGIN = 4;
@@ -81,6 +92,7 @@ public class GameMenuEntries {
                         toggleViewMenu.accept(false);
                     }));
         }
+        for (var adapter : ADAPTERS) adapter.populate(minecraft, parent, toggleViewMenu, entries, false);
         return entries;
     }
 
@@ -100,11 +112,11 @@ public class GameMenuEntries {
             toggleViewMenu.accept(false);
         }));
         entries.add(new MenuEntry(Component.translatable("screen.limited_inventory.menu.records"), btn -> {
-            minecraft.setScreen(new MatchRecordsScreen(parent));
+            minecraft.setScreen(MatchRecordsScreen.open(parent));
             toggleViewMenu.accept(false);
         }));
         entries.add(new MenuEntry(Component.translatable("screen.limited_inventory.menu.backpack"), btn -> {
-            minecraft.setScreen(new BackpackScreen(parent));
+            minecraft.setScreen(BackpackScreen.open(parent));
             toggleViewMenu.accept(false);
         }));
         entries.add(new MenuEntry(Component.translatable("screen.limited_inventory.menu.task_instinct_choices"), btn ->
@@ -137,6 +149,7 @@ public class GameMenuEntries {
                         toggleViewMenu.accept(false);
                     }));
         }
+        for (var adapter : ADAPTERS) adapter.populate(minecraft, parent, toggleViewMenu, entries, true);
         return entries;
     }
 

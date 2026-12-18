@@ -1,5 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package org.agmas.noellesroles.client;
+import io.wifi.starrailexpress.contract.client.AbilityKeyEvents;
+import io.wifi.starrailexpress.contract.role.RoleCatalogBridgeSpi;
+import org.agmas.noellesroles.Noellesroles;
 import io.wifi.starrailexpress.api.RoleSkill;
 import io.wifi.starrailexpress.api.SRERole;
 import io.wifi.starrailexpress.cca.SREGameWorldComponent;
@@ -25,6 +28,7 @@ public class ClientAbilityHandler {
         heldForceShifted = false;
     }
     public static void handler(Minecraft client) {
+        if (client != null && client.player != null && AbilityKeyEvents.DEFER.invoker().defer(() -> handler(client))) return;
         if (client == null || client.player == null || client.level == null)
             return;
         SREGameWorldComponent gameWorldComponent = SREGameWorldComponent.KEY.getNullable(client.player.level());
@@ -175,6 +179,8 @@ public class ClientAbilityHandler {
     private static UUID findTarget(Minecraft client) {
         if (client.hitResult instanceof net.minecraft.world.phys.EntityHitResult entityHit
                 && entityHit.getEntity() instanceof net.minecraft.world.entity.player.Player target) {
+            if (RoleCatalogBridgeSpi.checkTargetAllowed(client.player, target, Noellesroles.id("ability"), true)
+                    instanceof RoleCatalogBridgeSpi.TargetVerdict.Blocked) return null;
             return target.getUUID();
         }
         return null;

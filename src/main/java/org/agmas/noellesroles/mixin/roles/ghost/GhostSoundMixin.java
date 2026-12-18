@@ -1,5 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package org.agmas.noellesroles.mixin.roles.ghost;
+import io.wifi.starrailexpress.api.WorldInteractionRules;
+import com.llamalad7.mixinextras.injector.ModifyReturnValue;
+import java.util.List;
+import net.minecraft.server.level.ServerPlayer;
 import io.wifi.starrailexpress.cca.SREGameWorldComponent;
 import net.minecraft.core.Holder;
 import net.minecraft.server.level.ServerLevel;
@@ -19,5 +23,10 @@ public class GhostSoundMixin {
             SREGameWorldComponent gameWorldComponent = SREGameWorldComponent.KEY.get(source.level());
             if (gameWorldComponent.isRole(source, ModRoles.GHOST)) { ci.cancel(); }
         }
+    }
+
+    @ModifyReturnValue(method = "players()Ljava/util/List;", at = @At("RETURN"))
+    private List<ServerPlayer> sre$applyQueryScope(List<ServerPlayer> original) {
+        return WorldInteractionRules.filterPlayers(original);
     }
 }

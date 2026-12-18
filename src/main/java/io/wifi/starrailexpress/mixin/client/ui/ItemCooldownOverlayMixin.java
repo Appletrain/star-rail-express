@@ -1,5 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package io.wifi.starrailexpress.mixin.client.ui;
+import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
+import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
+import io.wifi.starrailexpress.contract.client.RoleViewEvents;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
@@ -43,5 +46,11 @@ public class ItemCooldownOverlayMixin {
         self.drawString(font, cooldownText, centerX - textWidth / 2 + 1, centerY + 1, 0x80000000, false);
         self.drawString(font, cooldownText, centerX - textWidth / 2, centerY, 0xFFFFFFFF, false);
         self.pose().popPose();
+    }
+
+    @WrapOperation(method = "renderItemDecorations(Lnet/minecraft/client/gui/Font;Lnet/minecraft/world/item/ItemStack;IILjava/lang/String;)V",
+            at = @At(value = "INVOKE", target = "Lnet/minecraft/world/item/ItemCooldowns;getCooldownPercent(Lnet/minecraft/world/item/Item;F)F"))
+    private float sre$resolveCooldown(ItemCooldowns cooldowns, Item item, float tick, Operation<Float> original) {
+        return RoleViewEvents.cooldownPercent(item, original.call(cooldowns, item, tick));
     }
 }

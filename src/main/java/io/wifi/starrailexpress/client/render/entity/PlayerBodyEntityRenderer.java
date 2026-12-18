@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package io.wifi.starrailexpress.client.render.entity;
+import io.wifi.starrailexpress.contract.client.PlayerDimensionsAndRenderApi;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.mojang.math.Axis;
 import dev.doctor4t.ratatouille.client.lib.render.helpers.Easing;
-import io.wifi.starrailexpress.SRE;
 import io.wifi.starrailexpress.client.SREClient;
 import io.wifi.starrailexpress.client.model.TMMModelLayers;
 import io.wifi.starrailexpress.client.model.entity.PlayerSkeletonEntityModel;
@@ -33,10 +33,11 @@ import java.util.UUID;
 public class PlayerBodyEntityRenderer<T extends LivingEntity, M extends EntityModel<T>>
         extends LivingEntityRenderer<PlayerBodyEntity, PlayerModel<PlayerBodyEntity>> {
     public static final ResourceLocation DEFAULT_TEXTURE = DefaultPlayerSkin.getDefaultTexture();
-    private static final ResourceLocation SKELETON_TEXTURE = SRE.watheId("textures/entity/player_skeleton.png");
+    private static final ResourceLocation SKELETON_TEXTURE = ResourceLocation.fromNamespaceAndPath("wathe", "textures/entity/player_skeleton.png");
     static final int MAX_DISTANCE = 36 * 36;
     protected PlayerSkeletonEntityModel<PlayerBodyEntity> skeletonModel;
     @Override public boolean shouldRender(PlayerBodyEntity entity, Frustum frustum, double camX, double camY, double camZ) {
+        if (entity.isRemoved() || entity.isInvisible()) return false;
         Minecraft client = Minecraft.getInstance();
         if (client.player == null)
             return false;
@@ -54,6 +55,7 @@ public class PlayerBodyEntityRenderer<T extends LivingEntity, M extends EntityMo
     }
     @Override public void render(PlayerBodyEntity playerBodyEntity, float f, float g, PoseStack matrixStack,
             MultiBufferSource vertexConsumerProvider, int light) {
+        if (playerBodyEntity.isInvisible() || !PlayerDimensionsAndRenderApi.CORPSE_VISIBLE.invoker().visible(playerBodyEntity)) return;
         final var moodComponent = SREClient.moodComponent;
         if (moodComponent == null)
             return;
@@ -81,6 +83,8 @@ public class PlayerBodyEntityRenderer<T extends LivingEntity, M extends EntityMo
     }
     public void renderBody(PlayerBodyEntity livingEntity, float f, float g, PoseStack matrixStack,
             MultiBufferSource vertexConsumerProvider, int light, float alpha) {
+        var body = io.wifi.starrailexpress.cca.PlayerBodyEntityComponent.KEY.getNullable(livingEntity);
+        if (body != null && body.vultured) return;
         boolean bl = this.isBodyVisible(livingEntity);
         Minecraft client = Minecraft.getInstance();
         boolean bl2 = !bl && !livingEntity.isInvisibleTo(client.player);
@@ -178,6 +182,7 @@ public class PlayerBodyEntityRenderer<T extends LivingEntity, M extends EntityMo
     }
     @Override protected void setupRotations(PlayerBodyEntity livingEntity, PoseStack poseStack, float animationProgress,
             float bodyYaw, float tickDelta, float scale) {
+        if (org.agmas.noellesroles.client.BuiltinRoleVisuals.saltedFishRotation(livingEntity, poseStack, bodyYaw, tickDelta)) return;
         int animTickEnd = 20;
         float t = Math.min(livingEntity.tickCount + tickDelta, animTickEnd) / animTickEnd;
         float animProgress = Easing.BOUNCE_OUT.ease(t, 0, 1, 1);

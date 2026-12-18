@@ -18,10 +18,10 @@ public abstract class MinecraftClientMixin {
     @Shadow
     @Nullable
     public LocalPlayer player;
-    @WrapOperation(method = "handleKeybinds", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/Minecraft;setScreen(Lnet/minecraft/client/gui/screens/Screen;)V", ordinal = 1))
+    @WrapOperation(method = "handleKeybinds", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/Minecraft;setScreen(Lnet/minecraft/client/gui/screens/Screen;)V"))
     private void tmm$replaceInventoryScreenWithLimitedInventoryScreen(Minecraft instance, Screen screen,
             Operation<Void> original) {
-        if (SREClient.isInLobby) {
+        if (!(screen instanceof net.minecraft.client.gui.screens.inventory.InventoryScreen) || SREClient.isInLobby) {
             original.call(instance, screen);
             return;
         }
@@ -31,7 +31,7 @@ public abstract class MinecraftClientMixin {
         }
         boolean flag = GameUtils.isPlayerAliveAndSurvival(player);
         if (!flag && checkOnOpenInventory(player, screen)) { flag = true; }
-        original.call(instance, flag ? new LimitedInventoryScreen(this.player) : screen);
+        original.call(instance, flag ? LimitedInventoryScreen.create(this.player) : screen);
     }
     private static boolean checkOnOpenInventory(LocalPlayer player, Screen screen) {
         return io.wifi.starrailexpress.event.OnOpenInventory.EVENT.invoker().needOpenLimittedInventory(player, screen);

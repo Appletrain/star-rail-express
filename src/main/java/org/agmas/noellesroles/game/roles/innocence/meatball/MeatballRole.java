@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package org.agmas.noellesroles.game.roles.innocence.meatball;
+import io.wifi.starrailexpress.contract.economy.EconomyEvents.LedgerCategory;
 import io.wifi.starrailexpress.api.ExtraEffectRole;
 import io.wifi.starrailexpress.api.SRERole;
 import io.wifi.starrailexpress.cca.SREGameWorldComponent;
@@ -47,7 +48,7 @@ public class MeatballRole extends ExtraEffectRole {
         if (killer != null && !killer.equals(victim) && !gameWorld.isInnocent(killer) && bounty > 0) {
             SREPlayerShopComponent shopComponent = SREPlayerShopComponent.KEY.get(killer);
             if (shopComponent != null) {
-                shopComponent.addToBalance(bounty);
+                shopComponent.award(bounty, LedgerCategory.KILL_BOUNTY);
                 if (killer instanceof ServerPlayer sp) {
                     sp.displayClientMessage(Component.translatable("message.noellesroles.meatball.killer_reward", bounty)
                             .withStyle(ChatFormatting.GOLD), true

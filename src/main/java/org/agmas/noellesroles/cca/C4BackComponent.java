@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package org.agmas.noellesroles.cca;
+import io.wifi.starrailexpress.contract.record.ReplayTelemetryEvents;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
@@ -45,6 +46,10 @@ public class C4BackComponent implements AutoSyncedComponent {
         plantedAt.put(uuid, level.getGameTime());
         if (planter != null) planters.put(uuid, planter);
         KEY.sync(this.level);
+        if (level instanceof net.minecraft.server.level.ServerLevel server) {
+            var carrier = server.getPlayerByUUID(uuid);
+            ReplayTelemetryEvents.EVENT.invoker().planted(server, planter, uuid, carrier == null ? null : carrier.position());
+        }
         return true;
     }
     public UUID getPlanter(UUID carrierUuid) { return planters.get(carrierUuid); }

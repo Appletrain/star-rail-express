@@ -22,6 +22,7 @@ import org.jetbrains.annotations.NotNull;
 public class NoteItem extends Item implements AdventureUsable {
     public NoteItem(Properties settings) { super(settings); }
     @Override public InteractionResultHolder<ItemStack> use(@NotNull Level world, Player user, InteractionHand hand) {
+        if (world.isClientSide && user.isShiftKeyDown()) io.wifi.starrailexpress.content.ClientItemActions.get().openNote();
         return super.use(world, user, hand);
     }
     @Override public InteractionResult useOn(@NotNull UseOnContext context) {

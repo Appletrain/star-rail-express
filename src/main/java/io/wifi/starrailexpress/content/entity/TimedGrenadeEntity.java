@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package io.wifi.starrailexpress.content.entity;
+import io.wifi.starrailexpress.contract.economy.EconomyEvents.LedgerCategory;
+import io.wifi.starrailexpress.contract.combat.ProjectileImpactEvents;
 import io.wifi.starrailexpress.content.entity.no_water_influenced.NoHeavyWaterInfluencedThrowableItemProjectile;
 import io.wifi.starrailexpress.game.GameConstants;
 import io.wifi.starrailexpress.game.GameUtils;
@@ -52,6 +54,7 @@ public class TimedGrenadeEntity extends NoHeavyWaterInfluencedThrowableItemProje
     }
     @Override protected boolean canHitEntity(Entity target) { return false; }
     private void explode() {
+        ProjectileImpactEvents.GRENADE_EXPLODE.invoker().explode(this, position());
         if (!(this.level() instanceof ServerLevel world)) return;
         Vec3 explosionPos = this.position();
         world.playSound(null, this.blockPosition(), TMMSounds.ITEM_GRENADE_EXPLODE,
@@ -107,7 +110,7 @@ public class TimedGrenadeEntity extends NoHeavyWaterInfluencedThrowableItemProje
             int targetReward = count * grenadePerKill;
             if (maxReward > 0 && targetReward > maxReward) targetReward = maxReward;
             int adjustment = targetReward - moneyEarned;
-            if (adjustment != 0) killerShop.addToBalance(adjustment);
+            if (adjustment != 0) killerShop.award(adjustment, LedgerCategory.KILL_BOUNTY);
         }
         this.discard();
     }

@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package org.agmas.harpymodloader.modded_murder;
+import io.wifi.starrailexpress.api.RoleCatalog;
 import io.wifi.starrailexpress.api.SRERole;
 import io.wifi.starrailexpress.api.TMMRoles;
 import net.minecraft.resources.ResourceLocation;
@@ -32,7 +33,7 @@ public class RoleAssignmentPool {
         return createInternal(poolName, filter, true);
     }
     private static RoleAssignmentPool createInternal(String poolName, Predicate<SRERole> filter, boolean allowUnlimitedRepeats) {
-        ArrayList<SRERole> availableRoles = new ArrayList<>(TMMRoles.ROLES.values());
+        ArrayList<SRERole> availableRoles = new ArrayList<>(RoleCatalog.active().visible(TMMRoles.ROLES.values()));
         availableRoles.removeIf(role -> {
             if (role.identifier().equals(TMMRoles.DISCOVERY_CIVILIAN.identifier())
                     || role.identifier().equals(TMMRoles.LOOSE_END.identifier()) || !filter.test(role)) { return true; }
@@ -57,7 +58,7 @@ public class RoleAssignmentPool {
         return new RoleAssignmentPool(poolName, new WeightedUtil<>(roleWeights), countMap, allowUnlimitedRepeats);
     }
     public SRERole selectRole() { return selectRole((r) -> true); }
-    public SRERole selectRole(Predicate<SRERole> condition) { return selectRoleWithCountCheck(condition); }
+    public SRERole selectRole(Predicate<SRERole> condition) { return RoleCatalog.active().selected(selectRoleWithCountCheck(condition)); }
     public List<SRERole> selectRoles(int count) { return selectRoles(count, (r) -> true); }
     public List<SRERole> selectRoles(int count, Predicate<SRERole> condition) {
         final int maxTrial = 3;
@@ -88,7 +89,7 @@ public class RoleAssignmentPool {
                 }
             }
         }
-        return selected;
+        return RoleCatalog.active().selectedRoles(selected);
     }
     public boolean isEmpty() { return roleWeights.isEmpty(); }
     public int getRemainingCount() { return roleCountMap.values().stream().mapToInt(Integer::intValue).sum(); }
@@ -107,7 +108,7 @@ public class RoleAssignmentPool {
             return selectedRole;
         } else {
             roleWeights.removeKey(selectedRole);
-            return selectRoleWithCountCheck(condition);
+            return RoleCatalog.active().selected(selectRoleWithCountCheck(condition));
         }
     }
     public void setIgnoreRoleOccupiedCount(boolean b) { this.ignoreeRoleOccupiedCount = b; }

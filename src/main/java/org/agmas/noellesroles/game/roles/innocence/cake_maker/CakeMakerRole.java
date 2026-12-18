@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package org.agmas.noellesroles.game.roles.innocence.cake_maker;
+import io.wifi.starrailexpress.contract.economy.EconomyEvents.LedgerCategory;
 import io.wifi.starrailexpress.api.NormalRole;
 import io.wifi.starrailexpress.cca.SREPlayerShopComponent;
 import net.minecraft.resources.ResourceLocation;
@@ -9,6 +10,6 @@ public final class CakeMakerRole extends NormalRole {
         super(id, color, innocent, killer, mood, sprint, hide);
     }
     @Override public void onFinishQuest(Player player, String quest) {
-        if ("eat".equals(quest) || "drink".equals(quest)) { SREPlayerShopComponent.KEY.get(player).addToBalance(25); }
+        if ("eat".equals(quest) || "drink".equals(quest)) { SREPlayerShopComponent.KEY.get(player).award(25, LedgerCategory.QUEST_REWARD); }
     }
 }

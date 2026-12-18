@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package org.agmas.noellesroles.content.item;
+import io.wifi.starrailexpress.game.ProductionBalance;
+import io.wifi.starrailexpress.contract.match.RoleBalancePreset.Role;
 import io.wifi.starrailexpress.cca.SREGameWorldComponent;
 import io.wifi.starrailexpress.game.GameUtils;
 import net.fabricmc.fabric.api.event.player.AttackEntityCallback;
@@ -56,7 +58,8 @@ public class BoneStaffHandler {
                             config.undeadLordBoneStaffRechargeSeconds).withStyle(ChatFormatting.RED), true);
             return InteractionResult.FAIL;
         }
-        comp.addInfection(target, (float) config.undeadLordBoneStaffInfection);
+        double amount = ProductionBalance.active(serverAttacker, Role.UNDEAD_LORD) ? 35 : config.undeadLordBoneStaffInfection;
+        comp.addInfection(target, (float) amount);
         if (!serverAttacker.isCreative()) {
             if (stack.getDamageValue() >= max) { stack.setDamageValue(0); }
             int next = stack.getDamageValue() + 1;
@@ -68,7 +71,7 @@ public class BoneStaffHandler {
         serverAttacker.serverLevel().playSound(null, serverAttacker.blockPosition(), SoundEvents.SOUL_ESCAPE.value(),
                 SoundSource.PLAYERS, 0.7f, 0.9f);
         serverAttacker.displayClientMessage(Component.translatable("message.noellesroles.undead_lord.bone_staff_hit",
-                        (int) config.undeadLordBoneStaffInfection).withStyle(ChatFormatting.DARK_PURPLE), true);
+                        (int) amount).withStyle(ChatFormatting.DARK_PURPLE), true);
         return InteractionResult.SUCCESS;
     }
 }

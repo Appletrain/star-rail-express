@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package pro.fazeclan.river.stupid_express.modifier.refugee.cca;
+import io.wifi.starrailexpress.contract.combat.PlayerEliminationEvents;
 import io.wifi.starrailexpress.SRE;
 import io.wifi.starrailexpress.api.SRERole;
 import io.wifi.starrailexpress.cca.*;
@@ -43,6 +44,7 @@ public record PlayerStatsBeforeRefugee(Vec3 pos, int money, ListTag inventory, V
             return;
         if (!playerStats.isAlive())
             return;
+        PlayerEliminationEvents.BEFORE_REVIVE.invoker().revive(player);
         if (beforeLoadFunc != null) { beforeLoadFunc.accept(player); }
         player.getInventory().clearContent();
         player.getInventory().load(playerStats.inventory());
@@ -73,10 +75,10 @@ public record PlayerStatsBeforeRefugee(Vec3 pos, int money, ListTag inventory, V
         TrainVoicePlugin.resetPlayer(player.getUUID());
         var shopComponent = SREPlayerShopComponent.KEY.get(player);
         var moodComponent = SREPlayerMoodComponent.KEY.get(player);
-        shopComponent.balance = playerStats.money();
+        shopComponent.setBalance(playerStats.money());
         moodComponent.setMood(playerStats.mood());
-        shopComponent.sync();
         moodComponent.sync();
+        PlayerEliminationEvents.AFTER_REVIVE.invoker().revive(player);
     }
     public static PlayerStatsBeforeRefugee SaveFromPlayer(ServerPlayer player, boolean isAlive) {
         var inventory = player.getInventory();

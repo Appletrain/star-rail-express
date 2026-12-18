@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package org.agmas.noellesroles.init.events;
+import io.wifi.starrailexpress.contract.combat.PlayerEliminationEvents;
 import io.wifi.starrailexpress.SRE;
 import io.wifi.starrailexpress.api.SREGameModes;
 import io.wifi.starrailexpress.api.SRERole;
@@ -251,6 +252,10 @@ public class NRDeathEvents {
         handleDeathPenalty(victim.level(), List.of(victim), ignoreDoctor, ignoreLooseEnd);
     }
     public static void handleDeathPenalty(Level level, List<Player> victims, boolean ignoreDoctor, boolean ignoreLooseEnd) {
+        applyDeathPenalty(level, victims, ignoreDoctor, ignoreLooseEnd);
+        PlayerEliminationEvents.PENALTY_HANDLED.invoker().handled(level, victims);
+    }
+    private static void applyDeathPenalty(Level level, List<Player> victims, boolean ignoreDoctor, boolean ignoreLooseEnd) {
         SREGameWorldComponent gameWorldComponent = SREGameWorldComponent.KEY.get(level);
         boolean doctorAlive = false;
         boolean looseEndAlive = false;

@@ -1,7 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package io.wifi.starrailexpress.mixin.input;
+
 import com.llamalad7.mixinextras.injector.wrapmethod.WrapMethod;
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
+import io.wifi.starrailexpress.client.SREClient;
 import io.wifi.starrailexpress.client.util.ClientKeyEdgeGuard;
 import io.wifi.starrailexpress.content.block.SecurityMonitorBlock;
 import net.minecraft.client.KeyboardHandler;
@@ -9,8 +11,17 @@ import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
+
 @Mixin(KeyboardHandler.class)
 public abstract class KeyboardHandlerMixin {
+    @WrapMethod(method = "handleDebugKeys")
+    private boolean tmm$disableF3Keybinds(int key, Operation<Boolean> original) {
+        if (SREClient.isInLobby) { return original.call(key); }
+        if (!SREClient.isPlayerCreative()) {
+            return key == 293 ? original.call(key) : false;
+        } else { return original.call(key); }
+    }
+
     @WrapMethod(method = "keyPress")
     private void sre$trackKeyEventAction(long windowPointer, int key, int scanCode, int action, int modifiers, Operation<Void> original) {
         int previousAction = ClientKeyEdgeGuard.pushKeyEventAction(action);

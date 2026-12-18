@@ -5,7 +5,6 @@ import com.mojang.brigadier.CommandDispatcher;
 import com.mojang.brigadier.arguments.IntegerArgumentType;
 import com.mojang.brigadier.arguments.StringArgumentType;
 import com.mojang.brigadier.context.CommandContext;
-import io.wifi.starrailexpress.util.MutableMaxPlayer;
 import net.exmo.sre.mod_whitelist.common.utils.MWLogger;
 import net.exmo.sre.mod_whitelist.server.config.MWServerConfig;
 import net.exmo.sre.mod_whitelist.server.storage.ViolationRecordStorage;
@@ -67,7 +66,7 @@ public class ModWhitelistCommand {
 			maxPlayers = newMaxPlayers;
 			PlayerList playerList = server.getPlayerList();
 			try {
-				((MutableMaxPlayer) playerList).setMaxPlayers(maxPlayers);
+				playerList.maxPlayers = maxPlayers;
 			} catch (Exception e) {
 				MWLogger.LOGGER.error("Failed to modify PlayerList maxPlayers via reflection", e);
 				source.sendFailure(Component.literal("§cFailed to update player list max players: " + e.getMessage()));

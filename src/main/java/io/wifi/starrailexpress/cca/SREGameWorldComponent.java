@@ -1,5 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package io.wifi.starrailexpress.cca;
+import io.wifi.starrailexpress.contract.role.RoleBehaviorEvents;
+import io.wifi.starrailexpress.contract.match.GameLifecycleEvents;
+import io.wifi.starrailexpress.contract.role.RoleCatalogBridgeSpi;
+import io.wifi.starrailexpress.contract.client.HudVisibilityGate;
 import org.agmas.noellesroles.game.roles.neutral.musician_phantom.PhantomMusicianPlayerComponent;
 import io.wifi.starrailexpress.SRE;
 import io.wifi.starrailexpress.api.AreasSettings;
@@ -86,6 +90,13 @@ public class SREGameWorldComponent implements AutoSyncedComponent, ServerTicking
     public int getPlayerKills(UUID playerUuid) { return perPlayerKills.getOrDefault(playerUuid, 0); }
     public void addPlayerKill(UUID playerUuid) { perPlayerKills.merge(playerUuid, 1, Integer::sum); }
     public void resetPerPlayerKills() { perPlayerKills.clear(); }
+    /** Round rewind must also retain participants disconnected since the checkpoint. */
+    public java.util.Map<UUID, Integer> snapshotPlayerKills() { return java.util.Map.copyOf(perPlayerKills); }
+    public void restorePlayerKills(java.util.Map<UUID, Integer> checkpoint) {
+        var restored = new HashMap<>(checkpoint);
+        perPlayerKills.clear();
+        perPlayerKills.putAll(restored);
+    }
     public boolean isCategoryDrawn(int category) { return drawnCategories.contains(category); }
     public void markCategoryDrawn(int category) {
         drawnCategories.add(category);
@@ -248,7 +259,9 @@ public class SREGameWorldComponent implements AutoSyncedComponent, ServerTicking
         this.bound = bound;
         this.sync();
     }
-    public int getFade() { return fade; }
+    public int getFade() {
+        return world != null && world.isClientSide() && HudVisibilityGate.suppressed(HudVisibilityGate.Layer.FADE) ? 0 : fade;
+    }
     public void setFade(int fade) { this.fade = Mth.clamp(fade, 0, GameConstants.FADE_TIME + GameConstants.FADE_PAUSE); }
     public void setGameStatus(GameStatus gameStatus) {
         if (this.gameStatus != gameStatus) {
@@ -269,13 +282,19 @@ public class SREGameWorldComponent implements AutoSyncedComponent, ServerTicking
             }
         }
         this.sync();
+        if (world instanceof ServerLevel level) GameLifecycleEvents.STATUS_CHANGED.invoker().changed(level, gameStatus.name());
     }
     public GameStatus getGameStatus() { return gameStatus; }
     public boolean canPickUpRevolver(@NotNull Player player) {
+        if (player != null && isConverted(player.getUUID())) return false;
         SRERole role = getRole(player);
-        return role != null && role.canPickUpRevolver();
+        return RoleBehaviorEvents.REVOLVER_PICKUP.invoker().allow(player, role != null && role.canPickUpRevolver());
+    }
+    public boolean isGameRunning(net.minecraft.world.entity.Entity entity) {
+        return isRunning() || entity != null && entity.level() == world && RoleCatalogBridgeSpi.isInActivePlayZone(entity);
     }
     public boolean isRunning() {
+        if (world != null && world.isClientSide() && localSimulation.test(world)) return true;
         return this.gameStatus == GameStatus.ACTIVE || this.gameStatus == GameStatus.STOPPING
                 || this.gameStatus == GameStatus.INITIATING;
     }
@@ -363,6 +382,7 @@ public class SREGameWorldComponent implements AutoSyncedComponent, ServerTicking
         return roleWorldComponent.isRole(uuid, role);
     }
     public boolean isNeutralForKiller(@NotNull Player player) {
+        if (player != null && isConverted(player.getUUID())) return true;
         SRERole role = getRole(player);
         return role != null && role.isNeutralForKiller();
     }
@@ -371,10 +391,12 @@ public class SREGameWorldComponent implements AutoSyncedComponent, ServerTicking
         return role != null && role.canUseKiller();
     }
     public boolean isInnocent(@NotNull UUID player) {
+        if (player != null && isConverted(player)) return false;
         SRERole role = getRole(player);
         return role != null && role.isInnocent();
     }
     public boolean isInnocent(@NotNull Player player) {
+        if (player != null && isConverted(player.getUUID())) return false;
         SRERole role = getRole(player);
         return role != null && role.isInnocent();
     }
@@ -612,7 +634,7 @@ public class SREGameWorldComponent implements AutoSyncedComponent, ServerTicking
                             } else if (org.agmas.noellesroles.role.BounsRoles.CAT_KILLER != null
                                     && org.agmas.noellesroles.role.BounsRoles.CAT_KILLER.identifier().equals(rid)) {
                                 computedAudioFlags |= AUDIO_FLAG_CAT_KILLER_PSYCHO;
-                            } else if (org.agmas.noellesroles.role.ModRoles.DREAM_ID.equals(rid)) {
+                            } else if (org.agmas.noellesroles.game.roles.killer.dream.DreamPlayerComponent.isDreamRole(rid)) {
                                 computedAudioFlags |= AUDIO_FLAG_DREAM_BERSERK;
                             }
                         }
@@ -960,6 +982,7 @@ public class SREGameWorldComponent implements AutoSyncedComponent, ServerTicking
         }
     }
     public boolean canSeeKillerTeammate(Player player) {
+        if (player != null && isConverted(player.getUUID())) return true;
         SRERole role = getRole(player);
         return role != null && role.canSeeTeammateKillerRole();
     }
@@ -967,6 +990,7 @@ public class SREGameWorldComponent implements AutoSyncedComponent, ServerTicking
         return role != null && role.isKillerTeam();
     }
     public boolean isKillerTeam(UUID player) {
+        if (player != null && isConverted(player)) return true;
         return player != null && (isKillerTeamRole(this.getRole(player)) || (world.isClientSide && isVisibleTeammate(player)));
     }
     public boolean isKillerTeam(Player player) {
@@ -1082,15 +1106,43 @@ public class SREGameWorldComponent implements AutoSyncedComponent, ServerTicking
         return false;
     }
     public boolean canIncreaseSurvivingInnocents(Player player) {
+        if (player != null && isConverted(player.getUUID())) return false;
         var role = getRole(player);
         if (role == null)
             return false;
         return role.canIncreaseSurvivingInnocents();
     }
     public boolean canIncreaseSurvivingKillers(ServerPlayer player) {
+        if (player != null && isConverted(player.getUUID())) return false;
         var role = getRole(player);
         if (role == null)
             return false;
         return role.canIncreaseSurvivingKillers();
+    }
+
+    /** A displayed allegiance can change during a round without replacing the player's ability role. */
+    public interface Allegiance {
+        boolean converted(Level world, UUID player);
+        default SRERole display(SRERole role) { return role; }
+    }
+    private static final java.util.List<Allegiance> ALLEGIANCES = new java.util.concurrent.CopyOnWriteArrayList<>();
+    public static void registerAllegiance(Allegiance allegiance) {
+        ALLEGIANCES.add(java.util.Objects.requireNonNull(allegiance));
+    }
+    public boolean isConverted(UUID id) {
+        if (id != null) for (var rule : ALLEGIANCES) if (rule.converted(world, id)) return true;
+        return false;
+    }
+    public SRERole getDisplayRole(Player player) {
+        var role = getRole(player);
+        if (player != null) for (var rule : ALLEGIANCES) {
+            if (rule.converted(world, player.getUUID())) return rule.display(role);
+        }
+        return role;
+    }
+
+    private static java.util.function.Predicate<Level> localSimulation = level -> false;
+    public static void registerLocalSimulation(java.util.function.Predicate<Level> active) {
+        localSimulation = localSimulation.or(active);
     }
 }

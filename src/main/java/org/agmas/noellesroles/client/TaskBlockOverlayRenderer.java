@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package org.agmas.noellesroles.client;
+import io.wifi.starrailexpress.client.gui.ClientPresentation;
 import com.mojang.blaze3d.vertex.DefaultVertexFormat;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
@@ -40,6 +41,10 @@ import java.awt.*;
 import java.util.ArrayList;
 import java.util.OptionalDouble;
 public class TaskBlockOverlayRenderer {
+    public interface Overlay { void accept(WorldRenderContext context); }
+    public static final net.fabricmc.fabric.api.event.Event<Overlay> AFTER =
+            net.fabricmc.fabric.api.event.EventFactory.createArrayBacked(Overlay.class,
+                    listeners -> context -> { for (var listener : listeners) listener.accept(context); });
     public static ArrayList<BlockPos> RoomDoorPositions = new ArrayList<>();
     public static final RenderType ALWAYS_VISIBLE_THICK_LINES = RenderType.create("always_visible_thick_lines",
             DefaultVertexFormat.POSITION_COLOR_NORMAL, VertexFormat.Mode.LINES, 256, false, false,
@@ -52,6 +57,7 @@ public class TaskBlockOverlayRenderer {
                     .createCompositeState(false));
     public static void renderBlockOverlay(WorldRenderContext context,
             BlockPos blockPos, Color color, float alpha, boolean colorize, float textScale) {
+        if (ClientPresentation.active().drawTaskOverlay(context, blockPos, color.getRGB(), alpha)) return;
         Minecraft client = Minecraft.getInstance();
         Level world = client.level;
         if (world == null)
@@ -132,6 +138,7 @@ public class TaskBlockOverlayRenderer {
     public static void render(WorldRenderContext renderContext) {
         if (!NoellesrolesClient.isTaskInstinctEnabled)
             return;
+        ClientPresentation.active().beginTaskOverlay();
         var instance = Minecraft.getInstance();
         if (instance == null)
             return;

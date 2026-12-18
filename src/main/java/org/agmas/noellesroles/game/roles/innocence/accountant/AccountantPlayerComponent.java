@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package org.agmas.noellesroles.game.roles.innocence.accountant;
+import io.wifi.starrailexpress.contract.economy.EconomyEvents.LedgerCategory;
 import io.wifi.starrailexpress.api.RoleComponent;
 import io.wifi.starrailexpress.cca.SREGameWorldComponent;
 import io.wifi.starrailexpress.cca.SREPlayerShopComponent;
@@ -92,8 +93,8 @@ public class AccountantPlayerComponent implements RoleComponent, ServerTickingCo
         if (!(player instanceof ServerPlayer serverPlayer))
             return;
         SREPlayerShopComponent shopComponent = SREPlayerShopComponent.KEY.get(player);
-        shopComponent.balance += PASSIVE_INCOME_AMOUNT;
-        shopComponent.sync();
+        shopComponent.mutateBalance(PASSIVE_INCOME_AMOUNT, LedgerCategory.ROLE_PASSIVE_INCOME,
+                org.agmas.noellesroles.Noellesroles.id("accountant"), null);
         serverPlayer.displayClientMessage(
                 Component.translatable("message.noellesroles.accountant.passive_income", PASSIVE_INCOME_AMOUNT)
                         .withStyle(ChatFormatting.GOLD), true);
@@ -148,8 +149,8 @@ public class AccountantPlayerComponent implements RoleComponent, ServerTickingCo
                             .withStyle(ChatFormatting.RED), true);
             return false;
         }
-        shopComponent.balance -= SKILL_COST;
-        shopComponent.sync();
+        shopComponent.mutateBalance(-SKILL_COST, LedgerCategory.ROLE_SKILL_COST,
+                org.agmas.noellesroles.Noellesroles.id("skill"), null);
         serverPlayer.level().playSound(null, serverPlayer.getX(), serverPlayer.getY(), serverPlayer.getZ(),
                 SoundEvents.BELL_BLOCK, SoundSource.PLAYERS, 0.5F, 1.0F);
         SREPlayerShopComponent targetShop = SREPlayerShopComponent.KEY.get(target);
@@ -179,8 +180,8 @@ public class AccountantPlayerComponent implements RoleComponent, ServerTickingCo
                             .withStyle(ChatFormatting.RED), true);
             return false;
         }
-        shopComponent.balance -= SKILL_COST;
-        shopComponent.sync();
+        shopComponent.mutateBalance(-SKILL_COST, LedgerCategory.ROLE_SKILL_COST,
+                org.agmas.noellesroles.Noellesroles.id("skill"), null);
         serverPlayer.level().playSound(null, serverPlayer.getX(), serverPlayer.getY(), serverPlayer.getZ(),
                 SoundEvents.BOOK_PAGE_TURN, SoundSource.PLAYERS, 1.0F, 1.0F);
         markedPlayerUUID = target.getUUID();

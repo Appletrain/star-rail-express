@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package org.agmas.noellesroles.game.roles.killer.warlock;
+import io.wifi.starrailexpress.contract.economy.EconomyEvents.LedgerCategory;
+import io.wifi.starrailexpress.contract.role.RoleCatalogBridgeSpi;
 import io.wifi.starrailexpress.api.TargetSelectionFilter;
 import io.wifi.starrailexpress.game.GameUtils;
 import net.minecraft.world.entity.projectile.ProjectileUtil;
@@ -168,6 +170,7 @@ public class WarlockPlayerComponent implements RoleComponent, ServerTickingCompo
         return true;
     }
     public boolean tryOpenDomainOn(@Nullable UUID victimUuid) {
+        if (RoleCatalogBridgeSpi.isBlocked(getPlayer(), victimUuid, Noellesroles.id("warlock"))) return false;
         if (!(player instanceof ServerPlayer sp) || !isActiveWarlock())
             return false;
         if (!io.wifi.starrailexpress.game.GameUtils.isPlayerAliveAndSurvival(sp))
@@ -245,7 +248,7 @@ public class WarlockPlayerComponent implements RoleComponent, ServerTickingCompo
                 continue;
             comp.cursedPlayers.remove(sv.getUUID());
             SREPlayerShopComponent shop = SREPlayerShopComponent.KEY.get(candidate);
-            shop.addToBalance(CURSE_REWARD_COINS);
+            shop.award(CURSE_REWARD_COINS, LedgerCategory.KILL_BOUNTY);
             shop.sync();
             candidate.displayClientMessage(Component
                     .translatable("message.noellesroles.warlock.curse_reward", CURSE_REWARD_COINS)

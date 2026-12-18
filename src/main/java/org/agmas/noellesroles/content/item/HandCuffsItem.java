@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package org.agmas.noellesroles.content.item;
+import io.wifi.starrailexpress.contract.role.RoleBehaviorEvents;
+import io.wifi.starrailexpress.contract.combat.WeaponUsePredicates;
 import io.wifi.starrailexpress.SRE;
 import io.wifi.starrailexpress.cca.ExtraSlotComponent;
 import io.wifi.starrailexpress.cca.SREGameWorldComponent;
@@ -39,6 +41,7 @@ public class HandCuffsItem extends Item {
         return ItemStack.EMPTY;
     }
     public static boolean hasHandCuff(Player player) {
+        if (RoleBehaviorEvents.HANDCUFF_IMMUNITY.invoker().immune(player, null)) return false;
         ItemStack stack = ExtraSlotComponent.getSlot(player, SLOT_HANDCUFFS);
         return !stack.isEmpty() && stack.is(ModItems.HANDCUFFS);
     }
@@ -75,6 +78,8 @@ public class HandCuffsItem extends Item {
         }
     }
     @Override public InteractionResultHolder<ItemStack> use(Level level, Player user, InteractionHand interactionHand) {
+        if (!WeaponUsePredicates.ALLOW_HANDCUFFS.invoker().allow(user, user.getItemInHand(interactionHand)))
+            return InteractionResultHolder.fail(user.getItemInHand(interactionHand));
         if (hasHandCuff(user) || !canUseHandCuffs(user))
             return InteractionResultHolder.pass(user.getItemInHand(interactionHand));
         if (user.getCooldowns().isOnCooldown(ModItems.HANDCUFFS))
@@ -84,6 +89,9 @@ public class HandCuffsItem extends Item {
     }
     @Override
     public InteractionResult interactLivingEntity(ItemStack stack, Player user, LivingEntity entity, InteractionHand hand) {
+        if (!WeaponUsePredicates.ALLOW_HANDCUFFS.invoker().allow(user, stack)
+                || (entity instanceof Player target && RoleBehaviorEvents.HANDCUFF_IMMUNITY.invoker().immune(target, user)))
+            return InteractionResult.FAIL;
         if (hasHandCuff(user) || !canUseHandCuffs(user))
             return InteractionResult.PASS;
         if (user.getCooldowns().isOnCooldown(ModItems.HANDCUFFS))

@@ -4,13 +4,12 @@ import com.mojang.blaze3d.systems.RenderSystem;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.Mth;
-import org.agmas.noellesroles.Noellesroles;
 public class StaminaIconRenderer {
     private static final ResourceLocation[] ICONS = {
-        Noellesroles.id("stamina/stamina_mc_empty_icon"), Noellesroles.id("stamina/stamina_mc_1_icon"),
-        Noellesroles.id("stamina/stamina_mc_2_icon"), Noellesroles.id("stamina/stamina_mc_3_icon"),
-        Noellesroles.id("stamina/stamina_mc_4_icon"), Noellesroles.id("stamina/stamina_mc_5_icon"),
-        Noellesroles.id("stamina/stamina_mc_icon")
+        ResourceLocation.fromNamespaceAndPath("noellesroles", "stamina/stamina_mc_empty_icon"), ResourceLocation.fromNamespaceAndPath("noellesroles", "stamina/stamina_mc_1_icon"),
+        ResourceLocation.fromNamespaceAndPath("noellesroles", "stamina/stamina_mc_2_icon"), ResourceLocation.fromNamespaceAndPath("noellesroles", "stamina/stamina_mc_3_icon"),
+        ResourceLocation.fromNamespaceAndPath("noellesroles", "stamina/stamina_mc_4_icon"), ResourceLocation.fromNamespaceAndPath("noellesroles", "stamina/stamina_mc_5_icon"),
+        ResourceLocation.fromNamespaceAndPath("noellesroles", "stamina/stamina_mc_icon")
     };
     private static final int ICON_SIZE = 9;
     private static final int GAP = 0;

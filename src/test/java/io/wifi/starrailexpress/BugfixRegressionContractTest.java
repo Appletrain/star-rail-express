@@ -141,7 +141,7 @@ class BugfixRegressionContractTest {
     @Test
     void fakeBodyRendererDoesNotGateOnInsaneKillerRole() throws IOException {
         List<Call> calls = collectCalls(
-                "org/agmas/noellesroles/mixin/client/roles/insane/InsaneKillerRenderMixin",
+                "io/wifi/starrailexpress/mixin/client/SrePlayerRenderAdapterMixin",
                 "setupRotations");
         assertTrue(calls.stream().anyMatch(c ->
                         c.owner().equals("io/wifi/starrailexpress/cca/SREGameWorldComponent")
@@ -151,5 +151,25 @@ class BugfixRegressionContractTest {
                         c.owner().equals("io/wifi/starrailexpress/cca/SREGameWorldComponent")
                                 && c.name().equals("isRole")),
                 "InsaneKillerRenderMixin must not gate on client-side isRole(INSANE_KILLER) so Concussion and hidden-role fake bodies render");
+    }
+
+    @Test
+    void neutralEndChecksRunBeforeCuckooCanCommitAnEnding() throws IOException {
+        var loop = collectCalls("io/wifi/starrailexpress/game/modes/SREMurderGameMode", "tickServerGameLoop")
+                .stream().map(Call::name).toList();
+        int claim = loop.indexOf("checkCuckooVictory");
+        assertTrue(loop.indexOf("allowGameEnd") >= 0 && loop.indexOf("allowGameEnd") < claim);
+        assertTrue(claim < loop.indexOf("setRoundEndData"));
+    }
+
+    @Test
+    void rejectedMountDoesNotSpendTheSummon() throws IOException {
+        for (String type : List.of("Rainbow", "SuperPig", "Canyuesa")) {
+            var use = collectCalls("org/agmas/noellesroles/content/item/" + type + "HorseshoeItem", "use")
+                    .stream().map(Call::name).toList();
+            int spawn = use.indexOf("addFreshEntity");
+            int fail = use.indexOf("fail");
+            assertTrue(spawn >= 0 && spawn < fail && fail < use.indexOf("shrink") && fail < use.indexOf("addCooldown"), type);
+        }
     }
 }

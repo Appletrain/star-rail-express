@@ -13,6 +13,12 @@ import java.util.function.BiConsumer;
 import java.util.function.Supplier;
 @Environment(EnvType.CLIENT)
 public class RoleScreenHelper<T> {
+    @FunctionalInterface public interface ExtraHint {
+        void draw(BiConsumer<GuiGraphics, Point> drawer, GuiGraphics context, Point point,
+                  PlayerPaginationHelper.ScreenWithChildren screen);
+    }
+    private static ExtraHint hint = (drawer, graphics, point, screen) -> drawer.accept(graphics, point);
+    public static void installHint(ExtraHint handler) { hint = java.util.Objects.requireNonNull(handler); }
     private final LocalPlayer player;
     private final PlayerPaginationHelper<T> paginationHelper;
     private final SRERole role;
@@ -39,7 +45,7 @@ public class RoleScreenHelper<T> {
         Screen screenAsScreen = (Screen) screen;
         int y = (screenAsScreen.height - 32) / 2;
         int x = screenAsScreen.width / 2;
-        if (extraDrawer != null) { extraDrawer.accept(context, new Point(x, y)); }
+        if (extraDrawer != null) { hint.draw(extraDrawer, context, new Point(x, y), screen); }
         paginationHelper.drawPagination(context, screenAsScreen, y);
     }
     public void onInit(PlayerPaginationHelper.ScreenWithChildren screen) {

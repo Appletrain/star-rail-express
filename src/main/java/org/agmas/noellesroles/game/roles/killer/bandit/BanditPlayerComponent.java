@@ -1,5 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package org.agmas.noellesroles.game.roles.killer.bandit;
+import io.wifi.starrailexpress.contract.economy.EconomyEvents.LedgerCategory;
+import io.wifi.starrailexpress.api.CoinOperationApi;
+import io.wifi.starrailexpress.api.CoinOperationApi.Operation;
 import io.wifi.starrailexpress.api.RoleComponent;
 import io.wifi.starrailexpress.cca.SREGameWorldComponent;
 import io.wifi.starrailexpress.cca.SREPlayerShopComponent;
@@ -56,15 +59,18 @@ public class BanditPlayerComponent implements RoleComponent, ServerTickingCompon
                 || !GameUtils.isPlayerAliveAndSurvival(serverPlayer))
             return;
         ConfigWorldComponent.onPlayerUsedSkill(serverPlayer);
+        if (CoinOperationApi.isBlocked(Operation.LOOT, victimPlayer, serverPlayer)) return;
         SREPlayerShopComponent victimShop = SREPlayerShopComponent.KEY.get(victim);
         int victimBalance = victimShop.balance;
         int stolenAmount = victimBalance / 2;
         if (stolenAmount > 0) {
-            victimShop.balance = victimBalance - stolenAmount;
-            victimShop.sync();
+            int debited = -victimShop.mutateBalance(-stolenAmount, LedgerCategory.THEFT_OR_ROBBERY,
+                    org.agmas.noellesroles.Noellesroles.id("bandit"), serverPlayer);
+            if (debited <= 0) return;
+            stolenAmount = debited;
             SREPlayerShopComponent killerShop = SREPlayerShopComponent.KEY.get(player);
-            killerShop.balance += stolenAmount;
-            killerShop.sync();
+            killerShop.mutateBalance(stolenAmount, LedgerCategory.THEFT_OR_ROBBERY,
+                org.agmas.noellesroles.Noellesroles.id("bandit"), victimPlayer);
             serverPlayer.displayClientMessage(Component.translatable("message.noellesroles.bandit.stole_money",
                             victim.getName().getString(), stolenAmount).withStyle(ChatFormatting.GOLD), true);
             victimPlayer.displayClientMessage(Component.translatable("message.noellesroles.bandit.lost_money", stolenAmount)

@@ -1,0 +1,72 @@
+package io.wifi.starrailexpress.game;
+
+import io.wifi.starrailexpress.SREConfig;
+import io.wifi.starrailexpress.cca.SREGameWorldComponent;
+import io.wifi.starrailexpress.cca.SREPlayerPsychoComponent;
+import io.wifi.starrailexpress.cca.SREPlayerShopComponent;
+import io.wifi.starrailexpress.contract.match.RoleBalancePreset;
+import io.wifi.starrailexpress.contract.match.RoleBalancePreset.Role;
+import io.wifi.starrailexpress.util.TrueFalseResult;
+import net.minecraft.ChatFormatting;
+import net.minecraft.network.chat.Component;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.player.Player;
+import org.agmas.noellesroles.game.roles.killer.executioner.ExecutionerPlayerComponent;
+import org.agmas.noellesroles.game.roles.killer.executioner.ShootingFrenzyPlayerComponent;
+
+/** A preset is selected once together with the role catalog, including on an integrated server. */
+public final class ProductionBalance {
+    private ProductionBalance() {}
+    private static volatile RoleBalancePreset preset;
+    public static boolean enabled() {
+        return SREConfig.instance().balanceProfile == SREConfig.BalanceProfile.PRODUCTION_V5;
+    }
+    public static synchronized void install(RoleBalancePreset value) {
+        if (preset != null && preset != value) throw new IllegalStateException("Duplicate role balance preset");
+        preset = java.util.Objects.requireNonNull(value);
+    }
+    public static RoleBalancePreset preset() { return preset; }
+    public static boolean assigned(Player player, Role role) {
+        return preset != null && player != null && preset.assigned(player, role);
+    }
+    public static boolean active(Player player, Role role) {
+        if (preset == null || !(player instanceof ServerPlayer)) return false;
+        var game = SREGameWorldComponent.KEY.getNullable(player.level());
+        return game != null && game.isRunning() && assigned(player, role);
+    }
+    public static boolean stalkerAttack(ServerPlayer player, Entity target) {
+        return active(player, Role.STALKER) && preset.stalkerAttack(player, target);
+    }
+    public static boolean contractAttack(Player killer, Player victim) {
+        return active(killer, Role.MERCENARY) && preset.contractAttack(killer, victim);
+    }
+    public static boolean frenzy(Player shooter) {
+        if (!active(shooter, Role.EXECUTIONER) || !GameUtils.isPlayerAliveAndSurvival(shooter)) return false;
+        var nativeState = ShootingFrenzyPlayerComponent.KEY.peek(shooter);
+        var psycho = SREPlayerPsychoComponent.KEY.getNullable(shooter);
+        return (nativeState != null && nativeState.inFrenzy) || (psycho != null && psycho.getPsychoTicks() > 0);
+    }
+    public static boolean executionTarget(Player shooter, Player victim) {
+        if (!active(shooter, Role.EXECUTIONER)) return false;
+        var state = ExecutionerPlayerComponent.KEY.peek(shooter);
+        return victim != null && state != null && victim.getUUID().equals(state.target);
+    }
+    public static TrueFalseResult gunDrop(Player shooter, Player victim, TrueFalseResult fallback) {
+        if (!active(shooter, Role.EXECUTIONER)) return fallback;
+        return executionTarget(shooter, victim) || frenzy(shooter) ? TrueFalseResult.FALSE : TrueFalseResult.TRUE;
+    }
+    public static boolean payExamFee(Player student, Player examiner, boolean allowClassic) {
+        boolean modified = preset != null && preset.activeExampler(student, examiner);
+        if (!modified && !allowClassic) return false;
+        var shop = SREPlayerShopComponent.KEY.getNullable(student);
+        var role = SREGameWorldComponent.KEY.get(student.level()).getRole(student);
+        boolean killer = role != null && role.canUseKiller() && !role.isInnocent() && !role.isNeutralForKiller();
+        int fee = !modified ? 100 : killer ? 50 : 200;
+        if (shop == null || shop.balance < fee) return false;
+        shop.addToBalance(-fee);
+        student.displayClientMessage(Component.translatable("message.exampler.xiaozai", fee)
+                .withStyle(ChatFormatting.GREEN, ChatFormatting.BOLD), true);
+        return true;
+    }
+}

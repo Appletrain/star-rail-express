@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package io.wifi.utils.client.betterrender;
+import io.wifi.starrailexpress.contract.client.HudFrameObserver;
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.vertex.*;
 import net.minecraft.client.Minecraft;
@@ -23,6 +24,12 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 public class OptimizedTextRenderer {
+    private static HudFrameObserver observer = new HudFrameObserver() {};
+
+    public static void setFrameObserver(HudFrameObserver listener) {
+        observer = java.util.Objects.requireNonNull(listener);
+    }
+
     public static final OptimizedTextRenderer INSTANCE = new OptimizedTextRenderer();
     private OptimizedTextRenderer() {
     }
@@ -45,8 +52,10 @@ public class OptimizedTextRenderer {
         inFrame = true;
         pending.clear();
         hasDrawCallsThisFrame = false;
+        observer.begin(graphics);
     }
     public void endFrame() {
+        observer.end();
         if (!inFrame)
             return;
         boolean hideGui = Minecraft.getInstance().options.hideGui;
@@ -168,6 +177,7 @@ public class OptimizedTextRenderer {
         return i;
     }
     public void enqueue(GuiGraphics graphics, Component text, float x, float y, int color, boolean shadow) {
+        observer.text(graphics, text, x, y, color, shadow);
         if (!inFrame) {
             graphics.drawString(Minecraft.getInstance().font, text, (int) x, (int) y, color, shadow);
             return;
@@ -176,6 +186,7 @@ public class OptimizedTextRenderer {
         pending.add(new TextAction(null, text, x, y, color, shadow, new Matrix4f(graphics.pose().last().pose())));
     }
     public void enqueueSeq(GuiGraphics graphics, FormattedCharSequence seq, float x, float y, int color, boolean shadow) {
+        observer.sequence(graphics, seq, x, y, color, shadow);
         if (!inFrame) {
             graphics.drawString(Minecraft.getInstance().font, seq, (int) x, (int) y, color, shadow);
             return;
@@ -185,6 +196,7 @@ public class OptimizedTextRenderer {
     }
     public void enqueueBlit(GuiGraphics graphics, ResourceLocation texture, int x1, int x2, int y1, int y2, int z,
             float u0, float u1, float v0, float v1, float r, float g, float b, float a) {
+        observer.texture(graphics, texture, x1, x2, y1, y2, z, u0, u1, v0, v1, r, g, b, a);
         if (!inFrame) {
             graphics.innerBlit(texture, x1, x2, y1, y2, z, u0, u1, v0, v1, r, g, b, a);
             return;
@@ -194,6 +206,7 @@ public class OptimizedTextRenderer {
                 new Matrix4f(graphics.pose().last().pose())));
     }
     public void enqueueFill(GuiGraphics graphics, int x1, int y1, int x2, int y2, int z, int color) {
+        observer.fill(graphics, x1, y1, x2, y2, z, color);
         if (!inFrame) {
             graphics.fill(x1, y1, x2, y2, z, color);
             return;
@@ -291,6 +304,7 @@ public class OptimizedTextRenderer {
         pending.add(new DisableScissorAction());
     }
     public void enqueueBlitSprite(GuiGraphics graphics, ResourceLocation loc, int x, int y, int w, int h) {
+        observer.sprite(graphics, loc, x, y, w, h);
         if (!inFrame) {
             graphics.blitSprite(loc, x, y, w, h);
             return;

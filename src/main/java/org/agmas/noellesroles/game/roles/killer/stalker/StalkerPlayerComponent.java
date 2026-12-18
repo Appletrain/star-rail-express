@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package org.agmas.noellesroles.game.roles.killer.stalker;
+import io.wifi.starrailexpress.game.ProductionBalance;
+import io.wifi.starrailexpress.contract.match.RoleBalancePreset.Role;
 import io.wifi.starrailexpress.api.RoleComponent;
 import io.wifi.starrailexpress.cca.SREGameWorldComponent;
 import io.wifi.starrailexpress.event.OnPlayerKilledPlayerIdentifier;
@@ -136,6 +138,17 @@ public class StalkerPlayerComponent implements RoleComponent, ServerTickingCompo
         this.sync();
     }
     public void checkPhaseAdvance() {
+        if (phase == 2 && ProductionBalance.active(player, Role.STALKER)) {
+            if (phase2Kills >= getPhase2KillsRequired()) {
+                phase = 3;
+                phase3Timer = PHASE_3_TIME;
+                dashModeActive = true;
+                sync();
+                player.displayClientMessage(Component.translatable("message.vanilla_override.stalker.phase3"), true);
+                player.level().playSound(null, player.blockPosition(), SoundEvents.UI_BUTTON_CLICK.value(), SoundSource.PLAYERS, 0.1F, 1.0F);
+            }
+            return;
+        }
         if (phase == 1 && energy >= getPhase1EnergyRequired()) {
             advanceToPhase2();
         } else if (phase == 2 && energy >= getPhase2EnergyRequired() && phase2Kills >= getPhase2KillsRequired()) {
@@ -173,6 +186,7 @@ public class StalkerPlayerComponent implements RoleComponent, ServerTickingCompo
         this.sync();
     }
     public void regressToPhase2() {
+        if (ProductionBalance.active(player, Role.STALKER)) return;
         this.phase = 2;
         this.dashModeActive = false;
         this.phase2Kills = 0;
@@ -256,6 +270,10 @@ public class StalkerPlayerComponent implements RoleComponent, ServerTickingCompo
             horizontalDir = new Vec3(-Math.sin(yaw), 0, Math.cos(yaw));
         }
         this.dashDirection = horizontalDir;
+        if (ProductionBalance.active(player, Role.STALKER)) {
+            this.dashCooldown = io.wifi.starrailexpress.cca.SREPlayerPsychoComponent.KEY.get(player).getPsychoTicks() > 0 ? 35 : 40;
+            this.dashDirection = player.getLookAngle().normalize();
+        }
         player.level().playSound(null, player.blockPosition(), SoundEvents.BREEZE_CHARGE, SoundSource.PLAYERS, 1.0F, 0.5F);
         this.sync();
     }
@@ -398,6 +416,7 @@ public class StalkerPlayerComponent implements RoleComponent, ServerTickingCompo
         }
         if (isGazing && phase <= 2) { updateGazing(); }
         if (phase == 3) {
+            if (dashModeActive && phase3Timer <= 2 && ProductionBalance.active(player, Role.STALKER)) phase3Timer = PHASE_3_TIME;
             if (phase3Timer > 0) {
                 phase3Timer--;
                 if (phase3Timer % 200 == 0) { sync(); }

@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package net.exmo.sre.camera.client;
+import io.wifi.starrailexpress.contract.client.HudVisibilityGate;
 import io.wifi.starrailexpress.content.block.SecurityMonitorBlock;
 import net.exmo.sre.camera.AdvancedCameraNode;
 import net.exmo.sre.camera.AdvancedCameraSequence;
@@ -33,6 +34,7 @@ public final class AdvancedCameraDirector {
         }
     }
     public static void start(AdvancedCameraSequence sequence) {
+        if (HudVisibilityGate.suppressed(HudVisibilityGate.Layer.INTRO_CAMERA)) return;
         Minecraft minecraft = Minecraft.getInstance();
         LocalPlayer player = minecraft.player;
         if (player == null || sequence.isEmpty()) { return; }

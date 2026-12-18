@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package io.wifi.starrailexpress.client.util;
+
+import io.wifi.starrailexpress.contract.client.HudVisibilityGate;
 import dev.doctor4t.ratatouille.client.util.ambience.BackgroundAmbience;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.client.resources.sounds.SoundInstance;
@@ -18,7 +20,13 @@ public class MyBackgroundAmbience extends BackgroundAmbience {
       this.predicate = predicate;
    }
    public boolean tryStarting(LocalPlayer player, SoundManager soundManager) {
-      if (this.soundInstance != null && (!this.predicate.shouldPlay(player) || soundManager.isActive(this.soundInstance))) {
+      if (HudVisibilityGate.suppressed(HudVisibilityGate.Layer.AMBIENCE)) {
+         if (soundInstance != null) soundManager.stop(soundInstance);
+         soundInstance = null;
+         return false;
+      }
+      if (player == null || player.isRemoved() || !predicate.shouldPlay(player)) return false;
+      if (soundInstance != null && soundManager.isActive(soundInstance)) {
          return false;
       } else {
          this.soundInstance = this.factory.create(player);

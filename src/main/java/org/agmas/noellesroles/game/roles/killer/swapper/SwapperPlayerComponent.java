@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package org.agmas.noellesroles.game.roles.killer.swapper;
+import io.wifi.starrailexpress.contract.role.RoleCatalogBridgeSpi;
+import org.agmas.noellesroles.Noellesroles;
 import io.wifi.starrailexpress.api.RoleComponent;
 import io.wifi.starrailexpress.cca.SREAbilityPlayerComponent;
 import io.wifi.starrailexpress.cca.SREGameWorldComponent;
@@ -81,6 +83,8 @@ public class SwapperPlayerComponent implements RoleComponent, ServerTickingCompo
         }
     }
     public void startSwap(UUID t1, UUID t2) {
+        if (RoleCatalogBridgeSpi.isBlocked(getPlayer(), t1, Noellesroles.id("swapper"))
+                || RoleCatalogBridgeSpi.isBlocked(getPlayer(), t2, Noellesroles.id("swapper"))) return;
         if (t1 == null || t2 == null || t1.equals(t2) || t1.equals(player.getUUID()) || t2.equals(player.getUUID())) { return; }
         SREGameWorldComponent gw = SREGameWorldComponent.KEY.get(player.level());
         if (gw == null || !gw.isRunning() || !gw.isRole(player, ModRoles.SWAPPER)

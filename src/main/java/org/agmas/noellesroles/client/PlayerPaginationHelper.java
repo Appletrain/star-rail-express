@@ -9,6 +9,18 @@ import java.awt.*;
 import java.util.ArrayList;
 import java.util.List;
 public class PlayerPaginationHelper<T> {
+    public interface Layout {
+        void reserve(Screen screen);
+        int offset(Screen screen);
+        int centerY(Screen screen);
+        boolean usesStrip(Screen screen);
+        int stripY(Screen screen);
+        void track(Screen screen, List<Button> widgets);
+        void untrack(Screen screen, List<Button> widgets);
+    }
+    private static Layout layout;
+    public static void setLayout(Layout layout) { PlayerPaginationHelper.layout = layout; }
+    private int appliedOffset;
     private static final int PLAYERS_PER_PAGE = 8;
     private int currentPage = 0;
     private List<T> playerEntries = List.of();
@@ -33,6 +45,17 @@ public class PlayerPaginationHelper<T> {
         this.currentPage = 0;
     }
     public void drawPagination(GuiGraphics context, Screen screen, int centerY) {
+        if (layout != null) {
+            if (layout.usesStrip(screen)) return;
+            int offset = layout.offset(screen);
+            int delta = offset - appliedOffset;
+            if (delta != 0) {
+                for (Button widget : managedPlayerWidgets) widget.setY(widget.getY() + delta);
+                for (Button button : managedButtons) button.setY(button.getY() + delta);
+                appliedOffset = offset;
+            }
+            centerY = layout.centerY(screen);
+        }
         int totalPages = getTotalPages();
         if (totalPages > 1) {
             Component pageText = Component.translatable(textProvider.getPageTranslationKey(), currentPage + 1, totalPages);
@@ -42,6 +65,30 @@ public class PlayerPaginationHelper<T> {
         }
     }
     public void addPageWidgets(Screen screen) {
+        if (layout != null) {
+            layout.reserve(screen);
+            if (layout.usesStrip(screen)) {
+                int y = layout.stripY(screen);
+                for (int i = 0; i < playerEntries.size(); i++) {
+                    Button widget = widgetCreator.createWidget(screen.width / 2, y, playerEntries.get(i), i);
+                    if (widget != null) {
+                        widget.visible = false;
+                        managedPlayerWidgets.add(widget);
+                    }
+                }
+                layout.track(screen, managedPlayerWidgets);
+                appliedOffset = layout.offset(screen);
+                return;
+            }
+        }
+        addStandardWidgets(screen);
+        if (layout != null) {
+            layout.track(screen, managedPlayerWidgets);
+            layout.track(screen, managedButtons);
+            appliedOffset = layout.offset(screen);
+        }
+    }
+    private void addStandardWidgets(Screen screen) {
         int totalPages = getTotalPages();
         if (totalPages == 0) { return; }
         int apart = 36;
@@ -49,7 +96,7 @@ public class PlayerPaginationHelper<T> {
         int endIndex = Math.min(startIndex + PLAYERS_PER_PAGE, playerEntries.size());
         int visibleCount = endIndex - startIndex;
         int x = screen.width / 2 - visibleCount * apart / 2 + 9;
-        int centerY = (screen.height - 32) / 2;
+        int centerY = (screen.height - 32) / 2 + (layout == null ? 0 : layout.offset(screen));
         int y = centerY + 80;
         for (int i = startIndex; i < endIndex; ++i) {
             T playerEntry = playerEntries.get(i);
@@ -77,6 +124,10 @@ public class PlayerPaginationHelper<T> {
         }
     }
     public void clearManagedWidgets(ScreenWithChildren screen) {
+        if (layout != null && screen instanceof Screen owner) {
+            layout.untrack(owner, managedButtons);
+            layout.untrack(owner, managedPlayerWidgets);
+        }
         for (Button button : managedButtons) { screen.removeDrawableChild(button); }
         managedButtons.clear();
         for (Button widget : managedPlayerWidgets) { screen.removeDrawableChild(widget); }

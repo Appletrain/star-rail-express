@@ -9,7 +9,6 @@ import com.mojang.brigadier.arguments.IntegerArgumentType;
 import com.mojang.brigadier.context.CommandContext;
 import io.wifi.starrailexpress.SRE;
 import io.wifi.starrailexpress.util.CustomMotdManager;
-import io.wifi.starrailexpress.util.MutableMaxPlayer;
 import net.minecraft.ChatFormatting;
 import net.minecraft.commands.CommandBuildContext;
 import net.minecraft.commands.CommandSourceStack;
@@ -172,7 +171,7 @@ public class ServerUtilsCommands {
       int maxPlayers = newMaxPlayers;
       PlayerList playerList = server.getPlayerList();
       try {
-        ((MutableMaxPlayer) playerList).setMaxPlayers(maxPlayers);
+        playerList.maxPlayers = maxPlayers;
       } catch (Exception e) {
         source.sendFailure(Component.translatable("message.serverutils.max_player.set.failed", e.getMessage()));
         SRE.LOGGER.error("Error setting max players", e);

@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package io.wifi.starrailexpress.game;
+
+import io.wifi.starrailexpress.api.RoundRules;
 import io.wifi.starrailexpress.SREConfig;
 import io.wifi.starrailexpress.cca.SREGameWorldComponent;
 import io.wifi.starrailexpress.game.modes.SREMurderGameMode;
@@ -21,7 +23,7 @@ public final class KillerKnifeDurability {
         return game != null && game.getGameMode() instanceof SREMurderGameMode;
     }
     public static boolean isDurabilityModeEnabled(@NotNull Level level) {
-        return SREConfig.instance().knifeDurabilityMode && isMurderMode(level);
+        return RoundRules.active().knifeDurability(SREConfig.instance().knifeDurabilityMode) && isMurderMode(level);
     }
     public static boolean isMarkedKnife(@NotNull ItemStack stack) {
         return stack.is(TMMItems.KNIFE) && stack.has(DataComponents.MAX_DAMAGE);
@@ -32,6 +34,7 @@ public final class KillerKnifeDurability {
     public static void applyFreshDurability(@NotNull ItemStack stack) {
         stack.set(DataComponents.MAX_DAMAGE, MAX_DURABILITY);
         stack.set(DataComponents.DAMAGE, 0);
+        RoundRules.active().prepareKnife(stack);
     }
     public static boolean consumeOne(@NotNull ItemStack stack, ServerPlayer player) {
         if (!isMarkedKnife(stack)) { return false; }

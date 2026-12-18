@@ -1,5 +1,11 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package io.wifi.starrailexpress.mixin.client;
+import io.wifi.starrailexpress.contract.client.RoleViewEvents;
+import net.minecraft.client.gui.screens.Screen;
+import org.spongepowered.asm.mixin.injection.Inject;
+import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
+import io.wifi.starrailexpress.contract.client.PlayerDimensionsAndRenderApi;
+import net.minecraft.world.entity.player.Player;
 import com.llamalad7.mixinextras.injector.ModifyReturnValue;
 import com.llamalad7.mixinextras.injector.v2.WrapWithCondition;
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
@@ -26,6 +32,10 @@ import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.injection.At;
 @Mixin(Minecraft.class)
 public class MinecraftClientMixin {
+    @Inject(method = "setScreen", at = @At("HEAD"), cancellable = true)
+    private void sre$guardScreen(Screen screen, CallbackInfo ci) {
+        if (screen != null && RoleViewEvents.BLOCK_SCREEN.invoker().blocked(screen)) ci.cancel();
+    }
     @Shadow
     @Nullable
     public LocalPlayer player;
@@ -33,6 +43,7 @@ public class MinecraftClientMixin {
     public boolean tmm$hasInstinctOutline(boolean original, @Local(argsOnly = true) Entity entity) {
         if (SRE.isLobby)
             return original;
+        if (entity instanceof Player target && PlayerDimensionsAndRenderApi.GLOW_PLAYER.invoker().test(target)) return true;
         var color = com.mojang.blaze3d.systems.RenderSystem.isOnRenderThread()
                 ? SREClient.getCachedInstinctHighlight(entity)
                 : SREClient.getCachedInstinctHighlightReadOnly(entity);

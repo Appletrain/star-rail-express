@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package io.wifi.starrailexpress.cca;
+import io.wifi.starrailexpress.contract.role.RoleCatalogBridgeSpi;
 import io.wifi.starrailexpress.SRE;
 import io.wifi.starrailexpress.api.RoleVisibilityService;
 import io.wifi.starrailexpress.api.SRERole;
@@ -33,7 +34,7 @@ public class SRERoleWorldComponent implements AutoSyncedComponent {
     private final RoleVisibilityService visibility;
     private final Set<UUID> teammates = new HashSet<>();
     private final Set<UUID> inspected = new HashSet<>();
-    private final Set<UUID> instinctHidden = new HashSet<>();
+    private volatile Set<UUID> instinctHidden = Set.of();
     private final Map<UUID, Integer> instinctColors = new HashMap<>();
     private boolean incompatibleView;
     private long viewRevision;
@@ -155,7 +156,7 @@ public class SRERoleWorldComponent implements AutoSyncedComponent {
         this.roles.clear();
         teammates.clear();
         inspected.clear();
-        instinctHidden.clear();
+        instinctHidden = Set.of();
         instinctColors.clear();
         if (visibility != null) visibility.reset();
         if (sync)
@@ -195,7 +196,9 @@ public class SRERoleWorldComponent implements AutoSyncedComponent {
         readRoles(tag, false);
         readIds(tag, "teammates", teammates);
         readIds(tag, "inspected", inspected);
-        readIds(tag, "instinctHidden", instinctHidden);
+        var hidden = new HashSet<UUID>();
+        readIds(tag, "instinctHidden", hidden);
+        instinctHidden = Set.copyOf(hidden);
         readInstinctColors(tag, instinctColors);
         inspected.retainAll(roles.keySet());
         if (tag.getBoolean("active")) {
@@ -259,7 +262,8 @@ public class SRERoleWorldComponent implements AutoSyncedComponent {
             reloadPathToRole();
             if (pathToRole.containsKey(path)) { return pathToRole.get(path); }
         }
-        return null;
+        var legacy = RoleCatalogBridgeSpi.legacyRoleId(path);
+        return legacy == null ? null : TMMRoles.ROLES.get(legacy);
     }
     public boolean canSeeKillerTeammate(Player player) {
         SRERole role = getRole(player);

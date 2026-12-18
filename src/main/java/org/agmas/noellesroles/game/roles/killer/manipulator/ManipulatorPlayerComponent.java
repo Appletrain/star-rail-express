@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package org.agmas.noellesroles.game.roles.killer.manipulator;
+import io.wifi.starrailexpress.contract.role.RoleCatalogBridgeSpi;
 import io.wifi.starrailexpress.api.RoleComponent;
 import io.wifi.starrailexpress.api.SparseRoleSlotKey;
 import io.wifi.starrailexpress.cca.SREAbilityPlayerComponent;
@@ -85,6 +86,7 @@ public class ManipulatorPlayerComponent implements RoleComponent, ServerTickingC
     }
     public void sync() { KEY.sync(this.player); }
     public void setTarget(UUID targetUuid) {
+        if (RoleCatalogBridgeSpi.isBlocked(getPlayer(), targetUuid, Noellesroles.id("manipulator"))) return;
         if (!(player instanceof ServerPlayer sp))
             return;
         if (!isActiveManipulator() || !GameUtils.isPlayerAliveAndSurvival(sp)

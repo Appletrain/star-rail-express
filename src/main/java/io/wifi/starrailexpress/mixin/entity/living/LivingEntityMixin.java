@@ -1,6 +1,15 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package io.wifi.starrailexpress.mixin.entity.living;
 
+import io.wifi.starrailexpress.content.block_entity.PlateTrayBlockEntity;
+import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
+import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.server.level.ServerPlayer;
+import io.wifi.starrailexpress.api.WorldInteractionRules;
+import io.wifi.starrailexpress.api.PlayerActionRules;
+import io.wifi.starrailexpress.contract.match.PlayerRuleEvents;
+import io.wifi.starrailexpress.contract.role.RoleBehaviorEvents;
 import io.wifi.starrailexpress.SRE;
 import io.wifi.starrailexpress.cca.AreasWorldComponent;
 import io.wifi.starrailexpress.cca.SREGameWorldComponent;
@@ -37,6 +46,20 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 @Mixin(LivingEntity.class)
 public abstract class LivingEntityMixin extends EntityMixin {
+    @Inject(method = "releaseUsingItem", at = @At("HEAD"))
+    private void sre$releaseItem(CallbackInfo ci) {
+        if ((Object) this instanceof ServerPlayer player && !player.getUseItem().isEmpty()) {
+            PlayerActionRules.notify(player, observer -> observer.releaseCharged(player));
+        }
+    }
+
+    @WrapOperation(method = "travel", at = @At(value = "INVOKE", target = "Lnet/minecraft/world/level/block/Block;getFriction()F"))
+    private float sre$travelFriction(net.minecraft.world.level.block.Block block, Operation<Float> original) {
+        float base = original.call(block);
+        return (Object) this instanceof Player player && player.level().isClientSide()
+                ? PlayerActionRules.friction(player, base) : base;
+    }
+
     @Unique
     private static final ResourceLocation KNIFE_KNOCKBACK_ID = SRE.id("knife_knockback_modifier");
     @Unique
@@ -57,6 +80,15 @@ public abstract class LivingEntityMixin extends EntityMixin {
 
     @Shadow
     protected abstract void doPush(Entity entity);
+
+    @Inject(method = "addEffect(Lnet/minecraft/world/effect/MobEffectInstance;Lnet/minecraft/world/entity/Entity;)Z",
+            at = @At("HEAD"), cancellable = true)
+    private void sre$guardPlayerEffect(MobEffectInstance effect, Entity source, CallbackInfoReturnable<Boolean> cir) {
+        if ((Object) this instanceof Player player) {
+            if (RoleBehaviorEvents.BLOCK_EFFECT.invoker().blocked(player, effect)) cir.setReturnValue(false);
+            else RoleBehaviorEvents.OBSERVE_EFFECT.invoker().observe(player, effect);
+        }
+    }
 
     @Inject(method = "pushEntities", at = @At("HEAD"), cancellable = true)
     private void sre$preFilterPushEntities(CallbackInfo ci) {
@@ -156,5 +188,33 @@ public abstract class LivingEntityMixin extends EntityMixin {
             }
         }
     }
-}
 
+    @Inject(method = "setSprinting", at = @At("HEAD"), cancellable = true)
+    private void sre$restrictSprint(boolean sprinting, CallbackInfo ci) {
+        if (sprinting && (Object) this instanceof Player p && PlayerRuleEvents.BLOCK_SPRINT.invoker().test(p)) ci.cancel();
+    }
+
+    @Inject(method = "updateFallFlying", at = @At("HEAD"), cancellable = true)
+    private void sre$keepFlight(CallbackInfo ci) {
+        if ((Object) this instanceof Player p && !p.level().isClientSide() && PlayerRuleEvents.MAINTAIN_FLIGHT.invoker().test(p)) ci.cancel();
+    }
+
+    @Inject(method = "isPickable", at = @At("HEAD"), cancellable = true)
+    private void sre$preventTargeting(CallbackInfoReturnable<Boolean> cir) {
+        if (WorldInteractionRules.untargetable((net.minecraft.world.entity.Entity) (Object) this)) cir.setReturnValue(false);
+    }
+
+    // Capture the portion before a drink turns into a bottle. The effect belongs to the eater.
+    @WrapOperation(method = "completeUsingItem", at = @At(value = "INVOKE",
+            target = "Lnet/minecraft/world/item/ItemStack;finishUsingItem(Lnet/minecraft/world/level/Level;Lnet/minecraft/world/entity/LivingEntity;)Lnet/minecraft/world/item/ItemStack;"))
+    private ItemStack sre$consumePortion(ItemStack stack, Level level, net.minecraft.world.entity.LivingEntity user,
+                                         Operation<ItemStack> original) {
+        if (!(user instanceof ServerPlayer player)) return original.call(stack, level, user);
+        var portion = PlateTrayBlockEntity.takePortion(stack);
+        ItemStack result = original.call(stack, level, user);
+        if (!portion.isEmpty() && player.isAlive() && !player.isSpectator()) {
+            PlateTrayBlockEntity.consumeSubstances(player, portion);
+        }
+        return result;
+    }
+}

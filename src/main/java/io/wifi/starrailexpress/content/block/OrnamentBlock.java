@@ -3,7 +3,6 @@ package io.wifi.starrailexpress.content.block;
 import com.mojang.serialization.MapCodec;
 import io.wifi.starrailexpress.content.block.property.OrnamentShape;
 import io.wifi.starrailexpress.index.TMMProperties;
-import io.wifi.starrailexpress.mixin.block.AbstractBlockInvoker;
 import io.wifi.starrailexpress.util.BlockUtils;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -75,7 +74,7 @@ public class OrnamentBlock extends DirectionalBlock {
             Direction dir = state.getValue(FACING);
             BlockPos behindBlockPos = pos.subtract(new Vec3i(dir.getStepX(), dir.getStepY(), dir.getStepZ()));
             BlockState blockBehindOrnament = world.getBlockState(behindBlockPos);
-            return ((AbstractBlockInvoker) blockBehindOrnament.getBlock()).tmm$invokeOnUseWithItem(stack, blockBehindOrnament, world, behindBlockPos, player, hand, hit.withPosition(behindBlockPos));
+            return blockBehindOrnament.useItemOn(stack, world, player, hand, hit.withPosition(behindBlockPos));
         }
         return super.useItemOn(stack, state, world, pos, player, hand, hit);
     }
@@ -85,7 +84,7 @@ public class OrnamentBlock extends DirectionalBlock {
             Direction dir = state.getValue(FACING);
             BlockPos behindBlockPos = pos.subtract(new Vec3i(dir.getStepX(), dir.getStepY(), dir.getStepZ()));
             BlockState blockBehindOrnament = world.getBlockState(behindBlockPos);
-                return ((AbstractBlockInvoker) blockBehindOrnament.getBlock()).tmm$invokeOnUse(blockBehindOrnament, world, behindBlockPos, player, hit.withPosition(behindBlockPos));
+            return blockBehindOrnament.useWithoutItem(world, player, hit.withPosition(behindBlockPos));
         }
         return super.useWithoutItem(state, world, pos, player, hit);
     }

@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package io.wifi.starrailexpress.client;
+import io.wifi.starrailexpress.contract.client.HudVisibilityGate;
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.vertex.*;
 import io.wifi.starrailexpress.SRE;
@@ -28,7 +29,7 @@ public class SansRenderer {
     public static SansRenderer instance = new SansRenderer();
     private static final float PASSIVE_THRESHOLD = .0002f;
     private static final float BT_DELAY = 5f * 20;
-    public static final ResourceLocation BLOOD_TENDRILS_OVERLAY = SRE.id("textures/overlay/blood_tendrils.png");
+    public static final ResourceLocation BLOOD_TENDRILS_OVERLAY = ResourceLocation.fromNamespaceAndPath("starrailexpress", "textures/overlay/blood_tendrils.png");
     public static final MutableComponent[] HINTS0;
     public static final MutableComponent[] HINTS1;
     private static final float LOW_SAN_SHADER_START_MOOD = 0.45f;
@@ -83,11 +84,13 @@ public class SansRenderer {
                 / (LOW_SAN_SHADER_START_MOOD - LOW_SAN_SHADER_FULL_MOOD), 0f, 1f);
     }
     private static float getLowSanFinalIntensity(LocalPlayer player, float mood) {
+        if (HudVisibilityGate.suppressed(HudVisibilityGate.Layer.LOW_SANITY)) return 0.0F;
         float baseIntensity = getLowSanBaseIntensity(mood);
         float resistance = ModEffects.getLowSanShaderResistance(player);
         return Mth.clamp(baseIntensity * (1f - resistance), 0f, 1f);
     }
     private static float getBloodTendrilsMoodAlpha(float mood) {
+        if (HudVisibilityGate.suppressed(HudVisibilityGate.Layer.LOW_SANITY)) return 0.0F;
         return Mth.clamp((BLOOD_TENDRILS_START_MOOD - mood)
                 / (BLOOD_TENDRILS_START_MOOD - BLOOD_TENDRILS_FULL_ALPHA_MOOD), 0f, 1f);
     }

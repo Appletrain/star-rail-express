@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package io.wifi.starrailexpress.content.entity;
+
+import io.wifi.starrailexpress.api.RoundRules;
 import io.wifi.starrailexpress.api.SRERole;
 import io.wifi.starrailexpress.cca.PlayerBodyEntityComponent;
 import io.wifi.starrailexpress.cca.SREGameWorldComponent;
@@ -60,6 +62,7 @@ public class PlayerBodyEntity extends LivingEntity {
         return super.getDisplayName();
     }
     @Override public Component getCustomName() {
+        if (getServer() == null) return null;
         var playerUuid = getPlayerUuid();
         var name = super.getCustomName();
         if (name != null)
@@ -229,5 +232,6 @@ public class PlayerBodyEntity extends LivingEntity {
                 this.discard();
             }
         }
+        if (!level().isClientSide && RoundRules.active().hideBody(getUUID())) setInvisible(true);
     }
 }

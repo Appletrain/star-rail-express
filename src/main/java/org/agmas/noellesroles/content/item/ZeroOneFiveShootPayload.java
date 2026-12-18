@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package org.agmas.noellesroles.content.item;
+import io.wifi.starrailexpress.internal.ServerWeaponPipeline;
+import io.wifi.starrailexpress.contract.combat.WeaponCombatEvents.GunKind;
 import io.wifi.starrailexpress.SRE;
 import io.wifi.starrailexpress.cca.SREGameWorldComponent;
 import io.wifi.starrailexpress.game.GameUtils;
@@ -53,8 +55,11 @@ public record ZeroOneFiveShootPayload(int target, boolean isAutoSecondShot) impl
                 var role = gameWorld.getRole(player);
                 if (role != null && !role.onUseGun(player)) { return; }
             }
+            var shot = ServerWeaponPipeline.begin(player, gunStack, GunKind.ZERO_ONE_FIVE,
+                    player.serverLevel().getEntity(payload.target()), 20, 0);
+            if (shot == null) return;
             ServerPlayer validTarget = null;
-            if (player.serverLevel().getEntity(payload.target()) instanceof ServerPlayer target
+            if (shot.verdict().resolvedTarget() instanceof ServerPlayer target
                     && target != player
                     && !target.isRemoved()
                     && GameUtils.isPlayerAliveAndSurvivalIgnoreShitSplit(target)
@@ -64,18 +69,21 @@ public record ZeroOneFiveShootPayload(int target, boolean isAutoSecondShot) impl
                 ZeroOneFiveGunItem.onHit(player, target);
             }
             if (!player.isCreative()) {
-                int cooldownTicks = ZeroOneFiveGunItem.consumeShotSlot(player.getUUID());
-                player.getCooldowns().addCooldown(ModItems.ZERO_ONE_FIVE_GUN, cooldownTicks);
+                int cooldownTicks = shot.verdict().consumeAmmoOrDurability() ? ZeroOneFiveGunItem.consumeShotSlot(player.getUUID()) : 0;
+                player.getCooldowns().addCooldown(ModItems.ZERO_ONE_FIVE_GUN, shot.cooldown(cooldownTicks));
             }
-            player.level().playSound(null, player.getX(), player.getEyeY(), player.getZ(),
+            if (!shot.verdict().suppressSound()) player.level().playSound(null, player.getX(), player.getEyeY(), player.getZ(),
                     TMMSounds.ITEM_REVOLVER_CLICK, SoundSource.PLAYERS, 0.5f, 1f + player.getRandom().nextFloat() * .1f - .05f);
-            player.level().playSound(null, player.getX(), player.getEyeY(), player.getZ(),
+            if (!shot.verdict().suppressSound()) player.level().playSound(null, player.getX(), player.getEyeY(), player.getZ(),
                     TMMSounds.ITEM_REVOLVER_SHOOT, SoundSource.PLAYERS, 2.2f, 1f + player.getRandom().nextFloat() * .1f - .05f);
-            org.agmas.noellesroles.gunfx.GunTracers.broadcast(player, validTarget, 30.0D);
-            for (ServerPlayer tracking : PlayerLookup.tracking(player)) {
-                PacketTracker.sendToClient(tracking, new ShootMuzzleS2CPayload(player.getId()));
+            if (!shot.verdict().suppressTracer()) org.agmas.noellesroles.gunfx.GunTracers.broadcast(player, validTarget, 30.0D);
+            if (!shot.verdict().suppressMuzzleFlash()) {
+                for (ServerPlayer tracking : PlayerLookup.tracking(player)) {
+                    PacketTracker.sendToClient(tracking, new ShootMuzzleS2CPayload(player.getId()));
+                }
+                PacketTracker.sendToClient(player, new ShootMuzzleS2CPayload(player.getId()));
             }
-            PacketTracker.sendToClient(player, new ShootMuzzleS2CPayload(player.getId()));
+            shot.finish();
         }
     }
 }

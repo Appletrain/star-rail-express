@@ -14,6 +14,9 @@ import com.llamalad7.mixinextras.injector.ModifyReturnValue;
 public abstract class AbstractClientPlayerSkinMixin {
     @ModifyReturnValue(method = "getSkin", at = @At("RETURN"))
     private PlayerSkin applySkinSwap(PlayerSkin originalSkin) {
+        var profile = ((AbstractClientPlayer) (Object) this).getGameProfile();
+        var override = OnGettingPlayerSkin.profileSkin(profile, null);
+        if (override != null) return override;
         if (SRE.isLobby)
             return originalSkin;
         if (SREClient.isInLobby)

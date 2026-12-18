@@ -1,48 +1,19 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package net.exmo.mixin.client;
-import io.wifi.starrailexpress.SRE;
-import net.minecraft.SharedConstants;
+
+import com.llamalad7.mixinextras.injector.ModifyReturnValue;
+import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.multiplayer.ClientPacketListener;
-import net.minecraft.client.multiplayer.ServerData;
-import net.minecraft.client.resources.language.I18n;
-import net.minecraft.client.server.IntegratedServer;
-import org.jetbrains.annotations.Nullable;
 import org.spongepowered.asm.mixin.Mixin;
-import org.spongepowered.asm.mixin.Overwrite;
-import org.spongepowered.asm.mixin.Shadow;
-import static net.minecraft.client.Minecraft.checkModStatus;
+import org.spongepowered.asm.mixin.injection.At;
+
 @Mixin(Minecraft.class)
 public abstract class WindowsTitleMixin {
-    @Shadow
-    @Nullable
-    public abstract ClientPacketListener getConnection();
-    @Shadow
-    @Nullable
-    public abstract ServerData getCurrentServer();
-    @Shadow
-    @Nullable
-    private IntegratedServer singleplayerServer;
-    @Overwrite
-    private String createTitle() {
-        StringBuilder stringBuilder = new StringBuilder("Minecraft");
-        if (checkModStatus().shouldReportAsModified()) { stringBuilder.append("*"); }
-        stringBuilder.append(" ");
-        stringBuilder.append(SharedConstants.getCurrentVersion().getName());
-        stringBuilder.append(" - StarRailExpress ");
-        stringBuilder.append(SRE.modPacketVersion);
-        ClientPacketListener clientPacketListener = this.getConnection();
-        if (clientPacketListener != null && clientPacketListener.getConnection().isConnected()) {
-            stringBuilder.append(" - ");
-            ServerData serverData = this.getCurrentServer();
-            if (this.singleplayerServer != null && !this.singleplayerServer.isPublished()) {
-                stringBuilder.append(I18n.get("title.singleplayer", new Object[0]));
-            } else if (serverData != null && serverData.isRealm()) {
-                stringBuilder.append(I18n.get("title.multiplayer.realms", new Object[0]));
-            } else if (this.singleplayerServer == null && (serverData == null || !serverData.isLan())) {
-                stringBuilder.append(I18n.get("title.multiplayer.other", new Object[0]));
-            } else { stringBuilder.append(I18n.get("title.multiplayer.lan", new Object[0])); }
-        }
-        return stringBuilder.toString();
+    @ModifyReturnValue(method = "createTitle", at = @At("RETURN"))
+    private String sre$appendVersion(String title) {
+        int mode = title.indexOf(" - ");
+        String version = " - StarRailExpress " + FabricLoader.getInstance()
+                .getModContainer("starrailexpress").orElseThrow().getMetadata().getVersion().getFriendlyString();
+        return mode < 0 ? title + version : title.substring(0, mode) + version + title.substring(mode);
     }
 }

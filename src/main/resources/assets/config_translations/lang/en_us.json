@@ -101,6 +101,8 @@
   "text.autoconfig.starrailexpress.option.hideAndSeekBaseTime": "Hide and Seek Mode: Base time (Total = Base + Players * Increment) (seconds)",
   "text.autoconfig.starrailexpress.option.hideAndSeekTimePerPlayer": "Hide and Seek Mode: Time increment per player (Total = Base + Players * Increment) (seconds)",
   "text.autoconfig.starrailexpress.option.hideAndSeekHiderScale": "Hide and Seek Mode: Hider scale",
+  "text.autoconfig.starrailexpress.option.enforceMatchGuards": "Match safeguards",
+  "text.autoconfig.starrailexpress.option.enforceMatchGuards.@Tooltip": "Block normal eliminations outside active rounds and keep late joiners in spectator mode while a round starts.",
   "text.autoconfig.starrailexpress.option.hideRandomRoleInRoleRotation": "Goose Goose Duck Draft Mode (Does not show role when player chooses random)",
   "text.autoconfig.starrailexpress.option.hideRandomRoleInRoleRotation.@Tooltip": "When enabled, in role draft mode, if a player chooses random, the GUI will display 'Random' instead of the actually assigned role.",
   "text.autoconfig.starrailexpress.option.enableNoLimitLoversInLoverMode": "Lover Mode: No limit on lovers per player (allows multiple chains)",

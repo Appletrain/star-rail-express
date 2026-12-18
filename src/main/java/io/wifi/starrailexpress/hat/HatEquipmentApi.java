@@ -51,7 +51,7 @@ public final class HatEquipmentApi {
         });
     }
     @Environment(EnvType.CLIENT)
-    private static boolean isConcealedByFixedSkin(AbstractClientPlayer player) {
+    public static boolean isConcealedByFixedSkin(AbstractClientPlayer player) {
         if (SRE.isLobby || SREClient.isInLobby) return false;
         if (SREClient.PLAYER_PSYCHO_CACHE.getOrDefault(player.getUUID(), false)) return true;
         if (SREClient.getLooseEndPenalty()) return true;

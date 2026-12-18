@@ -1,5 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package org.agmas.noellesroles.init;
+import io.wifi.starrailexpress.game.ProductionBalance;
+import io.wifi.starrailexpress.contract.economy.EconomyEvents.LedgerCategory;
+import io.wifi.starrailexpress.contract.combat.WeaponCombatEvents.MeleeActionKind;
+import io.wifi.starrailexpress.internal.ServerWeaponPipeline;
 import io.wifi.starrailexpress.SRE;
 import io.wifi.starrailexpress.api.RoleSkill;
 import io.wifi.starrailexpress.api.SRERole;
@@ -233,12 +237,9 @@ public class ModPacketsReciever {
             abpc.sync();
           }
           if (GameUtils.isPlayerAliveAndSurvivalIgnoreShitSplit(player)) {
-            var psc = SREPlayerShopComponent.KEY.get(player);
-            if (psc.balance >= 100) {
-              psc.addToBalance(-100);
-              player.displayClientMessage(Component.translatable("message.exampler.xiaozai", 100).withStyle(ChatFormatting.GREEN,
-                      ChatFormatting.BOLD), true);
-            } else { GameUtils.killPlayer(player, true, firstKiller, Noellesroles.id("fail_exam")); }
+            if (!ProductionBalance.payExamFee(player, firstKiller, true)) {
+              GameUtils.killPlayer(player, true, firstKiller, Noellesroles.id("fail_exam"));
+            }
           }
         } else if (gameWorldComponent.isRole(player, RedHouseRoles.BAKA)) {
           player.displayClientMessage(
@@ -475,10 +476,13 @@ public class ModPacketsReciever {
         ItemCooldowns cooldowns1 = player.getCooldowns();
         if (GameUtils.isPlayerAliveAndSurvival(player) && cooldowns1.isOnCooldown(tk))
           return;
+        var launch = ServerWeaponPipeline.melee(player, InteractionHand.MAIN_HAND,
+                MeleeActionKind.THROWING_KNIFE_LAUNCH, null, 20);
+        if (launch == null) return;
         boolean isThrowingKnifeSound = mainHandItem.is(ModItems.THROWING_KNIFE);
-        if (!player.isCreative())
-          mainHandItem.shrink(1);
-        if (!cooldowns1.isOnCooldown(tk)) { cooldowns1.addCooldown(tk, 20); }
+        if (!player.isCreative() && launch.consumeWeaponStack()) mainHandItem.shrink(1);
+        if (!cooldowns1.isOnCooldown(tk)) cooldowns1.addCooldown(tk, launch.resolvedCooldownTicks());
+        io.wifi.starrailexpress.api.WorldInteractionRules.knifeUsed(player, tk.getDefaultInstance());
         ThrowingKnifeEntity entity = new ThrowingKnifeEntity(ModEntities.THROWING_KNIFE, player, player.level(),
             tk.getDefaultInstance());
         entity.setPos(player.getEyePosition());
@@ -676,8 +680,8 @@ public class ModPacketsReciever {
         }
         comp.remainingUses--;
         comp.setStoredStr("");
-        playerShopComponent.balance -= 50;
-        playerShopComponent.sync();
+        playerShopComponent.mutateBalance(-50, LedgerCategory.ROLE_SKILL_COST,
+                org.agmas.noellesroles.Noellesroles.id("skill"), null);
         Noellesroles.LOGGER.info("[Broadcaster] {} sent broadcast: {}", player.getName().getString(), message);
         for (ServerPlayer targetPlayer : Objects.requireNonNull(player.getServer()).getPlayerList().getPlayers()) {
           org.agmas.noellesroles.packet.BroadcastMessageS2CPacket packet = new org.agmas.noellesroles.packet.BroadcastMessageS2CPacket(

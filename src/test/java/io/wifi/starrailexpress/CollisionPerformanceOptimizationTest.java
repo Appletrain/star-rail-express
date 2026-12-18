@@ -59,10 +59,12 @@ class CollisionPerformanceOptimizationTest {
                 "io/wifi/starrailexpress/rules/ReplayRules.class",
                 "io/wifi/starrailexpress/rules/ArmorRules.class",
                 "io/wifi/starrailexpress/mixin/client/restrictions/GameOptionsMixin.class",
-                "io/wifi/starrailexpress/mixin/client/restrictions/KeyBindingMixin.class",
+                "io/wifi/starrailexpress/client/BuiltinKeyRestrictions.class",
                 "org/agmas/noellesroles/game/roles/killer/insane_killer/InsaneKillerPlayerComponent.class",
                 "org/agmas/noellesroles/client/NoellesrolesClientAmbientSounds.class",
-                "org/agmas/noellesroles/mixin/client/roles/bartender/DefenseVialViewMixin.class"
+                "org/agmas/noellesroles/client/RoleClientEffects.class",
+                "io/wifi/starrailexpress/client/BuiltinItemActions.class",
+                "io/wifi/starrailexpress/content/entity/NoteEntity.class"
         );
 
         List<String> violations = new ArrayList<>();

@@ -356,13 +356,21 @@ class RoleReviewWaveFixesRegressionTest {
             assertFalse(declared.contains(deleted), "Dead stub mixin still listed in noellesroles.mixins.json: " + deleted);
         }
 
-        for (String mixinCls : List.of(
-                "org/agmas/noellesroles/mixin/roles/adventurer/AdventurerDeathImmunityMixin",
-                "org/agmas/noellesroles/mixin/roles/warlock/WarlockDomainDeathImmunityMixin",
-                "org/agmas/noellesroles/mixin/roles/manipulator/ManipulatorControlledDeathImmunityMixin",
-                "org/agmas/noellesroles/mixin/roles/mercenary/MercenaryConfirmMixin")) {
-            assertNotNull(RoleReviewWaveFixesRegressionTest.class.getClassLoader().getResource(mixinCls + ".class"),
-                    "Missing forceDeath-guarded mixin class: " + mixinCls);
+        String hooks = "org/agmas/noellesroles/init/events/RoleEliminationHooks.class";
+        try (InputStream in = getClass().getClassLoader().getResourceAsStream(hooks)) {
+            assertNotNull(in);
+            var type = new org.objectweb.asm.tree.ClassNode();
+            new ClassReader(in).accept(type, ClassReader.SKIP_DEBUG);
+            var method = type.methods.stream().filter(m -> m.name.equals("allowKill")).findFirst().orElseThrow();
+            List<String> calls = new java.util.ArrayList<>();
+            for (var instruction : method.instructions) {
+                if (instruction instanceof org.objectweb.asm.tree.MethodInsnNode call) calls.add(call.name);
+            }
+            assertTrue(calls.contains("forced"));
+            for (String guarded : List.of("blockEnvironmentalDeath", "isInDomain",
+                    "blockHazardDeathIfControlled", "isContractTarget")) {
+                assertTrue(calls.indexOf(guarded) > calls.indexOf("forced"), guarded);
+            }
         }
     }
 

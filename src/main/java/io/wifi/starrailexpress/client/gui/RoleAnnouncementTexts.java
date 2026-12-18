@@ -59,19 +59,14 @@ public class RoleAnnouncementTexts {
         }
         return null;
     }
-    static {
-        try {
-            for (SRERole role : TMMRoles.ROLES.values()) {
-                ResourceLocation roleId = role.identifier();
-                registerRoleAnnouncementText(roleId, new RoleAnnouncementText(roleId, role.getColor()));
-            }
-        } catch (Throwable ignored) {
-            // Headless JUnit environment where Fabric / TMMRoles are not bootstrapped
+    public static void initialize() {
+        for (SRERole role : TMMRoles.ROLES.values()) {
+            getOrCreate(role.identifier());
         }
     }
     public static final RoleAnnouncementText DEFAULT = registerRoleAnnouncementText(
             ResourceLocation.fromNamespaceAndPath("starrailexpress", "inner_blank"), new RoleAnnouncementText(
-                    ResourceLocation.fromNamespaceAndPath("starrailexpress", "inner_blank"), 0x36E51B));
+                    ResourceLocation.fromNamespaceAndPath("starrailexpress", "inner_blank"), 0x36E51B, null));
     public static class RoleAnnouncementText {
         public ResourceLocation getId() {
             if (id == null) { return ResourceLocation.fromNamespaceAndPath("", ""); }
@@ -96,13 +91,18 @@ public class RoleAnnouncementTexts {
             this.goalText =(count)-> Component.translatable("announcement.star.goals.inner_blank").withColor(this.colour);
         }
         public RoleAnnouncementText(ResourceLocation id, int colour) {
+            this(id, colour, findRole(id));
+        }
+        private static @Nullable SRERole findRole(ResourceLocation id) {
+            try {
+                return TMMRoles.getRole(id);
+            } catch (Throwable ignored) {
+                return null;
+            }
+        }
+        private RoleAnnouncementText(ResourceLocation id, int colour, @Nullable SRERole r) {
             this.id = id;
             this.colour = colour;
-            SRERole r = null;
-            try {
-                r = TMMRoles.getRole(id);
-            } catch (Throwable ignored) {
-            }
             if (r == null) {
                 this.roleText = id != null ? Component.translatable("announcement.star.role." + id.getPath()) : null;
                 this.welcomeText = Component.translatable("announcement.star.welcome", this.roleText).withColor(0xF0F0F0);

@@ -81,6 +81,12 @@ public class BackpackScreen extends Screen {
     private @Nullable FactionCardType pendingActivationType = null;
     private boolean activationDispatched = false;
 
+    private static java.util.function.Function<Screen, Screen> factory = BackpackScreen::new;
+    public static void installFactory(java.util.function.Function<Screen, Screen> value) {
+        factory = java.util.Objects.requireNonNull(value);
+    }
+    public static Screen open(Screen parent) { return factory.apply(parent); }
+
     public BackpackScreen() {
         this(null);
     }

@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package io.wifi.starrailexpress.cca;
+import io.wifi.starrailexpress.contract.state.SafeSparseRoleSlotKey;
+import java.util.function.Supplier;
 import io.wifi.starrailexpress.SRE;
 import io.wifi.starrailexpress.api.RoleComponent;
 import io.wifi.starrailexpress.api.SRERole;
@@ -41,6 +43,36 @@ public class SRERoleDataPlayerComponent implements RoleComponent, ServerTickingC
     public RoleData roleData = null;
     public SRERole playerRole = null;
     private boolean initSync = false;
+    // Plain values are transient and server-only. Registered CCA keys retain their own sync and lifecycle.
+    private Object2ObjectOpenHashMap<ResourceLocation, Object> transientSlots;
+
+    public static void installSafeSlots() {
+        SafeSparseRoleSlotKey.installBackend(new SafeSparseRoleSlotKey.SlotStorageBackend() {
+            @Override public <V> V peekSlot(Player player, ResourceLocation id, Class<V> type) {
+                var host = KEY.getNullable(player);
+                if (host == null) return null;
+                var registered = SparseRoleSlotKey.byId(id);
+                if (registered != null) return type.cast(host.peekSlot(registered));
+                return host.transientSlots == null ? null : type.cast(host.transientSlots.get(id));
+            }
+
+            @Override public <V> V getOrCreateServerSlot(ServerPlayer player, ResourceLocation id, Supplier<V> factory) {
+                var host = KEY.get(player);
+                var registered = SparseRoleSlotKey.byId(id);
+                if (registered != null) return (V) host.getOrCreateSlot(registered);
+                if (host.transientSlots == null) host.transientSlots = new Object2ObjectOpenHashMap<>();
+                return (V) host.transientSlots.computeIfAbsent(id, ignored -> java.util.Objects.requireNonNull(factory.get()));
+            }
+
+            @Override public void removeServerSlot(ServerPlayer player, ResourceLocation id) {
+                var host = KEY.getNullable(player);
+                if (host == null) return;
+                if (host.transientSlots != null) host.transientSlots.remove(id);
+                if (SparseRoleSlotKey.byId(id) != null) host.removeSlotById(id, true);
+            }
+        });
+    }
+
     private boolean clearingAllSlots = false;
     private @Nullable Object2ObjectOpenHashMap<ResourceLocation, AutoSyncedComponent> activeSlots;
     private @Nullable ObjectArrayList<ServerTickingComponent> serverTickSlots;
@@ -165,6 +197,7 @@ public class SRERoleDataPlayerComponent implements RoleComponent, ServerTickingC
         });
     }
     public void clearAllSlots(boolean sendSync) {
+        transientSlots = null;
         boolean hadSlots = activeSlots != null && !activeSlots.isEmpty();
         if (hadSlots) {
             ObjectArrayList<AutoSyncedComponent> vals = new ObjectArrayList<>(activeSlots.values());

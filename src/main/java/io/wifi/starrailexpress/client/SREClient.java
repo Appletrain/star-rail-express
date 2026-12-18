@@ -1,5 +1,13 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package io.wifi.starrailexpress.client;
+import io.wifi.starrailexpress.contract.client.RoleViewEvents;
+import io.wifi.utils.client.betterrender.FakeGuiGraphics;
+import io.wifi.utils.client.betterrender.FakeHudRenderCallback;
+import io.wifi.utils.client.betterrender.OptimizedTextRenderer;
+import io.wifi.starrailexpress.contract.client.ClientWeaponEffectEvents;
+import io.wifi.starrailexpress.contract.client.HudVisibilityGate;
+import org.agmas.noellesroles.client.BuiltinRoleVisuals;
+import io.wifi.starrailexpress.client.gui.ClientPresentation;
 import static org.agmas.noellesroles.init.ModEventsRegister.canThrowItems;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -247,8 +255,21 @@ public class SREClient implements ClientModInitializer {
     }
     public static boolean isPlayerCreative() { return cachedPlayerCreative; }
     @Override public void onInitializeClient() {
+        ClientTickEvents.END_CLIENT_TICK.register(client -> OptimizedTextRenderer.INSTANCE.markTickDirty());
+        HudRenderCallback.EVENT.register((graphics, tick) -> {
+            OptimizedTextRenderer.INSTANCE.beginFrame(graphics);
+            try {
+                if (FakeHudRenderCallback.EVENT.hasCallbacks() && !Minecraft.getInstance().options.hideGui)
+                    FakeHudRenderCallback.EVENT.invoke(new FakeGuiGraphics(graphics), tick);
+            } finally {
+                OptimizedTextRenderer.INSTANCE.endFrame();
+                if (FakeGuiGraphics.trackCount > 0) FakeGuiGraphics.trackCount--;
+            }
+        });
+        io.wifi.starrailexpress.content.ClientItemActions.install(new BuiltinItemActions());
         ClientScheduler.init();
         ClientSkinCache.init();
+        RoleAnnouncementTexts.initialize();
         io.wifi.starrailexpress.hat.HatEquipmentApi.registerDefaultOwnerResolvers();
         io.wifi.starrailexpress.client.mirror.MirrorReflectionManager.init();
         ClientConfigEvents.register();
@@ -317,10 +338,13 @@ public class SREClient implements ClientModInitializer {
                 ctx -> new UpSmallDoorBlockEntityRenderer(SRE.id("textures/item/doors/up_steel_door.png"), ctx));
         BlockEntityRenderers.register(TMMBlockEntities.HORN, HornBlockEntityRenderer::new);
         BlockEntityRenderers.register(TMMBlockEntities.ZIPLINE, ZiplineBlockEntityRenderer::new);
-        AmbienceUtil.registerBackgroundAmbience(new BackgroundAmbience(TMMSounds.AMBIENT_PSYCHO_DRONE,
+        net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientLifecycleEvents.CLIENT_STARTED.register(client ->
+                io.wifi.starrailexpress.contract.client.PsychoAmbience.install(TMMSounds.AMBIENT_PSYCHO_DRONE,
                         player -> gameComponent != null && (gameComponent.isPsychoActive()
                                 || (gameComponent.isRunning() && GameUtils.isPlayerAliveAndSurvival(player)
-                                    && gameComponent.hasAudioFlag(SREGameWorldComponent.AUDIO_FLAG_PHANTOM_DRONE))), 20));
+                                    && gameComponent.hasAudioFlag(SREGameWorldComponent.AUDIO_FLAG_PHANTOM_DRONE))),
+                        (sound, plays) -> AmbienceUtil.registerBackgroundAmbience(
+                                new BackgroundAmbience(sound, plays::test, 20))));
         AmbienceUtil.registerBackgroundAmbience(new MyBackgroundAmbience(TMMSounds.AMBIENT_TRAIN_INSIDE, SoundSource.AMBIENT,
                 (player) -> gameComponent != null && GameUtils.isPlayerAliveAndSurvivalIgnoreShitSplit(player)
                         && gameComponent.isOutsideSoundsAvailable() && isTrainMoving() && !SRE.isSkyVisible(player)
@@ -643,10 +667,12 @@ public class SREClient implements ClientModInitializer {
                 Entity entity = client.level.getEntity(payload.shooterId());
                 if (!(entity instanceof Player shooter))
                     return;
+                if (client.player != context.player()) return;
+                ClientWeaponEffectEvents.SHOT.invoker().fired(shooter);
                 if (shooter.getId() == client.player.getId() && client.options.getCameraType() == CameraType.FIRST_PERSON)
                     return;
                 Vec3 muzzlePos = MatrixParticleManager.muzzlePosForPlayer$get(shooter);
-                if (muzzlePos != null)
+                if (muzzlePos != null && !ClientWeaponEffectEvents.MUZZLE_EFFECT.invoker().handled(shooter, muzzlePos))
                     client.level.addParticle(TMMParticles.GUNSHOT, muzzlePos.x, muzzlePos.y, muzzlePos.z, 0, 0, 0);
             });
         });
@@ -911,7 +937,7 @@ public class SREClient implements ClientModInitializer {
     private static boolean resolveCanUseInstinct(Player player) {
         if (player == null) { return false; }
         if (SREClient.gameComponent != null) {
-            var role = SREClient.gameComponent.getRole(player);
+            var role = SREClient.gameComponent.getDisplayRole(player);
             return role != null && role.canUseInstinct();
         }
         return isKiller();
@@ -960,7 +986,7 @@ public class SREClient implements ClientModInitializer {
         Minecraft client = Minecraft.getInstance();
         LocalPlayer player = client != null ? client.player : null;
         SRERole role = SREClient.gameComponent != null && player != null
-                ? SREClient.gameComponent.getRole(player)
+                ? SREClient.gameComponent.getDisplayRole(player)
                 : cachedPlayerRole;
         if (role != null) { return role.haveInstinctNightVision(); }
         return false;
@@ -980,7 +1006,7 @@ public class SREClient implements ClientModInitializer {
         for (var it : toRemove) { cachedHighLightMap.remove(it); }
     }
     public static SRETrainWorldComponent getTrainComponent() { return trainComponent; }
-    public static float getTrainSpeed() { return trainComponent.getSpeed(); }
+    public static float getTrainSpeed() { return trainComponent == null ? 0 : trainComponent.getSpeed(); }
     public static boolean isTrainMoving() {
         return gameComponent != null && gameComponent.isRunning() && trainComponent != null && trainComponent.getSpeed() > 0;
     }
@@ -1005,7 +1031,10 @@ public class SREClient implements ClientModInitializer {
     }
     public static boolean isPlayerAliveAndInSurvivalIgnoreShitSplit() { return cachedPlayerAliveAndInSurvivalIgnoreShitSplit; }
     public static boolean isPlayerAliveAndInSurvival() { return cachedPlayerAliveAndInSurvival; }
-    public static boolean isPlayerSpectatingOrCreative() { return cachedPlayerSpectatingOrCreative; }
+    public static boolean isPlayerSpectatingOrCreative() {
+        var player = Minecraft.getInstance().player;
+        return cachedPlayerSpectatingOrCreative && (player == null || !io.wifi.starrailexpress.contract.match.PlayerRuleEvents.COUNTS_AS_ALIVE.invoker().test(player));
+    }
     public static boolean isKiller() { return cachedKiller; }
     public static boolean isRole(SRERole role) {
         return cachedPlayerRole != null && role != null && cachedPlayerRole.identifier().equals(role.identifier());
@@ -1013,30 +1042,49 @@ public class SREClient implements ClientModInitializer {
     public static SRERole getCachedPlayerRole() { return cachedPlayerRole; }
     public static boolean isPlayerSpectator() { return cachedPlayerSpectator; }
     public static boolean shouldUseTrainHud() { return cachedUseTrainHud; }
-    public static boolean canRenderChatHud() { return cachedCanRenderChatHud; }
+    public static boolean canRenderChatHud() { return cachedCanRenderChatHud && !HudVisibilityGate.suppressed(HudVisibilityGate.Layer.CHAT); }
     public static boolean shouldShowDebugHud() { return cachedShowDebugHud; }
     public static boolean shouldRenderVanillaHud() { return cachedRenderVanillaHud; }
     public static boolean shouldRenderVanillaChrome() { return cachedRenderVanillaChrome; }
-    public static boolean getLooseEndPenalty() { return cachedLooseEndPenalty; }
+    public static boolean getLooseEndPenalty() {
+        return ClientPresentation.active().looseEndPenalty(cachedLooseEndPenalty);
+    }
     public static OptionalInt getCachedInstinctHighlightReadOnly(Entity target) {
         if (target == null) { return OptionalInt.empty(); }
         if (!(target instanceof ItemEntity || target instanceof Player || target instanceof NoteEntity
                 || target instanceof PuppeteerBodyEntity
                 || target instanceof FirecrackerEntity || target instanceof PlayerBodyEntity
                 || target instanceof Display.BlockDisplay)) { return OptionalInt.empty(); }
+        if (target instanceof Player && gameComponent != null && gameComponent.isInstinctHidden(target.getUUID())) {
+            return OptionalInt.empty();
+        }
         return cachedHighLightMap.getOrDefault(target.getUUID(), OptionalInt.empty());
     }
     public static OptionalInt getCachedInstinctHighlight(Entity target) {
+        OptionalInt color = resolveInstinctHighlight(target);
+        if (target != null && com.mojang.blaze3d.systems.RenderSystem.isOnRenderThread()) {
+            color = RoleViewEvents.INSTINCT.invoker().apply(target, color);
+            ClientPresentation.active().recordHighlight(target, color);
+        }
+        return color;
+    }
+
+    private static OptionalInt resolveInstinctHighlight(Entity target) {
         if (target == null) { return OptionalInt.empty(); }
+        OptionalInt override = ClientPresentation.active().highlight(target, true);
+        if (override != null) return override;
         if (!(target instanceof ItemEntity || target instanceof Player || target instanceof NoteEntity
                 || target instanceof PuppeteerBodyEntity
                 || target instanceof FirecrackerEntity || target instanceof PlayerBodyEntity
                 || target instanceof Display.BlockDisplay)) { return OptionalInt.empty(); }
         if (!com.mojang.blaze3d.systems.RenderSystem.isOnRenderThread()) {
-            return cachedHighLightMap.getOrDefault(target.getUUID(), OptionalInt.empty());
+            return getCachedInstinctHighlightReadOnly(target);
+        }
+        if (target instanceof Player && gameComponent != null && gameComponent.isInstinctHidden(target.getUUID())) {
+            return OptionalInt.empty();
         }
         if (!cachedHighLightMap.containsKey(target.getUUID())) {
-            OptionalInt color = getInstinctHighlight(target);
+            OptionalInt color = InstinctManager.getInstinctHighlight(target);
             if (color == null) { color = OptionalInt.empty(); }
             cachedHighLightMap.put(target.getUUID(), color);
             return color;
@@ -1054,7 +1102,7 @@ public class SREClient implements ClientModInitializer {
         }
         return 0;
     }
-    public static OptionalInt getInstinctHighlight(Entity target) { return InstinctManager.getInstinctHighlight(target); }
+    public static OptionalInt getInstinctHighlight(Entity target) { return RoleViewEvents.INSTINCT.invoker().apply(target, InstinctManager.getInstinctHighlight(target)); }
     static Predicate<Player> isHoldSpecialItem = (player) -> {
         if (player == null)
             return false;
@@ -1074,6 +1122,9 @@ public class SREClient implements ClientModInitializer {
         final var client = Minecraft.getInstance();
         final var player = client != null ? client.player : null;
         if (player == null) { return false; }
+        if (HudVisibilityGate.suppressed(HudVisibilityGate.Layer.INSTINCT)) return false;
+        Boolean override = BuiltinRoleVisuals.instinctOverride(player);
+        if (override != null) return override;
         boolean canUseInstinct = resolveCanUseInstinct(player);
         boolean aliveInSurvival = isPlayerAliveAndInSurvival();
         boolean holdingSpecialItem = aliveInSurvival && !player.isSpectator() && !player.isCreative()

@@ -1,5 +1,12 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package io.wifi.starrailexpress.content.block_entity;
+import io.wifi.starrailexpress.contract.world.PlatterSubstanceRegistry;
+import net.minecraft.resources.ResourceLocation;
+import java.util.Map;
+import java.util.LinkedHashMap;
+import net.minecraft.world.item.component.CustomData;
+import net.minecraft.core.component.DataComponents;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.nbt.CompoundTag;
@@ -17,7 +24,58 @@ import org.jetbrains.annotations.Nullable;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
-public abstract class PlateTrayBlockEntity extends BlockEntity {
+public abstract class PlateTrayBlockEntity extends BlockEntity implements PlatterSubstanceRegistry.PlatterSubstanceAccess {
+    private static final String SUBSTANCES = "starrailexpress:platter_substances";
+    private final Map<ResourceLocation, CompoundTag> attachedSubstances = new LinkedHashMap<>();
+
+    @Override public boolean hasSubstance(ResourceLocation id) { return attachedSubstances.containsKey(id); }
+    @Override public CompoundTag getSubstanceData(ResourceLocation id) {
+        var value = attachedSubstances.get(id);
+        return value == null ? null : value.copy();
+    }
+    @Override public void attachSubstance(ResourceLocation id, CompoundTag payload) {
+        attachedSubstances.put(id, payload.copy());
+        sync();
+    }
+    @Override public void removeSubstance(ResourceLocation id) {
+        if (attachedSubstances.remove(id) != null) sync();
+    }
+    @Override public List<ResourceLocation> activeSubstances() { return List.copyOf(attachedSubstances.keySet()); }
+
+    private CompoundTag saveSubstances() {
+        var values = new CompoundTag();
+        attachedSubstances.forEach((id, data) -> values.put(id.toString(), data.copy()));
+        return values;
+    }
+
+    /** A portion can change hands. Apply its effects only to the eventual eater. */
+    public void transferTo(ItemStack portion) {
+        if (attachedSubstances.isEmpty()) return;
+        CustomData.update(DataComponents.CUSTOM_DATA, portion, tag -> tag.put(SUBSTANCES, saveSubstances()));
+        attachedSubstances.clear();
+        sync();
+    }
+
+    public static ItemStack takePortion(ItemStack stack) {
+        var data = stack.get(DataComponents.CUSTOM_DATA);
+        if (data == null || !data.contains(SUBSTANCES)) return ItemStack.EMPTY;
+        var portion = stack.copyWithCount(1);
+        CustomData.update(DataComponents.CUSTOM_DATA, stack, tag -> tag.remove(SUBSTANCES));
+        return portion;
+    }
+
+    public static void consumeSubstances(ServerPlayer player, ItemStack stack) {
+        var data = stack.get(DataComponents.CUSTOM_DATA);
+        if (data == null || !data.contains(SUBSTANCES)) return;
+        var values = data.copyTag().getCompound(SUBSTANCES);
+        CustomData.update(DataComponents.CUSTOM_DATA, stack, tag -> tag.remove(SUBSTANCES));
+        for (var spec : PlatterSubstanceRegistry.allSpecs()) {
+            String id = spec.substanceId().toString();
+            if (values.contains(id, CompoundTag.TAG_COMPOUND))
+                spec.onPlatterConsumed().onConsumed(player, stack, values.getCompound(id));
+        }
+    }
+
     public final List<ItemStack> storedItems = new ArrayList<>();
     public String poisoner = null;
     public boolean isPoisonFake = false;
@@ -32,6 +90,17 @@ public abstract class PlateTrayBlockEntity extends BlockEntity {
         }
     }
     public static <T extends BlockEntity> void clientTick(Level world, BlockPos pos, BlockState state, T blockEntity) {
+        if (blockEntity instanceof PlateTrayBlockEntity tray) {
+            for (var observer : CLIENT_TICKS) observer.tick(world, pos, tray);
+        }
+        if (blockEntity instanceof PlateTrayBlockEntity tray)
+            io.wifi.starrailexpress.content.ClientItemActions.get().tickTray(world, pos, tray);
+        if (!(blockEntity instanceof PlateTrayBlockEntity tray) || tray.attachedSubstances.isEmpty()) return;
+        for (var spec : PlatterSubstanceRegistry.allSpecs()) {
+            var callback = spec.clientParticleHandler();
+            if (callback != null && tray.hasSubstance(spec.substanceId()))
+                callback.onClientTick(world, pos, tray.getSubstanceData(spec.substanceId()), world.random);
+        }
     }
     public List<ItemStack> getStoredItems() { return this.storedItems; }
     public void addItem(@NotNull ItemStack stack) {
@@ -72,6 +141,7 @@ public abstract class PlateTrayBlockEntity extends BlockEntity {
     }
     @Override protected void saveAdditional(CompoundTag nbt, HolderLookup.Provider registryLookup) {
         super.saveAdditional(nbt, registryLookup);
+        if (!attachedSubstances.isEmpty()) nbt.put(SUBSTANCES, saveSubstances());
         CompoundTag itemsNbt = new CompoundTag();
         for (int i = 0; i < this.storedItems.size(); i++) {
             if (!this.storedItems.get(i).isEmpty())
@@ -89,6 +159,13 @@ public abstract class PlateTrayBlockEntity extends BlockEntity {
     }
     @Override protected void loadAdditional(CompoundTag nbt, HolderLookup.Provider registryLookup) {
         super.loadAdditional(nbt, registryLookup);
+        attachedSubstances.clear();
+        var values = nbt.getCompound(SUBSTANCES);
+        for (String key : values.getAllKeys()) {
+            var id = ResourceLocation.tryParse(key);
+            if (id != null && values.contains(key, CompoundTag.TAG_COMPOUND))
+                attachedSubstances.put(id, values.getCompound(key).copy());
+        }
         this.storedItems.clear();
         if (nbt.contains("Items")) {
             CompoundTag itemsNbt = nbt.getCompound("Items");
@@ -112,4 +189,8 @@ public abstract class PlateTrayBlockEntity extends BlockEntity {
     public enum PlateType {
         DRINK, FOOD
     }
+
+    public interface TrayObserver { void tick(Level world, BlockPos pos, PlateTrayBlockEntity tray); }
+    private static final java.util.List<TrayObserver> CLIENT_TICKS = new java.util.concurrent.CopyOnWriteArrayList<>();
+    public static void registerClientTick(TrayObserver observer) { CLIENT_TICKS.add(observer); }
 }

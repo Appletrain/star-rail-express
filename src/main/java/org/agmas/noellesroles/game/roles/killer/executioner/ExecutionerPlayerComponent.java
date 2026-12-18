@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package org.agmas.noellesroles.game.roles.killer.executioner;
+import io.wifi.starrailexpress.contract.role.RoleCatalogBridgeSpi;
 import io.wifi.starrailexpress.api.RoleComponent;
 import io.wifi.starrailexpress.api.SRERole;
 import io.wifi.starrailexpress.cca.SREGameWorldComponent;
@@ -218,6 +219,7 @@ public class ExecutionerPlayerComponent implements RoleComponent, ServerTickingC
         return false;
     }
     public void setTarget(UUID target) {
+        if (RoleCatalogBridgeSpi.isBlocked(getPlayer(), target, Noellesroles.id("executioner"))) return;
         if (!NoellesRolesConfig.HANDLER.instance().executionerCanSelectTarget) { return; }
         if (target == null) {
             this.target = null;

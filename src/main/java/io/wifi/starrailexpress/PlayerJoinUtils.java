@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package io.wifi.starrailexpress;
+import io.wifi.starrailexpress.contract.match.GameLifecycleEvents;
 import java.util.Iterator;
 import java.util.List;
 import java.util.Map;
@@ -78,11 +79,16 @@ public class PlayerJoinUtils {
             return;
         }
         final var gameWorldComponent = SREGameWorldComponent.KEY.get(serverPlayer.level());
-        if (gameWorldComponent.getGameStatus() == GameStatus.ACTIVE) {
+        var status = gameWorldComponent.getGameStatus();
+        boolean starting = SREConfig.instance().enforceMatchGuards
+                && (status == GameStatus.STARTING || status == GameStatus.INITIATING);
+        if (starting && GameLifecycleEvents.ON_CONFIRMED_ROSTER.invoker().test(serverPlayer)) return;
+        if (starting || status == GameStatus.ACTIVE) {
             if (serverPlayer.level() instanceof ServerLevel serverWorld) {
                 AreasWorldComponent areas = AreasWorldComponent.KEY.get(serverWorld);
                 AreasWorldComponent.PosWithOrientation spectatorSpawnPos = areas.getSpectatorSpawnPos();
-                serverPlayer.teleportTo(serverWorld, spectatorSpawnPos.pos.x(), spectatorSpawnPos.pos.y(),
+                if (spectatorSpawnPos != null && spectatorSpawnPos.pos != null)
+                    serverPlayer.teleportTo(serverWorld, spectatorSpawnPos.pos.x(), spectatorSpawnPos.pos.y(),
                         spectatorSpawnPos.pos.z(), spectatorSpawnPos.yaw, spectatorSpawnPos.pitch);
                 serverPlayer.setGameMode(net.minecraft.world.level.GameType.SPECTATOR);
             }

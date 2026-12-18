@@ -60,4 +60,14 @@ public interface OnGettingPlayerSkin {
                 return null;
             });
     PlayerSkinResult onGetSkin(AbstractClientPlayer abstractClientPlayerEntity, PlayerSkin originalSkin);
+
+    java.util.List<java.util.function.Function<com.mojang.authlib.GameProfile, PlayerSkin>> PROFILE_SKINS =
+            new java.util.concurrent.CopyOnWriteArrayList<>();
+    static PlayerSkin profileSkin(com.mojang.authlib.GameProfile profile, PlayerSkin original) {
+        for (var source : PROFILE_SKINS) {
+            PlayerSkin replacement = source.apply(profile);
+            if (replacement != null) return replacement;
+        }
+        return original;
+    }
 }

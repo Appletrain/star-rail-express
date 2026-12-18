@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package io.wifi.starrailexpress.cca;
+import io.wifi.starrailexpress.contract.match.PlayerRuleEvents;
+import io.wifi.starrailexpress.contract.role.RoleBehaviorEvents;
 import io.wifi.starrailexpress.SRE;
 import io.wifi.starrailexpress.api.RoleComponent;
 import io.wifi.starrailexpress.api.SRERole;
@@ -91,6 +93,7 @@ public class SREPlayerMoodComponent implements RoleComponent, ServerTickingCompo
         }
         float moodRegen = ModEffects.getMoodRegenPerTick(this.player);
         if (moodRegen > 0f && this.mood < 1f) { this.mood = Math.min(1f, this.mood + moodRegen); }
+        applyMoodLock();
         if (this.isLowerThanMid()) {
             for (Player playerEntity : this.player.level().players()) {
                 if (!playerEntity.equals(this.player)
@@ -134,10 +137,18 @@ public class SREPlayerMoodComponent implements RoleComponent, ServerTickingCompo
                 if (this.player.tickCount % 200 == 0) { shouldSync = true; }
             }
         } else { this.mood = 1f; }
+        applyMoodLock();
         if (shouldSync)
             this.sync();
     }
+    private void applyMoodLock() {
+        if (mood > 0 && RoleBehaviorEvents.LOCK_ZERO_MOOD.invoker().matches(player)) {
+            SRERole role = SREGameWorldComponent.KEY.get(player.level()).getRole(player);
+            if (role != null && role.getMoodType() == SRERole.MoodType.REAL) mood = 0;
+        }
+    }
     public float getMood() {
+        if (PlayerRuleEvents.FULL_MOOD.invoker().test(player)) return 1f;
         SREGameWorldComponent gameWorldComponent = SREGameWorldComponent.KEY.get(this.player.level());
         SRERole role = gameWorldComponent.getRole(player);
         if (gameWorldComponent.isRunning() && role != null && role.getMoodType() == SRERole.MoodType.REAL) {
@@ -146,13 +157,14 @@ public class SREPlayerMoodComponent implements RoleComponent, ServerTickingCompo
             return 1;
     }
     public void setMood(float mood) {
+        if (PlayerRuleEvents.FULL_MOOD.invoker().test(player)) return;
         SRERole role = SREGameWorldComponent.KEY.get(this.player.level()).getRole(player);
         if (this.mood > 1f)
             this.mood = 1f;
         else if (this.mood < 0f)
             this.mood = 0f;
         if (role != null && role.getMoodType() == SRERole.MoodType.REAL) {
-            float clampedMood = Math.clamp(mood, 0, 1);
+            float clampedMood = Math.clamp(RoleBehaviorEvents.MODIFY_MOOD.invoker().adjust(player, this.mood, mood), 0f, 1f);
             if (Math.abs(this.mood - clampedMood) > 0.01f) {
                 this.mood = clampedMood;
                 this.sync();
@@ -176,7 +188,10 @@ public class SREPlayerMoodComponent implements RoleComponent, ServerTickingCompo
         if (this.playerTaskComponent == null) { this.playerTaskComponent = SREPlayerTaskComponent.KEY.get(this.player); }
         this.playerTaskComponent.drinkCocktail();
     }
-    public boolean isLowerThanMid() { return this.getMood() < GameConstants.MID_MOOD_THRESHOLD; }
+    public boolean isLowerThanMid() {
+        return this.getMood() < GameConstants.MID_MOOD_THRESHOLD
+                || (player != null && player.level().isClientSide() && lowMoodDisplay.test(player));
+    }
     public boolean isLowerThanDepressed() { return this.getMood() < GameConstants.DEPRESSIVE_MOOD_THRESHOLD; }
     public boolean isHigherThanAngry() { return this.getMood() > GameConstants.ANGRY_MOOD_THRESHOLD; }
     public HashMap<UUID, ItemStack> getPsychosisItems() { return this.psychosisItems; }
@@ -187,6 +202,8 @@ public class SREPlayerMoodComponent implements RoleComponent, ServerTickingCompo
         this.mood = tag.contains("mood", Tag.TAG_FLOAT) ? tag.getFloat("mood") : 1f;
     }
     public void addMood(float value) {
+        for (var change : changes) value = change.apply(player, value);
+        if (PlayerRuleEvents.FULL_MOOD.invoker().test(player)) return;
         var gameWorldComponent = SREGameWorldComponent.KEY.get(this.player.level());
         SRERole role = gameWorldComponent.getRole(player);
         if (role != null && role.getMoodType() == SRERole.MoodType.REAL)
@@ -201,4 +218,11 @@ public class SREPlayerMoodComponent implements RoleComponent, ServerTickingCompo
     }
     @Override public void writeToNbt(CompoundTag tag, Provider registryLookup) {
     }
+
+    private static java.util.function.Predicate<Player> lowMoodDisplay = player -> false;
+    private static final java.util.List<java.util.function.BiFunction<Player, Float, Float>> changes = new java.util.concurrent.CopyOnWriteArrayList<>();
+    public static void registerLowMoodDisplay(java.util.function.Predicate<Player> rule) {
+        lowMoodDisplay = lowMoodDisplay.or(rule);
+    }
+    public static void registerMoodDelta(java.util.function.BiFunction<Player, Float, Float> rule) { changes.add(rule); }
 }

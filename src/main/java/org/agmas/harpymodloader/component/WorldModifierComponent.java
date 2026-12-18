@@ -1,6 +1,10 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package org.agmas.harpymodloader.component;
 
+import io.wifi.starrailexpress.api.RoundRules;
+import net.minecraft.network.RegistryFriendlyByteBuf;
+import net.minecraft.server.level.ServerPlayer;
+
 import io.wifi.starrailexpress.util.SRETrackedMaps;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.nbt.CompoundTag;
@@ -154,6 +158,13 @@ public class WorldModifierComponent implements AutoSyncedComponent, ServerTickin
                 nbtCompound.put(modifier.identifier().toString(), this.nbtFromUuidList(uuidsWithModifier));
             }
         }
+    }
+
+    @Override public void writeSyncPacket(RegistryFriendlyByteBuf buf, ServerPlayer recipient) {
+        CompoundTag tag = new CompoundTag();
+        writeToNbt(tag, buf.registryAccess());
+        RoundRules.active().filterModifiers(tag, recipient);
+        buf.writeNbt(tag);
     }
 
     public void sync() {

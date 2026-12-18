@@ -9,6 +9,10 @@ import me.shedaniel.autoconfig.annotation.ConfigEntry.Gui.Tooltip;
 import java.util.ArrayList;
 @Config(name = "starrailexpress")
 public class SREConfig implements ConfigData {
+    /** Loaded before the role catalog is built. Change between server starts. */
+    public enum BalanceProfile { PRODUCTION_V5, CLASSIC }
+    @ConfigEntry.Category(value = "gamemodes")
+    public BalanceProfile balanceProfile = BalanceProfile.PRODUCTION_V5;
     public static ConfigClassHandler<SREConfig> HANDLER = new ConfigClassHandler<>(SREConfig.class);
     @ConfigEntry.Category(value = "gamemodes")
     public int defaultStartTimeForMurder = 10;
@@ -24,6 +28,9 @@ public class SREConfig implements ConfigData {
     public int superLooseEndClockCooldownTick = 140;
     @ConfigEntry.Category(value = "gamemodes")
     public int evilWarKillGroupNumber = 7;
+    @ConfigEntry.Category(value = "gamemodes")
+    @Tooltip
+    public boolean enforceMatchGuards = true;
     @ConfigEntry.Category(value = "gamemodes")
     @Tooltip
     public boolean hideRandomRoleInRoleRotation = true;

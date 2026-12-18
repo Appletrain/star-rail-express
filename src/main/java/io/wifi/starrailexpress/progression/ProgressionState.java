@@ -54,7 +54,7 @@ public final class ProgressionState {
             this.questKey = questKey;
             this.type = type;
         }
-        public Integer getTypeId() { return type; }
+        public Integer getTypeId() { return getTypeRoleId(); }
         public static FactionCardType fromRole(SRERole role) {
             if (role == null) { return NONE; }
             if (role.canUseKiller() && !role.isInnocent()) { return KILLER; }
@@ -85,7 +85,7 @@ public final class ProgressionState {
         }
         public static FactionCardType fromInt(int typeValue) {
             for (FactionCardType type : values()) {
-                if (type.type == typeValue) { return type; }
+                if (type.getTypeRoleId() == typeValue) { return type; }
             }
             return NONE;
         }

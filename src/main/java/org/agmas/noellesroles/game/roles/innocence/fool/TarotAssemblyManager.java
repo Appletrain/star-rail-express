@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package org.agmas.noellesroles.game.roles.innocence.fool;
+import io.wifi.starrailexpress.contract.match.GameLifecycleEvents;
 import io.wifi.starrailexpress.cca.AreasWorldComponent;
 import io.wifi.starrailexpress.cca.SREGameTimeComponent;
 import io.wifi.starrailexpress.cca.SREGameWorldComponent;
@@ -160,6 +161,7 @@ public class TarotAssemblyManager {
             return false;
         }
         boolean isAlive = GameUtils.isPlayerAliveAndSurvival(fool);
+        if (!GameLifecycleEvents.ALLOW_MEETING_START.invoker().allow(serverLevel, fool)) return false;
         int cooldownTicks = isAlive ? COOLDOWN_ALIVE_TICKS : COOLDOWN_DEAD_TICKS;
         comp.tarotCooldownEndTick = currentTick + cooldownTicks;
         havingMeeting = true;

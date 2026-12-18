@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package org.agmas.noellesroles.game.roles.killer.imitator;
+import io.wifi.starrailexpress.contract.economy.EconomyEvents.LedgerCategory;
 import io.wifi.starrailexpress.cca.SREGameTimeComponent;
 import io.wifi.starrailexpress.cca.SREPlayerShopComponent;
 import io.wifi.starrailexpress.game.GameConstants;
@@ -155,8 +156,8 @@ public class ImitatorSkillRegistry {
                         .withStyle(ChatFormatting.RED), true);
                 return SkillResult.FAIL;
             }
-            shop.balance -= 100;
-            shop.sync();
+            shop.mutateBalance(-100, LedgerCategory.ROLE_SKILL_COST,
+                    org.agmas.noellesroles.Noellesroles.id("skill"), null);
             double fromX = player.getX(), fromY = player.getY(), fromZ = player.getZ();
             ServerLevel level = player.serverLevel();
             playTeleportEffects(level, fromX, fromY, fromZ);
@@ -210,8 +211,8 @@ public class ImitatorSkillRegistry {
         }
         if (bonus > 0) {
             SREPlayerShopComponent shop = SREPlayerShopComponent.KEY.get(player);
-            shop.balance += bonus;
-            shop.sync();
+            shop.mutateBalance(bonus, LedgerCategory.ROLE_PASSIVE_INCOME,
+                org.agmas.noellesroles.Noellesroles.id("imitator"), null);
         }
         player.addEffect(new MobEffectInstance(MobEffects.GLOWING, glowDuration + 5, 0, false, false, true));
         level.playSound(null, player.blockPosition(), SoundEvents.PLAYER_LEVELUP, SoundSource.PLAYERS, 1.0F, 1.2F);
@@ -247,8 +248,8 @@ public class ImitatorSkillRegistry {
                     .withStyle(ChatFormatting.RED), true);
             return SkillResult.FAIL;
         }
-        shop.balance -= 100;
-        shop.sync();
+        shop.mutateBalance(-100, LedgerCategory.ROLE_SKILL_COST,
+                org.agmas.noellesroles.Noellesroles.id("skill"), null);
         player.addEffect(new MobEffectInstance(MobEffects.INVISIBILITY, 8 * 20, 0, true, false, true));
         player.displayClientMessage(Component.translatable("message.noellesroles.imitator.ghost_invisible")
                 .withStyle(ChatFormatting.GRAY), true);
@@ -426,8 +427,8 @@ public class ImitatorSkillRegistry {
     private static void executeAccountant(ServerPlayer player) {
         final int income = 100;
         SREPlayerShopComponent shop = SREPlayerShopComponent.KEY.get(player);
-        shop.balance += income;
-        shop.sync();
+        shop.mutateBalance(income, LedgerCategory.ROLE_PASSIVE_INCOME,
+                org.agmas.noellesroles.Noellesroles.id("imitator"), null);
         player.level().playSound(null, player.getX(), player.getY(), player.getZ(),
                 SoundEvents.BELL_BLOCK, SoundSource.PLAYERS, 0.5F, 1.0F);
         player.displayClientMessage(Component.translatable("message.noellesroles.imitator.accountant_income", income)
@@ -465,8 +466,8 @@ public class ImitatorSkillRegistry {
                     .withStyle(ChatFormatting.RED), true);
             return SkillResult.FAIL;
         }
-        shop.balance -= 100;
-        shop.sync();
+        shop.mutateBalance(-100, LedgerCategory.ROLE_SKILL_COST,
+                org.agmas.noellesroles.Noellesroles.id("skill"), null);
         for (ServerPlayer target : player.getServer().getPlayerList().getPlayers()) {
             net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking.send(target,
                     new org.agmas.noellesroles.packet.BroadcastMessageS2CPacket(

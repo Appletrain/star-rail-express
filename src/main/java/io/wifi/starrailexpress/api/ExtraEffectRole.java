@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package io.wifi.starrailexpress.api;
+
+import net.minecraft.world.effect.MobEffects;
 import io.wifi.starrailexpress.game.GameUtils;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
@@ -32,6 +34,14 @@ public class ExtraEffectRole extends NormalRole {
     }
     public MobEffectInstance getNewEffectInstance(MobEffectInstance instance) { return new MobEffectInstance(instance); }
     @Override public void serverTick(ServerPlayer player) {
+        int threshold = RoundRules.active().invisibilityRefreshTicks();
+        if (threshold > 0 && player.isAlive()) {
+            for (var effect : playerEffects) {
+                if (effect.getEffect() != MobEffects.INVISIBILITY) continue;
+                var current = player.getEffect(MobEffects.INVISIBILITY);
+                if (current == null || current.getDuration() < threshold) player.addEffect(getNewEffectInstance(effect));
+            }
+        }
         if (player.level().getGameTime() % 20 == 0) {
             if (GameUtils.isPlayerAliveAndSurvival(player)) {
                 for (var eff : playerEffects) {

@@ -146,7 +146,21 @@ dependencies {
     testRuntimeOnly "org.junit.platform:junit-platform-launcher"
 }
 
+ext.remapApiTaskType = net.fabricmc.loom.task.RemapJarTask
+apply from: "gradle/api-sourceset-isolation.gradle"
+apply from: "gradle/legacy-api.gradle"
+
+// Keep the UI probe in a fresh JVM, before any Bootstrap.bootStrap() test.
+tasks.register("headlessClinitTest", Test) {
+    useJUnitPlatform()
+    testClassesDirs = sourceSets.test.output.classesDirs
+    classpath = sourceSets.test.runtimeClasspath
+    include("**/HeadlessClinitPurityTest.class")
+}
+
 test {
+    dependsOn("headlessClinitTest")
+    exclude("**/HeadlessClinitPurityTest.class")
     useJUnitPlatform()
 }
 
@@ -313,6 +327,8 @@ publishing {
         create("mavenJava", MavenPublication) {
             artifactId = project.archives_base_name
             from components.java
+            artifact(tasks.named("remapApiJar"))
+            artifact(tasks.named("legacyApiJar"))
             artifact(tasks.named("jar")) {
                 classifier = "dev"
                 builtBy(tasks.named("jar"))

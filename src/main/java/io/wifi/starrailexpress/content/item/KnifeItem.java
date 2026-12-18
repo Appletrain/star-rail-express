@@ -1,5 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package io.wifi.starrailexpress.content.item;
+import io.wifi.starrailexpress.util.WeaponRaycastUtils;
+import io.wifi.starrailexpress.contract.combat.WeaponUsePredicates;
+import io.wifi.starrailexpress.contract.combat.WeaponCombatEvents.MeleeActionKind;
+import io.wifi.starrailexpress.internal.ServerWeaponPipeline;
 import io.wifi.starrailexpress.SRE;
 import io.wifi.starrailexpress.cca.SREGameWorldComponent;
 import io.wifi.starrailexpress.compat.CrosshairaddonsCompat;
@@ -43,7 +47,13 @@ public class KnifeItem extends SkinableItem implements TrainWeapon {
                 return InteractionResultHolder.fail(itemStack);
             }
         }
-        user.playSound(TMMSounds.ITEM_KNIFE_PREPARE, 1.0f, 1.0f);
+        if (user instanceof net.minecraft.server.level.ServerPlayer player
+                && ServerWeaponPipeline.melee(player, hand, MeleeActionKind.KNIFE_CHARGE_START, null, 0) == null) {
+            return InteractionResultHolder.fail(itemStack);
+        }
+        if (WeaponUsePredicates.PLAY_KNIFE_PREPARE.invoker().allow(user, itemStack)) {
+            user.playSound(TMMSounds.ITEM_KNIFE_PREPARE, 1.0f, 1.0f);
+        }
         user.startUsingItem(hand);
         return InteractionResultHolder.consume(itemStack);
     }
@@ -78,9 +88,14 @@ public class KnifeItem extends SkinableItem implements TrainWeapon {
         }
     }
     public static HitResult getKnifeTarget(Player user) {
-        return ProjectileUtil.getHitResultOnViewVector(user, entity -> {
-                    return entity instanceof Player player && GameUtils.isPlayerAliveAndSurvival(player);
-                }, 4f);
+        HitResult hit = ProjectileUtil.getHitResultOnViewVector(user, entity ->
+                entity instanceof Player player && GameUtils.isPlayerAliveAndSurvival(player), 4f);
+        if (!(hit instanceof EntityHitResult)) {
+            var body = ProjectileUtil.getHitResultOnViewVector(user, entity ->
+                    entity instanceof org.agmas.noellesroles.content.entity.PuppeteerBodyEntity && !entity.isRemoved(), 4f);
+            if (body instanceof EntityHitResult) hit = body;
+        }
+        return WeaponRaycastUtils.includeExtraTargets(user, hit, 4, false);
     }
     @Override public UseAnim getUseAnimation(ItemStack stack) { return UseAnim.SPEAR; }
     @Override public int getUseDuration(ItemStack stack, LivingEntity user) { return 110; }

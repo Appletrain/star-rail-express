@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package io.wifi.starrailexpress.content.item;
+import io.wifi.starrailexpress.util.WeaponRaycastUtils;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
 import io.wifi.StarRailExpressID;
@@ -140,10 +141,11 @@ public class SniperRifleItem extends Item implements HeldLikeRevolver {
         }
     }
     public static HitResult getGunTarget(Player user) {
-        return SniperProjectileUtil.getSniperHitResult(user,
+        HitResult hit = SniperProjectileUtil.getSniperHitResult(user,
                 entity -> entity instanceof Player player && GameUtils.isPlayerAliveAndSurvival(player)
                         || entity instanceof RainbowHorseEntity || entity instanceof CanyuesaHorseEntity
                         || entity instanceof SuperPigHorseEntity, 200F);
+        return WeaponRaycastUtils.includeExtraTargets(user, hit, 200, true);
     }
     public static boolean hasScopeAttached(ItemStack stack) {
         return stack.getOrDefault(SREDataComponentTypes.SCOPE_ATTACHED, false);

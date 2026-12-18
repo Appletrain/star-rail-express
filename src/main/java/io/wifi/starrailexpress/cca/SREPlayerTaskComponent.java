@@ -1,5 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package io.wifi.starrailexpress.cca;
+import io.wifi.starrailexpress.api.TaskGenerationPolicy;
+import io.wifi.starrailexpress.cca.AreasWorldComponent;
+import io.wifi.starrailexpress.internal.BuiltinRoleModuleHooks;
+import io.wifi.starrailexpress.contract.economy.QuestEvents;
 import io.wifi.starrailexpress.SRE;
 import io.wifi.starrailexpress.SREConfig;
 import io.wifi.starrailexpress.api.RoleComponent;
@@ -45,10 +49,26 @@ import static io.wifi.starrailexpress.SRE.isSkyVisibleAdjacent;
 public class SREPlayerTaskComponent implements RoleComponent, ServerTickingComponent, ClientTickingComponent {
     public static final ComponentKey<SREPlayerTaskComponent> KEY = ComponentRegistry.getOrCreate(SRE.id("task"),
             SREPlayerTaskComponent.class);
+    private static volatile TaskGenerationPolicy generationPolicy;
+
+    public static synchronized void installGenerationPolicy(TaskGenerationPolicy policy) {
+        if (generationPolicy != null && generationPolicy != policy) throw new IllegalStateException("Task policy already installed");
+        generationPolicy = java.util.Objects.requireNonNull(policy);
+    }
+    public static boolean isExerciseFloor(net.minecraft.world.level.block.Block block) {
+        return generationPolicy == null ? block == Blocks.BLACK_CONCRETE : generationPolicy.exerciseFloor(block);
+    }
+    public static void onTaskBlocksReady(net.minecraft.server.level.ServerLevel level, AreasWorldComponent areas) {
+        if (generationPolicy != null) generationPolicy.taskBlocksReady(level, areas);
+    }
+    public static void onMapLoaded(net.minecraft.server.level.ServerLevel level, boolean success) {
+        if (generationPolicy != null) generationPolicy.mapLoaded(level, success);
+    }
     private final Player player;
     public final Map<Task, TrainTask> tasks = new HashMap<>();
     public final Map<Task, Integer> timesGotten = new HashMap<>();
     public int nextTaskTimer = 0;
+    public long refreshStartTick = -1;
     public int taskStreak = 0;
     public int currentTaskAge = 0;
     public float moodWhenTaskAssigned = 1f;
@@ -61,6 +81,7 @@ public class SREPlayerTaskComponent implements RoleComponent, ServerTickingCompo
     @Override public boolean shouldSyncWith(ServerPlayer player) { return player == this.player; }
     private static volatile boolean sceneCallbackRegistered = false;
     @Override public void init() {
+        if (generationPolicy != null) generationPolicy.reset(player);
         if (playerMoodComponent == null) { playerMoodComponent = SREPlayerMoodComponent.KEY.get(player); }
         boolean dirty = !this.tasks.isEmpty() || !this.timesGotten.isEmpty() || this.taskStreak != 0
                 || this.currentTaskAge != 0 || this.moodWhenTaskAssigned != 1f
@@ -73,6 +94,7 @@ public class SREPlayerTaskComponent implements RoleComponent, ServerTickingCompo
         this.parallelTaskGenerated = false;
         this.parallelTaskTypes.clear();
         this.nextTaskTimer = GameConstants.TIME_TO_FIRST_TASK;
+        this.refreshStartTick = -1;
         SceneTaskManager.clear(this.player);
         if (dirty) {
             this.sync();
@@ -106,11 +128,14 @@ public class SREPlayerTaskComponent implements RoleComponent, ServerTickingCompo
             return;
     }
     @Override public void serverTick() {
+        for (var rotation : rotations) rotation.tick(this);
+        if (generationPolicy != null) generationPolicy.tick(player);
         if (playerMoodComponent == null) { playerMoodComponent = SREPlayerMoodComponent.KEY.get(player); }
         SREGameWorldComponent gameWorldComponent = SREGameWorldComponent.KEY.get(this.player.level());
         if (!gameWorldComponent.isRunning() || !GameUtils.isPlayerAliveAndSurvivalIgnoreShitSplit(this.player))
             return;
         boolean shouldSync = false;
+        BuiltinRoleModuleHooks.get().refreshTask(this);
         this.nextTaskTimer--;
         if (this.nextTaskTimer <= 0) {
             boolean minigameDispatched = false;
@@ -180,6 +205,9 @@ public class SREPlayerTaskComponent implements RoleComponent, ServerTickingCompo
             for (TrainTask task : this.tasks.values()) {
                 task.tick(this.player);
                 if (task.isFulfilled(this.player)) {
+                    if (this.player instanceof ServerPlayer serverPlayer) {
+                        QuestEvents.TASK_FULFILLED.invoker().accept(serverPlayer, task.getType().name());
+                    }
                     if (removals == null) {
                         removals = new ArrayList<>(2);
                     }
@@ -261,6 +289,7 @@ public class SREPlayerTaskComponent implements RoleComponent, ServerTickingCompo
         return true;
     }
     private static void notifyNearbyTaskComplete(ServerPlayer completingPlayer) {
+        QuestEvents.NEARBY_TASK_COMPLETE.invoker().complete(completingPlayer);
         var worldModifiers = WorldModifierComponent.KEY.get(completingPlayer.level());
         if (worldModifiers != null) {
             for (Player nearby : completingPlayer.level().players()) {
@@ -293,13 +322,17 @@ public class SREPlayerTaskComponent implements RoleComponent, ServerTickingCompo
         return Set.of();
     }
     public @Nullable TrainTask generateTask() {
-        if (!this.tasks.isEmpty())
-            return null;
-        if (isManicPlayer()) { return new ManicTask(); }
-        return generateTaskInternal();
+        try {
+            if (!this.tasks.isEmpty())
+                return null;
+            if (isManicPlayer() && (generationPolicy == null || !generationPolicy.forceSleep(player))) return new ManicTask();
+            return generateTaskInternal();
+        } finally {
+            for (var rotation : rotations) rotation.complete(player);
+        }
     }
     public @Nullable TrainTask generateParallelTask() {
-        if (isManicPlayer()) { return new ManicTask(); }
+        if (isManicPlayer() && (generationPolicy == null || !generationPolicy.forceSleep(player))) return new ManicTask();
         return generateTaskInternal();
     }
     private boolean isManicPlayer() {
@@ -309,11 +342,56 @@ public class SREPlayerTaskComponent implements RoleComponent, ServerTickingCompo
         }
         return false;
     }
+    public interface TaskRotation {
+        void tick(SREPlayerTaskComponent component);
+        Task excluded(Player player);
+        void complete(Player player);
+    }
+    private static final java.util.List<TaskRotation> rotations = new java.util.concurrent.CopyOnWriteArrayList<>();
+    public static void registerRotation(TaskRotation rotation) { rotations.add(rotation); }
+    private static final java.util.List<TaskBias> preferredTasks = new java.util.concurrent.CopyOnWriteArrayList<>();
+    public static void registerPreferredTask(TaskBias bias) { preferredTasks.add(bias); }
+    private static java.util.function.Predicate<Player> dreamDrink = player -> false;
+    public static void registerDreamDrink(java.util.function.Predicate<Player> rule) { dreamDrink = dreamDrink.or(rule); }
+
     public @Nullable TrainTask generateTaskInternal() {
+        Set<String> disabled = getDisabledTasks();
+        Set<String> scenes = getEnabledSceneTasks();
+        for (var rotation : rotations) {
+            var excluded = rotation.excluded(player);
+            if (excluded == null) continue;
+            disabled = new java.util.HashSet<>(disabled);
+            disabled.add(excluded.name());
+            scenes = new java.util.HashSet<>(scenes);
+            scenes.remove(excluded.name());
+        }
+        for (var bias : preferredTasks) {
+            Task selected = bias.choose(player, java.util.Collections.unmodifiableSet(tasks.keySet()), disabled);
+            if (selected != null && !disabled.contains(selected.name())) return createTaskInstance(selected);
+        }
+        if (generationPolicy != null) {
+            if (generationPolicy.forceSleep(player)) return tasks.isEmpty() ? createTaskInstance(Task.SLEEP) : null;
+            return applyTaskBias(generationPolicy.select(this, disabled, scenes, this::createTaskInstance), disabled);
+        }
+        return applyTaskBias(selectGeneratedTask(disabled, scenes), disabled);
+    }
+
+    private @Nullable TrainTask applyTaskBias(@Nullable TrainTask chosen, Set<String> disabled) {
+        if (chosen == null) return null;
+        if (TASK_BIASES.isEmpty()) return chosen;
+        for (var bias : TASK_BIASES) {
+            var replacement = bias.choose(player, java.util.Collections.unmodifiableSet(tasks.keySet()), disabled);
+            if (replacement != null && !disabled.contains(replacement.name())) return createTaskInstance(replacement);
+        }
+        return chosen;
+    }
+    public interface TaskBias { Task choose(Player player, Set<Task> active, Set<String> disabled); }
+    private static final java.util.List<TaskBias> TASK_BIASES = new java.util.concurrent.CopyOnWriteArrayList<>();
+    public static void registerTaskBias(TaskBias bias) { TASK_BIASES.add(bias); }
+    private @Nullable TrainTask selectGeneratedTask(Set<String> disabledTasks, Set<String> enabledSceneTasks) {
         HashMap<Task, Float> map = new HashMap<>();
         float total = 0f;
         float currentMood = (playerMoodComponent != null) ? playerMoodComponent.getMood() : 1f;
-        Set<String> disabledTasks = getDisabledTasks();
         io.wifi.starrailexpress.api.SRERole role = SREGameWorldComponent.KEY.get(this.player.level()).getRole(this.player);
         for (Task task : Task.getAvailableTasksList()) {
             if (this.tasks.containsKey(task))
@@ -323,11 +401,11 @@ public class SREPlayerTaskComponent implements RoleComponent, ServerTickingCompo
             if (role != null && !role.canRefreshTask(this.player, task))
                 continue;
             float weight = 1f / this.timesGotten.getOrDefault(task, 1);
-            weight = applyMoodWeight(weight, task.category, currentMood);
+            weight = QuestEvents.MODIFY_TASK_WEIGHT.invoker().weight(player, task.name(), applyMoodWeight(weight, task.category, currentMood));
+            if (weight <= 0) continue;
             map.put(task, weight);
             total += weight;
         }
-        Set<String> enabledSceneTasks = getEnabledSceneTasks();
         if (!enabledSceneTasks.isEmpty()) {
             for (Task task : Task.getSceneTasksList()) {
                 if (this.tasks.containsKey(task))
@@ -337,7 +415,8 @@ public class SREPlayerTaskComponent implements RoleComponent, ServerTickingCompo
                 if (role != null && !role.canRefreshTask(this.player, task))
                     continue;
                 float weight = 1f / this.timesGotten.getOrDefault(task, 1);
-                weight = applyMoodWeight(weight, task.category, currentMood);
+                weight = QuestEvents.MODIFY_TASK_WEIGHT.invoker().weight(player, task.name(), applyMoodWeight(weight, task.category, currentMood));
+                if (weight <= 0) continue;
                 map.put(task, weight);
                 total += weight;
             }
@@ -363,21 +442,36 @@ public class SREPlayerTaskComponent implements RoleComponent, ServerTickingCompo
         }
         return weight;
     }
+    private static volatile java.util.function.ToDoubleFunction<Player> durationScale = player -> 1.0;
+
+    public static void setInteractionDurationScale(java.util.function.ToDoubleFunction<Player> scale) {
+        durationScale = java.util.Objects.requireNonNull(scale);
+    }
+
+    private int interactionDuration(int ticks) {
+        if (player == null || ticks <= 0) return ticks;
+        return Math.max(1, (int) Math.round(ticks * durationScale.applyAsDouble(player)));
+    }
+
     private @Nullable TrainTask createTaskInstance(Task taskType) {
         return switch (taskType) {
-            case SLEEP -> new SleepTask(GameConstants.SLEEP_TASK_DURATION);
-            case OUTSIDE -> new OutsideTask(GameConstants.OUTSIDE_TASK_DURATION);
-            case RAED_BOOK -> new ReadBookTask(GameConstants.READ_BOOK_TASK_DURATION);
+            case SLEEP -> new SleepTask(interactionDuration(GameConstants.SLEEP_TASK_DURATION));
+            case OUTSIDE -> {
+                OutsideTask outside = new OutsideTask(GameConstants.OUTSIDE_TASK_DURATION);
+                outside.timer = interactionDuration(outside.timer);
+                yield outside;
+            }
+            case RAED_BOOK -> new ReadBookTask(interactionDuration(GameConstants.READ_BOOK_TASK_DURATION));
             case EAT -> new EatTask();
             case DRINK -> new DrinkTask();
-            case EXERCISE -> new ExerciseTask(GameConstants.EXERCISE_TASK_DURATION);
-            case MEDITATE -> new MeditateTask(GameConstants.MEDITATE_TASK_DURATION);
-            case BATHE -> new BatheTask(GameConstants.BATHE_TASK_DURATION);
+            case EXERCISE -> new ExerciseTask(interactionDuration(GameConstants.EXERCISE_TASK_DURATION));
+            case MEDITATE -> new MeditateTask(interactionDuration(GameConstants.MEDITATE_TASK_DURATION));
+            case BATHE -> new BatheTask(interactionDuration(GameConstants.BATHE_TASK_DURATION));
             case NOTE_BLOCK -> new NoteBlockTask(GameConstants.NOTE_BLOCK_TASK_CLICK_COUNTS);
-            case TOILET -> new ToiletTask(GameConstants.TOILET_TASK_DURATION);
-            case CHAIR -> new ChairTask(GameConstants.CHAIR_TASK_DURATION);
-            case BREATHE -> new BreatheTask(GameConstants.BREATHE_TASK_DURATION);
-            case BE_ALONE -> new BeAloneTask(GameConstants.BE_ALONE_TASK_DURATION);
+            case TOILET -> new ToiletTask(interactionDuration(GameConstants.TOILET_TASK_DURATION));
+            case CHAIR -> new ChairTask(interactionDuration(GameConstants.CHAIR_TASK_DURATION));
+            case BREATHE -> new BreatheTask(interactionDuration(GameConstants.BREATHE_TASK_DURATION));
+            case BE_ALONE -> new BeAloneTask(interactionDuration(GameConstants.BE_ALONE_TASK_DURATION));
             case LIGHT_STOVE -> createSceneTriggeredTask(SceneTaskManager.Type.LIGHT_STOVE, "light_stove");
             case CLEAN_DUST -> createSceneTriggeredTask(SceneTaskManager.Type.CLEAN_DUST, "clean_dust");
             case TRANSPORT -> createSceneTriggeredTask(SceneTaskManager.Type.TRANSPORT, "transport");
@@ -413,7 +507,7 @@ public class SREPlayerTaskComponent implements RoleComponent, ServerTickingCompo
             noteBlockTask.trigger();
     }
     public void drinkCocktail() {
-        if (RoleUtils.isPlayerTheJob(player, ModRoles.DREAM)) {
+        if ((RoleUtils.isPlayerTheJob(player, ModRoles.DREAM) || dreamDrink.test(player))) {
             player.addEffect(ModEffects.of(ModEffects.USED_BANED, 10 * 20, 1, false, false, true));
         }
         if (this.tasks.get(Task.DRINK) instanceof DrinkTask drinkTask)
@@ -545,7 +639,7 @@ public class SREPlayerTaskComponent implements RoleComponent, ServerTickingCompo
     }
     public static class OutsideTask implements TrainTask {
         private int timer;
-        public OutsideTask(int time) { this.timer = time + 6; }
+        public OutsideTask(int time) { this.timer = (time <= 0 ? GameConstants.OUTSIDE_TASK_DURATION : time) + 6; }
         @Override public void tick(@NotNull Player player) {
             if (isSkyVisibleAdjacent(player) && this.timer > 0)
                 this.timer--;
@@ -609,7 +703,7 @@ public class SREPlayerTaskComponent implements RoleComponent, ServerTickingCompo
             }
             BlockPos base = player.blockPosition();
             this.posCursor.set(base.getX(), base.getY() - 1, base.getZ());
-            if (player.level().getBlockState(this.posCursor).getBlock() == Blocks.BLACK_CONCRETE) {
+            if (isExerciseFloor(player.level().getBlockState(this.posCursor).getBlock())) {
                 this.timer--;
             }
         }

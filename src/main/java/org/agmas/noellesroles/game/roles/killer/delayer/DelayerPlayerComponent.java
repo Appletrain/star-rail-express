@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package org.agmas.noellesroles.game.roles.killer.delayer;
+import io.wifi.starrailexpress.contract.economy.EconomyEvents.LedgerCategory;
 import io.wifi.starrailexpress.api.RoleComponent;
 import io.wifi.starrailexpress.cca.SREGameTimeComponent;
 import io.wifi.starrailexpress.cca.SREGameWorldComponent;
@@ -102,8 +103,8 @@ public class DelayerPlayerComponent implements RoleComponent, ServerTickingCompo
                         .withStyle(ChatFormatting.RED), true);
                 return false;
             }
-            shop.balance -= cost;
-            shop.sync();
+            shop.mutateBalance(-cost, LedgerCategory.ROLE_SKILL_COST,
+                    org.agmas.noellesroles.Noellesroles.id("skill"), null);
         }
         this.anchorX = sp.getX();
         this.anchorY = sp.getY();
@@ -219,8 +220,7 @@ public class DelayerPlayerComponent implements RoleComponent, ServerTickingCompo
         sp.setDeltaMovement(Vec3.ZERO);
         sp.teleportTo(anchorX, anchorY, anchorZ);
         SREPlayerShopComponent shop = SREPlayerShopComponent.KEY.get(sp);
-        shop.balance = anchorBalance;
-        shop.sync();
+        shop.setBalance(anchorBalance);
         sp.removeAllEffects();
         for (MobEffectInstance e : effectSnapshot) { sp.addEffect(new MobEffectInstance(e)); }
         effectSnapshot.clear();

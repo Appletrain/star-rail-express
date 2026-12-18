@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package org.agmas.noellesroles.content.entity;
+import io.wifi.starrailexpress.contract.combat.ProjectileImpactEvents;
 import io.wifi.starrailexpress.content.entity.no_water_influenced.NoHeavyWaterInfluencedThrowableItemProjectile;
 import io.wifi.starrailexpress.index.TMMSounds;
 import net.minecraft.sounds.SoundSource;
@@ -19,6 +20,7 @@ public class DecoyGrenadeEntity extends NoHeavyWaterInfluencedThrowableItemProje
     }
     @Override protected Item getDefaultItem() { return ModItems.DECOY_GRENADE; }
     @Override protected void onHit(net.minecraft.world.phys.HitResult hitResult) {
+        ProjectileImpactEvents.GRENADE_EXPLODE.invoker().explode(this, hitResult.getLocation());
         super.onHit(hitResult);
         if (!this.level().isClientSide) {
             nextShootDelay = MIN_DELAY + this.random.nextInt(MAX_DELAY - MIN_DELAY);

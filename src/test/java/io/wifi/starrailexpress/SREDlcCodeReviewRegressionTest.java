@@ -78,9 +78,20 @@ class SREDlcCodeReviewRegressionTest {
 
         assertFalse(commonMixins.contains("TextureCacheAccessor"), "Client TextureCacheAccessor must not be in common mixins");
         assertFalse(commonMixins.contains("SkinManagerAccessor"), "Client SkinManagerAccessor must not be in common mixins");
-        assertTrue(clientMixins.contains("TextureCacheAccessor"));
-        assertTrue(clientMixins.contains("SkinManagerAccessor"));
-        assertTrue(commonMixins.contains("game.PelicanAliveCheckMixin"), "PelicanAliveCheckMixin must be active on Dedicated Server");
+        assertFalse(clientMixins.contains("TextureCacheAccessor"));
+        assertFalse(clientMixins.contains("SkinManagerAccessor"));
+        String aw = Files.readString(Path.of("src/main/resources/StarRailExpress.accesswidener"));
+        assertTrue(aw.contains("accessible field net/minecraft/client/resources/SkinManager skinCache Lcom/google/common/cache/LoadingCache;"));
+        assertFalse(commonMixins.contains("game.PelicanAliveCheckMixin"));
+        String hooks = "org/agmas/noellesroles/init/events/RoleEliminationHooks";
+        assertTrue(findUnguardedClientMethodsInBytecode(hooks).isEmpty());
+        try (var in = getClass().getResourceAsStream("/" + hooks + ".class")) {
+            assertNotNull(in);
+            var constants = new String(in.readAllBytes(), java.nio.charset.StandardCharsets.ISO_8859_1);
+            assertTrue(constants.contains("PelicanManager"));
+            assertTrue(constants.contains("IS_STASHED"));
+            assertTrue(constants.contains("canDieWhileStashed"));
+        }
     }
 
     private static List<String> findUnguardedClientMethodsInBytecode(String internalClassName) throws IOException {
@@ -168,36 +179,29 @@ class SREDlcCodeReviewRegressionTest {
     }
 
     @Test
-    void psychoMixinTargetEventsAndPacketVersionMatch500() throws Exception {
+    void psychoModuleHookEventsAndPacketVersionMatch500() throws Exception {
         assertEquals("5.0.0", io.wifi.StarRailExpressID.modPacketVersion);
         assertTrue(io.wifi.starrailexpress.event.AllowPlayerMarked.EVENT.invoker().allowMarked(null, null));
         assertTrue(io.wifi.starrailexpress.event.AllowPlayerDevoured.EVENT.invoker().allowDevoured(null, null));
 
         try (var in = SREDlcCodeReviewRegressionTest.class.getClassLoader()
-                .getResourceAsStream("org/agmas/noellesroles/mixin/PlayerPsychoComponentCooldownMixin.class")) {
+                .getResourceAsStream("io/wifi/starrailexpress/cca/SREPlayerShopComponent.class")) {
             assertNotNull(in);
-            List<String> mixinTargets = new ArrayList<>();
+            List<String> calls = new ArrayList<>();
             new ClassReader(in).accept(new ClassVisitor(Opcodes.ASM9) {
                 @Override
-                public AnnotationVisitor visitAnnotation(String descriptor, boolean visible) {
-                    if (!"Lorg/spongepowered/asm/mixin/Mixin;".equals(descriptor)) return null;
-                    return new AnnotationVisitor(Opcodes.ASM9) {
-                        @Override
-                        public AnnotationVisitor visitArray(String name) {
-                            return new AnnotationVisitor(Opcodes.ASM9) {
-                                @Override
-                                public void visit(String n, Object value) {
-                                    mixinTargets.add(String.valueOf(value));
-                                }
-                            };
+                public MethodVisitor visitMethod(int access, String name, String descriptor, String signature, String[] exceptions) {
+                    if (!"usePsychoMode".equals(name) || !"(Lnet/minecraft/world/entity/player/Player;DI)Z".equals(descriptor)) return null;
+                    return new MethodVisitor(Opcodes.ASM9) {
+                        @Override public void visitMethodInsn(int opcode, String owner, String name, String desc, boolean itf) {
+                            if (owner.equals("io/wifi/starrailexpress/internal/BuiltinRoleModuleHooks") || name.equals("startPsycho")) {
+                                calls.add(name);
+                            }
                         }
                     };
                 }
-            }, ClassReader.SKIP_CODE | ClassReader.SKIP_DEBUG | ClassReader.SKIP_FRAMES);
-            assertTrue(mixinTargets.stream().anyMatch(t -> t.contains("SREPlayerShopComponent")),
-                    "PlayerPsychoComponentCooldownMixin must target SREPlayerShopComponent, got: " + mixinTargets);
-            assertFalse(mixinTargets.stream().anyMatch(t -> t.contains("/PlayerShopComponent")),
-                    "Must not target removed PlayerShopComponent: " + mixinTargets);
+            }, ClassReader.SKIP_DEBUG | ClassReader.SKIP_FRAMES);
+            assertEquals(List.of("startPsycho", "get", "psychoStarted"), calls);
         }
     }
 }

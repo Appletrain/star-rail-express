@@ -93,6 +93,10 @@ public class ServerTaskInfoClasses {
     }
 
     public static class FullTrainResetTask extends ServerTaskInfo {
+        public ServerLevel resetWorld() { return serverWorld; }
+        public int resetProgress() { return progress; }
+        public int resetTotal() { return totalProgress; }
+
         private enum Phase {
             BAKING,
             RESTORING,
@@ -492,6 +496,10 @@ public class ServerTaskInfoClasses {
     }
 
     public static class OnlySomeBlockResetTask extends ServerTaskInfo {
+        public ServerLevel resetWorld() { return world; }
+        public int resetProgress() { return progress; }
+        public int resetTotal() { return totalProgress; }
+
         private static final int MAX_RESET_PER = 2048;
         private static final int MAX_ENTITY_CLEAR_CHUNKS_PER_TICK = 16;
         private static final int CHUNK_LOOKAHEAD_STEPS = 16;

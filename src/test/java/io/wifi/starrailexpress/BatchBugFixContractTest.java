@@ -155,10 +155,13 @@ class BatchBugFixContractTest {
         JsonArray clientMixins = mixinJson.getAsJsonArray("client");
         Set<String> registered = new HashSet<>();
         clientMixins.forEach(el -> registered.add(el.getAsString()));
-        assertTrue(registered.contains("client.SharedReloadKeyMappingMixin"));
+        assertTrue(registered.contains("client.SreKeybindAdapterMixin"));
         assertTrue(registered.contains("client.PositionalStereoSoundBufferMixin"));
         assertTrue(registered.contains("client.PositionalSoundRangeMixin"));
-        assertTrue(registered.contains("client.SoundBufferAccessor"));
+        assertFalse(registered.contains("client.SoundBufferAccessor"));
+        String aw = Files.readString(Path.of("src/main/resources/StarRailExpress.accesswidener"));
+        assertTrue(aw.contains("accessible field com/mojang/blaze3d/audio/SoundBuffer data Ljava/nio/ByteBuffer;"));
+        assertTrue(aw.contains("accessible field com/mojang/blaze3d/audio/SoundBuffer format Ljavax/sound/sampled/AudioFormat;"));
     }
 
     @Test

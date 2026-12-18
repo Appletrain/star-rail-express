@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package org.agmas.noellesroles;
+import io.wifi.starrailexpress.contract.economy.EconomyEvents.LedgerCategory;
+import io.wifi.starrailexpress.contract.role.RoleCatalogBridgeSpi;
 import io.wifi.starrailexpress.api.RoleSkill;
 import io.wifi.starrailexpress.api.SkillExecutionService.Result;
 import io.wifi.starrailexpress.api.SkillExtensions;
@@ -275,8 +277,8 @@ public class AbilityHandler {
                 abilityPlayerComponent.sync();
             } else if (playerShopComponent.balance >= 100) {
                 if (!recallerPlayerComponent.tryTeleport()) return Result.INVALID_TARGET;
-                playerShopComponent.balance -= 100;
-                playerShopComponent.sync();
+                playerShopComponent.mutateBalance(-100, LedgerCategory.ROLE_SKILL_COST,
+                        org.agmas.noellesroles.Noellesroles.id("skill"), null);
                 abilityPlayerComponent.cooldown = GameConstants.getInTicks(0,
                         NoellesRolesConfig.HANDLER.instance().recallerTeleportCooldown);
                 abilityPlayerComponent.sync();
@@ -358,6 +360,7 @@ public class AbilityHandler {
     }
     @org.jetbrains.annotations.ApiStatus.Internal
     public static Result executeTargeted(ServerPlayer player, UUID targetUUID) {
+        if (RoleCatalogBridgeSpi.isBlocked(player, targetUUID, Noellesroles.id("ability"))) return Result.INVALID_TARGET;
         var gameWorldComponent = SREGameWorldComponent.KEY.get(player.level());
         var abilityPlayerComponent = SREAbilityPlayerComponent.KEY.get(player);
         if (gameWorldComponent.isRole(player, ModRoles.EXAMPLER)) {

@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package io.wifi.starrailexpress.mixin.client.ui;
 
+import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
+import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import io.wifi.starrailexpress.client.SREClient;
 import io.wifi.starrailexpress.client.StatusEffectRenderer;
 import net.exmo.sre.camera.client.AdvancedCameraDirector;
@@ -19,7 +21,6 @@ import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
-import org.spongepowered.asm.mixin.injection.Redirect;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 import java.util.Collection;
@@ -40,7 +41,7 @@ public class RenderEffectMixin {
             return;
         }
         // [R07-D3] Invoke custom bottom-left StatusEffectRenderer BEFORE tmm$hideEffect redirects
-        // collection.isEmpty() -> true (which skips vanilla's RenderSystem.enableBlend() branch!)
+        // original.call(collection) -> true (which skips vanilla's RenderSystem.enableBlend() branch!)
         customRenderEffect(context, tickCounter);
     }
 
@@ -64,17 +65,17 @@ public class RenderEffectMixin {
         }
     }
 
-    @Redirect(method = "renderEffects", at = @At(value = "INVOKE", target = "Ljava/util/Collection;isEmpty()Z"))
-    private boolean tmm$hideEffect(Collection<MobEffectInstance> collection) {
+    @WrapOperation(method = "renderEffects", at = @At(value = "INVOKE", target = "Ljava/util/Collection;isEmpty()Z"))
+    private boolean tmm$hideEffect(Collection<MobEffectInstance> collection, Operation<Boolean> original) {
         if (StatusEffectRenderer.isAuditPreviewActive()) {
             return true;
         }
         LocalPlayer player = this.minecraft.player;
         if (player == null || SREClient.gameComponent == null) {
-            return collection.isEmpty();
+            return original.call(collection);
         }
         if (SREClient.shouldRenderVanillaChrome() || !SREClient.gameComponent.isRunning()) {
-            return collection.isEmpty();
+            return original.call(collection);
         }
         return true;
     }

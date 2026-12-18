@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package io.wifi.starrailexpress.client.gui;
+import io.wifi.starrailexpress.contract.client.HudVisibilityGate;
 import com.mojang.authlib.GameProfile;
 import com.mojang.blaze3d.systems.RenderSystem;
 import io.wifi.starrailexpress.api.GameMode;
@@ -71,9 +72,12 @@ public class RoundTextRenderer {
         GameMode gamemode = SREGameWorldComponent.KEY.get(player.level()).getGameMode();
         boolean isLooseEnds = gamemode.isLooseEndMode();
         if (welcomeTime > 0) {
+            ClientPresentation.active().showWelcome(roleTexts);
             if (welcomeTime <= WELCOME_DURATION - GameConstants.FADE_TIME + 15) {
                 MapDetailsRenderer.renderHud(renderer, player, context, partialTicks);
             }
+        }
+        if (welcomeTime > 0 && !HudVisibilityGate.suppressed(HudVisibilityGate.Layer.WELCOME)) {
             if (lastKillers != killers || lastTargets != targets || cachedWelcomeText == null) {
                 cachedWelcomeText = isLooseEnds ? Component.translatable("announcement.star.loose_ends.welcome")
                         : roleTexts.welcomeText;
@@ -396,29 +400,19 @@ public class RoundTextRenderer {
             if (welcomeTime > 0) {
                 switch (welcomeTime) {
                     case 200 -> {
-                        if (player != null)
-                            player.level().playSeededSound(player, player.getX(), player.getY(), player.getZ(),
-                                    TMMSounds.UI_RISER, SoundSource.MASTER, 10f, 1f, player.getRandom().nextLong());
+                        playAnnouncement(player, TMMSounds.UI_RISER, 1f);
                     }
                     case 180 -> {
-                        if (player != null)
-                            player.level().playSeededSound(player, player.getX(), player.getY(), player.getZ(),
-                                    TMMSounds.UI_PIANO, SoundSource.MASTER, 10f, 1.25f, player.getRandom().nextLong());
+                        playAnnouncement(player, TMMSounds.UI_PIANO, 1.25f);
                     }
                     case 120 -> {
-                        if (player != null)
-                            player.level().playSeededSound(player, player.getX(), player.getY(), player.getZ(),
-                                    TMMSounds.UI_PIANO, SoundSource.MASTER, 10f, 1.5f, player.getRandom().nextLong());
+                        playAnnouncement(player, TMMSounds.UI_PIANO, 1.5f);
                     }
                     case 60 -> {
-                        if (player != null)
-                            player.level().playSeededSound(player, player.getX(), player.getY(), player.getZ(),
-                                    TMMSounds.UI_PIANO, SoundSource.MASTER, 10f, 1.75f, player.getRandom().nextLong());
+                        playAnnouncement(player, TMMSounds.UI_PIANO, 1.75f);
                     }
                     case 1 -> {
-                        if (player != null)
-                            player.level().playSeededSound(player, player.getX(), player.getY(), player.getZ(),
-                                    TMMSounds.UI_PIANO_STINGER, SoundSource.MASTER, 10f, 1f, player.getRandom().nextLong());
+                        playAnnouncement(player, TMMSounds.UI_PIANO_STINGER, 1f);
                     }
                 }
                 OnRoundStartWelcomeTimmer.EVENT.invoker().onWelcome(player, welcomeTime);
@@ -426,11 +420,9 @@ public class RoundTextRenderer {
             }
             if (endTime > 0) {
                 if (endTime == END_DURATION - (GameConstants.FADE_TIME * 2)) {
-                    if (player != null)
-                        player.level().playSeededSound(player, player.getX(), player.getY(), player.getZ(),
-                                SREGameRoundEndComponent.KEY.get(player.level()).didWin(player.getUUID())
+                    playAnnouncement(player, SREGameRoundEndComponent.KEY.get(player.level()).didWin(player.getUUID())
                                         ? TMMSounds.UI_PIANO_WIN
-                                        : TMMSounds.UI_PIANO_LOSE, SoundSource.MASTER, 10f, 1f, player.getRandom().nextLong());
+                                        : TMMSounds.UI_PIANO_LOSE, 1f);
                 }
                 endTime--;
             }
@@ -438,8 +430,18 @@ public class RoundTextRenderer {
             if (options != null && options.keyPlayerList.isDown())
                 endTime = Math.max(2, endTime);
         }
+        ClientPresentation.active().tickWelcome();
     }
+
+    private static void playAnnouncement(LocalPlayer player, net.minecraft.sounds.SoundEvent sound, float pitch) {
+        if (player != null && ClientPresentation.active().allowSound(sound, player.level(), roleTexts)) {
+            player.level().playSeededSound(player, player.getX(), player.getY(), player.getZ(),
+                    sound, SoundSource.MASTER, 10f, pitch, player.getRandom().nextLong());
+        }
+    }
+
     public static void startWelcome(RoleAnnouncementTexts.RoleAnnouncementText role, int killers, int targets) {
+        ClientPresentation.active().clearWelcome();
         RoundTextRenderer.roleTexts = role;
         welcomeTime = WELCOME_DURATION;
         RoundTextRenderer.killers = killers;
@@ -448,8 +450,10 @@ public class RoundTextRenderer {
         RoundTextRenderer.cachedCanJumpTip = null;
         RoundTextRenderer.cachedGoalText = null;
         RoundTextRenderer.cachedPremiseText = null;
+        ClientPresentation.active().startWelcome(roleTexts);
     }
     public static void startEnd() {
+        ClientPresentation.active().clearWelcome();
         welcomeTime = 0;
         endTime = END_DURATION;
     }

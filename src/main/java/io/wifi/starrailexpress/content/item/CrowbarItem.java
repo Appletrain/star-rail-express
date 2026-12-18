@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package io.wifi.starrailexpress.content.item;
+import io.wifi.starrailexpress.contract.combat.ItemCooldownModifierApi;
 import io.wifi.starrailexpress.SRE;
 import io.wifi.starrailexpress.api.TMMRoles;
 import io.wifi.starrailexpress.cca.SREGameWorldComponent;
@@ -9,6 +10,7 @@ import io.wifi.starrailexpress.content.item.api.SREItemProperties.DoorCustomOpen
 import io.wifi.starrailexpress.game.GameConstants;
 import io.wifi.starrailexpress.index.TMMItems;
 import io.wifi.starrailexpress.index.TMMSounds;
+import io.wifi.starrailexpress.internal.BuiltinRoleModuleHooks;
 import io.wifi.starrailexpress.util.AdventureUsable;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.BuiltInRegistries;
@@ -29,6 +31,7 @@ public class CrowbarItem extends Item implements AdventureUsable, DoorCustomOpen
         if (player == null) {
             return baseCooldown;
         }
+        baseCooldown = ItemCooldownModifierApi.MODIFY_COOLDOWN.invoker().ticks(player, TMMItems.CROWBAR, baseCooldown);
         SREGameWorldComponent gameWorldComponent = SREGameWorldComponent.KEY.getNullable(player.level());
         if (gameWorldComponent != null) {
             if (gameWorldComponent.isRole(player, TMMRoles.LOOSE_END)) {
@@ -41,6 +44,8 @@ public class CrowbarItem extends Item implements AdventureUsable, DoorCustomOpen
         return baseCooldown;
     }
     @Override public InteractionResult useOn(UseOnContext context) {
+        InteractionResult intercepted = BuiltinRoleModuleHooks.get().beforeCrowbarUse(context);
+        if (intercepted != null) return intercepted;
         Level world = context.getLevel();
         BlockPos lowerPos = context.getClickedPos();
         BlockEntity entity = world.getBlockEntity(lowerPos);

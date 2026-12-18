@@ -89,6 +89,7 @@ public class SheriffRevolverItem extends SkinableItem {
     }
     public static HitResult getGunTarget(Player user) {
         return ProjectileUtil.getHitResultOnViewVector(user, (entity) -> {
+            if (io.wifi.starrailexpress.contract.combat.WeaponUsePredicates.EXTRA_TARGET.invoker().accepts(entity)) return true;
             if (entity instanceof Player player) { return GameUtils.isPlayerAliveAndSurvival(player); }
             return false;
         }, 15.0);

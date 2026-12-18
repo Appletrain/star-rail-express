@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package io.wifi.starrailexpress.client.gui;
 
+import io.wifi.starrailexpress.contract.client.HudVisibilityGate;
 import io.wifi.starrailexpress.api.SRERole;
 import io.wifi.starrailexpress.cca.SREGameTimeComponent;
 import io.wifi.starrailexpress.cca.SREGameWorldComponent;
@@ -79,6 +80,7 @@ public class TimeRenderer {
     }
 
     public static void renderHud(Font renderer, @NotNull LocalPlayer player, @NotNull FakeGuiGraphics context, float delta) {
+        if (HudVisibilityGate.suppressed(HudVisibilityGate.Layer.TIMER)) return;
         SREGameWorldComponent gameWorldComponent = SREClient.gameComponent;
         if (gameWorldComponent == null)
             return;
@@ -87,7 +89,7 @@ public class TimeRenderer {
             cachedCanSeeTime = false;
             return;
         }
-        SRERole role = gameWorldComponent.getRole(player);
+        SRERole role = gameWorldComponent.getDisplayRole(player);
         cachedCanSeeTime = gameWorldComponent.isRunning() &&
                 ((role != null && role.canSeeTime())
                         || GameUtils.isPlayerSpectatingOrCreative(player)

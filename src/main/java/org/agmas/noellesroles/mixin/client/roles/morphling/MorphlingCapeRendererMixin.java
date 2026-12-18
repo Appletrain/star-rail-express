@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package org.agmas.noellesroles.mixin.client.roles.morphling;
+import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
+import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import com.mojang.blaze3d.vertex.PoseStack;
 import io.wifi.starrailexpress.SRE;
 import io.wifi.starrailexpress.client.SREClient;
@@ -21,7 +23,6 @@ import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
-import org.spongepowered.asm.mixin.injection.Redirect;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import pro.fazeclan.river.stupid_express.constants.SEModifiers;
 import pro.fazeclan.river.stupid_express.modifier.split_personality.cca.SkinSplitPersonalityComponent;
@@ -32,9 +33,13 @@ public abstract class MorphlingCapeRendererMixin {
     private static AbstractClientPlayer abstractClientPlayerEntity;
     @Inject(
             method = "render(Lcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/MultiBufferSource;ILnet/minecraft/client/player/AbstractClientPlayer;FFFFFF)V",
-            at = @At("HEAD")
+            at = @At("HEAD"), cancellable = true
     )
     void renderMorphlingSkin(PoseStack poseStack, MultiBufferSource multiBufferSource, int i, AbstractClientPlayer abstractClientPlayer, float f, float g, float h, float j, float k, float l, CallbackInfo ci) {
+        if (io.wifi.starrailexpress.contract.client.PlayerLayerEvents.HIDE_CAPE.invoker().hide(abstractClientPlayer)) {
+            ci.cancel();
+            return;
+        }
         abstractClientPlayerEntity = abstractClientPlayer;
     }
     @Inject(method = "render(Lcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/MultiBufferSource;ILnet/minecraft/client/player/AbstractClientPlayer;FFFFFF)V", at = @At("RETURN"))
@@ -76,9 +81,9 @@ public abstract class MorphlingCapeRendererMixin {
         }
         return null;
     }
-    @Redirect(method = "render(Lcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/MultiBufferSource;ILnet/minecraft/client/player/AbstractClientPlayer;FFFFFF)V", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/resources/PlayerSkin;capeTexture()Lnet/minecraft/resources/ResourceLocation;"))
-    ResourceLocation renderMorphlingSkin(PlayerSkin instance) {
-        if (abstractClientPlayerEntity == null || isInMorphingCall.get()) { return instance.capeTexture(); }
+    @WrapOperation(method = "render(Lcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/MultiBufferSource;ILnet/minecraft/client/player/AbstractClientPlayer;FFFFFF)V", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/resources/PlayerSkin;capeTexture()Lnet/minecraft/resources/ResourceLocation;"))
+    ResourceLocation renderMorphlingSkin(PlayerSkin instance, Operation<ResourceLocation> original) {
+        if (abstractClientPlayerEntity == null || isInMorphingCall.get()) { return original.call(instance); }
         try {
             isInMorphingCall.set(true);
             if (hasActiveJeb(abstractClientPlayerEntity)) {
@@ -95,10 +100,10 @@ public abstract class MorphlingCapeRendererMixin {
             if (shuffledTarget != null) {
                 final var playerInfo = ClientSkinCache.getCachedPlayerInfo(shuffledTarget);
                 if (playerInfo == null)
-                    return instance.capeTexture();
+                    return original.call(instance);
                 final var skin = playerInfo.getSkin();
                 if (skin == null)
-                    return instance.capeTexture();
+                    return original.call(instance);
                 final var texture = skin.capeTexture();
                 return texture;
             }
@@ -107,9 +112,9 @@ public abstract class MorphlingCapeRendererMixin {
                 final var skinToAppearAs = skinSplitPersonalityComponent.getSkinToAppearAs();
                 if (skinToAppearAs != null) {
                     final var playerInfo = ClientSkinCache.getCachedPlayerInfo(skinToAppearAs);
-                    if (playerInfo == null) { return instance.capeTexture(); }
+                    if (playerInfo == null) { return original.call(instance); }
                     final var skin = playerInfo.getSkin();
-                    if (skin == null) { return instance.capeTexture(); }
+                    if (skin == null) { return original.call(instance); }
                     final var texture = skin.capeTexture();
                     return texture;
                 }
@@ -136,9 +141,9 @@ public abstract class MorphlingCapeRendererMixin {
                         }
                     }
                 }
-                return instance.capeTexture();
+                return original.call(instance);
             }
         } finally { isInMorphingCall.set(false); }
-        return instance.capeTexture();
+        return original.call(instance);
     }
 }

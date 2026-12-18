@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package io.wifi.starrailexpress.client.gui;
 
+import io.wifi.starrailexpress.contract.client.HudVisibilityGate;
 import io.wifi.starrailexpress.cca.SREGameWorldComponent;
 import io.wifi.starrailexpress.cca.SREPlayerMinigameTaskComponent;
 import io.wifi.starrailexpress.client.SREClient;
@@ -27,6 +28,7 @@ public class MiniGameHudRenderer {
     private static Component minigameNoticeText = Component.empty();
 
     public static void render(@NotNull Player player, Font textRenderer, FakeGuiGraphics context, DeltaTracker tickCounter) {
+        if (HudVisibilityGate.suppressed(HudVisibilityGate.Layer.MINIGAME)) return;
         SREGameWorldComponent gameWorldComponent = SREClient.gameComponent;
         if (gameWorldComponent == null || !gameWorldComponent.isRunning() || !SREClient.isPlayerAliveAndInSurvival()) {
             HudMoodRenderer.notifyMiniGameBottomLocalY(0);

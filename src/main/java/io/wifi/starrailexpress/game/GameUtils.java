@@ -1,5 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package io.wifi.starrailexpress.game;
+import io.wifi.starrailexpress.contract.match.PlayerRuleEvents;
+import io.wifi.starrailexpress.contract.match.GameLifecycleEvents;
+import io.wifi.starrailexpress.contract.combat.PlayerEliminationEvents;
+import io.wifi.starrailexpress.contract.role.RoleCatalogBridgeSpi;
 import io.wifi.StarRailExpressID;
 import io.wifi.starrailexpress.SRE;
 import io.wifi.starrailexpress.SREConfig;
@@ -306,6 +310,7 @@ public class GameUtils {
             clearForcedReadyPlayers();
             return;
         }
+        if (!GameLifecycleEvents.ALLOW_START.invoker().allow(world, false)) return;
         beginStart(world, gameMode, time);
         GameSession start = current();
         try {
@@ -327,6 +332,7 @@ public class GameUtils {
             }
         } catch (RuntimeException | Error failure) {
             if (current() == start) releaseStart();
+            GameLifecycleEvents.START_FAILED.invoker().failed(world, failure);
             throw failure;
         }
     }
@@ -390,7 +396,7 @@ public class GameUtils {
         if (start == null || !start.preparing()) return;
         GameLifecycleManager.cancel(start);
         try {
-            trueStartGame(start.world, start.mode, start.time);
+            GameLifecycleEvents.START_CONFIRMED.invoker().confirmed(start.world, false);
         } finally {
             if (current() == start) releaseStart();
         }
@@ -485,6 +491,7 @@ public class GameUtils {
     }
     public static void trueStartGame(ServerLevel world, GameMode gameMode, int time) {
         if (current() != null && !current().acceptsConfirmation(world, gameMode, time)) return;
+        if (!GameLifecycleEvents.ALLOW_START.invoker().allow(world, true)) return;
         if (current() == null) beginStart(world, gameMode, time);
         GameSession start = current();
         boolean confirmed = false;
@@ -514,8 +521,12 @@ public class GameUtils {
                 throw failure;
             }
             confirmed = true;
+        } catch (RuntimeException | Error failure) {
+            GameLifecycleEvents.START_FAILED.invoker().failed(world, failure);
+            throw failure;
         } finally {
             if (!confirmed && current() == start) releaseStart();
+            GameLifecycleEvents.START_CONFIRMED.invoker().confirmed(world, confirmed);
         }
     }
     private static boolean hasEnoughPlayers(ServerLevel world, GameMode mode, List<ServerPlayer> players) {
@@ -526,6 +537,13 @@ public class GameUtils {
         return false;
     }
     public static void stopGame(ServerLevel world) {
+        stopWithWinner(world, null, () -> {});
+    }
+
+    public static void stopWithWinner(ServerLevel world, @Nullable String winnerId, Runnable publishWinner) {
+        if (!GameLifecycleEvents.ALLOW_STOP.invoker().allow(world, winnerId)) return;
+        publishWinner.run();
+        GameLifecycleEvents.BEFORE_STOP.invoker().run(world);
         if (!GameLifecycleManager.canFinish(world)) return;
         SREGameWorldComponent component = SREGameWorldComponent.KEY.get(world);
         if (component.getGameStatus() == SREGameWorldComponent.GameStatus.INACTIVE) {
@@ -563,6 +581,7 @@ public class GameUtils {
         }
     }
     public static void initializeGame(ServerLevel serverWorld) {
+        GameLifecycleEvents.BEFORE_INITIALIZE.invoker().run(serverWorld);
         SREGameWorldComponent gameComponent = SREGameWorldComponent.KEY.get(serverWorld);
         GameSession start = GameLifecycleManager.beginInitialization(serverWorld, gameComponent);
         if (start == null) return;
@@ -679,7 +698,21 @@ public class GameUtils {
         }
     }
     public static List<Item> cooldownItems = new ArrayList<>();
+    private static final java.util.Set<Item> extraCooldownItems = new java.util.LinkedHashSet<>();
+    public static void registerSafeTimeItems(Item... items) { java.util.Collections.addAll(extraCooldownItems, items); }
     public static void addItemCooldowns(ServerLevel world, int time) {
+        int previous = safeTimeDepth.get();
+        safeTimeDepth.set(previous + 1);
+        try {
+            applyItemCooldowns(world, time);
+        } finally {
+            if (previous == 0) safeTimeDepth.remove();
+            else safeTimeDepth.set(previous);
+        }
+    }
+    private static final ThreadLocal<Integer> safeTimeDepth = ThreadLocal.withInitial(() -> 0);
+    public static boolean applyingSafeTimeCooldowns() { return safeTimeDepth.get() > 0; }
+    private static void applyItemCooldowns(ServerLevel world, int time) {
         if (cooldownItems.isEmpty()) {
             BuiltInRegistries.ITEM.forEach(item -> {
                 if (!(item instanceof LetterItem)) {
@@ -689,6 +722,7 @@ public class GameUtils {
                 }
             });
         }
+        for (Item item : extraCooldownItems) if (!cooldownItems.contains(item)) cooldownItems.add(item);
         for (ServerPlayer player : world.players()) {
             var cooldowns = player.getCooldowns();
             var items = new ArrayList<>(MCItemsUtils.getItemsByTag(player.serverLevel(), TMMItemTags.GUNS));
@@ -793,8 +827,10 @@ public class GameUtils {
                 continue;
             player.setGameMode(net.minecraft.world.level.GameType.SPECTATOR);
             AreasWorldComponent.PosWithOrientation spectatorSpawnPos = areas.getSpectatorSpawnPos();
-            player.teleportTo(serverWorld, spectatorSpawnPos.pos.x(), spectatorSpawnPos.pos.y(),
-                    spectatorSpawnPos.pos.z(), spectatorSpawnPos.yaw, spectatorSpawnPos.pitch);
+            if (!GameLifecycleEvents.KEEP_START_POSITION.invoker().test(player)) {
+                player.teleportTo(serverWorld, spectatorSpawnPos.pos.x(), spectatorSpawnPos.pos.y(),
+                        spectatorSpawnPos.pos.z(), spectatorSpawnPos.yaw, spectatorSpawnPos.pitch);
+            }
         }
         for (ServerPlayer serverPlayerEntity : players) {
             serverPlayerEntity.getInventory().clearContent();
@@ -858,6 +894,7 @@ public class GameUtils {
         }
         for (ServerPlayer player : players) {
             player.setGameMode(net.minecraft.world.level.GameType.ADVENTURE);
+            if (GameLifecycleEvents.KEEP_START_POSITION.invoker().test(player)) continue;
             Vec3 pos = getSpawnPos(areas, roomToPlayer.getOrDefault(player.getUUID(), 1));
             if (pos != null) {
                 player.teleportTo(pos.x(), pos.y() + 1, pos.z());
@@ -929,88 +966,94 @@ public class GameUtils {
     public static final Set<ChunkPos> chunksToClearEntities = new HashSet<>();
     public static long chunksToClearEntitiesDeadline = 0;
     public static void finalizeGame(ServerLevel world) {
-        if (!GameLifecycleManager.canFinish(world)) return;
-        SREGameWorldComponent gameComponent = SREGameWorldComponent.KEY.get(world);
-        if (gameComponent.getGameStatus() == SREGameWorldComponent.GameStatus.STARTING
-                || (current() != null && current().awaitingInitialization())) {
-            rollbackInitialization(world, gameComponent);
-            return;
-        }
-        if (gameComponent.getGameStatus() == SREGameWorldComponent.GameStatus.INACTIVE) {
-            if (current() != null && current().preparing()) cancelPendingStart();
-            else releaseStart();
-            return;
-        }
-        SREGameRoundEndComponent roundEnd = SREGameRoundEndComponent.KEY.get(world);
-        GameSession round = GameLifecycleManager.beginSettlement(world, gameComponent);
-        if (round == null) return;
-        var cleanup = new GameLifecycleManager.Cleanup();
-        boolean roleCleanupStarted = false;
-        boolean modeFinished = false;
-        try {
-            gameComponent.playerBannedBlockTime.clear();
-            SRE.LOGGER.info("-".repeat(20));
-            SRE.LOGGER.info("Game Stopped!");
-            RoundCleanup.onWorld(world, RoundCleanup.Stage.BEFORE_SETTLEMENT);
-            RefugeeComponent.KEY.get(world).reset();
-            world.setWeatherParameters(6000, 0, false, false);
-            OnGameEnd.EVENT.invoker().onGameEnd(world, gameComponent);
-            GameMode runtime = round.modeSession.runtime();
-            boolean pendingSelection = runtime.isRoleSelectionPending();
-            round.settlement = new RoundSettlementService(roundEnd);
-            runtime.recordWinStats(world, roundEnd, gameComponent);
-            var playerResults = round.settlement.commit(pendingSelection,
-                    round.participants == null ? gameComponent.getRoles().keySet() : round.participants);
-            if (!pendingSelection) io.wifi.starrailexpress.api.RoleVisibilityService.get(world).publishFinalRoles();
-            roleCleanupStarted = true;
-            RoleMethodDispatcher.onEndGame(world);
-            gameComponent.setPlayerCount(0);
-            gameComponent.isSkillAvailable = false;
-            world.setDayTime(Level.TICKS_PER_DAY / 2);
-            world.getGameRules().getRule(GameRules.RULE_DAYLIGHT).set(false, world.getServer());
-            world.getGameRules().getRule(GameRules.RULE_WEATHER_CYCLE).set(false, world.getServer());
-            runtime.finalizeGame(world, gameComponent);
-            modeFinished = true;
-            if (SRE.REPLAY_MANAGER.currentReplayData != null) {
-                SRE.REPLAY_MANAGER.currentReplayData.setPlayerResults(playerResults);
+        // Keep role cleanup and match recording here: older addons inspect their call order.
+        try (var scope = new GameLifecycleEvents.FinalizationScope()) {
+            if (!GameLifecycleEvents.FINALIZE_ROUND.invoker().begin(world, scope)) return;
+            if (!GameLifecycleManager.canFinish(world)) return;
+            SREGameWorldComponent gameComponent = SREGameWorldComponent.KEY.get(world);
+            if (gameComponent.getGameStatus() == SREGameWorldComponent.GameStatus.STARTING
+                    || (current() != null && current().awaitingInitialization())) {
+                rollbackInitialization(world, gameComponent);
+                return;
             }
-            boolean publishReplay = !pendingSelection && runtime.revealFinalRoles();
-            SRE.REPLAY_MANAGER.finalizeReplay(roundEnd.getWinStatus(), roundEnd, publishReplay);
-            net.exmo.sre.record.MatchRecordService.recordFinishedMatch(world);
-            isGameStarted = false;
-            if (publishReplay) runtime.showReplay(world, roundEnd, gameComponent);
-            if (SREConfig.instance().logGameEvent) {
-                SRE.LOGGER.info("-".repeat(20));
-                SRE.LOGGER.info(ListRoleInRoundCommand.generateRoleInRoundText(world).getString().replaceAll("\n", "; "));
-                SRE.LOGGER.info("-".repeat(20));
+            if (gameComponent.getGameStatus() == SREGameWorldComponent.GameStatus.INACTIVE) {
+                if (current() != null && current().preparing()) cancelPendingStart();
+                else releaseStart();
+                return;
             }
-        } catch (RuntimeException | Error failure) {
-            cleanup.record(failure);
-        }
-        GameLifecycleManager.beginCleanup(round);
-        try {
-            if (!roleCleanupStarted) cleanup.run(() -> RoleMethodDispatcher.onEndGame(world));
-            if (!modeFinished) {
-                gameComponent.isSkillAvailable = false;
-                gameComponent.setPlayerCount(0);
-                cleanup.run(round.modeSession.runtime()::resetServerState);
-            }
-            cleanup.run(() -> resetWorldAfterGame(world, roundEnd, cleanup));
+            SREGameRoundEndComponent roundEnd = SREGameRoundEndComponent.KEY.get(world);
+            GameSession round = GameLifecycleManager.beginSettlement(world, gameComponent);
+            if (round == null) return;
+            var cleanup = new GameLifecycleManager.Cleanup();
+            boolean roleCleanupStarted = false;
+            boolean modeFinished = false;
             try {
-                gameComponent.clearRoleMap(false);
+                gameComponent.playerBannedBlockTime.clear();
+                SRE.LOGGER.info("-".repeat(20));
+                SRE.LOGGER.info("Game Stopped!");
+                RoundCleanup.onWorld(world, RoundCleanup.Stage.BEFORE_SETTLEMENT);
+                RefugeeComponent.KEY.get(world).reset();
+                world.setWeatherParameters(6000, 0, false, false);
+                OnGameEnd.EVENT.invoker().onGameEnd(world, gameComponent);
+                GameMode runtime = round.modeSession.runtime();
+                boolean pendingSelection = runtime.isRoleSelectionPending();
+                round.settlement = new RoundSettlementService(roundEnd);
+                runtime.recordWinStats(world, roundEnd, gameComponent);
+                GameLifecycleEvents.AFTER_WIN_STATS.invoker().run(world);
+                var playerResults = round.settlement.commit(pendingSelection,
+                        round.participants == null ? gameComponent.getRoles().keySet() : round.participants);
+                if (!pendingSelection) io.wifi.starrailexpress.api.RoleVisibilityService.get(world).publishFinalRoles();
+                roleCleanupStarted = true;
+                RoleMethodDispatcher.onEndGame(world);
+                gameComponent.setPlayerCount(0);
+                gameComponent.isSkillAvailable = false;
+                world.setDayTime(Level.TICKS_PER_DAY / 2);
+                world.getGameRules().getRule(GameRules.RULE_DAYLIGHT).set(false, world.getServer());
+                world.getGameRules().getRule(GameRules.RULE_WEATHER_CYCLE).set(false, world.getServer());
+                runtime.finalizeGame(world, gameComponent);
+                modeFinished = true;
+                if (SRE.REPLAY_MANAGER.currentReplayData != null) {
+                    SRE.REPLAY_MANAGER.currentReplayData.setPlayerResults(playerResults);
+                }
+                boolean publishReplay = !pendingSelection && runtime.revealFinalRoles();
+                SRE.REPLAY_MANAGER.finalizeReplay(roundEnd.getWinStatus(), roundEnd, publishReplay);
+                net.exmo.sre.record.MatchRecordService.recordFinishedMatch(world);
+                isGameStarted = false;
+                if (publishReplay && GameLifecycleEvents.ALLOW_REPLAY.invoker().allow(world)) runtime.showReplay(world, roundEnd, gameComponent);
+                if (SREConfig.instance().logGameEvent) {
+                    SRE.LOGGER.info("-".repeat(20));
+                    SRE.LOGGER.info(ListRoleInRoundCommand.generateRoleInRoundText(world).getString().replaceAll("\n", "; "));
+                    SRE.LOGGER.info("-".repeat(20));
+                }
             } catch (RuntimeException | Error failure) {
                 cleanup.record(failure);
             }
-            cleanup.run(gameComponent::resetPerPlayerKills);
-            SREGameWorldComponent.perPlayerDarknessTime.clear();
-            cleanup.run(() -> gameComponent.setGameStatus(SREGameWorldComponent.GameStatus.INACTIVE));
-            cleanup.run(() -> SRETrainWorldComponent.KEY.get(world).setTime(0));
-            cleanup.run(roundEnd::sync);
-            cleanup.run(() -> finishWorldCleanup(world));
-        } finally {
-            if (current() == round) releaseStart();
+            GameLifecycleManager.beginCleanup(round);
+            try {
+                if (!roleCleanupStarted) cleanup.run(() -> RoleMethodDispatcher.onEndGame(world));
+                if (!modeFinished) {
+                    gameComponent.isSkillAvailable = false;
+                    gameComponent.setPlayerCount(0);
+                    cleanup.run(round.modeSession.runtime()::resetServerState);
+                }
+                cleanup.run(() -> resetWorldAfterGame(world, roundEnd, cleanup));
+                try {
+                    gameComponent.clearRoleMap(false);
+                } catch (RuntimeException | Error failure) {
+                    cleanup.record(failure);
+                }
+                cleanup.run(gameComponent::resetPerPlayerKills);
+                SREGameWorldComponent.perPlayerDarknessTime.clear();
+                cleanup.run(() -> gameComponent.setGameStatus(SREGameWorldComponent.GameStatus.INACTIVE));
+                cleanup.run(() -> SRETrainWorldComponent.KEY.get(world).setTime(0));
+                cleanup.run(roundEnd::sync);
+                cleanup.run(() -> finishWorldCleanup(world));
+            } finally {
+                if (current() == round) releaseStart();
+            }
+            cleanup.rethrow();
+            scope.markCompleted();
         }
-        cleanup.rethrow();
     }
     private static void resetWorldAfterGame(ServerLevel world, SREGameRoundEndComponent roundEnd,
             GameLifecycleManager.Cleanup cleanup) {
@@ -1060,7 +1103,9 @@ public class GameUtils {
         {
             UUID looseEndWinner = null;
             if (onlyOneWinner) { looseEndWinner = gameComponent.getLooseEndWinner(); }
-            for (ServerPlayer player : world.players()) {
+            var orderedPlayers = new ArrayList<>(world.players());
+            GameLifecycleEvents.SETTLEMENT_ORDER.invoker().sort(orderedPlayers);
+            for (ServerPlayer player : orderedPlayers) {
                 PlayerStats stats = PlayerStatsManager.get(player);
                 SRERole playerRole = gameComponent.getRole(player);
                 if (playerRole == null)
@@ -1125,7 +1170,10 @@ public class GameUtils {
                     }
                 }
                 PlayerStats category = new PlayerStats(player.getUUID());
-                if (playerRole.isVigilanteTeam()) {
+                if (gameComponent.isConverted(player.getUUID())) {
+                    isWinner = winStatus == WinStatus.KILLERS;
+                    category.incrementTotalNeutralWins();
+                } else if (playerRole.isVigilanteTeam()) {
                     category.incrementTotalSheriffWins();
                 } else if (playerRole.canUseKiller()) {
                     category.incrementTotalKillerWins();
@@ -1149,6 +1197,7 @@ public class GameUtils {
         }
     }
     public static void resetPlayer(ServerPlayer player) {
+        if (PlayerParticipationFilter.isExcluded(player)) return;
         SREItemUtils.clearItem(player, (item) -> true, -1);
         {
             player.getAbilities().mayfly = false;
@@ -1177,8 +1226,10 @@ public class GameUtils {
         ExtraSlotComponent.KEY.get(player).clear();
         player.setInvulnerable(false);
         StaminaCommand.setStamina(player, -1);
+        GameLifecycleEvents.PLAYER_RESET.invoker().run(player);
     }
     public static void resetPlayerAfterGame(ServerPlayer player) {
+        if (PlayerParticipationFilter.isExcluded(player) || GameLifecycleEvents.RESET_IN_PLACE.invoker().test(player)) return;
         resetPlayer(player);
         ServerPlayNetworking.send(player, new AnnounceEndingPayload());
         player.removeVehicle();
@@ -1211,9 +1262,13 @@ public class GameUtils {
         return true;
     }
     public static boolean isPlayerEliminatedIgnoreShitSplit(Player player) {
+        if (player != null && PlayerRuleEvents.COUNTS_AS_ALIVE.invoker().test(player)) return false;
+        if (PlayerEliminationEvents.IS_RESTING.invoker().matches(player)) return true;
         return player == null || !player.isAlive() || player.isCreative() || player.isSpectator();
     }
     public static boolean isPlayerEliminated(Player player) {
+        if (player != null && PlayerRuleEvents.COUNTS_AS_ALIVE.invoker().test(player)) return false;
+        if (PlayerEliminationEvents.IS_RESTING.invoker().matches(player)) return true;
         if (isPlayerSplitPersonalityAndSurvive(player) == SPAliveResult.ALIVE)
             return false;
         return player == null || !player.isAlive() || player.isCreative() || player.isSpectator();
@@ -1222,7 +1277,10 @@ public class GameUtils {
         killPlayer(victim, spawnBody, killer, GameConstants.DeathReasons.GENERIC);
     }
     public static void killPlayer(Player victim, boolean spawnBody, @Nullable Player killer, ResourceLocation deathReason) {
-        killPlayer(victim, spawnBody, killer, deathReason, false);
+        attackObservers.accept(killer, deathReason);
+        var attempt = PlayerEliminationEvents.BEFORE_STANDARD_REQUEST.invoker().check(
+                new PlayerEliminationEvents.Kill(victim, spawnBody, killer, deathReason, false));
+        if (attempt != null) killPlayer(victim, spawnBody, killer, attempt.reason(), false);
     }
     public static void forceKillPlayer(Player victim, boolean spawnBody, @Nullable Player killer, ResourceLocation deathReason) {
         killPlayer(victim, spawnBody, killer, deathReason, true);
@@ -1233,10 +1291,25 @@ public class GameUtils {
             return;
         if (victim.level() == null)
             return;
-        var gameMode = SREGameWorldComponent.KEY.get(victim.level()).getModeRuntime();
+        if (PlayerEliminationEvents.IS_RESTING.invoker().matches(victim)) {
+            if (victim.getHealth() < victim.getMaxHealth()) victim.setHealth(victim.getMaxHealth());
+            return;
+        }
+        if (PlayerEliminationEvents.IS_RESTING.invoker().matches(_killer)) return;
+        var game = SREGameWorldComponent.KEY.get(victim.level());
+        if (!forceDeath && !victim.level().isClientSide() && SREConfig.instance().enforceMatchGuards
+                && game.getGameStatus() != SREGameWorldComponent.GameStatus.ACTIVE
+                && !RoleCatalogBridgeSpi.isInActivePlayZone(victim)) return;
+        var attempt = PlayerEliminationEvents.BEFORE_KILL.invoker().check(
+                new PlayerEliminationEvents.Kill(victim, spawnBody, _killer, deathReason, forceDeath));
+        if (attempt == null) return;
+        deathReason = attempt.reason();
+        var gameMode = game.getModeRuntime();
         if (gameMode == null)
             return;
         try {
+            if (!forceDeath && deathReason != null && "fail_exam".equals(deathReason.getPath())
+                    && ProductionBalance.payExamFee(victim, _killer, false)) return;
             gameMode.killPlayer(victim, spawnBody, _killer, deathReason, forceDeath);
         } catch (Exception e) {
             String victimName = victim.getScoreboardName();
@@ -1265,6 +1338,8 @@ public class GameUtils {
                 || ShouldDropOnDeath.EVENT.invoker().shouldDrop(stack));
     }
     public static boolean isPlayerSpectator(Player p) {
+        if (p != null && PlayerRuleEvents.COUNTS_AS_ALIVE.invoker().test(p)) return false;
+        if (PlayerEliminationEvents.IS_RESTING.invoker().matches(p)) return true;
         if (p == null)
             return false;
         if (isPlayerSplitPersonalityAndSurvive(p) == SPAliveResult.ALIVE)
@@ -1272,9 +1347,13 @@ public class GameUtils {
         return p.isSpectator();
     }
     public static boolean isPlayerAliveAndSurvivalIgnoreShitSplit(Player player) {
+        if (player != null && PlayerRuleEvents.COUNTS_AS_ALIVE.invoker().test(player)) return true;
+        if (PlayerEliminationEvents.IS_RESTING.invoker().matches(player)) return false;
+        if (PlayerEliminationEvents.IS_STASHED.invoker().matches(player)) return true;
         return player != null && !player.isSpectator() && !player.isCreative();
     }
     public static boolean isPlayerAliveAndSurvival(Player player, WorldModifierComponent worldModifierComponent) {
+        if (PlayerEliminationEvents.IS_RESTING.invoker().matches(player)) return false;
         if (player == null)
             return false;
         if (isPlayerSplitPersonalityAndSurvive(player, worldModifierComponent) == SPAliveResult.ALIVE)
@@ -1293,6 +1372,7 @@ public class GameUtils {
     }
     public static boolean isPlayerCreative(Player player) { return player != null && player.isCreative(); }
     public static boolean isPlayerSpectatingOrCreative(Player player) {
+        if (PlayerEliminationEvents.IS_RESTING.invoker().matches(player)) return true;
         if (player == null)
             return false;
         if (isPlayerSplitPersonalityAndSurvive(player) == SPAliveResult.ALIVE)
@@ -1313,6 +1393,8 @@ public class GameUtils {
         return io.wifi.starrailexpress.util.CollisionRuntimeCache.getSplitPersonalityAlive(player, worldModifierComponent);
     }
     public static boolean isPlayerSpectatingOrCreativeIgnoreShitSplit(Player player) {
+        if (player != null && PlayerRuleEvents.COUNTS_AS_ALIVE.invoker().test(player)) return false;
+        if (PlayerEliminationEvents.IS_RESTING.invoker().matches(player)) return true;
         return player != null && (player.isSpectator() || player.isCreative());
     }
     public record BlockEntityInfo(CompoundTag nbt, DataComponentMap components) {
@@ -1385,6 +1467,7 @@ public class GameUtils {
         }
     }
     public static void revivePlayerToItsRoom(ServerPlayer player) {
+        PlayerEliminationEvents.BEFORE_REVIVE.invoker().revive(player);
         clearRevivalPenalties(player);
         GameUtils.teleportBackToRoom(player);
         player.setGameMode(GameType.ADVENTURE);
@@ -1399,8 +1482,10 @@ public class GameUtils {
         }
         TrainVoicePlugin.resetPlayer(player.getUUID());
         SRE.REPLAY_MANAGER.recordPlayerRevival(player.getUUID(), null);
+        PlayerEliminationEvents.AFTER_REVIVE.invoker().revive(player);
     }
     public static void revivePlayer(ServerPlayer player, double x, double y, double z) {
+        PlayerEliminationEvents.BEFORE_REVIVE.invoker().revive(player);
         clearRevivalPenalties(player);
         {
             var gravityAttr = player.getAttribute(Attributes.GRAVITY);
@@ -1415,11 +1500,12 @@ public class GameUtils {
         player.setGameMode(GameType.ADVENTURE);
         TrainVoicePlugin.resetPlayer(player.getUUID());
         SRE.REPLAY_MANAGER.recordPlayerRevival(player.getUUID(), null);
+        PlayerEliminationEvents.AFTER_REVIVE.invoker().revive(player);
     }
     public static boolean isGameRunning(Player player) {
         if (player == null)
             return false;
-        return isGameRunning(player.level());
+        return SREGameWorldComponent.KEY.get(player.level()).isGameRunning(player);
     }
     public static boolean isGameRunning(Level level) {
         if (level == null)
@@ -1466,5 +1552,10 @@ public class GameUtils {
                 return null;
             return kills.getLast();
         }
+    }
+
+    private static java.util.function.BiConsumer<Player, ResourceLocation> attackObservers = (killer, reason) -> {};
+    public static void registerAttackObserver(java.util.function.BiConsumer<Player, ResourceLocation> observer) {
+        attackObservers = attackObservers.andThen(observer);
     }
 }

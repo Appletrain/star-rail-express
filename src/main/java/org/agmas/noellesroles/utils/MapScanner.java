@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package org.agmas.noellesroles.utils;
+import io.wifi.starrailexpress.cca.SREPlayerTaskComponent;
 import io.wifi.starrailexpress.SRE;
 import io.wifi.starrailexpress.cca.AreasWorldComponent;
 import io.wifi.starrailexpress.content.block.*;
@@ -94,6 +95,7 @@ public class MapScanner {
         areas.sync();
         SRE.LOGGER.info("Scanned task points: total={}, minigames={}, sabotage={}",
                 GameUtils.taskBlocks.size(), collectedMinigameIds.size(), sabotageMinigameIds.size());
+        SREPlayerTaskComponent.onTaskBlocksReady(serverLevel, areas);
     }
     public static void testTaskBlocksAndAddToGameUtils(HashSet<String> sabotageMinigameIds, HashSet<String> collectedMinigameIds,
             ServerLevel level, BlockPos checkPos, BlockPos savePos) {
@@ -109,7 +111,7 @@ public class MapScanner {
             code = 12;
         } else if (blockState.is(Blocks.NOTE_BLOCK)) {
             code = 10;
-        } else if (blockState.is(Blocks.BLACK_CONCRETE)) {
+        } else if (SREPlayerTaskComponent.isExerciseFloor(blockState.getBlock())) {
             BlockState above = level.getBlockState(checkPos.above());
             if (above.is(BlockTags.WOOL_CARPETS) || above.is(BlockTags.AIR)) code = 5;
         } else if (blockState.getBlock() instanceof TrimmedBedBlock && blockState.getValue(BlockStateProperties.BED_PART) == BedPart.HEAD) {

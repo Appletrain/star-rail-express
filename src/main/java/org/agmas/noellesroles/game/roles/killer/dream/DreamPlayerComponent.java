@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package org.agmas.noellesroles.game.roles.killer.dream;
+import io.wifi.starrailexpress.contract.economy.EconomyEvents.LedgerCategory;
 import io.wifi.starrailexpress.api.RoleComponent;
 import io.wifi.starrailexpress.cca.SREGameWorldComponent;
 import io.wifi.starrailexpress.cca.SREPlayerShopComponent;
@@ -110,10 +111,32 @@ public class DreamPlayerComponent implements RoleComponent, ServerTickingCompone
         }
         init();
     }
+    private static final java.util.Map<ResourceLocation, Float> VARIANTS = new java.util.concurrent.ConcurrentHashMap<>();
+
+    /** Variants share Dream's mask, boat, audio and kill feedback. Damage is added before attack charge. */
+    public static void registerVariant(ResourceLocation id, float berserkSwordBonus) {
+        VARIANTS.put(id, berserkSwordBonus);
+    }
+
+    public static boolean isDreamRole(ResourceLocation id) {
+        return id != null && (ModRoles.DREAM_ID.equals(id) || VARIANTS.containsKey(id));
+    }
+
+    public static boolean isVariant(Player player) {
+        var role = SREGameWorldComponent.KEY.get(player.level()).getRole(player);
+        return role != null && VARIANTS.containsKey(role.identifier());
+    }
+
+    public static float swordBonus(ServerPlayer attacker) {
+        if (!isBerserk(attacker)) return 0;
+        var role = SREGameWorldComponent.KEY.get(attacker.level()).getRole(attacker);
+        return role == null ? 0 : VARIANTS.getOrDefault(role.identifier(), 0f);
+    }
+
     public boolean isActiveDream() {
         if (player == null || player.level().isClientSide()) { return false; }
         SREGameWorldComponent gameWorld = SREGameWorldComponent.KEY.get(player.level());
-        return gameWorld.isRunning() && gameWorld.isRole(player, ModRoles.DREAM);
+        return gameWorld.isRunning() && (gameWorld.isRole(player, ModRoles.DREAM) || isVariant(player));
     }
     public static boolean isBerserk(Player p) {
         return io.wifi.starrailexpress.cca.SREPlayerPsychoComponent.KEY.get(p).getPsychoTicks() > 0;
@@ -121,7 +144,7 @@ public class DreamPlayerComponent implements RoleComponent, ServerTickingCompone
     public boolean isBerserk() { return isBerserk(player); }
     public static boolean activateMaskBerserk(ServerPlayer sp) {
         SREGameWorldComponent gameWorld = SREGameWorldComponent.KEY.get(sp.level());
-        if (gameWorld == null || !gameWorld.isRunning() || !gameWorld.isRole(sp, ModRoles.DREAM)
+        if (gameWorld == null || !gameWorld.isRunning() || !(gameWorld.isRole(sp, ModRoles.DREAM) || isVariant(sp))
                 || !GameUtils.isPlayerAliveAndSurvival(sp)) {
             return false;
         }
@@ -241,13 +264,13 @@ public class DreamPlayerComponent implements RoleComponent, ServerTickingCompone
     private static void onKillFeedback(Player victim, @Nullable Player killer, ResourceLocation deathReason) {
         if (!(victim instanceof ServerPlayer sv) || !(killer instanceof ServerPlayer sk) || sv == sk) { return; }
         SREGameWorldComponent gameWorld = SREGameWorldComponent.KEY.get(sv.level());
-        if (!gameWorld.isRunning() || !gameWorld.isRole(sk, ModRoles.DREAM)) { return; }
+        if (!gameWorld.isRunning() || !(gameWorld.isRole(sk, ModRoles.DREAM) || isVariant(sk))) { return; }
         ServerLevel level = sv.serverLevel();
         level.sendParticles(BLOOD_DUST, sv.getX(), sv.getY() + 1.0d, sv.getZ(), 40, 0.4d, 0.6d, 0.4d, 0.05d);
         level.playSound(null, sv.blockPosition(), SoundEvents.PLAYER_HURT_SWEET_BERRY_BUSH, SoundSource.PLAYERS, 2.0f, 0.8f);
         if (gameWorld.isRole(sv, ModRoles.LEATHER_PIG)) {
             int reward = NoellesRolesConfig.HANDLER.instance().dreamLeatherPigReward;
-            SREPlayerShopComponent.KEY.get(sk).addToBalance(reward);
+            SREPlayerShopComponent.KEY.get(sk).award(reward, LedgerCategory.KILL_BOUNTY);
             sk.displayClientMessage(Component.translatable("message.noellesroles.dream.leather_pig_reward", reward)
                     .withStyle(ChatFormatting.GOLD), false);
         }

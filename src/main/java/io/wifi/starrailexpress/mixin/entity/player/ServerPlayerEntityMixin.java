@@ -1,14 +1,19 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package io.wifi.starrailexpress.mixin.entity.player;
+
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import io.wifi.starrailexpress.SRE;
+import io.wifi.starrailexpress.api.WorldInteractionRules;
 import io.wifi.starrailexpress.compat.CrosshairaddonsCompat;
 import io.wifi.starrailexpress.content.item.api.SREItemProperties;
+import io.wifi.starrailexpress.contract.combat.WeaponCombatEvents.MeleeActionKind;
 import io.wifi.starrailexpress.game.GameConstants;
 import io.wifi.starrailexpress.game.GameUtils;
 import io.wifi.starrailexpress.index.TMMItems;
 import io.wifi.starrailexpress.index.TMMSounds;
+import io.wifi.starrailexpress.internal.ServerWeaponPipeline;
+import io.wifi.starrailexpress.util.Scheduler;
 import io.wifi.starrailexpress.util.SkinUtils;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
@@ -21,11 +26,22 @@ import org.agmas.noellesroles.content.entity.PuppeteerBodyEntity;
 import org.agmas.noellesroles.content.entity.WheelchairEntity;
 import org.jetbrains.annotations.Nullable;
 import org.spongepowered.asm.mixin.Mixin;
+import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
+import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
+
 @Mixin(ServerPlayer.class)
-public class ServerPlayerEntityMixin {
+public abstract class ServerPlayerEntityMixin {
+    @Inject(method = "getTabListDisplayName", at = @At("HEAD"), cancellable = true)
+    private void sre$tabTitle(CallbackInfoReturnable<Component> cir) {
+        if (!io.wifi.starrailexpress.contract.record.TitleProviderSpi.EVENT.invoker().publicTitle()) return;
+        var self = (ServerPlayer) (Object) this;
+        var tags = net.exmo.sre.nametag.NameTagInventoryComponent.KEY.maybeGet(self).orElse(null);
+        var prefix = tags == null ? null : tags.generate();
+        if (prefix != null) cir.setReturnValue(prefix.append(self.getName().copy()));
+    }
     @WrapOperation(method = "startSleepInBed", at = @At(value = "INVOKE", target = "Lnet/minecraft/server/level/ServerPlayer;displayClientMessage(Lnet/minecraft/network/chat/Component;Z)V"))
     public void tmm$disableSleepMessage(ServerPlayer instance, Component message, boolean overlay, Operation<Void> original) {
         if (SRE.isLobby) { original.call(instance, message, overlay); }
@@ -47,6 +63,11 @@ public class ServerPlayerEntityMixin {
             }
         }
         var mainhandItem = self.getMainHandItem();
+        if (mainhandItem.is(TMMItems.BAT) && ServerWeaponPipeline.melee(self, net.minecraft.world.InteractionHand.MAIN_HAND,
+                MeleeActionKind.BLUNT_STRIKE, target, 0) == null) {
+            ci.cancel();
+            return;
+        }
         if (!self.getCooldowns().isOnCooldown(TMMItems.BAT) && mainhandItem.is(TMMItems.BAT)
                 && self.getAttackStrengthScale(0.75F) >= 1f) {
             if (target instanceof ServerPlayer playerTarget) {
@@ -81,6 +102,21 @@ public class ServerPlayerEntityMixin {
             CrosshairaddonsCompat.onAttack(target);
             ci.cancel();
             return;
+        }
+    }
+
+    @Inject(method = "die", at = @At("HEAD"), cancellable = true)
+    private void sre$routeExternalDeath(net.minecraft.world.damagesource.DamageSource source, CallbackInfo ci) {
+        if (WorldInteractionRules.handleExternalDeath((ServerPlayer) (Object) this, source)) ci.cancel();
+    }
+
+    @Unique
+    private Scheduler.ScheduledTask sre$poisonToiletTask = null;
+    @Inject(method = "stopRiding", at = @At("HEAD"))
+    public void sre$cancelToiletPoisonTask(CallbackInfo ci) {
+        if (this.sre$poisonToiletTask != null) {
+            this.sre$poisonToiletTask.cancel();
+            this.sre$poisonToiletTask = null;
         }
     }
 }

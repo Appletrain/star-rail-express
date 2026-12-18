@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package org.agmas.noellesroles.game.roles.innocence.noise_maker;
+import io.wifi.starrailexpress.contract.match.PlayerRuleEvents;
 import io.wifi.starrailexpress.api.RoleComponent;
 import io.wifi.starrailexpress.cca.SREGameWorldComponent;
 import io.wifi.starrailexpress.event.EarlyKillPlayer;
@@ -157,13 +158,15 @@ public class NoiseMakerPlayerComponent implements RoleComponent, ServerTickingCo
                     continue;
                 if (lookFlat.dot(to.scale(1.0 / dist)) < 0.3D)
                     continue;
-                double strength = cfg.noisemakerShockwaveKnockback;
-                target.push(to.x / dist * strength, 0.42D, to.z / dist * strength);
-                if (target instanceof ServerPlayer stp) {
-                    markShockwavePushed(stp, serverPlayer);
-                    stp.hurtMarked = true;
-                    if (stp.connection != null && !stp.hasDisconnected()) {
-                        stp.connection.send(new ClientboundSetEntityMotionPacket(stp.getId(), stp.getDeltaMovement()));
+                if (PlayerRuleEvents.ALLOW_SHOCKWAVE_PUSH.invoker().allow(target)) {
+                    double strength = cfg.noisemakerShockwaveKnockback;
+                    target.push(to.x / dist * strength, 0.42D, to.z / dist * strength);
+                    if (target instanceof ServerPlayer stp) {
+                        markShockwavePushed(stp, serverPlayer);
+                        stp.hurtMarked = true;
+                        if (stp.connection != null && !stp.hasDisconnected()) {
+                            stp.connection.send(new ClientboundSetEntityMotionPacket(stp.getId(), stp.getDeltaMovement()));
+                        }
                     }
                 }
                 target.addEffect(new MobEffectInstance(ModEffects.MOVE_BANED, stunTicks, 0, false, true, true));

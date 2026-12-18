@@ -20,7 +20,7 @@ public final class MatchRecordClientNetwork {
                 Minecraft client = context.client();
                 if (client.screen instanceof MatchRecordsScreen recordsScreen) {
                     recordsScreen.onWindowUpdated();
-                } else { client.setScreen(new MatchRecordsScreen()); }
+                } else { client.setScreen(MatchRecordsScreen.open(null)); }
             });
         });
         ClientPlayNetworking.registerGlobalReceiver(RecordReplayS2CPayload.ID, (payload, context) -> {
@@ -40,7 +40,7 @@ public final class MatchRecordClientNetwork {
                     recordsScreen.showRecord(record);
                 } else {
                     ClientMatchRecordCache.resetWindows();
-                    client.setScreen(new MatchRecordsScreen(record));
+                    client.setScreen(MatchRecordsScreen.openRecord(record));
                     requestWindow(0, MatchRecordsScreen.PAGE_SIZE);
                 }
             });

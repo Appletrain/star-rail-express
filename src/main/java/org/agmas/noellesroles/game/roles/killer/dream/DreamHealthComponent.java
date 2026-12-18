@@ -74,6 +74,13 @@ public class DreamHealthComponent implements RoleComponent {
         return (int) Mth.clamp(baseHealth + regained, 0, max);
     }
     public boolean shouldShowBar(long gameTime) { return getEffectiveHealth(gameTime) < maxHealth(); }
+    private static final java.util.List<java.util.function.ObjIntConsumer<Player>> DAMAGE_OBSERVERS =
+            new java.util.concurrent.CopyOnWriteArrayList<>();
+
+    public static void registerSurvivingDamage(java.util.function.ObjIntConsumer<Player> observer) {
+        DAMAGE_OBSERVERS.add(observer);
+    }
+
     public boolean hurt(@Nullable ServerPlayer attacker, int damage, ResourceLocation deathReason) {
         if (!(player instanceof ServerPlayer sp) || damage <= 0) { return false; }
         if (!GameUtils.isPlayerAliveAndSurvival(sp)) { return false; }
@@ -87,6 +94,7 @@ public class DreamHealthComponent implements RoleComponent {
             GameUtils.killPlayer(sp, true, attacker, deathReason);
             return true;
         }
+        for (var observer : DAMAGE_OBSERVERS) observer.accept(sp, damage);
         sync();
         return true;
     }

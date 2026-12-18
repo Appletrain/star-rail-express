@@ -1,8 +1,10 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package io.wifi.starrailexpress.mixin.entity.item;
+import io.wifi.starrailexpress.contract.economy.EconomyEvents.LedgerCategory;
 import com.llamalad7.mixinextras.injector.wrapmethod.WrapMethod;
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import io.wifi.starrailexpress.SRE;
+import io.wifi.starrailexpress.contract.match.PlayerRuleEvents;
 import io.wifi.starrailexpress.api.RoleMethodDispatcher;
 import io.wifi.starrailexpress.cca.MurderTimeEventComponent;
 import io.wifi.starrailexpress.cca.SREGameWorldComponent;
@@ -32,6 +34,12 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import java.util.UUID;
 @Mixin(ItemEntity.class)
 public abstract class ItemEntityMixin {
+    @Inject(method = "hurt", at = @At("HEAD"), cancellable = true)
+    private void sre$protectItem(net.minecraft.world.damagesource.DamageSource source, float amount,
+            org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable<Boolean> cir) {
+        if (io.wifi.starrailexpress.api.PlayerActionRules.protectsItem(source)) cir.setReturnValue(false);
+    }
+
     @Shadow
     public abstract @Nullable Entity getOwner();
     @Shadow
@@ -40,6 +48,8 @@ public abstract class ItemEntityMixin {
     public abstract ItemStack getItem();
     @WrapMethod(method = "playerTouch")
     public void tmm$preventGunPickup(Player player, Operation<Void> original) {
+        if (!PlayerRuleEvents.ALLOW_PICKUP.invoker().allow(player, getItem())) return;
+        if (PlayerRuleEvents.HANDLE_PICKUP.invoker().handle(player, (ItemEntity) (Object) this)) return;
         if (BrokenGunDropUtils.isBrokenGun(this.getItem())) { return; }
         int murderGoldAmount = MurderTimeEventComponent.getMurderGoldAmount(this.getItem());
         if (murderGoldAmount > 0) {
@@ -48,7 +58,7 @@ public abstract class ItemEntityMixin {
                 return;
             }
             if (player instanceof ServerPlayer serverPlayer && GameUtils.isGameRunning(player)) {
-                SREPlayerShopComponent.KEY.get(player).addToBalance(murderGoldAmount);
+                SREPlayerShopComponent.KEY.get(player).award(murderGoldAmount, LedgerCategory.GOLD_INGOT_PICKUP);
                 serverPlayer.displayClientMessage(Component.translatable("message.starrailexpress.murder_gold.pickup",
                         murderGoldAmount).withStyle(ChatFormatting.GOLD), true);
                 ((ItemEntity) (Object) this).discard();

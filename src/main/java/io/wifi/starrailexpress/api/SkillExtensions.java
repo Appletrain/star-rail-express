@@ -57,6 +57,10 @@ public final class SkillExtensions {
         return false;
     }
 
+    static boolean hasTargetHandler(ResourceLocation role) {
+        return TARGETS.get(role) != null;
+    }
+
     static Result targeted(ResourceLocation role, ServerPlayer player, UUID target) {
         var handler = TARGETS.get(role);
         return handler == null ? Result.UNHANDLED : Objects.requireNonNull(handler.apply(player, target));

@@ -29,6 +29,18 @@ import java.util.Optional;
  * for historical voyage indexing and structured single-match case review.</p>
  */
 public class MatchRecordsScreen extends Screen {
+    public interface Factory {
+        MatchRecordsScreen open(Screen parent);
+        MatchRecordsScreen openRecord(MatchRecord record);
+    }
+    private static Factory factory = new Factory() {
+        public MatchRecordsScreen open(Screen parent) { return new MatchRecordsScreen(parent); }
+        public MatchRecordsScreen openRecord(MatchRecord record) { return new MatchRecordsScreen(record); }
+    };
+    public static void installFactory(Factory value) { factory = java.util.Objects.requireNonNull(value); }
+    public static MatchRecordsScreen open(Screen parent) { return factory.open(parent); }
+    public static MatchRecordsScreen openRecord(MatchRecord record) { return factory.openRecord(record); }
+
     private static final String STORE_BUY = "STORE_BUY";
     public static final int PAGE_SIZE = 16;
 
@@ -86,19 +98,19 @@ public class MatchRecordsScreen extends Screen {
     // ==================== Guarded Fields (Binary & Mixin Contract) ====================
 
     private final Screen parent;
-    private String selectedMatchId;
-    private int selectedIndex = -1;
-    private MatchRecord selectedRecord;
+    protected String selectedMatchId;
+    protected int selectedIndex = -1;
+    protected MatchRecord selectedRecord;
     private final List<FormattedCharSequence> detailLines = new ArrayList<>();
 
     private int usableWidth, leftW, rightW;
     private int panelX, panelY, panelH, leftX, rightX;
 
-    private int listScrollOffset;
+    protected int listScrollOffset;
     private int maxListScroll;
     private boolean draggingListScroll;
 
-    private int detailScrollOffset;
+    protected int detailScrollOffset;
     private int maxDetailScroll;
     private boolean draggingDetailScroll;
 
@@ -440,7 +452,7 @@ public class MatchRecordsScreen extends Screen {
         }
     }
 
-    private void selectIndex(int index) {
+    protected void selectIndex(int index) {
         if (index < 0 || index >= total()) {
             return;
         }
@@ -558,7 +570,7 @@ public class MatchRecordsScreen extends Screen {
     private record EmptyTimelineBlock(int y, int height, Component message) implements DossierBlock {
     }
 
-    private void rebuildDetailLines() {
+    protected void rebuildDetailLines() {
         syncExternalScrollMutations();
         detailLines.clear();
         dossierBlocks.clear();

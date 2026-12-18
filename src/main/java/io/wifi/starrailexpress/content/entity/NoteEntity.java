@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package io.wifi.starrailexpress.content.entity;
+import io.wifi.starrailexpress.game.GameUtils;
+import io.wifi.starrailexpress.internal.BuiltinRoleModuleHooks;
 import net.minecraft.core.Direction;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.nbt.CompoundTag;
@@ -46,6 +48,22 @@ public class NoteEntity extends Entity {
             this.level().addParticle(ParticleTypes.WAX_ON, this.getX() + randomGiver.get(),
                     this.getY() + randomGiver.get() + this.getBbHeight() / 2f, this.getZ() + randomGiver.get(), 0, 0, 0);
         }
+        String attached = BuiltinRoleModuleHooks.get().attachedPlayerId(this);
+        if (attached != null) followPlayer(attached);
+    }
+
+    private void followPlayer(String attached) {
+        if (tickCount < 20 * 300) {
+            for (var player : level().players()) {
+                if (!player.getStringUUID().equals(attached)) continue;
+                if (!GameUtils.isPlayerAliveAndSurvival(player)) break;
+                double yaw = Math.toRadians(player.getYRot());
+                moveTo(player.getX() + Math.sin(yaw) * 0.2, player.getY() + 1.25,
+                        player.getZ() - Math.cos(yaw) * 0.2, getYRot(), player.getXRot());
+                return;
+            }
+        }
+        discard();
     }
     public String[] getLines() {
         return new String[] {

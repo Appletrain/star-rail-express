@@ -77,7 +77,7 @@ public class SREGamblerGameMode extends SREMurderGameMode {
             if (role.canUseKiller()) {
                 SREPlayerShopComponent shop = SREPlayerShopComponent.KEY.get(player);
                 if (shop.balance < GameConstants.getMoneyStart()) {
-                    shop.setBalance(GameConstants.getMoneyStart());
+                    shop.initializeBalance(GameConstants.getMoneyStart());
                 }
             }
         }

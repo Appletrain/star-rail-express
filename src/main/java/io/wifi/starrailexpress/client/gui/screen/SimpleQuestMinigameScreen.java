@@ -47,25 +47,25 @@ public class SimpleQuestMinigameScreen extends Screen {
     private static final int PANEL_DARK = MinigameUI.PANEL_DARK;
     private static final int INTRO_TICKS = 7;
     private static final ResourceLocation BG_TEXTURE = ResourceLocation.fromNamespaceAndPath("starrailexpress", "textures/gui/background.png");
-    private static final ItemStack SPONGE = new ItemStack(Items.SPONGE);
-    private static final ItemStack GLASS_BOTTLE = new ItemStack(Items.GLASS_BOTTLE);
-    private static final ItemStack PAPER = new ItemStack(Items.PAPER);
-    private static final ItemStack IRON_INGOT = new ItemStack(Items.IRON_INGOT);
-    private static final ItemStack APPLE = new ItemStack(Items.APPLE);
-    private static final ItemStack POISONOUS_POTATO = new ItemStack(Items.POISONOUS_POTATO);
-    private static final ItemStack GUNPOWDER = new ItemStack(Items.GUNPOWDER);
-    private static final ItemStack[] MUSIC_DISCS = {
+    private final ItemStack SPONGE = new ItemStack(Items.SPONGE);
+    private final ItemStack GLASS_BOTTLE = new ItemStack(Items.GLASS_BOTTLE);
+    private final ItemStack PAPER = new ItemStack(Items.PAPER);
+    private final ItemStack IRON_INGOT = new ItemStack(Items.IRON_INGOT);
+    private final ItemStack APPLE = new ItemStack(Items.APPLE);
+    private final ItemStack POISONOUS_POTATO = new ItemStack(Items.POISONOUS_POTATO);
+    private final ItemStack GUNPOWDER = new ItemStack(Items.GUNPOWDER);
+    private final ItemStack[] MUSIC_DISCS = {
         new ItemStack(Items.MUSIC_DISC_13), new ItemStack(Items.MUSIC_DISC_CAT), new ItemStack(Items.MUSIC_DISC_BLOCKS),
         new ItemStack(Items.MUSIC_DISC_CHIRP)
     };
-    private static final ItemStack FLINT_AND_STEEL = new ItemStack(Items.FLINT_AND_STEEL);
-    private static final ItemStack CANDLE = new ItemStack(Items.CANDLE);
-    private static final ItemStack DECORATED_POT = new ItemStack(Items.DECORATED_POT);
-    private static final ItemStack CARROT = new ItemStack(Items.CARROT);
-    private static final ItemStack STONE = new ItemStack(Blocks.STONE);
-    private static final ItemStack GRASS = new ItemStack(Blocks.GRASS_BLOCK);
-    private static final ItemStack DIRT = new ItemStack(Blocks.DIRT);
-    private static final ItemStack[] FRUITS = {
+    private final ItemStack FLINT_AND_STEEL = new ItemStack(Items.FLINT_AND_STEEL);
+    private final ItemStack CANDLE = new ItemStack(Items.CANDLE);
+    private final ItemStack DECORATED_POT = new ItemStack(Items.DECORATED_POT);
+    private final ItemStack CARROT = new ItemStack(Items.CARROT);
+    private final ItemStack STONE = new ItemStack(Blocks.STONE);
+    private final ItemStack GRASS = new ItemStack(Blocks.GRASS_BLOCK);
+    private final ItemStack DIRT = new ItemStack(Blocks.DIRT);
+    private final ItemStack[] FRUITS = {
         new ItemStack(Items.APPLE), new ItemStack(Items.CHORUS_FRUIT), new ItemStack(Items.BEETROOT),
         new ItemStack(Items.GOLDEN_APPLE), new ItemStack(Items.POTATO), new ItemStack(Items.CARROT),
         new ItemStack(Items.MELON_SLICE), new ItemStack(Items.PUMPKIN), new ItemStack(Items.SWEET_BERRIES),
@@ -142,7 +142,7 @@ public class SimpleQuestMinigameScreen extends Screen {
     private final List<RunningMouse> mice = new ArrayList<>();
     private int miceCaught;
     private int mouseSpawnTimer;
-    private static final ItemStack BRUSH = new ItemStack(Items.BRUSH);
+    private final ItemStack BRUSH = new ItemStack(Items.BRUSH);
     private static final int MICE_TARGET = 5;
     private final List<Brick> bricks = new ArrayList<>();
     private float ballX, ballY, ballVX, ballVY;
@@ -177,7 +177,7 @@ public class SimpleQuestMinigameScreen extends Screen {
     private int minerState, minerScore;
     private MinerRock minerCarry;
     private static final int MINER_TARGET_GOLD = 5;
-    private static final ItemStack RAW_GOLD_ICON = new ItemStack(Items.RAW_GOLD);
+    private final ItemStack RAW_GOLD_ICON = new ItemStack(Items.RAW_GOLD);
     private int[] oneNodeX, oneNodeY;
     private int[][] oneEdges;
     private boolean[] oneUsed;
@@ -187,11 +187,11 @@ public class SimpleQuestMinigameScreen extends Screen {
     private int clawState, clawCarry = -1;
     private int clawReleaseTicks;
     private float clawDropX, clawDropY, clawDropVY;
-    private static final ItemStack[] CLAW_REQUIRED_PLUSH = {
+    private final ItemStack[] CLAW_REQUIRED_PLUSH = {
             new ItemStack(SREFumoBlocks.CANYUESAMA_PLUSH), new ItemStack(SREFumoBlocks.BAMBOO_PLUSH),
             new ItemStack(SREFumoBlocks.HAIMAN233_PLUSH)
     };
-    private static final ItemStack[] CLAW_EXTRA_PLUSH = {
+    private final ItemStack[] CLAW_EXTRA_PLUSH = {
             new ItemStack(SREFumoBlocks.BAKA_PLUSH), new ItemStack(SREFumoBlocks.REIMU_PLUSH),
             new ItemStack(SREFumoBlocks.MARISA_PLUSH), new ItemStack(SREFumoBlocks.REMILIA_PLUSH),
             new ItemStack(SREFumoBlocks.MILK_DRAGON_PLUSH), new ItemStack(SREFumoBlocks.TOMATO_PLUSH)
@@ -2500,7 +2500,7 @@ public class SimpleQuestMinigameScreen extends Screen {
         if(scaleDragItem>=0)g.renderItem(new ItemStack(scaleItemTex[scaleDragItem]),(int)lastMouseX-8,(int)lastMouseY-8);
     }
     private int findFreeSlot(int base){for(int i=0;i<5;i++)if(scaleSlots[base+i]<0)return base+i;return -1;}
-    private static final net.minecraft.world.item.Item[] scaleItemTex={Items.IRON_INGOT,Items.GOLD_INGOT,Items.DIAMOND,Items.NETHERITE_INGOT,Items.EMERALD};
+    private final net.minecraft.world.item.Item[] scaleItemTex={Items.IRON_INGOT,Items.GOLD_INGOT,Items.DIAMOND,Items.NETHERITE_INGOT,Items.EMERALD};
     private void clickScale(double mx,double my){int left=panelLeft(),top=panelTop();
         for(int i=0;i<5;i++){int ix=left+40+i*80;if(inRect(mx,my,ix,top+PANEL_H-40,16,16)){scaleDragItem=i;scaleDragX=(float)mx-8;scaleDragY=(float)my-8;return;}}
         if(inRect(mx,my,width/2-100,top+100+80,50,20)){int si=findFreeSlot(0);if(scaleDragItem>=0&&si>=0){scaleSlots[si]=scaleDragItem;scaleLeftWt+=scaleItems[scaleDragItem];scaleDragItem=-1;}}

@@ -1,5 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package io.wifi.starrailexpress.util;
+import io.wifi.starrailexpress.game.ProductionBalance;
+import io.wifi.starrailexpress.contract.match.RoleBalancePreset.Role;
+import io.wifi.starrailexpress.contract.economy.EconomyEvents;
+import io.wifi.starrailexpress.internal.BuiltinRoleModuleHooks;
 import io.wifi.starrailexpress.cca.SREPlayerMinigameTaskComponent;
 import io.wifi.starrailexpress.cca.SREPlayerShopComponent;
 import net.minecraft.network.chat.Component;
@@ -11,7 +15,7 @@ import org.agmas.noellesroles.utils.RoleUtils;
 import org.jetbrains.annotations.NotNull;
 import java.util.Arrays;
 import java.util.List;
-public class ShopEntry extends dev.doctor4t.wathe.util.ShopEntry {
+public class ShopEntry extends dev.doctor4t.wathe.util.ShopEntry implements EconomyEvents.Offer {
     private final Currency currency;
     private final int weight;
     private Component failedMessage = null;
@@ -45,11 +49,20 @@ public class ShopEntry extends dev.doctor4t.wathe.util.ShopEntry {
      */
     public boolean usesItemCooldownAsShopCooldown() { return false; }
     @Override public boolean onBuy(@NotNull Player player) {
-        return RoleUtils.insertStackInFreeSlot(player, this.stack().copy());
+        return grantStack(player, this.stack());
+    }
+    public boolean grantStack(Player player, ItemStack stack) {
+        return !stack.isEmpty() && RoleUtils.insertStackInFreeSlot(player, stack.copy());
     }
     @Override public ItemStack stack() { return super.stack(); }
     public boolean canBuy(@NotNull Player player) {
-        if (this.stack().isEmpty())
+        if (stack().is(io.wifi.starrailexpress.index.TMMItems.PSYCHO_MODE)
+                && ProductionBalance.active(player, Role.EXAMPLER)
+                && SREItemUtils.countItem(player, io.wifi.starrailexpress.index.TMMItems.PSYCHO_MODE) == 0) {
+            setFailedMessage(net.minecraft.network.chat.Component.translatable("itemstack.exampler.shop.psychoitem.item_lore.1"));
+            return false;
+        }
+        if (this.stack().isEmpty() || !BuiltinRoleModuleHooks.get().canBuy(player))
             return false;
         return true;
     }

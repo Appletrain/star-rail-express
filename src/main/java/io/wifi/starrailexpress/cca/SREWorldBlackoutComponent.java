@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package io.wifi.starrailexpress.cca;
+
+import io.wifi.starrailexpress.api.RoundRules;
 import io.wifi.starrailexpress.SRE;
 import io.wifi.starrailexpress.game.GameConstants;
 import io.wifi.starrailexpress.game.GameUtils;
@@ -110,14 +112,15 @@ public class SREWorldBlackoutComponent implements AutoSyncedComponent, ServerTic
     }
     public void sync() { KEY.sync(this.world); }
     public void playBlackoutSound() {
+        int effectTicks = RoundRules.active().blackoutEffect(blackOutRemainingTicks, 200);
         if (this.world instanceof ServerLevel serverWorld) {
             for (ServerPlayer player : serverWorld.players()) {
                 if (GameUtils.isPlayerAliveAndSurvival(player)) {
                     final var role = SREGameWorldComponent.KEY.get(world).getRole(player);
                     if (role != null) {
                         if ((!role.canUseKiller() && !role.isNeutralForKiller() && !role.canIgnoreBlackout(player))) {
-                            player.addEffect(new MobEffectInstance(MobEffects.BLINDNESS, 200, 0, false, false, false));
-                            player.addEffect(new MobEffectInstance(MobEffects.DARKNESS, 200, 0, false, false, false));
+                            player.addEffect(new MobEffectInstance(MobEffects.BLINDNESS, effectTicks, 0, false, false, false));
+                            player.addEffect(new MobEffectInstance(MobEffects.DARKNESS, effectTicks, 0, false, false, false));
                         }
                     }
                     player.connection.send(new ClientboundSoundPacket(
@@ -235,4 +238,23 @@ public class SREWorldBlackoutComponent implements AutoSyncedComponent, ServerTic
     }
     public static SREWorldBlackoutComponent getInstance(Player player) { return KEY.get(player.level()); }
     public static SREWorldBlackoutComponent getInstance(Level level) { return KEY.get(level); }
+
+    /** Extend every active blackout and expose the updated time before the next sync tick. */
+    public int extendActive(int ticks) {
+        if (ticks <= 0 || world.isClientSide()) return 0;
+        int count = 0;
+        for (var details : blackouts) {
+            if (details.time <= 0) continue;
+            details.time = (int) Math.min(Integer.MAX_VALUE, (long) details.time + ticks);
+            blackOutRemainingTicks = Math.max(blackOutRemainingTicks, details.time);
+            count++;
+        }
+        return count;
+    }
+
+    public int longestRemaining() {
+        int remaining = 0;
+        for (var details : blackouts) remaining = Math.max(remaining, details.time);
+        return remaining;
+    }
 }

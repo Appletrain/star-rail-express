@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package org.agmas.noellesroles.game.roles.innocence.ghost;
+import io.wifi.starrailexpress.contract.economy.EconomyEvents.LedgerCategory;
 import io.wifi.starrailexpress.api.RoleComponent;
 import io.wifi.starrailexpress.cca.SREGameTimeComponent;
 import io.wifi.starrailexpress.cca.SREGameWorldComponent;
@@ -118,8 +119,8 @@ public class GhostPlayerComponent implements RoleComponent, ServerTickingCompone
             }
             return false;
         }
-        shopComponent.balance -= 150;
-        shopComponent.sync();
+        shopComponent.mutateBalance(-150, LedgerCategory.ROLE_SKILL_COST,
+                org.agmas.noellesroles.Noellesroles.id("skill"), null);
         invisibilityTicks = 160;
         player.addEffect(new MobEffectInstance(MobEffects.INVISIBILITY, 160, 0, false, false, true));
         if (player instanceof ServerPlayer serverPlayer) {
@@ -158,6 +159,7 @@ public class GhostPlayerComponent implements RoleComponent, ServerTickingCompone
         boolean hasGhost = true;
         for (var p : player.level().players()) {
             if (!GameUtils.isPlayerAliveAndSurvival(p)) { continue; }
+            if (gameWorld.isConverted(p.getUUID())) continue;
             var role = gameWorld.getRole(p.getUUID());
             if (role == null) { continue; }
             if (role.isInnocent() && !role.canUseKiller() && !role.isNeutrals()) { aliveCivilianCount++; }
@@ -192,6 +194,7 @@ public class GhostPlayerComponent implements RoleComponent, ServerTickingCompone
         int aliveKillerCount = 0;
         for (var p : player.level().players()) {
             if (!GameUtils.isPlayerAliveAndSurvival(p)) { continue; }
+            if (gameWorld.isConverted(p.getUUID())) continue;
             var role = gameWorld.getRole(p.getUUID());
             if (role == null) { continue; }
             if (role.isInnocent() && !role.canUseKiller() && !role.isNeutrals()) { aliveCivilianCount++; }

@@ -58,12 +58,15 @@ public class DreamMaceItem extends MaceItem implements SREItemProperties.LeftCli
         if (damage <= 0.0F) { return false; }
         int virtualDamage = Math.max(1, Math.round(damage));
         if (!DreamHealthComponent.KEY.get(target).hurt(attacker, virtualDamage, DEATH_REASON)) { return false; }
+        ItemStack smashWeapon = smash ? mainhandItem.copy() : ItemStack.EMPTY;
         mainhandItem.hurtAndBreak(1, attacker, EquipmentSlot.MAINHAND);
         if (GameUtils.isPlayerAliveAndSurvival(target)) {
             target.invulnerableTime = 0;
             target.hurt(target.damageSources().playerAttack(attacker), 1.0F);
         }
         if (smash) {
+            net.minecraft.world.item.enchantment.EnchantmentHelper.doPostAttackEffectsWithItemSource(
+                    attacker.serverLevel(), target, attacker.damageSources().playerAttack(attacker), smashWeapon);
             attacker.resetFallDistance();
             if (attacker.level() instanceof ServerLevel serverLevel) {
                 serverLevel.playSound(null, target.blockPosition(), SoundEvents.MACE_SMASH_GROUND,

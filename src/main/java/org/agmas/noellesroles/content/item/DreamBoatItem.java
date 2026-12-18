@@ -21,7 +21,7 @@ public class DreamBoatItem extends Item implements AdventureUsable {
         if (world.isClientSide) { return InteractionResult.SUCCESS; }
         if (!(player instanceof ServerPlayer sp)) { return InteractionResult.PASS; }
         BlockPos placePos = context.getClickedPos().relative(context.getClickedFace());
-        Vec3 pos = Vec3.atBottomCenterOf(placePos);
+        Vec3 pos = DreamPlayerComponent.isVariant(sp) ? Vec3.atCenterOf(placePos) : Vec3.atBottomCenterOf(placePos);
         if (!DreamPlayerComponent.KEY.get(sp).placeBoat(sp, pos)) { return InteractionResult.FAIL; }
         player.getCooldowns().addCooldown(this, NoellesRolesConfig.HANDLER.instance().dreamBoatCooldownSeconds * 20);
         return InteractionResult.SUCCESS;

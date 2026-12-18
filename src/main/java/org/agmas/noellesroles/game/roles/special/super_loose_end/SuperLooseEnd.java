@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package org.agmas.noellesroles.game.roles.special.super_loose_end;
+import io.wifi.starrailexpress.contract.economy.EconomyEvents.LedgerCategory;
 import io.wifi.starrailexpress.SREConfig;
 import io.wifi.starrailexpress.api.CustomWinnerRole;
 import io.wifi.starrailexpress.cca.SREGameWorldComponent;
@@ -135,7 +136,7 @@ public class SuperLooseEnd extends CustomWinnerRole {
             }
             else
                 RoleUtils.giveOrDropItem(killer, TMMItems.DEFENSE_VIAL.getDefaultInstance());
-            SREPlayerShopComponent.KEY.get(killer).addToBalance(50);
+            SREPlayerShopComponent.KEY.get(killer).award(50, LedgerCategory.KILL_BOUNTY);
         }
     }
 }
