@@ -271,6 +271,7 @@ public class SREClient implements ClientModInitializer {
         ClientSkinCache.init();
         RoleAnnouncementTexts.initialize();
         io.wifi.starrailexpress.hat.HatEquipmentApi.registerDefaultOwnerResolvers();
+        io.wifi.starrailexpress.contract.client.ClientCosmetics.install(new BuiltinCosmetics());
         io.wifi.starrailexpress.client.mirror.MirrorReflectionManager.init();
         ClientConfigEvents.register();
         new EXSREClient().onInitializeClient();

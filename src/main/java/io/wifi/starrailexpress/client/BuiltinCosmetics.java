@@ -1,0 +1,31 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+package io.wifi.starrailexpress.client;
+
+import io.wifi.starrailexpress.SREClientConfig;
+import io.wifi.starrailexpress.api.ChargeableItemRegistry;
+import io.wifi.starrailexpress.contract.client.ClientCosmetics;
+import io.wifi.starrailexpress.hat.HatEquipmentApi;
+import java.util.UUID;
+import net.minecraft.client.player.AbstractClientPlayer;
+import org.agmas.noellesroles.init.ModEffects;
+import org.jetbrains.annotations.Nullable;
+
+final class BuiltinCosmetics implements ClientCosmetics.Provider {
+    @Override public @Nullable UUID visibleHatOwner(AbstractClientPlayer player, @Nullable UUID viewer) {
+        var config = SREClientConfig.instance();
+        if (viewer == null || config.hideAllHats || (config.showOwnHatOnly && !viewer.equals(player.getUUID()))
+                || player.hasEffect(ModEffects.DISGUISE) || HatEquipmentApi.isConcealedByFixedSkin(player)) return null;
+        var owner = HatEquipmentApi.resolveDisplayedOwnerUuid(player);
+        return HatEquipmentApi.ANONYMOUS_OWNER_UUID.equals(owner) ? null : owner;
+    }
+
+    @Override public int mainHandChargeTicks(AbstractClientPlayer player, int fallback) {
+        var stack = player.getMainHandItem();
+        var chargeable = ChargeableItemRegistry.getChargeable(stack.getItem());
+        return chargeable == null ? fallback : Math.max(1, chargeable.getMaxChargeTime(stack, player));
+    }
+
+    @Override public boolean disableScreenShake() {
+        return SREClientConfig.instance().disableScreenShake;
+    }
+}
