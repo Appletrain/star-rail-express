@@ -1,0 +1,10 @@
+{
+  "theme": {
+    "primary_color": "#3C3C3C"
+  },
+  "localization": {
+    "name_key": "role.noellesroles.gangsters.name",
+    "intro_key": "role.noellesroles.gangsters.intro",
+    "announcement_key": "announcement.sre.role.noellesroles.gangsters"
+  }
+}

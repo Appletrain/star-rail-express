@@ -1,0 +1,10 @@
+{
+  "theme": {
+    "primary_color": "#9F0000"
+  },
+  "localization": {
+    "name_key": "role.starrailexpress.loose_end.name",
+    "intro_key": "role.starrailexpress.loose_end.intro",
+    "announcement_key": "announcement.sre.role.starrailexpress.loose_end"
+  }
+}

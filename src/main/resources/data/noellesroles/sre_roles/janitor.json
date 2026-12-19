@@ -1,0 +1,24 @@
+{
+  "faction": "starrailexpress:loose_end",
+  "spawn": {
+    "max_count": 0
+  },
+  "components": {
+    "starrailexpress:shop_catalog": {
+      "entries": [
+        {
+          "item": "noellesroles:throwing_knife",
+          "cost": 225
+        },
+        {
+          "item": "trainmurdermystery:blackout",
+          "cost": 200
+        },
+        {
+          "item": "noellesroles:short_shotgun",
+          "cost": 250
+        }
+      ]
+    }
+  }
+}

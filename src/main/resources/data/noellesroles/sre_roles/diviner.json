@@ -1,0 +1,17 @@
+{
+  "faction": "starrailexpress:civilian",
+  "spawn": {
+    "max_count": 1
+  },
+  "components": {
+    "starrailexpress:shop_catalog": {
+      "entries": [
+        {
+          "item": "noellesroles:crystal_ball",
+          "cost": 300
+        }
+      ]
+    }
+  },
+  "state_slot": "noellesroles:diviner"
+}

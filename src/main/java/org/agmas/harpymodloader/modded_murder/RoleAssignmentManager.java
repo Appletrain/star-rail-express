@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package org.agmas.harpymodloader.modded_murder;
 import io.wifi.starrailexpress.api.SRERole;
+import io.wifi.starrailexpress.api.registry.RolePacks;
 import io.wifi.starrailexpress.game.modes.SREMurderGameMode;
 import io.wifi.starrailexpress.game.utils.RoleInstance;
 import org.agmas.harpymodloader.Harpymodloader;
@@ -56,7 +57,9 @@ public class RoleAssignmentManager {
             if (!expandedRoles.contains(role)) { continue; }
             if (!companions.isEmpty()) { companedRoles.add(role.role()); }
             for (var companion : companions) {
-                if (companion != null) {
+                if (companion != null && RolePacks.available(companion.identifier())
+                        && expandedRoles.stream().noneMatch(existing -> companion.conflictsWith(existing.role()))
+                        && companionRoles.stream().noneMatch(companion::conflictsWith)) {
                     {
                         if (!tryRemoveARole(companion, expandedRoles, companionRoles, companedRoles, 0)) {
                             if (!tryRemoveARole(companion, expandedRoles, companionRoles, companedRoles, 1)) {
@@ -94,8 +97,8 @@ public class RoleAssignmentManager {
         for (var role : all_roles) {
             if (!new_all_roles.contains(role))
                 continue;
-            for (var oprole : role.opposingRoles) {
-                if (new_all_roles.contains(oprole)) {
+            for (var oprole : all_roles) {
+                if (new_all_roles.contains(oprole) && role.conflictsWith(oprole)) {
                     int roleType = oprole.getRoleType();
                     while (new_all_roles.remove(oprole)) {
                         switch (roleType) {
@@ -132,8 +135,15 @@ public class RoleAssignmentManager {
         int all = killer + civilian + neutrals + neturals_for_killer + vigilante;
         if (all == 0)
             return all_role_instances;
-        all_role_instances.addAll(SREMurderGameMode.getAllRoles(killer, vigilante, neutrals + neturals_for_killer, all,
-                0, killerPool, neutralsPool, vigilantePool, civilianPool, haveOccupationRoles, maxDepth - 1));
+        var replacements = SREMurderGameMode.getAllRoles(killer, vigilante, neutrals + neturals_for_killer, all,
+                0, killerPool, neutralsPool, vigilantePool, civilianPool, haveOccupationRoles, maxDepth - 1);
+        // Replacement draws run recursively with their own lists. Check against the survivors as well.
+        for (var replacement : replacements) {
+            if (all_role_instances.stream().noneMatch(existing -> existing.role().conflictsWith(replacement.role())
+                    || replacement.role().conflictsWith(existing.role()))) {
+                all_role_instances.add(replacement);
+            }
+        }
         return all_role_instances;
     }
 }

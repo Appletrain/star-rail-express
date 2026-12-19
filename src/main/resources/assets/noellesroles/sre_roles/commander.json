@@ -1,0 +1,10 @@
+{
+  "theme": {
+    "primary_color": "#B97A57"
+  },
+  "localization": {
+    "name_key": "role.noellesroles.commander.name",
+    "intro_key": "role.noellesroles.commander.intro",
+    "announcement_key": "announcement.sre.role.noellesroles.commander"
+  }
+}

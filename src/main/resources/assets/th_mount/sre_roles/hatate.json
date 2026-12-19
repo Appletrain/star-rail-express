@@ -1,0 +1,10 @@
+{
+  "theme": {
+    "primary_color": "#7B3F9E"
+  },
+  "localization": {
+    "name_key": "role.th_mount.hatate.name",
+    "intro_key": "role.th_mount.hatate.intro",
+    "announcement_key": "announcement.sre.role.th_mount.hatate"
+  }
+}

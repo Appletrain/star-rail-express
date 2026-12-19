@@ -1,0 +1,10 @@
+{
+  "theme": {
+    "primary_color": "#1A2A3A"
+  },
+  "localization": {
+    "name_key": "role.th_mount.ayayaya.name",
+    "intro_key": "role.th_mount.ayayaya.intro",
+    "announcement_key": "announcement.sre.role.th_mount.ayayaya"
+  }
+}

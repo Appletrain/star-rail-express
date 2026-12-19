@@ -1,0 +1,10 @@
+{
+  "theme": {
+    "primary_color": "#8B4513"
+  },
+  "localization": {
+    "name_key": "role.bouns.baseball_player.name",
+    "intro_key": "role.bouns.baseball_player.intro",
+    "announcement_key": "announcement.sre.role.bouns.baseball_player"
+  }
+}

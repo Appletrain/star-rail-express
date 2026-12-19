@@ -24,14 +24,9 @@ public final class RoleCatalogBridgeSpi {
 
     private RoleCatalogBridgeSpi() {}
 
-    /** A compiled role can be published only under its declared key, without replacing another role. */
-    public interface NativeRole {
-        /** Returns false when the server has disabled the role's namespace. */
-        boolean registerAs(ResourceLocation declaredId);
-        boolean registeredNatively();
-    }
+    /** A behavior instance is inert until its matching data file is loaded. */
+    public interface NativeRole { ResourceLocation identifier(); }
 
-    /** A catalog may reject an attempted legacy registration before it mutates the registry. */
     public interface RoleCatalogBridge {
         default Optional<Component> resolveDisplayName(ResourceLocation roleId, @Nullable Player viewer) {
             return Optional.empty();
@@ -44,8 +39,6 @@ public final class RoleCatalogBridgeSpi {
         default Optional<ResourceLocation> resolveRoleSkinOverride(ResourceLocation roleId, @Nullable Player target) {
             return Optional.empty();
         }
-        default boolean onLegacyRoleRegisterAttempt(ResourceLocation roleId) { return true; }
-        default boolean allowNativeRole(ResourceLocation roleId) { return onLegacyRoleRegisterAttempt(roleId); }
         default ResourceLocation canonicalizeRoleId(ResourceLocation roleId) { return roleId; }
     }
 

@@ -1,0 +1,10 @@
+{
+  "theme": {
+    "primary_color": "#E5FF00"
+  },
+  "localization": {
+    "name_key": "role.noellesroles.chef.name",
+    "intro_key": "role.noellesroles.chef.intro",
+    "announcement_key": "announcement.sre.role.noellesroles.chef"
+  }
+}

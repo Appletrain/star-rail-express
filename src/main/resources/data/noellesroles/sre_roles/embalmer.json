@@ -1,0 +1,17 @@
+{
+  "faction": "starrailexpress:killer",
+  "spawn": {
+    "max_count": 1
+  },
+  "components": {
+    "starrailexpress:shop_catalog": {
+      "entries": [
+        {
+          "item": "trainmurdermystery:lockpick",
+          "cost": 100
+        }
+      ]
+    }
+  },
+  "state_slot": "noellesroles:embalmer"
+}

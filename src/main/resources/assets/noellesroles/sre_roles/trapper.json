@@ -1,0 +1,10 @@
+{
+  "theme": {
+    "primary_color": "#B41E14"
+  },
+  "localization": {
+    "name_key": "role.noellesroles.trapper.name",
+    "intro_key": "role.noellesroles.trapper.intro",
+    "announcement_key": "announcement.sre.role.noellesroles.trapper"
+  }
+}

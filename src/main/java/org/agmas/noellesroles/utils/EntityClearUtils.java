@@ -57,8 +57,7 @@ public class EntityClearUtils {
                         && (inter.getTags().contains(CakeMakerComponent.SMOKER_ENTITY_TAG)
                                 || inter.getTags().contains(CakeMakerComponent.CAKE_ENTITY_TAG)))) { return true; }
         if (entity instanceof io.github.mortuusars.exposure.world.entity.PhotographFrameEntity
-                && entity instanceof org.agmas.noellesroles.game.roles.innocence.photographer.SrePhotographerFrame frame
-                && frame.sre$isPhotographerPlaced())
+                && org.agmas.noellesroles.game.roles.innocence.photographer.FrameState.of(entity).placed())
             return true;
         return false;
     }

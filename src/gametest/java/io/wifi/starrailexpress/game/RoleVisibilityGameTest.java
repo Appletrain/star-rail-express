@@ -153,6 +153,56 @@ public final class RoleVisibilityGameTest implements FabricGameTest {
     }
 
     @GameTest(template = EMPTY_STRUCTURE)
+    public void assignmentsOwnVisibilityAndRollback(GameTestHelper helper) {
+        var world = helper.getLevel();
+        var game = SREGameWorldComponent.KEY.get(world);
+        var component = SRERoleWorldComponent.KEY.get(world);
+        var service = component.visibility();
+        try (var scout = new TestPlayer(world, "view_writer"); var target = new TestPlayer(world, "view_rollback")) {
+            var wire = new Capture(scout);
+            scout.setGameMode(GameType.ADVENTURE);
+            target.setGameMode(GameType.ADVENTURE);
+            game.addRole(scout, TMMRoles.VIGILANTE, false);
+            game.addRole(target, TMMRoles.KILLER, false);
+            game.setGameStatus(GameStatus.ACTIVE);
+            var id = target.getUUID();
+            long initial = component.assignmentSequence(id);
+            game.getRoles().remove(id);
+            helper.assertTrue(game.getRole(target) == TMMRoles.KILLER, "A snapshot leaked the backing map");
+            helper.assertTrue(service.grant(scout, target, 100), "Grant failed");
+            long sent = wire.view().viewRevision();
+            var removal = component.stageRole(target, null);
+            helper.assertTrue(game.getRole(target) == null && component.assignmentSequence(id) == 0
+                    && sent == wire.view().viewRevision(), "Removal was not silent");
+            helper.assertTrue(removal.rollback() && !removal.rollback() && game.getRole(target) == TMMRoles.KILLER
+                    && component.assignmentSequence(id) > initial, "Rollback did not create a fresh assignment");
+            helper.assertTrue(wire.view().getRole(target) == null && !wire.view().isInspected(id)
+                    && wire.view().viewRevision() == sent + 1, "Rollback resurrected a grant");
+            helper.assertTrue(service.grant(scout, target, 100), "Second grant failed");
+            game.addRole(target, TMMRoles.KILLER);
+            helper.assertTrue(!wire.view().isInspected(id), "Same ID inherited a grant");
+            helper.assertTrue(service.grant(scout, target, 100), "Third grant failed");
+            game.addRole(scout, TMMRoles.VIGILANTE, false);
+            service.tick();
+            helper.assertTrue(!wire.view().isInspected(id), "Reassigned viewer kept a grant");
+            var superseded = component.stageRole(target, TMMRoles.CIVILIAN);
+            game.addRole(target, TMMRoles.CIVILIAN, false);
+            helper.assertTrue(!superseded.rollback() && game.getRole(target) == TMMRoles.CIVILIAN,
+                    "Late rollback overwrote a newer assignment");
+            var expired = component.stageRole(target, null);
+            game.clearRoleMap(false);
+            helper.assertTrue(!expired.rollback() && game.getRole(target) == null, "Cross-round rollback");
+            var first = component.stageRole(target, TMMRoles.CIVILIAN);
+            helper.assertTrue(first.rollback() && game.getRole(target) == null && component.assignmentSequence(id) == 0,
+                    "Rollback retained a first assignment");
+        } finally {
+            game.clearRoleMap(false);
+            game.setGameStatus(GameStatus.INACTIVE);
+        }
+        helper.succeed();
+    }
+
+    @GameTest(template = EMPTY_STRUCTURE)
     public void inspectionExpiresAndDoesNotFollowReconnect(GameTestHelper helper) {
         var world = helper.getLevel();
         var game = SREGameWorldComponent.KEY.get(world);

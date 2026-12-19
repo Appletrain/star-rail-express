@@ -1,0 +1,10 @@
+{
+  "theme": {
+    "primary_color": "#D4AF37"
+  },
+  "localization": {
+    "name_key": "role.noellesroles.thief.name",
+    "intro_key": "role.noellesroles.thief.intro",
+    "announcement_key": "announcement.sre.role.noellesroles.thief"
+  }
+}

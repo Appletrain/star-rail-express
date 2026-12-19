@@ -1,0 +1,13 @@
+{
+  "faction": "starrailexpress:vigilante",
+  "spawn": {
+    "min_players": 8,
+    "max_count": 1
+  },
+  "components": {
+    "starrailexpress:shop_catalog": {
+      "entries": []
+    }
+  },
+  "state_slot": "noellesroles:ghost_eye"
+}

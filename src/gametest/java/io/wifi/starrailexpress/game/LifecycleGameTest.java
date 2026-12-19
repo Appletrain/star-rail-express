@@ -77,19 +77,15 @@ import java.util.concurrent.atomic.AtomicInteger;
 
 public class LifecycleGameTest implements FabricGameTest, ModInitializer {
     @GameTest(template = EMPTY_STRUCTURE)
-    public void nativeRegistrationPreservesIdentity(GameTestHelper helper) {
+    public void catalogIsReadOnly(GameTestHelper helper) {
         var original = TMMRoles.CIVILIAN;
         var id = original.identifier();
-        var duplicate = new NormalRole(id, 0, true, false, SRERole.MoodType.NONE, -1, false);
-        helper.assertTrue(original.registeredNatively() && original.registerAs(id), "Builtin registration missing");
-        for (var key : List.of(id, SRE.id("wrong_key"))) {
-            try {
-                duplicate.registerAs(key);
-                helper.fail("Accepted conflicting role for " + key);
-            } catch (IllegalArgumentException expected) {
-                helper.assertTrue(!duplicate.registeredNatively() && TMMRoles.getRole(id) == original,
-                        "Rejected registration changed role identity");
-            }
+        helper.assertTrue(original.isInCatalog(), "Missing builtin " + id);
+        try {
+            TMMRoles.ROLES.put(id, new NormalRole(id, 0, true, false, SRERole.MoodType.NONE, -1, false));
+            helper.fail("Direct registry write succeeded");
+        } catch (UnsupportedOperationException expected) {
+            helper.assertTrue(TMMRoles.getRole(id) == original, "Rejected write changed role identity");
         }
         helper.succeed();
     }
@@ -1383,16 +1379,16 @@ public class LifecycleGameTest implements FabricGameTest, ModInitializer {
             permitted.set(false);
             helper.assertTrue(!RoleSkill.beginUse(player) && attempts.get() == 0, "BEFORE veto");
             permitted.set(true);
-            RoleSkill.registerLegacy(role, context -> false);
+            RoleSkill.register(role, RoleSkill.skill(SRE.id("handler_probe"), "probe", context -> false).build());
             helper.assertTrue(!RoleSkill.beginUse(player) && attempts.get() == 0, "Rejected handler fell through");
             RoleSkill.unregister(role.identifier());
-            RoleSkill.register(role, context -> { attempts.incrementAndGet(); });
-            helper.assertTrue(!RoleSkill.beginUse(player) && attempts.get() == 1, "Unconfirmed callback");
+            RoleSkill.register(role, RoleSkill.skill(SRE.id("handler_probe"), "probe", context -> { attempts.incrementAndGet(); return false; }).build());
+            helper.assertTrue(!RoleSkill.beginUse(player) && attempts.get() == 1, "Failed callback");
             helper.assertTrue(after.get() == 0 && bridged.get() == 0, "Failure emitted AFTER");
             RoleSkill.unregister(role.identifier());
             helper.assertTrue(RoleSkill.beginUse(player) && attempts.get() == 2, "Role hook");
-            RoleSkill.registerLegacy(role, context -> true);
-            helper.assertTrue(RoleSkill.beginUse(player) && attempts.get() == 2, "Legacy handler");
+            RoleSkill.register(role, RoleSkill.skill(SRE.id("handler_probe"), "probe", context -> true).build());
+            helper.assertTrue(RoleSkill.beginUse(player) && attempts.get() == 2, "Bound handler");
             RoleSkill.unregister(role.identifier());
             var id = SRE.id("continuous_probe");
             var allowed = new AtomicBoolean(false);

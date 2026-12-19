@@ -1,0 +1,28 @@
+{
+  "faction": "starrailexpress:civilian",
+  "spawn": {
+    "max_count": 1
+  },
+  "components": {
+    "starrailexpress:shop_catalog": {
+      "entries": [
+        {
+          "item": "noellesroles:reinforcement",
+          "cost": 30
+        },
+        {
+          "item": "noellesroles:alarm_trap",
+          "cost": 15
+        },
+        {
+          "item": "noellesroles:master_key_p",
+          "cost": 90
+        },
+        {
+          "item": "noellesroles:lock",
+          "cost": 100
+        }
+      ]
+    }
+  }
+}

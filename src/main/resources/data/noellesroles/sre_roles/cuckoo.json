@@ -1,0 +1,26 @@
+{
+  "faction": "starrailexpress:loose_end",
+  "spawn": {
+    "max_count": 1
+  },
+  "skills": [
+    {
+      "slot": "primary_g",
+      "handler": "starrailexpress:cuckoo_place_egg",
+      "cooldown_ticks": 400,
+      "initial_charges": -1,
+      "show_on_hud": false
+    }
+  ],
+  "components": {
+    "starrailexpress:shop_catalog": {
+      "entries": [
+        {
+          "item": "trainmurdermystery:lockpick",
+          "cost": 250
+        }
+      ]
+    }
+  },
+  "state_slot": "noellesroles:cuckoo"
+}

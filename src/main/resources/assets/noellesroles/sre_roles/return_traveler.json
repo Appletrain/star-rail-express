@@ -1,0 +1,10 @@
+{
+  "theme": {
+    "primary_color": "#78C8B4"
+  },
+  "localization": {
+    "name_key": "role.noellesroles.return_traveler.name",
+    "intro_key": "role.noellesroles.return_traveler.intro",
+    "announcement_key": "announcement.sre.role.noellesroles.return_traveler"
+  }
+}

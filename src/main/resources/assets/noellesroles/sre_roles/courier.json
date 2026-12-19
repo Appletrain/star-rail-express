@@ -1,0 +1,10 @@
+{
+  "theme": {
+    "primary_color": "#D2B48C"
+  },
+  "localization": {
+    "name_key": "role.noellesroles.courier.name",
+    "intro_key": "role.noellesroles.courier.intro",
+    "announcement_key": "announcement.sre.role.noellesroles.courier"
+  }
+}

@@ -1,0 +1,10 @@
+{
+  "theme": {
+    "primary_color": "#C79BE9"
+  },
+  "localization": {
+    "name_key": "role.bouns.telegrapher.name",
+    "intro_key": "role.bouns.telegrapher.intro",
+    "announcement_key": "announcement.sre.role.bouns.telegrapher"
+  }
+}

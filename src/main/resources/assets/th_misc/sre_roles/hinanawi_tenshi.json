@@ -1,0 +1,10 @@
+{
+  "theme": {
+    "primary_color": "#59B1FA"
+  },
+  "localization": {
+    "name_key": "role.th_misc.hinanawi_tenshi.name",
+    "intro_key": "role.th_misc.hinanawi_tenshi.intro",
+    "announcement_key": "announcement.sre.role.th_misc.hinanawi_tenshi"
+  }
+}

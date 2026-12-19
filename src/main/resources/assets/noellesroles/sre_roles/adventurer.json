@@ -1,0 +1,10 @@
+{
+  "theme": {
+    "primary_color": "#228B22"
+  },
+  "localization": {
+    "name_key": "role.noellesroles.adventurer.name",
+    "intro_key": "role.noellesroles.adventurer.intro",
+    "announcement_key": "announcement.sre.role.noellesroles.adventurer"
+  }
+}

@@ -1,0 +1,28 @@
+{
+  "faction": "starrailexpress:civilian",
+  "spawn": {
+    "max_count": 0
+  },
+  "components": {
+    "starrailexpress:shop_catalog": {
+      "entries": [
+        {
+          "item": "noellesroles:antidote_reagent",
+          "cost": 50
+        },
+        {
+          "item": "noellesroles:antidote",
+          "cost": 75
+        },
+        {
+          "item": "noellesroles:pill",
+          "cost": 75
+        },
+        {
+          "item": "noellesroles:purify_bomb",
+          "cost": 300
+        }
+      ]
+    }
+  }
+}

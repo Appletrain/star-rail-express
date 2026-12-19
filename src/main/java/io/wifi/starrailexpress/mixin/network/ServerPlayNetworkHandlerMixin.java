@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package io.wifi.starrailexpress.mixin.network;
+import io.wifi.starrailexpress.api.registry.RoleEquipment;
+import io.wifi.starrailexpress.api.registry.RoleWorldRules;
 import io.wifi.starrailexpress.contract.role.RoleBehaviorEvents;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
@@ -39,10 +41,15 @@ public class ServerPlayNetworkHandlerMixin {
     public ServerPlayer player;
     @Inject(method = "handleTeleportToEntityPacket", at = @At("HEAD"), cancellable = true)
     private void sre$guardSpectatorTeleport(CallbackInfo ci) {
-        if (player.getServer().isSameThread() && RoleBehaviorEvents.BLOCK_SPECTATOR_TELEPORT.invoker().matches(player)) ci.cancel();
+        if (player.getServer().isSameThread() && (RoleWorldRules.get().frozen(player) || RoleEquipment.inputFrozen(player)
+                || RoleBehaviorEvents.BLOCK_SPECTATOR_TELEPORT.invoker().matches(player))) ci.cancel();
     }
     @Inject(method = "handlePlayerAction", at = @At("HEAD"), cancellable = true)
     private void sre$guardDrop(ServerboundPlayerActionPacket packet, CallbackInfo ci) {
+        if (player.getServer().isSameThread() && RoleEquipment.bodyLocked(player)) {
+            ci.cancel();
+            return;
+        }
         if (packet.getAction() == ServerboundPlayerActionPacket.Action.RELEASE_USE_ITEM && player.getServer().isSameThread()) {
             ServerPlayer actor = player;
             PlayerActionRules.notify(actor, observer -> observer.release(actor));
@@ -50,8 +57,13 @@ public class ServerPlayNetworkHandlerMixin {
         if (packet.getAction() == ServerboundPlayerActionPacket.Action.DROP_ITEM
                 || packet.getAction() == ServerboundPlayerActionPacket.Action.DROP_ALL_ITEMS) sre$checkInventoryLock(ci);
     }
-    @Inject(method = "handleContainerClick", at = @At("HEAD"), cancellable = true)
+    @Inject(method = {"handleContainerClick", "handleContainerButtonClick", "handleMoveVehicle"}, at = @At("HEAD"), cancellable = true)
     private void sre$guardInventory(CallbackInfo ci) {
+        if (player.getServer().isSameThread() && (RoleEquipment.inputFrozen(player)
+                || RoleBehaviorEvents.LOCK_CONTAINER_AND_VEHICLE.invoker().matches(player))) {
+            ci.cancel();
+            return;
+        }
         sre$checkInventoryLock(ci);
     }
     @org.spongepowered.asm.mixin.Unique
@@ -67,6 +79,7 @@ public class ServerPlayNetworkHandlerMixin {
             original.call(packet);
             return;
         }
+        if (RoleEquipment.inputFrozen(player) || RoleBehaviorEvents.LOCK_CONTAINER_AND_VEHICLE.invoker().matches(player)) return;
         int previous = player.getInventory().selected;
         if (!SRE.isLobby) {
             SREPlayerPsychoComponent component = SREPlayerPsychoComponent.KEY.get(this.player);
@@ -86,5 +99,23 @@ public class ServerPlayNetworkHandlerMixin {
             ServerPlayer actor = player;
             PlayerActionRules.notify(actor, observer -> observer.select(actor, slot));
         }
+    }
+
+    @Inject(method = "handleMovePlayer", at = @At("HEAD"), cancellable = true)
+    private void sre$guardMovement(CallbackInfo ci) {
+        if (player.getServer().isSameThread() && (RoleWorldRules.get().frozen(player)
+                || RoleEquipment.bodyLocked(player))) ci.cancel();
+    }
+
+    @Inject(method = {"handleUseItem", "handleUseItemOn"}, at = @At("HEAD"), cancellable = true)
+    private void sre$guardUse(CallbackInfo ci) {
+        if (player.getServer().isSameThread() && RoleEquipment.bodyLocked(player)) ci.cancel();
+    }
+
+    @Inject(method = "handleInteract", at = @At("HEAD"), cancellable = true)
+    private void sre$guardInteract(ServerboundInteractPacket packet, CallbackInfo ci) {
+        if (!player.getServer().isSameThread()) return;
+        if (RoleEquipment.bodyLocked(player)
+                || RoleEquipment.preventAttack(player, packet)) ci.cancel();
     }
 }

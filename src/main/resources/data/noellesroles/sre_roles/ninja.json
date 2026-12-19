@@ -1,0 +1,29 @@
+{
+  "faction": "starrailexpress:killer",
+  "spawn": {
+    "max_count": 1
+  },
+  "components": {
+    "starrailexpress:shop_catalog": {
+      "entries": [
+        {
+          "item": "noellesroles:ninja_knife",
+          "cost": 130
+        },
+        {
+          "item": "noellesroles:ninja_shuriken",
+          "cost": 275
+        },
+        {
+          "item": "trainmurdermystery:blackout",
+          "cost": 50
+        },
+        {
+          "item": "trainmurdermystery:lockpick",
+          "cost": 75
+        }
+      ]
+    }
+  },
+  "state_slot": "noellesroles:ninja"
+}

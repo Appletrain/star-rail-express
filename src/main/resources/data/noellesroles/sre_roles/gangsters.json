@@ -1,0 +1,37 @@
+{
+  "faction": "starrailexpress:killer",
+  "spawn": {
+    "min_players": 12,
+    "max_count": 1
+  },
+  "components": {
+    "starrailexpress:shop_catalog": {
+      "entries": [
+        {
+          "item": "trainmurdermystery:knife",
+          "cost": 160
+        },
+        {
+          "item": "noellesroles:short_shotgun",
+          "cost": 185
+        },
+        {
+          "item": "noellesroles:c4",
+          "cost": 280
+        },
+        {
+          "item": "trainmurdermystery:crowbar",
+          "cost": 25
+        },
+        {
+          "item": "trainmurdermystery:lockpick",
+          "cost": 80
+        },
+        {
+          "item": "trainmurdermystery:blackout",
+          "cost": 120
+        }
+      ]
+    }
+  }
+}

@@ -1,0 +1,25 @@
+{
+  "faction": "starrailexpress:civilian",
+  "spawn": {
+    "max_count": 1
+  },
+  "components": {
+    "starrailexpress:shop_catalog": {
+      "entries": [
+        {
+          "item": "noellesroles:a_bottle_of_water",
+          "cost": 50
+        },
+        {
+          "item": "noellesroles:lingshi",
+          "cost": 50
+        },
+        {
+          "item": "noellesroles:pan",
+          "cost": 100
+        }
+      ]
+    }
+  },
+  "state_slot": "noellesroles:food_drink"
+}

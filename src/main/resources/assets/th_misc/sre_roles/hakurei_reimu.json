@@ -1,0 +1,10 @@
+{
+  "theme": {
+    "primary_color": "#995259"
+  },
+  "localization": {
+    "name_key": "role.th_misc.hakurei_reimu.name",
+    "intro_key": "role.th_misc.hakurei_reimu.intro",
+    "announcement_key": "announcement.sre.role.th_misc.hakurei_reimu"
+  }
+}

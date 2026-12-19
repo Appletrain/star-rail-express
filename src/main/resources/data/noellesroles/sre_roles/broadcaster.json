@@ -1,0 +1,17 @@
+{
+  "faction": "starrailexpress:civilian",
+  "spawn": {
+    "max_count": 1
+  },
+  "components": {
+    "starrailexpress:shop_catalog": {
+      "entries": [
+        {
+          "item": "noellesroles:radio",
+          "cost": 150
+        }
+      ]
+    }
+  },
+  "state_slot": "noellesroles:broadcaster"
+}

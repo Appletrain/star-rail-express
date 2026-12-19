@@ -2,20 +2,20 @@
 package io.wifi.starrailexpress.client.gui;
 import io.wifi.starrailexpress.api.SRERole;
 import io.wifi.starrailexpress.api.TMMRoles;
+import io.wifi.starrailexpress.api.registry.RoleAssets;
+import net.minecraft.locale.Language;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import org.jetbrains.annotations.Nullable;
-import org.slf4j.LoggerFactory;
-import java.awt.*;
+import java.awt.Color;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.function.Function;
 public class RoleAnnouncementTexts {
-    public static final Map<ResourceLocation, RoleAnnouncementText> ROLE_ANNOUNCEMENT_TEXTS = new HashMap<>();
-    public static RoleAnnouncementText registerRoleAnnouncementText(ResourceLocation roleId, RoleAnnouncementText role) {
+    private static final Map<ResourceLocation, RoleAnnouncementText> ROLE_ANNOUNCEMENT_TEXTS = new HashMap<>();
+    private static RoleAnnouncementText cache(ResourceLocation roleId, RoleAnnouncementText role) {
         if (roleId == null || role == null) { return role; }
         ROLE_ANNOUNCEMENT_TEXTS.put(roleId, role);
-        LoggerFactory.getLogger(RoleAnnouncementTexts.class).debug("Register Harpy Job: " + role.getId().getPath());
         return role;
     }
     public static @Nullable RoleAnnouncementText getOrCreate(@Nullable ResourceLocation id) {
@@ -28,7 +28,7 @@ public class RoleAnnouncementTexts {
         } catch (Throwable ignored) {
         }
         int colour = role != null ? role.getColor() : 0xFFFFFF;
-        return registerRoleAnnouncementText(id, new RoleAnnouncementText(id, colour));
+        return cache(id, new RoleAnnouncementText(id, colour, role));
     }
     public static @Nullable RoleAnnouncementText getFromId(@Nullable ResourceLocation id) {
         if (id == null) { return null; }
@@ -60,11 +60,13 @@ public class RoleAnnouncementTexts {
         return null;
     }
     public static void initialize() {
+        ROLE_ANNOUNCEMENT_TEXTS.clear();
+        ROLE_ANNOUNCEMENT_TEXTS.put(DEFAULT.getId(), DEFAULT);
         for (SRERole role : TMMRoles.ROLES.values()) {
-            getOrCreate(role.identifier());
+            cache(role.identifier(), new RoleAnnouncementText(role.identifier(), role.getColor(), role));
         }
     }
-    public static final RoleAnnouncementText DEFAULT = registerRoleAnnouncementText(
+    public static final RoleAnnouncementText DEFAULT = cache(
             ResourceLocation.fromNamespaceAndPath("starrailexpress", "inner_blank"), new RoleAnnouncementText(
                     ResourceLocation.fromNamespaceAndPath("starrailexpress", "inner_blank"), 0x36E51B, null));
     public static class RoleAnnouncementText {
@@ -104,7 +106,7 @@ public class RoleAnnouncementTexts {
             this.id = id;
             this.colour = colour;
             if (r == null) {
-                this.roleText = id != null ? Component.translatable("announcement.star.role." + id.getPath()) : null;
+                this.roleText = id != null ? Component.translatable(RoleAssets.key(id, "announcement")) : null;
                 this.welcomeText = Component.translatable("announcement.star.welcome", this.roleText).withColor(0xF0F0F0);
                 this.premiseText = (count) -> Component
                         .translatable(count == 1 ? "announcement.star.premise" : "announcement.star.premises", count);
@@ -114,7 +116,10 @@ public class RoleAnnouncementTexts {
                 return;
             }
             final SRERole matchedRole = r;
-            this.roleText = matchedRole.getName().copy().withColor(matchedRole.color());
+            var asset = RoleAssets.get(id);
+            this.roleText = asset != null && Language.getInstance().has(asset.announcement())
+                    ? Component.translatable(asset.announcement()).withColor(this.colour)
+                    : matchedRole.getName().copy().withColor(this.colour);
             this.welcomeText = Component.translatable("announcement.star.welcome", this.roleText).withColor(0xF0F0F0);
             this.premiseText = (count) -> Component
                     .translatable(count == 1 ? "announcement.star.premise" : "announcement.star.premises", count);

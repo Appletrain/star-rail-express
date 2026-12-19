@@ -1,0 +1,10 @@
+{
+  "theme": {
+    "primary_color": "#B4A0DC"
+  },
+  "localization": {
+    "name_key": "role.noellesroles.the_fool.name",
+    "intro_key": "role.noellesroles.the_fool.intro",
+    "announcement_key": "announcement.sre.role.noellesroles.the_fool"
+  }
+}

@@ -1,0 +1,16 @@
+{
+  "faction": "starrailexpress:vigilante",
+  "spawn": {
+    "max_count": 1
+  },
+  "components": {
+    "starrailexpress:shop_catalog": {
+      "entries": [
+        {
+          "item": "minecraft:barrier",
+          "cost": 0
+        }
+      ]
+    }
+  }
+}

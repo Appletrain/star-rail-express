@@ -1,0 +1,10 @@
+{
+  "theme": {
+    "primary_color": "#6F6965"
+  },
+  "localization": {
+    "name_key": "role.th_lost_forest.houraisan_kaguya.name",
+    "intro_key": "role.th_lost_forest.houraisan_kaguya.intro",
+    "announcement_key": "announcement.sre.role.th_lost_forest.houraisan_kaguya"
+  }
+}

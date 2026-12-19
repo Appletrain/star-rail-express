@@ -1,0 +1,10 @@
+{
+  "theme": {
+    "primary_color": "#FFC0CB"
+  },
+  "localization": {
+    "name_key": "role.noellesroles.admirer.name",
+    "intro_key": "role.noellesroles.admirer.intro",
+    "announcement_key": "announcement.sre.role.noellesroles.admirer"
+  }
+}

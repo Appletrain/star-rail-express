@@ -1,0 +1,26 @@
+{
+  "faction": "starrailexpress:loose_end",
+  "spawn": {
+    "max_count": 1
+  },
+  "skills": [
+    {
+      "slot": "primary_g",
+      "handler": "starrailexpress:nian_shou_red_packet",
+      "cooldown_ticks": 0,
+      "initial_charges": -1,
+      "show_on_hud": false
+    }
+  ],
+  "components": {
+    "starrailexpress:shop_catalog": {
+      "entries": [
+        {
+          "item": "trainmurdermystery:blackout",
+          "cost": 200
+        }
+      ]
+    }
+  },
+  "state_slot": "noellesroles:nianshou"
+}

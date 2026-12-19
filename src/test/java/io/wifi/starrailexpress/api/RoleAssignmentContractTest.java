@@ -55,22 +55,29 @@ class RoleAssignmentContractTest {
 
     @Test
     void changeRoleRemovesThenMapsThenAssigns() throws IOException {
-        var change = calls(RoleUtils.class, "changeRole");
+        assertTrue(calls(RoleUtils.class, "changeRole").contains("RoleChanges.changeRole"));
+        var change = calls(io.wifi.starrailexpress.api.registry.RoleChanges.class, "changeRole");
         String remove = "ModdedRoleRemoved.removeModdedRole";
         String map = "SREGameWorldComponent.addRole";
         String assign = "ModdedRoleAssigned.assignModdedRole";
-        String guard = "RoleChangeGuard.denial";
+        String guard = "RoleChanges.denial";
         assertEquals(1, Collections.frequency(change, guard));
         for (int i = 0; i < change.size(); i++) {
             String call = change.get(i);
-            if (call.equals(remove) || call.equals(map) || call.equals("PlayerStatsManager.get")
+            if (call.equals(remove) || call.equals(map) || call.equals("RoleChanges.addStats")
                     || call.endsWith(".recordPlayerRoleChange") || call.endsWith(".removeItem")) {
                 assertTrue(change.indexOf(guard) < i, call);
             }
         }
         for (String call : List.of(remove, map, assign)) assertEquals(1, Collections.frequency(change, call), call);
         assertTrue(change.indexOf(remove) < change.indexOf(map) && change.indexOf(map) < change.indexOf(assign));
-        assertTrue(change.contains("PlayerStatsManager.get"));
+        assertEquals(1, Collections.frequency(change, "RoleChanges.addStats"));
+        var managed = calls(io.wifi.starrailexpress.api.registry.RoleChanges.class, "publish");
+        for (var call : List.of(remove, assign, "RoleChanges.addStats", "SREGameWorldComponent.syncRoles")) {
+            assertEquals(1, Collections.frequency(managed, call), call);
+        }
+        assertEquals(1, Collections.frequency(calls(io.wifi.starrailexpress.api.registry.RoleChanges.class, "addStats"),
+                "PlayerStatsManager.get"));
         assertTrue(change.stream().anyMatch(call -> call.endsWith(".recordPlayerRoleChange")));
     }
 

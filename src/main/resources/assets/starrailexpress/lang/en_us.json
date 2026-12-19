@@ -2783,5 +2783,13 @@
   "screen.sre.courier.telegram_header": "STAR-NIGHT EXPRESS · TELEGRAM SLIP",
   "screen.sre.courier.recipient_list": "RECIPIENT SEATS",
   "screen.sre.note.title": "Pocket Note Slip",
-  "hud.sre.settlement.overflow_archive": "✦ +%s more crew archived in Morning Extra & Career Ledger"
+  "hud.sre.settlement.overflow_archive": "✦ +%s more crew archived in Morning Extra & Career Ledger",
+  "announcement.sre.role.starrailexpress.civilian": "Civilian",
+  "announcement.sre.role.starrailexpress.killer": "Killer",
+  "announcement.sre.role.starrailexpress.loose_end": "Outlaw",
+  "announcement.sre.role.starrailexpress.vigilante": "Vigilante",
+  "role.starrailexpress.civilian.name": "Civilian",
+  "role.starrailexpress.killer.name": "Killer",
+  "role.starrailexpress.loose_end.name": "Outlaw",
+  "role.starrailexpress.vigilante.name": "Vigilante"
 }

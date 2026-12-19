@@ -1,5 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package io.wifi.starrailexpress.mixin.input;
+import io.wifi.starrailexpress.client.RoleClientAssets;
+import org.spongepowered.asm.mixin.Shadow;
+import io.wifi.starrailexpress.client.roles.RoleViewRules;
 import io.wifi.starrailexpress.content.block.SecurityMonitorBlock;
 import io.wifi.starrailexpress.content.item.SniperRifleItem;
 import io.wifi.starrailexpress.index.TMMItems;
@@ -18,7 +21,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 public class MouseHandlerMixin {
     @Inject(method = "turnPlayer", at = @At("HEAD"), cancellable = true)
     public void TMM$turnPlayer(double d, CallbackInfo ci) {
-        if (SecurityMonitorBlock.isInSecurityMode()) { ci.cancel(); }
+        if (SecurityMonitorBlock.isInSecurityMode() || RoleViewRules.get().blockMouse(false)) ci.cancel();
     }
     @Inject(method = "onMove", at = @At("HEAD"), cancellable = true)
     public void TMM$onMove(long window, double x, double y, CallbackInfo ci) {
@@ -26,10 +29,18 @@ public class MouseHandlerMixin {
             double yOffset = y;
             SecurityMonitorBlock.onPlayerRotated(yOffset);
             ci.cancel();
+        } else if (RoleViewRules.get().mouseMove(x, y)) {
+            ci.cancel();
         }
     }
     @Inject(method = "onPress", at = @At("HEAD"), cancellable = true)
     public void TMM$onPress(long window, int button, int action, int mods, CallbackInfo ci) {
+        for (var controller : RoleClientAssets.controllers()) {
+            if (controller.button(window, button, action, mods)) {
+                ci.cancel();
+                return;
+            }
+        }
         if (button == GLFW.GLFW_MOUSE_BUTTON_LEFT && action == GLFW.GLFW_PRESS) {
             Minecraft client = Minecraft.getInstance();
             if (client == null || client.player == null) { return; }
@@ -62,6 +73,30 @@ public class MouseHandlerMixin {
                 SniperRifleItem.tryShootFromKeybind(player);
                 ci.cancel();
             }
+        }
+    }
+
+    @Inject(method = "onScroll", at = @At("HEAD"), cancellable = true)
+    private void sre$restrainScroll(long window, double xOffset, double yOffset, CallbackInfo ci) {
+        for (var controller : RoleClientAssets.controllers()) {
+            if (controller.scroll(window, xOffset, yOffset)) {
+                ci.cancel();
+                return;
+            }
+        }
+        if (RoleViewRules.get().blockMouse(true)) ci.cancel();
+    }
+
+    @Shadow private double accumulatedDX;
+    @Shadow private double accumulatedDY;
+
+    @Inject(method = "handleAccumulatedMovement", at = @At("HEAD"))
+    private void sre$adjustLook(CallbackInfo ci) {
+        for (var controller : RoleClientAssets.controllers()) {
+            var adjusted = controller.look(accumulatedDX, accumulatedDY);
+            if (adjusted == null || adjusted.length != 2) continue;
+            accumulatedDX = adjusted[0];
+            accumulatedDY = adjusted[1];
         }
     }
 }

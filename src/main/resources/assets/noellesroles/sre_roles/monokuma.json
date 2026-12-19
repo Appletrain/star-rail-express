@@ -1,0 +1,11 @@
+{
+  "post_shader": "noellesroles:monokuma_ink",
+  "theme": {
+    "primary_color": "#808080"
+  },
+  "localization": {
+    "name_key": "role.noellesroles.monokuma.name",
+    "intro_key": "role.noellesroles.monokuma.intro",
+    "announcement_key": "announcement.sre.role.noellesroles.monokuma"
+  }
+}

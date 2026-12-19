@@ -1,0 +1,10 @@
+{
+  "theme": {
+    "primary_color": "#64C8C8"
+  },
+  "localization": {
+    "name_key": "role.noellesroles.locksmith.name",
+    "intro_key": "role.noellesroles.locksmith.intro",
+    "announcement_key": "announcement.sre.role.noellesroles.locksmith"
+  }
+}

@@ -8,9 +8,8 @@ import io.wifi.starrailexpress.event.AllowGameEnd;
 import io.wifi.starrailexpress.game.GameUtils;
 import io.wifi.starrailexpress.game.GameUtils.WinStatus;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.world.item.Items;
+import io.wifi.starrailexpress.api.registry.RolePacks;
 import org.agmas.noellesroles.component.ModComponents;
-import org.agmas.noellesroles.game.roles.neutral.candlebearer.CandleBearerPlayerComponent;
 import org.agmas.noellesroles.game.roles.neutral.doomedsinner.DoomedSinnerPlayerComponent;
 import org.agmas.noellesroles.game.roles.neutral.pelican.PelicanManager;
 import org.agmas.noellesroles.game.roles.neutral.pelican.PelicanPlayerComponent;
@@ -29,7 +28,7 @@ public class CustomWinnerClass {
             if(refugeeCCA.isPendingRestore){ return WinStatus.NONE; }
             var gameComponent = SREGameWorldComponent.KEY.get(serverLevel);
             boolean hasFurandoru = false;
-            boolean hasThiefAlive = false;
+            ServerPlayer predicateWinner = null;
             boolean hasPelicanAlive = false;
             boolean hasMonokumaAlive = false;
             boolean hasNianShouAlive = false;
@@ -51,7 +50,8 @@ public class CustomWinnerClass {
                             }
                         }
                     }
-                    if (gameComponent.isRole(player, ModRoles.THIEF)) { hasThiefAlive = true; }
+                    if (RolePacks.wins(player, role) && (predicateWinner == null || role == ModRoles.THIEF))
+                        predicateWinner = player;
                     if (gameComponent.isRole(player, RedHouseRoles.FURANDORU)) { hasFurandoru = true; }
                     if (gameComponent.isRole(player, ModRoles.PELICAN)) { hasPelicanAlive = true; }
                     if (gameComponent.isRole(player, ModRoles.MONOKUMA)) { hasMonokumaAlive = true; }
@@ -59,27 +59,11 @@ public class CustomWinnerClass {
                     if (gameComponent.isRole(player, TMMRoles.LOOSE_END)) { hasLooseEndAlive = true; }
                 }
             }
-            if (hasThiefAlive) {
-                for (ServerPlayer sp : serverLevel.players()) {
-                    if (!GameUtils.isPlayerAliveAndSurvival(sp) || PelicanManager.isStashed(sp)) { continue; }
-                    if (!gameComponent.isRole(sp, ModRoles.THIEF)) { continue; }
-                    if (sp.getMainHandItem().is(Items.GOLD_INGOT) && sp.isSleeping()) {
-                        RoleUtils.customWinnerWin(serverLevel, WinStatus.CUSTOM, "thief",
-                                OptionalInt.of(new java.awt.Color(255, 215, 0).getRGB()));
-                        return WinStatus.CUSTOM;
-                    }
-                }
-            }
-            for (ServerPlayer sp : serverLevel.players()) {
-                if (!GameUtils.isPlayerAliveAndSurvival(sp) || PelicanManager.isStashed(sp)) { continue; }
-                if (!gameComponent.isRole(sp, ModRoles.CANDLE_BEARER)) { continue; }
-                CandleBearerPlayerComponent candleBearer = ModComponents.CANDLE_BEARER.getNullable(sp);
-                if (candleBearer != null && candleBearer.successfulCandles >= candleBearer.requiredCandles
-                        && candleBearer.requiredCandles > 0) {
-                    RoleUtils.customWinnerWin(serverLevel, WinStatus.CUSTOM, ModRoles.CANDLE_BEARER_ID.getPath(),
-                            OptionalInt.of(ModRoles.CANDLE_BEARER.color()));
-                    return WinStatus.CUSTOM;
-                }
+            if (predicateWinner != null) {
+                var winner = gameComponent.getRole(predicateWinner);
+                int color = winner == ModRoles.THIEF ? 0xffffd700 : winner.color();
+                RoleUtils.customWinnerWin(serverLevel, WinStatus.CUSTOM, winner.identifier().getPath(), OptionalInt.of(color));
+                return WinStatus.CUSTOM;
             }
             for (ServerPlayer player : serverLevel.players()) {
                 if (PelicanManager.isStashed(player) || !gameComponent.isRole(player, ModRoles.DOOMED_SINNER)) {

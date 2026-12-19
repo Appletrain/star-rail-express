@@ -5,14 +5,15 @@ import de.maxhenkel.voicechat.api.events.ClientVoicechatConnectionEvent;
 import de.maxhenkel.voicechat.api.events.EventRegistration;
 import de.maxhenkel.voicechat.api.events.VoicechatServerStartedEvent;
 import io.wifi.starrailexpress.SRE;
+import io.wifi.starrailexpress.api.role.RoleVoiceService;
 import net.minecraft.server.level.ServerPlayer;
 import org.jetbrains.annotations.NotNull;
 import java.util.UUID;
 public class TrainVoicePlugin implements VoicechatPlugin {
     public static final UUID GROUP_ID = UUID.randomUUID();
-    public static VoicechatServerApi SERVER_API;
-    public static VoicechatClientApi CLIENT_API;
-    public static Group GROUP;
+    public static volatile VoicechatServerApi SERVER_API;
+    public static volatile VoicechatClientApi CLIENT_API;
+    public static volatile Group GROUP;
     public static boolean isVoiceChatMissing() { return SERVER_API == null; }
     public static boolean isPlayerInGroup(@NotNull UUID player) {
         if (isVoiceChatMissing())
@@ -50,11 +51,17 @@ public class TrainVoicePlugin implements VoicechatPlugin {
             connection.setGroup(null);
     }
     @Override public void registerEvents(@NotNull EventRegistration registration) {
+        RoleVoiceService.registerLifecycle();
         registration.registerEvent(VoicechatServerStartedEvent.class, event -> {
             SERVER_API = event.getVoicechat();
         });
+        registration.registerEvent(de.maxhenkel.voicechat.api.events.VoicechatServerStoppedEvent.class, event -> {
+            RoleVoiceService.resetChannels();
+            GROUP = null;
+            SERVER_API = null;
+        });
         registration.registerEvent(ClientVoicechatConnectionEvent.class, event -> {
-            CLIENT_API = event.getVoicechat();
+            CLIENT_API = event.isConnected() ? event.getVoicechat() : null;
         });
         registration.registerEvent(de.maxhenkel.voicechat.api.events.MicrophonePacketEvent.class, event -> {
             VoicechatConnection sender = event.getSenderConnection();

@@ -1,0 +1,41 @@
+{
+  "faction": "starrailexpress:killer",
+  "spawn": {
+    "max_count": 1
+  },
+  "skills": [
+    {
+      "slot": "primary_g",
+      "handler": "starrailexpress:cleaner_cleanup",
+      "cooldown_ticks": 1800,
+      "initial_charges": -1,
+      "show_on_hud": false
+    }
+  ],
+  "components": {
+    "starrailexpress:shop_catalog": {
+      "entries": [
+        {
+          "item": "trainmurdermystery:knife",
+          "cost": 220
+        },
+        {
+          "item": "trainmurdermystery:lockpick",
+          "cost": 100
+        },
+        {
+          "item": "trainmurdermystery:note",
+          "cost": 15
+        },
+        {
+          "item": "trainmurdermystery:firecracker",
+          "cost": 15
+        },
+        {
+          "item": "trainmurdermystery:monitor_broken",
+          "cost": 60
+        }
+      ]
+    }
+  }
+}

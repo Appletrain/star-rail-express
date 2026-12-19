@@ -1,0 +1,36 @@
+{
+  "faction": "starrailexpress:loose_end",
+  "spawn": {
+    "max_count": 1
+  },
+  "components": {
+    "starrailexpress:shop_catalog": {
+      "entries": [
+        {
+          "item": "trainmurdermystery:knife",
+          "cost": 130
+        },
+        {
+          "item": "noellesroles:fake_revolver",
+          "cost": 50
+        },
+        {
+          "item": "trainmurdermystery:derringer",
+          "cost": 400
+        },
+        {
+          "item": "trainmurdermystery:body_bag",
+          "cost": 100
+        },
+        {
+          "item": "trainmurdermystery:blackout",
+          "cost": 120
+        },
+        {
+          "item": "minecraft:wind_charge",
+          "cost": 50
+        }
+      ]
+    }
+  }
+}

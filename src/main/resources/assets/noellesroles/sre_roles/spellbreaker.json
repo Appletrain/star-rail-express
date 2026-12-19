@@ -1,0 +1,10 @@
+{
+  "theme": {
+    "primary_color": "#842EAA"
+  },
+  "localization": {
+    "name_key": "role.noellesroles.spellbreaker.name",
+    "intro_key": "role.noellesroles.spellbreaker.intro",
+    "announcement_key": "announcement.sre.role.noellesroles.spellbreaker"
+  }
+}

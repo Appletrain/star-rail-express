@@ -76,14 +76,14 @@ public class MountainRoles {
             ShopContent.customEntries.put(AYA_ID, refreshed);
         });
     }
-    public static SRERole NITORI = TMMRoles.registerBuiltin(new THRinnosukeRole(NITORI_ID, new Color(162, 221, 233).getRGB(), false,
+    public static SRERole NITORI = new THRinnosukeRole(NITORI_ID, new Color(162, 221, 233).getRGB(), false,
             false, SRERole.MoodType.REAL, Integer.MAX_VALUE, true) {
         private static final List<ShopEntry> NITORI_SHOP = List.of(
                 new ShopEntry(ModItems.DEALER_PACKAGE.getDefaultInstance(), 100, ShopEntry.Type.TOOL));
         @Override public List<ShopEntry> getShopEntries() { return NITORI_SHOP; }
-    }, "th_mountain").setNeutrals(true).setDefaultEnableNeededPlayerCount(12).setDefaultEnableChance(100)
+    }.addFlag("th_mountain").setNeutrals(true).setDefaultEnableNeededPlayerCount(12).setDefaultEnableChance(100)
             .setCanUseInstinctAndNightVision(false).setCanPickUpRevolver(false);
-    public static SRERole AYA = TMMRoles.registerBuiltin(new TouhouRole(AYA_ID, new Color(26, 42, 58).getRGB(), false, true,
+    public static SRERole AYA = new TouhouRole(AYA_ID, new Color(26, 42, 58).getRGB(), false, true,
             SRERole.MoodType.FAKE, Integer.MAX_VALUE, true) {
         @Override public List<ItemStack> getDefaultItems() { return List.of(); }
         @Override public List<ShopEntry> getShopEntries() {
@@ -91,8 +91,8 @@ public class MountainRoles {
             return ayaShop;
         }
         @Override public InteractionResult onDropItem(Player player, ItemStack item) { return InteractionResult.PASS; }
-    }.setHiddenForRoleRotation(true).setComponentKey(AyayayaPlayerComponent.KEY), "th_mountain");
-    public static SRERole HATATE = TMMRoles.registerBuiltin(new TouhouRole(HATATE_ID, new Color(123, 63, 158).getRGB(), true, false,
+    }.setHiddenForRoleRotation(true).setComponentKey(AyayayaPlayerComponent.KEY).addFlag("th_mountain");
+    public static SRERole HATATE = new TouhouRole(HATATE_ID, new Color(123, 63, 158).getRGB(), true, false,
             SRERole.MoodType.REAL, TMMRoles.CIVILIAN.getMaxSprintTime(), false
     ) {
         private static final List<ShopEntry> HATATE_SHOP = List.of(
@@ -103,6 +103,6 @@ public class MountainRoles {
         @Override public List<ItemStack> getDefaultItems() { return List.of(); }
         @Override public List<ShopEntry> getShopEntries() { return HATATE_SHOP; }
         @Override public InteractionResult onDropItem(Player player, ItemStack item) { return InteractionResult.PASS; }
-    }.setHiddenForRoleRotation(true).setComponentKey(AyayayaPlayerComponent.KEY), "th_mountain");
+    }.setHiddenForRoleRotation(true).setComponentKey(AyayayaPlayerComponent.KEY).addFlag("th_mountain");
     public static void init() { }
 }

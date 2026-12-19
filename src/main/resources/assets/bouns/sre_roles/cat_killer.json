@@ -1,0 +1,10 @@
+{
+  "theme": {
+    "primary_color": "#FF508C"
+  },
+  "localization": {
+    "name_key": "role.bouns.cat_killer.name",
+    "intro_key": "role.bouns.cat_killer.intro",
+    "announcement_key": "announcement.sre.role.bouns.cat_killer"
+  }
+}

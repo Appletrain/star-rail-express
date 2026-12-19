@@ -136,6 +136,8 @@ class io/wifi/starrailexpress/api/RolePassive$Definition public,final,record jav
   inner io/wifi/starrailexpress/api/RolePassive$Definition public,static,final io/wifi/starrailexpress/api/RolePassive Definition
 
 class io/wifi/starrailexpress/api/RoleSelectionRules public,final java/lang/Object - -
+  method roundMaximum public,static (Lio/wifi/starrailexpress/api/SRERole;)I - -
+  method drawAdditional public,static (Ljava/util/Collection;Ljava/util/function/Predicate;)Lio/wifi/starrailexpress/api/SRERole; (Ljava/util/Collection<Lio/wifi/starrailexpress/api/SRERole;>;Ljava/util/function/Predicate<Lio/wifi/starrailexpress/api/SRERole;>;)Lio/wifi/starrailexpress/api/SRERole; -
   method register public,static (Ljava/util/function/Consumer;)V (Ljava/util/function/Consumer<Ljava/util/List<Lio/wifi/starrailexpress/game/utils/RoleInstance;>;>;)V -
 
 class io/wifi/starrailexpress/api/RoleSkill public,final java/lang/Object - -
@@ -153,7 +155,6 @@ class io/wifi/starrailexpress/api/RoleSkill public,final java/lang/Object - -
   method getSelectableDefinitions public,static (Lio/wifi/starrailexpress/api/SRERole;)Ljava/util/List; (Lio/wifi/starrailexpress/api/SRERole;)Ljava/util/List<Lio/wifi/starrailexpress/api/RoleSkill$Definition;>; -
   method beginUse public,static (Lnet/minecraft/server/level/ServerPlayer;Ljava/util/UUID;ILio/wifi/starrailexpress/api/RoleSkill$Phase;Z)Z - -
   method registerActorScope public,static (Ljava/util/function/Function;)V (Ljava/util/function/Function<Lnet/minecraft/server/level/ServerPlayer;Ljava/lang/Runnable;>;)V -
-  method register public,static (Lio/wifi/starrailexpress/api/SRERole;Ljava/util/function/Consumer;)V (Lio/wifi/starrailexpress/api/SRERole;Ljava/util/function/Consumer<Lio/wifi/starrailexpress/api/RoleSkill$RoleSkillContext;>;)V -
   method afterUse public,static (Lnet/minecraft/server/level/ServerPlayer;Lio/wifi/starrailexpress/api/SRERole;)V - -
 
 class io/wifi/starrailexpress/api/RoleSkill$Builder public,final java/lang/Object - -
@@ -176,6 +177,7 @@ class io/wifi/starrailexpress/api/RoleSkill$Definition public,final,record java/
   inner io/wifi/starrailexpress/api/RoleSkill$Definition public,static,final io/wifi/starrailexpress/api/RoleSkill Definition
   method id public ()Lnet/minecraft/resources/ResourceLocation; - -
   method nameKey public ()Ljava/lang/String; - -
+  method announcementMode public ()Ljava/lang/String; - -
   method showOnHud public ()Z - -
 
 class io/wifi/starrailexpress/api/RoleSkill$Handler public,interface,abstract java/lang/Object - -
@@ -230,6 +232,7 @@ class io/wifi/starrailexpress/api/SREGameModes public java/lang/Object - -
 
 class io/wifi/starrailexpress/api/SRERole public,abstract io/wifi/starrailexpress/api/SREAbstractInfoClass io/wifi/starrailexpress/contract/role/RoleCatalogBridgeSpi$NativeRole -
   inner io/wifi/starrailexpress/api/SRERole$MoodType public,static,final,enum io/wifi/starrailexpress/api/SRERole MoodType
+  inner io/wifi/starrailexpress/api/SRERole$SpecialMapRoleMap public,static,final,enum io/wifi/starrailexpress/api/SRERole SpecialMapRoleMap
   field canBeRandomed protected Z -
   field defaultMaxCount public I -
   field spawnInfo public Lorg/agmas/noellesroles/config/SpawnInfoConfig$SpawnInfo; -
@@ -238,9 +241,15 @@ class io/wifi/starrailexpress/api/SRERole public,abstract io/wifi/starrailexpres
   field defaultEnableMaxPlayerCount public I -
   field occupationedRoles public Ljava/util/HashSet; Ljava/util/HashSet<Lio/wifi/starrailexpress/api/SRERole;>;
   field defaultSpawnMaps public Ljava/util/ArrayList; Ljava/util/ArrayList<Ljava/lang/String;>;
-  method registerAs public,final (Lnet/minecraft/resources/ResourceLocation;)Z - -
-  method registeredNatively public,final ()Z - -
+  method isInCatalog public,final ()Z - -
+  method getSpecialMapRole public ()Lio/wifi/starrailexpress/api/SRERole$SpecialMapRoleMap; - -
+  method canSeeCoin public ()Z - -
+  method canPickUpRevolver public ()Z - -
+  method isNeutralForInnocent public ()Z - -
+  method haveInstinctNightVision public ()Z - -
+  method canSeeTeammateKillerRole public ()Z - -
   method setRoleData public (Ljava/util/function/Function;)Lio/wifi/starrailexpress/api/SRERole; (Ljava/util/function/Function<Lio/wifi/starrailexpress/api/data/RoleDataContext;Lio/wifi/starrailexpress/api/data/RoleData;>;)Lio/wifi/starrailexpress/api/SRERole; -
+  method addOccupationRoleOnce public,varargs ([Lio/wifi/starrailexpress/api/SRERole;)Lio/wifi/starrailexpress/api/SRERole; - -
   method isOccupationRole public,varargs ([Lio/wifi/starrailexpress/api/SRERole;)Z - -
   method addBothRelatedRole public,varargs ([Lio/wifi/starrailexpress/api/SRERole;)Lio/wifi/starrailexpress/api/SRERole; - -
   method addFlag public,varargs ([Ljava/lang/String;)Lio/wifi/starrailexpress/api/SRERole; - -
@@ -364,6 +373,23 @@ class io/wifi/starrailexpress/api/SRERole$MoodType public,final,enum java/lang/E
   field FAKE public,static,final,enum Lio/wifi/starrailexpress/api/SRERole$MoodType; -
   method values public,static ()[Lio/wifi/starrailexpress/api/SRERole$MoodType; - -
   method valueOf public,static (Ljava/lang/String;)Lio/wifi/starrailexpress/api/SRERole$MoodType; - -
+
+class io/wifi/starrailexpress/api/SRERole$SpecialMapRoleMap public,final,enum java/lang/Enum - Ljava/lang/Enum<Lio/wifi/starrailexpress/api/SRERole$SpecialMapRoleMap;>;
+  inner io/wifi/starrailexpress/api/SRERole$SpecialMapRoleMap public,static,final,enum io/wifi/starrailexpress/api/SRERole SpecialMapRoleMap
+  field ALL public,static,final,enum Lio/wifi/starrailexpress/api/SRERole$SpecialMapRoleMap; -
+  field QIYUCUN public,static,final,enum Lio/wifi/starrailexpress/api/SRERole$SpecialMapRoleMap; -
+  field BIGMAP public,static,final,enum Lio/wifi/starrailexpress/api/SRERole$SpecialMapRoleMap; -
+  field UNDERWATER public,static,final,enum Lio/wifi/starrailexpress/api/SRERole$SpecialMapRoleMap; -
+  field FLY public,static,final,enum Lio/wifi/starrailexpress/api/SRERole$SpecialMapRoleMap; -
+  field TRAP public,static,final,enum Lio/wifi/starrailexpress/api/SRERole$SpecialMapRoleMap; -
+  field CAN_JUMP public,static,final,enum Lio/wifi/starrailexpress/api/SRERole$SpecialMapRoleMap; -
+  field MEETING public,static,final,enum Lio/wifi/starrailexpress/api/SRERole$SpecialMapRoleMap; -
+  field MEETING_VOTE public,static,final,enum Lio/wifi/starrailexpress/api/SRERole$SpecialMapRoleMap; -
+  field MINIGAME_QUEST public,static,final,enum Lio/wifi/starrailexpress/api/SRERole$SpecialMapRoleMap; -
+  field MAP_STATUS_BAR public,static,final,enum Lio/wifi/starrailexpress/api/SRERole$SpecialMapRoleMap; -
+  field HORSE public,static,final,enum Lio/wifi/starrailexpress/api/SRERole$SpecialMapRoleMap; -
+  method values public,static ()[Lio/wifi/starrailexpress/api/SRERole$SpecialMapRoleMap; - -
+  method valueOf public,static (Ljava/lang/String;)Lio/wifi/starrailexpress/api/SRERole$SpecialMapRoleMap; - -
 
 class io/wifi/starrailexpress/api/SparseRoleSlotKey public,final java/lang/Object - <C::Lorg/ladysnake/cca/api/v3/component/sync/AutoSyncedComponent;>Ljava/lang/Object;
   method getOrCreate public,static (Lnet/minecraft/resources/ResourceLocation;Ljava/lang/Class;Ljava/util/function/Function;)Lio/wifi/starrailexpress/api/SparseRoleSlotKey; <C::Lorg/ladysnake/cca/api/v3/component/sync/AutoSyncedComponent;>(Lnet/minecraft/resources/ResourceLocation;Ljava/lang/Class<TC;>;Ljava/util/function/Function<Lnet/minecraft/world/entity/player/Player;TC;>;)Lio/wifi/starrailexpress/api/SparseRoleSlotKey<TC;>; -

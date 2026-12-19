@@ -1,0 +1,10 @@
+{
+  "theme": {
+    "primary_color": "#008080"
+  },
+  "localization": {
+    "name_key": "role.bouns.best_vigilante.name",
+    "intro_key": "role.bouns.best_vigilante.intro",
+    "announcement_key": "announcement.sre.role.bouns.best_vigilante"
+  }
+}

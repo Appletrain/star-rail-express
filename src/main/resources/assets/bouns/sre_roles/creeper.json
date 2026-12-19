@@ -1,0 +1,10 @@
+{
+  "theme": {
+    "primary_color": "#008000"
+  },
+  "localization": {
+    "name_key": "role.bouns.creeper.name",
+    "intro_key": "role.bouns.creeper.intro",
+    "announcement_key": "announcement.sre.role.bouns.creeper"
+  }
+}

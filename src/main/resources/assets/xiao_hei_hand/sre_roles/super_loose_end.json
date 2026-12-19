@@ -1,0 +1,10 @@
+{
+  "theme": {
+    "primary_color": "#FF77AA"
+  },
+  "localization": {
+    "name_key": "role.xiao_hei_hand.super_loose_end.name",
+    "intro_key": "role.xiao_hei_hand.super_loose_end.intro",
+    "announcement_key": "announcement.sre.role.xiao_hei_hand.super_loose_end"
+  }
+}

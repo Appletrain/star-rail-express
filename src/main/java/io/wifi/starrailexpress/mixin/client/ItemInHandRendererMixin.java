@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package io.wifi.starrailexpress.mixin.client;
+import net.minecraft.world.entity.HumanoidArm;
+import io.wifi.starrailexpress.client.RoleClientAssets;
 import io.wifi.starrailexpress.contract.client.PlayerPoseRenderRegistry;
 import net.minecraft.world.InteractionHand;
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
@@ -18,7 +20,9 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 @Mixin(ItemInHandRenderer.class)
-public class ItemInHandRendererMixin {
+public abstract class ItemInHandRendererMixin {
+    @Shadow protected abstract void renderPlayerArm(PoseStack pose, MultiBufferSource buffer,
+            int light, float equippedProgress, float swingProgress, HumanoidArm side);
     @Shadow private ItemStack mainHandItem;
     @Shadow private ItemStack offHandItem;
     @Unique private ItemStack noellesroles$savedMain = null;
@@ -37,6 +41,13 @@ public class ItemInHandRendererMixin {
         if (AdvancedCameraDirector.shouldOverride() || io.wifi.starrailexpress.contract.client.PlayerDimensionsAndRenderApi.HIDE_HANDS.invoker().test(localPlayer)) {
             ci.cancel();
             return;
+        }
+        for (var controller : RoleClientAssets.controllers()) {
+            if (controller.renderHands(f, poseStack, bufferSource, i,
+                    (poses, side, equip) -> renderPlayerArm(poses, bufferSource, i, equip, 0.0F, side))) {
+                ci.cancel();
+                return;
+            }
         }
         PlayerPoseRenderRegistry.BEFORE_HANDS.invoker().render(f, poseStack, bufferSource, localPlayer, i);
         ItemStack resolvedMain = noellesroles$resolveHand(localPlayer, true, localPlayer.getMainHandItem());

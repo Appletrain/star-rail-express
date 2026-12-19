@@ -1,0 +1,10 @@
+{
+  "theme": {
+    "primary_color": "#FFAA00"
+  },
+  "localization": {
+    "name_key": "role.noellesroles.martial_arts_instructor.name",
+    "intro_key": "role.noellesroles.martial_arts_instructor.intro",
+    "announcement_key": "announcement.sre.role.noellesroles.martial_arts_instructor"
+  }
+}

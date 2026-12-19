@@ -1,0 +1,17 @@
+{
+  "faction": "starrailexpress:civilian",
+  "spawn": {
+    "max_count": 1
+  },
+  "components": {
+    "starrailexpress:shop_catalog": {
+      "entries": [
+        {
+          "item": "minecraft:splash_potion",
+          "cost": 275
+        }
+      ]
+    }
+  },
+  "state_slot": "noellesroles:athlete"
+}

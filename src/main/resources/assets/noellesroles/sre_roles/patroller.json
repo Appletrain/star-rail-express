@@ -1,0 +1,10 @@
+{
+  "theme": {
+    "primary_color": "#2F6BFF"
+  },
+  "localization": {
+    "name_key": "role.noellesroles.patroller.name",
+    "intro_key": "role.noellesroles.patroller.intro",
+    "announcement_key": "announcement.sre.role.noellesroles.patroller"
+  }
+}

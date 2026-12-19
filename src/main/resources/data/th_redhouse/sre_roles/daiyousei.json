@@ -1,0 +1,33 @@
+{
+  "faction": "starrailexpress:civilian",
+  "spawn": {
+    "max_count": 1
+  },
+  "skills": [
+    {
+      "slot": "primary_g",
+      "handler": "starrailexpress:daiyouse",
+      "cooldown_ticks": 1200,
+      "initial_charges": -1,
+      "show_on_hud": true
+    }
+  ],
+  "components": {
+    "starrailexpress:shop_catalog": {
+      "entries": [
+        {
+          "item": "noellesroles:shilijia",
+          "cost": 100
+        },
+        {
+          "item": "noellesroles:calming_tea",
+          "cost": 200
+        },
+        {
+          "item": "noellesroles:wreath",
+          "cost": 400
+        }
+      ]
+    }
+  }
+}

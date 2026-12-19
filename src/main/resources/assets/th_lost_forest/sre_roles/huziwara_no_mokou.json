@@ -1,0 +1,10 @@
+{
+  "theme": {
+    "primary_color": "#9F94A2"
+  },
+  "localization": {
+    "name_key": "role.th_lost_forest.huziwara_no_mokou.name",
+    "intro_key": "role.th_lost_forest.huziwara_no_mokou.intro",
+    "announcement_key": "announcement.sre.role.th_lost_forest.huziwara_no_mokou"
+  }
+}

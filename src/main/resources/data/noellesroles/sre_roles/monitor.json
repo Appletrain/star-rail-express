@@ -1,0 +1,21 @@
+{
+  "faction": "starrailexpress:civilian",
+  "spawn": {
+    "max_count": 1
+  },
+  "components": {
+    "starrailexpress:shop_catalog": {
+      "entries": [
+        {
+          "item": "minecraft:barrier",
+          "cost": 0
+        },
+        {
+          "item": "noellesroles:flare",
+          "cost": 90
+        }
+      ]
+    }
+  },
+  "state_slot": "noellesroles:monitor"
+}

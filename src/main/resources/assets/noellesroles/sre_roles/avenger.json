@@ -1,0 +1,10 @@
+{
+  "theme": {
+    "primary_color": "#FF8C00"
+  },
+  "localization": {
+    "name_key": "role.noellesroles.avenger.name",
+    "intro_key": "role.noellesroles.avenger.intro",
+    "announcement_key": "announcement.sre.role.noellesroles.avenger"
+  }
+}

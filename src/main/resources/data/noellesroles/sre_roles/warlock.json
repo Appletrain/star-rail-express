@@ -1,0 +1,53 @@
+{
+  "faction": "starrailexpress:killer",
+  "spawn": {
+    "max_count": 1
+  },
+  "skills": [
+    {
+      "slot": "primary_g",
+      "handler": "starrailexpress:warlock_steal",
+      "cooldown_ticks": 360,
+      "initial_charges": -1,
+      "show_on_hud": true
+    },
+    {
+      "slot": "primary_g",
+      "handler": "starrailexpress:warlock_curse",
+      "cooldown_ticks": 900,
+      "initial_charges": -1,
+      "show_on_hud": true
+    }
+  ],
+  "components": {
+    "starrailexpress:shop_catalog": {
+      "entries": [
+        {
+          "item": "trainmurdermystery:knife",
+          "cost": 130
+        },
+        {
+          "item": "trainmurdermystery:crowbar",
+          "cost": 35
+        },
+        {
+          "item": "trainmurdermystery:lockpick",
+          "cost": 80
+        },
+        {
+          "item": "trainmurdermystery:psycho_mode",
+          "cost": 400
+        },
+        {
+          "item": "trainmurdermystery:blackout",
+          "cost": 120
+        },
+        {
+          "item": "trainmurdermystery:monitor_broken",
+          "cost": 60
+        }
+      ]
+    }
+  },
+  "state_slot": "noellesroles:warlock"
+}

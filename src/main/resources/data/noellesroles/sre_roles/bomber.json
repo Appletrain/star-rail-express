@@ -1,0 +1,42 @@
+{
+  "faction": "starrailexpress:killer",
+  "spawn": {
+    "max_count": 1
+  },
+  "skills": [
+    {
+      "slot": "primary_g",
+      "handler": "starrailexpress:bomber_buy_bomb",
+      "cooldown_ticks": 0,
+      "initial_charges": -1,
+      "show_on_hud": false
+    }
+  ],
+  "components": {
+    "starrailexpress:shop_catalog": {
+      "entries": [
+        {
+          "item": "trainmurdermystery:grenade",
+          "cost": 290
+        },
+        {
+          "item": "trainmurdermystery:timed_grenade",
+          "cost": 290
+        },
+        {
+          "item": "trainmurdermystery:sticky_grenade",
+          "cost": 290
+        },
+        {
+          "item": "trainmurdermystery:firecracker",
+          "cost": 25
+        },
+        {
+          "item": "trainmurdermystery:lockpick",
+          "cost": 80
+        }
+      ]
+    }
+  },
+  "state_slot": "noellesroles:bomber"
+}

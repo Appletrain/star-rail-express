@@ -331,7 +331,7 @@ class RoleReviewWaveFixesRegressionTest {
 
     @Test
     void forceDeathMixinsAndCleanupMixinsJsonAreConsistent() throws IOException {
-        JsonObject nrm = JsonParser.parseString(Files.readString(Path.of("src/main/resources/noellesroles.mixins.json")))
+        JsonObject nrm = JsonParser.parseString(Files.readString(Path.of("src/main/resources/starrailexpress.mixins.json")))
                 .getAsJsonObject();
         Set<String> declared = new HashSet<>();
         for (String section : List.of("mixins", "client", "server")) {
@@ -353,7 +353,7 @@ class RoleReviewWaveFixesRegressionTest {
                 "client.roles.manipulator.ManipulatorUseSuppressMixin",
                 "roles.manipulator.PlayerControlMixin",
                 "client.roles.morphling.SPClientTick")) {
-            assertFalse(declared.contains(deleted), "Dead stub mixin still listed in noellesroles.mixins.json: " + deleted);
+            assertFalse(declared.contains(deleted), "Dead stub mixin still listed in starrailexpress.mixins.json: " + deleted);
         }
 
         String hooks = "org/agmas/noellesroles/init/events/RoleEliminationHooks.class";

@@ -1,0 +1,10 @@
+{
+  "theme": {
+    "primary_color": "#C8C8C8"
+  },
+  "localization": {
+    "name_key": "role.meetingrole.canada_goose.name",
+    "intro_key": "role.meetingrole.canada_goose.intro",
+    "announcement_key": "announcement.sre.role.meetingrole.canada_goose"
+  }
+}

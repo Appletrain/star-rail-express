@@ -1,0 +1,10 @@
+{
+  "theme": {
+    "primary_color": "#800080"
+  },
+  "localization": {
+    "name_key": "role.noellesroles.alchemist.name",
+    "intro_key": "role.noellesroles.alchemist.intro",
+    "announcement_key": "announcement.sre.role.noellesroles.alchemist"
+  }
+}

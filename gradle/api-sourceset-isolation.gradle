@@ -60,13 +60,13 @@ def verifyArtifact = tasks.register("verifyApiJar") {
     inputs.file(apiFile)
     doLast {
         def artifact = apiFile.get().asFile
-        if (artifact.length() > 150 * 1024) throw new GradleException("SRE API exceeds 150 KiB")
+        if (artifact.length() > 200 * 1024) throw new GradleException("SRE API exceeds 200 KiB")
         new java.util.jar.JarFile(artifact).withCloseable { jar ->
             if (jar.manifest.mainAttributes.getValue("Fabric-Loom-Remap") != "true") {
                 throw new GradleException("Loom would skip remapping the API classifier")
             }
             def classes = jar.entries().findAll { it.name.endsWith(".class") }
-            if (jar.getEntry("previous-compilation-data.bin") != null || !classes || classes.any { !it.name.startsWith("io/wifi/starrailexpress/contract/") }
+            if (jar.getEntry("previous-compilation-data.bin") != null || !classes || classes.any { !it.name.startsWith("io/wifi/starrailexpress/contract/") && !it.name.startsWith("io/wifi/starrailexpress/api/registry/") }
                     || jar.entries().any { it.name.toLowerCase(Locale.ROOT).contains("mixin") }) {
                 throw new GradleException("Unexpected API jar contents in ${artifact.name}")
             }

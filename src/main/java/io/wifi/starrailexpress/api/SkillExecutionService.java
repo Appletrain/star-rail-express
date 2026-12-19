@@ -38,13 +38,18 @@ public final class SkillExecutionService {
         if (role == null) return Result.BLOCKED;
         var definitions = RoleSkill.getDefinitions(role);
         Result result = definitions.isEmpty()
-                ? legacy(player, role, game, target, phase, possessed)
+                ? roleAction(player, role, game, target, phase, possessed)
                 : unified(player, role, game, definitions, target, slot, phase, shifted, possessed);
-        if (result.succeeded()) RoleSkill.afterUse(player, role);
+        if (result.succeeded()) {
+            RoleSkill.afterUse(player, role);
+            if (phase == Phase.PRESS && !possessed) {
+                io.wifi.starrailexpress.api.registry.RoleSkillCue.send(player, role.identifier());
+            }
+        }
         return result;
     }
 
-    private static Result legacy(ServerPlayer player, SRERole role, SREGameWorldComponent game, @Nullable UUID target,
+    private static Result roleAction(ServerPlayer player, SRERole role, SREGameWorldComponent game, @Nullable UUID target,
             Phase phase, boolean possessed) {
         if (phase != Phase.PRESS || !available(player, game, possessed)
                 || SkillExtensions.consumeFailure(player) || !approved(player, role, game, possessed)
@@ -57,8 +62,6 @@ public final class SkillExecutionService {
             }
             target = null;
         }
-        Result registered = RoleSkill.useLegacy(role, player, target);
-        if (registered != Result.UNHANDLED) return registered;
         if (target != null) {
             Result targeted = SkillExtensions.targeted(role.identifier(), player, target);
             if (targeted != Result.UNHANDLED) return targeted;

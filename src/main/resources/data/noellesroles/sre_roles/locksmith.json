@@ -1,0 +1,25 @@
+{
+  "faction": "starrailexpress:civilian",
+  "spawn": {
+    "max_count": 0
+  },
+  "components": {
+    "starrailexpress:shop_catalog": {
+      "entries": [
+        {
+          "item": "noellesroles:screwdriver",
+          "cost": 100
+        },
+        {
+          "item": "noellesroles:noell_key_blank",
+          "cost": 150
+        },
+        {
+          "item": "noellesroles:noell_paperclip",
+          "cost": 75
+        }
+      ]
+    }
+  },
+  "state_slot": "noellesroles:locksmith_inspiration"
+}

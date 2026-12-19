@@ -1,7 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package org.agmas.noellesroles.game.roles.vigilante.guard;
-import io.wifi.starrailexpress.api.RoleSkill;
-import io.wifi.starrailexpress.api.RoleSkill.RoleSkillContext;
 import io.wifi.starrailexpress.cca.SREGameWorldComponent;
 import io.wifi.starrailexpress.game.GameUtils;
 import net.minecraft.server.level.ServerPlayer;
@@ -11,10 +9,7 @@ import org.agmas.noellesroles.init.ModItems;
 import org.agmas.noellesroles.role.ModRoles;
 import org.agmas.noellesroles.utils.RoleUtils;
 public class GuardPlayerHandler {
-    public static void register() { RoleSkill.registerLegacy(ModRoles.GUARD, GuardPlayerHandler::tryUseSkill); }
-    public static void useSkill(RoleSkillContext context) { tryUseSkill(context); }
-    private static boolean tryUseSkill(RoleSkillContext context) {
-        ServerPlayer player = context.player();
+    public static boolean tryUseSkill(ServerPlayer player) {
         if (player == null || player.level().isClientSide) return false;
         SREGameWorldComponent gameWorld = SREGameWorldComponent.KEY.get(player.level());
         if (!gameWorld.isRunning() || !gameWorld.isRole(player, ModRoles.GUARD) || !GameUtils.isPlayerAliveAndSurvival(player)) {

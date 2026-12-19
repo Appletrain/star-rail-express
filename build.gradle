@@ -126,6 +126,8 @@ dependencies {
 
     // implementation "de.maxhenkel.voicechat:voicechat-api:${voicechat_api_version}"
     modImplementation "dev.upcraft.datasync:datasync-minecraft-${project.minecraft_version}-fabric:${project.datasync_version}"
+    // Optional client integration, loaded only when Replay Voice Chat is installed.
+    modCompileOnly("maven.modrinth:replay-voice-chat:fabric-1.21.1-1.3.9") { transitive = false }
     modCompileOnly "maven.modrinth:iris:${iris_version}-fabric"
     // modImplementation files("libs/LocalizedChat-fabric-1.21.1-5.2.1.jar")
     modImplementation "maven.modrinth:simple-voice-chat:fabric-${voicechat_version}"

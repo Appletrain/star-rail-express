@@ -1,0 +1,10 @@
+{
+  "theme": {
+    "primary_color": "#8B4513"
+  },
+  "localization": {
+    "name_key": "role.noellesroles.bandit.name",
+    "intro_key": "role.noellesroles.bandit.intro",
+    "announcement_key": "announcement.sre.role.noellesroles.bandit"
+  }
+}

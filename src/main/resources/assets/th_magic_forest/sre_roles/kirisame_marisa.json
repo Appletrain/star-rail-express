@@ -1,0 +1,10 @@
+{
+  "theme": {
+    "primary_color": "#AC9A68"
+  },
+  "localization": {
+    "name_key": "role.th_magic_forest.kirisame_marisa.name",
+    "intro_key": "role.th_magic_forest.kirisame_marisa.intro",
+    "announcement_key": "announcement.sre.role.th_magic_forest.kirisame_marisa"
+  }
+}

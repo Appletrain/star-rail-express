@@ -1,0 +1,36 @@
+{
+  "faction": "starrailexpress:killer",
+  "spawn": {
+    "max_count": 1
+  },
+  "components": {
+    "starrailexpress:shop_catalog": {
+      "entries": [
+        {
+          "item": "minecraft:horse_spawn_egg",
+          "cost": 50
+        },
+        {
+          "item": "noellesroles:predecessor_horse_armor",
+          "cost": 185
+        },
+        {
+          "item": "minecraft:tipped_arrow",
+          "cost": 90
+        },
+        {
+          "item": "trainmurdermystery:blackout",
+          "cost": 120
+        },
+        {
+          "item": "trainmurdermystery:monitor_broken",
+          "cost": 60
+        }
+      ]
+    },
+    "starrailexpress:projectile_modifier": {
+      "handler": "noellesroles:hunter"
+    }
+  },
+  "state_slot": "noellesroles:hunter"
+}

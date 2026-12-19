@@ -1,0 +1,10 @@
+{
+  "theme": {
+    "primary_color": "#FFFF00"
+  },
+  "localization": {
+    "name_key": "role.noellesroles.jojo.name",
+    "intro_key": "role.noellesroles.jojo.intro",
+    "announcement_key": "announcement.sre.role.noellesroles.jojo"
+  }
+}

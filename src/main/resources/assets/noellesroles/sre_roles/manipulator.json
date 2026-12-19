@@ -1,0 +1,10 @@
+{
+  "theme": {
+    "primary_color": "#5A143D"
+  },
+  "localization": {
+    "name_key": "role.noellesroles.manipulator.name",
+    "intro_key": "role.noellesroles.manipulator.intro",
+    "announcement_key": "announcement.sre.role.noellesroles.manipulator"
+  }
+}

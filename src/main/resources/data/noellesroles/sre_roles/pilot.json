@@ -1,0 +1,25 @@
+{
+  "faction": "starrailexpress:civilian",
+  "spawn": {
+    "max_count": 0
+  },
+  "components": {
+    "starrailexpress:shop_catalog": {
+      "entries": [
+        {
+          "item": "noellesroles:jetpack",
+          "cost": 150
+        },
+        {
+          "item": "minecraft:elytra",
+          "cost": 400
+        },
+        {
+          "item": "minecraft:firework_rocket",
+          "cost": 75
+        }
+      ]
+    }
+  },
+  "state_slot": "noellesroles:pilot"
+}

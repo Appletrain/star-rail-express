@@ -1,0 +1,41 @@
+{
+  "faction": "starrailexpress:killer",
+  "spawn": {
+    "max_count": 1
+  },
+  "skills": [
+    {
+      "slot": "primary_g",
+      "handler": "starrailexpress:mortician_bodymaker_ability",
+      "cooldown_ticks": 0,
+      "initial_charges": -1,
+      "show_on_hud": false
+    },
+    {
+      "slot": "secondary_shift_g",
+      "handler": "starrailexpress:mortician_bodymaker_toggle_mode",
+      "cooldown_ticks": 0,
+      "initial_charges": -1,
+      "show_on_hud": false
+    }
+  ],
+  "components": {
+    "starrailexpress:shop_catalog": {
+      "entries": [
+        {
+          "item": "noellesroles:master_key_p",
+          "cost": 100
+        },
+        {
+          "item": "trainmurdermystery:body_bag",
+          "cost": 150
+        },
+        {
+          "item": "noellesroles:blood_bottle",
+          "cost": 75
+        }
+      ]
+    }
+  },
+  "state_slot": "noellesroles:mortician_bodymaker"
+}

@@ -1,0 +1,28 @@
+{
+  "faction": "starrailexpress:vigilante",
+  "spawn": {
+    "max_count": 1
+  },
+  "skills": [
+    {
+      "slot": "primary_g",
+      "handler": "starrailexpress:sea_king_aoe",
+      "cooldown_ticks": 1200,
+      "initial_charges": -1,
+      "show_on_hud": false
+    }
+  ],
+  "components": {
+    "starrailexpress:shop_catalog": {
+      "entries": [
+        {
+          "item": "minecraft:trident",
+          "cost": 150
+        }
+      ]
+    },
+    "starrailexpress:projectile_modifier": {
+      "handler": "noellesroles:sea_king"
+    }
+  }
+}

@@ -1,0 +1,12 @@
+{
+  "fog_override": [0.015, 0.015, 0.015],
+  "post_shader": "noellesroles:nostalgist_gray",
+  "theme": {
+    "primary_color": "#7E94A8"
+  },
+  "localization": {
+    "name_key": "role.noellesroles.youlu.name",
+    "intro_key": "role.noellesroles.youlu.intro",
+    "announcement_key": "announcement.sre.role.noellesroles.youlu"
+  }
+}

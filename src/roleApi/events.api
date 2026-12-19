@@ -2,13 +2,22 @@ class io/wifi/starrailexpress/api/replay/event/ReplayEventRecordedCallback publi
   field EVENT public,static,final Lnet/fabricmc/fabric/api/event/Event; Lnet/fabricmc/fabric/api/event/Event<Lio/wifi/starrailexpress/api/replay/event/ReplayEventRecordedCallback;>;
   method onReplayEventRecorded public,abstract (Lio/wifi/starrailexpress/api/replay/ReplayTimelineEvent;Ljava/util/List;)V (Lio/wifi/starrailexpress/api/replay/ReplayTimelineEvent;Ljava/util/List<Lio/wifi/starrailexpress/api/replay/ReplayTimelineEvent;>;)V -
 
+class io/wifi/starrailexpress/api/registry/RoleChanges public,final java/lang/Object - -
+  method denial public,static (Lio/wifi/starrailexpress/event/RoleChangeGuard$Request;)Ljava/lang/String; - -
+
+class io/wifi/starrailexpress/api/registry/RoleConversions public,final java/lang/Object - -
+  method randomTarget public,static (Lio/wifi/starrailexpress/api/SRERole;)Z - -
+  method creditRevive public,static (Lnet/minecraft/server/level/ServerLevel;Lio/wifi/starrailexpress/api/SRERole;Lio/wifi/starrailexpress/api/SRERole;)Z - -
+
 class io/wifi/starrailexpress/event/RoleChangeGuard public,interface,abstract java/lang/Object - -
   inner io/wifi/starrailexpress/event/RoleChangeGuard$Request public,static,final io/wifi/starrailexpress/event/RoleChangeGuard Request
   inner io/wifi/starrailexpress/event/RoleChangeGuard$Operation public,static,final,enum io/wifi/starrailexpress/event/RoleChangeGuard Operation
   field BEFORE_CHANGE public,static,final Lnet/fabricmc/fabric/api/event/Event; Lnet/fabricmc/fabric/api/event/Event<Lio/wifi/starrailexpress/event/RoleChangeGuard;>;
+  method registerVeto public,static (Lnet/minecraft/resources/ResourceLocation;Lio/wifi/starrailexpress/event/RoleChangeGuard;)V - -
   method denial public,abstract (Lio/wifi/starrailexpress/event/RoleChangeGuard$Request;)Ljava/lang/String; - -
 
 class io/wifi/starrailexpress/event/RoleChangeGuard$Request public,final,record java/lang/Record - -
+  method <init> public (Lnet/minecraft/server/level/ServerPlayer;Lnet/minecraft/resources/ResourceLocation;Lnet/minecraft/resources/ResourceLocation;Lio/wifi/starrailexpress/event/RoleChangeGuard$Operation;Ljava/lang/String;)V - -
   inner io/wifi/starrailexpress/event/RoleChangeGuard$Request public,static,final io/wifi/starrailexpress/event/RoleChangeGuard Request
   inner io/wifi/starrailexpress/event/RoleChangeGuard$Operation public,static,final,enum io/wifi/starrailexpress/event/RoleChangeGuard Operation
   method player public ()Lnet/minecraft/server/level/ServerPlayer; - -

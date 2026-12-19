@@ -1,0 +1,10 @@
+{
+  "theme": {
+    "primary_color": "#DA70D6"
+  },
+  "localization": {
+    "name_key": "role.noellesroles.mafioso.name",
+    "intro_key": "role.noellesroles.mafioso.intro",
+    "announcement_key": "announcement.sre.role.noellesroles.mafioso"
+  }
+}

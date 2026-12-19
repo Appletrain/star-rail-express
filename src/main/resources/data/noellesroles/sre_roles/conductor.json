@@ -1,0 +1,20 @@
+{
+  "faction": "starrailexpress:civilian",
+  "spawn": {
+    "max_count": 1
+  },
+  "components": {
+    "starrailexpress:shop_catalog": {
+      "entries": [
+        {
+          "item": "noellesroles:screwdriver",
+          "cost": 100
+        },
+        {
+          "item": "noellesroles:master_key",
+          "cost": 400
+        }
+      ]
+    }
+  }
+}

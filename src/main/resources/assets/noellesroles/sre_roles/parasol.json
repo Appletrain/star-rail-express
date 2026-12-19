@@ -1,0 +1,10 @@
+{
+  "theme": {
+    "primary_color": "#008B8B"
+  },
+  "localization": {
+    "name_key": "role.noellesroles.parasol.name",
+    "intro_key": "role.noellesroles.parasol.intro",
+    "announcement_key": "announcement.sre.role.noellesroles.parasol"
+  }
+}

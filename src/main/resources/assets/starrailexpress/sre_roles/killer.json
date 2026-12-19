@@ -1,0 +1,10 @@
+{
+  "theme": {
+    "primary_color": "#C13838"
+  },
+  "localization": {
+    "name_key": "role.starrailexpress.killer.name",
+    "intro_key": "role.starrailexpress.killer.intro",
+    "announcement_key": "announcement.sre.role.starrailexpress.killer"
+  }
+}

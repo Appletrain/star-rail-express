@@ -1,0 +1,20 @@
+{
+  "faction": "starrailexpress:civilian",
+  "spawn": {
+    "max_count": 1
+  },
+  "components": {
+    "starrailexpress:shop_catalog": {
+      "entries": [
+        {
+          "item": "exposure:photograph_frame",
+          "cost": 200
+        }
+      ]
+    },
+    "starrailexpress:interaction_handler": {
+      "handler": "noellesroles:photographer"
+    }
+  },
+  "state_slot": "noellesroles:photographer"
+}

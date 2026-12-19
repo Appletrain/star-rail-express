@@ -2,6 +2,10 @@
 package io.wifi.starrailexpress.client;
 
 import io.wifi.starrailexpress.SREClientConfig;
+import io.wifi.starrailexpress.api.registry.RolePacks;
+import io.wifi.starrailexpress.api.registry.RoleComponents;
+import io.wifi.starrailexpress.client.gui.SleeperModalChrome;
+import net.minecraft.resources.ResourceLocation;
 import io.wifi.starrailexpress.api.ChargeableItemRegistry;
 import io.wifi.starrailexpress.contract.client.ClientCosmetics;
 import io.wifi.starrailexpress.hat.HatEquipmentApi;
@@ -23,6 +27,13 @@ final class BuiltinCosmetics implements ClientCosmetics.Provider {
         var stack = player.getMainHandItem();
         var chargeable = ChargeableItemRegistry.getChargeable(stack.getItem());
         return chargeable == null ? fallback : Math.max(1, chargeable.getMaxChargeTime(stack, player));
+    }
+
+    @Override public boolean lowMotion() { return SleeperModalChrome.isLowMotion(); }
+
+    @Override public @Nullable ResourceLocation cameraProfile(ResourceLocation role) {
+        var perception = RolePacks.components(role).get(RoleComponents.PERCEPTION);
+        return perception == null ? null : perception.profileId();
     }
 
     @Override public boolean disableScreenShake() {

@@ -1,0 +1,10 @@
+{
+  "theme": {
+    "primary_color": "#C71585"
+  },
+  "localization": {
+    "name_key": "role.noellesroles.godfather.name",
+    "intro_key": "role.noellesroles.godfather.intro",
+    "announcement_key": "announcement.sre.role.noellesroles.godfather"
+  }
+}

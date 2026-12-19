@@ -12,18 +12,14 @@ public class ModMeetingRoles {
     public static final String CANADA_GOOSE_ID = "canada_goose";
     public static final String DUMMY_BIRD_ID = "dummy_bird";
     public static final String POLITICIAN_ID = "politician";
-    public static SRERole CANADA_GOOSE = TMMRoles.registerBuiltin(
-            new NormalRole(id(CANADA_GOOSE_ID), new Color(200, 200, 200).getRGB(), true, false, SRERole.MoodType.REAL,
-                    TMMRoles.CIVILIAN.getMaxSprintTime(), false)
-    ).setSpecialMapRole(SRERole.SpecialMapRoleMap.MEETING).setCanSeeCoin(true).setCanBeRandomedByOtherRoles(false).setDefaultMax(1);
-    public static SRERole DUMMY_BIRD = TMMRoles.registerBuiltin(new NormalRole(id(DUMMY_BIRD_ID), new Color(255, 215, 0).getRGB(),
-                    false, false, SRERole.MoodType.FAKE, Integer.MAX_VALUE, true)
-    ).setSpecialMapRole(SRERole.SpecialMapRoleMap.MEETING_VOTE).setCanUseInstinctAndNightVision(true)
+    public static SRERole CANADA_GOOSE = new NormalRole(id(CANADA_GOOSE_ID), new Color(200, 200, 200).getRGB(), true, false, SRERole.MoodType.REAL,
+            TMMRoles.CIVILIAN.getMaxSprintTime(), false).setSpecialMapRole(SRERole.SpecialMapRoleMap.MEETING).setCanSeeCoin(true).setCanBeRandomedByOtherRoles(false).setDefaultMax(1);
+    public static SRERole DUMMY_BIRD = new NormalRole(id(DUMMY_BIRD_ID), new Color(255, 215, 0).getRGB(),
+                    false, false, SRERole.MoodType.FAKE, Integer.MAX_VALUE, true).setSpecialMapRole(SRERole.SpecialMapRoleMap.MEETING_VOTE).setCanUseInstinctAndNightVision(true)
             .setBeSeenInstinctType(InstinctType.DEFAULT, InstinctType.NONE)
             .setNeutrals(true).setCanBeRandomedByOtherRoles(false).setDefaultMax(1);
-    public static SRERole POLITICIAN = TMMRoles.registerBuiltin(new NormalRole(id(POLITICIAN_ID), new Color(0, 128, 0).getRGB(),
-                    true, false, SRERole.MoodType.REAL, TMMRoles.CIVILIAN.getMaxSprintTime(), false)
-    ).setSpecialMapRole(SRERole.SpecialMapRoleMap.MEETING_VOTE).setCanSeeCoin(true).setCanBeRandomedByOtherRoles(false).setDefaultMax(1);
+    public static SRERole POLITICIAN = new NormalRole(id(POLITICIAN_ID), new Color(0, 128, 0).getRGB(),
+                    true, false, SRERole.MoodType.REAL, TMMRoles.CIVILIAN.getMaxSprintTime(), false).setSpecialMapRole(SRERole.SpecialMapRoleMap.MEETING_VOTE).setCanSeeCoin(true).setCanBeRandomedByOtherRoles(false).setDefaultMax(1);
     public static void init() {
     }
 }

@@ -1,0 +1,10 @@
+{
+  "theme": {
+    "primary_color": "#FFB857"
+  },
+  "localization": {
+    "name_key": "role.noellesroles.salted_fish.name",
+    "intro_key": "role.noellesroles.salted_fish.intro",
+    "announcement_key": "announcement.sre.role.noellesroles.salted_fish"
+  }
+}

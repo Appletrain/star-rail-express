@@ -25,9 +25,17 @@ class MixinPackagePurityTest {
         }
         assertTrue(configs.containsAll(List.of("starrailexpress.mixins.json",
                 "starrailexpress_exmo.mixins.json",
-                "wathe_blocker.mixins.json",
-                "stupid_express.mixins.json",
-                "noellesroles.mixins.json")), configs::toString);
+                "wathe_blocker.mixins.json")), configs::toString);
+        for (String obsolete : List.of("stupid_express.mixins.json", "noellesroles.mixins.json")) {
+            assertTrue(!configs.contains(obsolete) && Files.notExists(resources.resolve(obsolete)), obsolete);
+        }
+        for (String path : List.of("org/agmas/noellesroles", "pro/fazeclan/river/stupid_express")) {
+            try (var files = Files.walk(Path.of("src/main/java").resolve(path))) {
+                for (Path file : files.filter(p -> p.toString().endsWith(".java")).toList()) {
+                    assertTrue(!Files.readString(file).contains("import org.spongepowered.asm.mixin.Mixin;"), file::toString);
+                }
+            }
+        }
 
         // Several configurations may share a package, so collect their declarations together.
         Set<String> packages = new HashSet<>();

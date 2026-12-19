@@ -1,0 +1,29 @@
+{
+  "faction": "starrailexpress:loose_end",
+  "spawn": {
+    "min_players": 12,
+    "max_count": 1
+  },
+  "skills": [
+    {
+      "slot": "primary_g",
+      "handler": "starrailexpress:doomed_sinner_revelation",
+      "cooldown_ticks": 800,
+      "initial_charges": -1,
+      "show_on_hud": true
+    },
+    {
+      "slot": "secondary_shift_g",
+      "handler": "starrailexpress:doomed_sinner_reboot",
+      "cooldown_ticks": 1500,
+      "initial_charges": -1,
+      "show_on_hud": true
+    }
+  ],
+  "components": {
+    "starrailexpress:shop_catalog": {
+      "entries": []
+    }
+  },
+  "state_slot": "noellesroles:doomed_sinner"
+}

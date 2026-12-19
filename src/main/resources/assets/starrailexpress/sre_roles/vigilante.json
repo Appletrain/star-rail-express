@@ -1,0 +1,10 @@
+{
+  "theme": {
+    "primary_color": "#1B8AE5"
+  },
+  "localization": {
+    "name_key": "role.starrailexpress.vigilante.name",
+    "intro_key": "role.starrailexpress.vigilante.intro",
+    "announcement_key": "announcement.sre.role.starrailexpress.vigilante"
+  }
+}

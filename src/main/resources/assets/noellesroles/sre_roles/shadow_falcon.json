@@ -1,0 +1,10 @@
+{
+  "theme": {
+    "primary_color": "#2F4F4F"
+  },
+  "localization": {
+    "name_key": "role.noellesroles.shadow_falcon.name",
+    "intro_key": "role.noellesroles.shadow_falcon.intro",
+    "announcement_key": "announcement.sre.role.noellesroles.shadow_falcon"
+  }
+}

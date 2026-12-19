@@ -1,0 +1,10 @@
+{
+  "theme": {
+    "primary_color": "#00B4D8"
+  },
+  "localization": {
+    "name_key": "role.noellesroles.sea_king.name",
+    "intro_key": "role.noellesroles.sea_king.intro",
+    "announcement_key": "announcement.sre.role.noellesroles.sea_king"
+  }
+}

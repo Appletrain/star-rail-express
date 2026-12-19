@@ -1,0 +1,33 @@
+{
+  "faction": "starrailexpress:vigilante",
+  "spawn": {
+    "min_players": 12,
+    "max_count": 1
+  },
+  "components": {
+    "starrailexpress:shop_catalog": {
+      "entries": [
+        {
+          "item": "noellesroles:honored_note",
+          "cost": 50
+        },
+        {
+          "item": "noellesroles:spirit_cloak",
+          "cost": 175
+        },
+        {
+          "item": "noellesroles:zero_one_five_gun",
+          "cost": 150
+        }
+      ]
+    }
+  },
+  "skills": [
+    {
+      "slot": "primary_g",
+      "handler": "noellesroles:the_fool",
+      "show_on_hud": false
+    }
+  ],
+  "state_slot": "noellesroles:fool"
+}

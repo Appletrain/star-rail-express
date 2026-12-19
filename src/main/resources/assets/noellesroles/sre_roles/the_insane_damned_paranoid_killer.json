@@ -1,0 +1,10 @@
+{
+  "theme": {
+    "primary_color": "#FF0000"
+  },
+  "localization": {
+    "name_key": "role.noellesroles.the_insane_damned_paranoid_killer.name",
+    "intro_key": "role.noellesroles.the_insane_damned_paranoid_killer.intro",
+    "announcement_key": "announcement.sre.role.noellesroles.the_insane_damned_paranoid_killer"
+  }
+}

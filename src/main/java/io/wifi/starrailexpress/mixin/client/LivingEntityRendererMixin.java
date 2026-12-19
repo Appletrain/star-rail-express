@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package io.wifi.starrailexpress.mixin.client;
+import io.wifi.starrailexpress.client.roles.RoleViewRules;
+import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 import io.wifi.starrailexpress.contract.client.PlayerPoseRenderRegistry;
 import io.wifi.starrailexpress.contract.client.PlayerDimensionsAndRenderApi;
 import net.minecraft.client.player.AbstractClientPlayer;
@@ -49,9 +51,18 @@ public abstract class LivingEntityRendererMixin<T extends LivingEntity, M extend
             at = @At("HEAD"), cancellable = true)
     private void sre$beforePlayerRender(T entity, float yaw, float partialTick, PoseStack poses,
                                         MultiBufferSource buffers, int light, CallbackInfo ci) {
+        if (RoleViewRules.get().hideModel(entity)) {
+            ci.cancel();
+            return;
+        }
         if (entity instanceof AbstractClientPlayer player
                 && PlayerPoseRenderRegistry.BEFORE_PLAYER.invoker().render(player, partialTick, poses, buffers, light)) {
             ci.cancel();
         }
+    }
+
+    @Inject(method = "shouldShowName(Lnet/minecraft/world/entity/LivingEntity;)Z", at = @At("HEAD"), cancellable = true)
+    private void sre$hidePlayerName(LivingEntity entity, CallbackInfoReturnable<Boolean> cir) {
+        if (RoleViewRules.get().hideName(entity)) cir.setReturnValue(false);
     }
 }

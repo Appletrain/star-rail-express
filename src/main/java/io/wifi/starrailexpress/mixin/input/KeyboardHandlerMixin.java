@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package io.wifi.starrailexpress.mixin.input;
 
+import io.wifi.starrailexpress.client.RoleClientAssets;
 import com.llamalad7.mixinextras.injector.wrapmethod.WrapMethod;
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import io.wifi.starrailexpress.client.SREClient;
@@ -24,6 +25,9 @@ public abstract class KeyboardHandlerMixin {
 
     @WrapMethod(method = "keyPress")
     private void sre$trackKeyEventAction(long windowPointer, int key, int scanCode, int action, int modifiers, Operation<Void> original) {
+        for (var controller : RoleClientAssets.controllers()) {
+            if (controller.key(windowPointer, key, scanCode, action)) return;
+        }
         int previousAction = ClientKeyEdgeGuard.pushKeyEventAction(action);
         try {
             original.call(windowPointer, key, scanCode, action, modifiers);

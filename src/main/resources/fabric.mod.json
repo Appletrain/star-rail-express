@@ -18,6 +18,8 @@
   "icon": "assets/starrailexpress/icon.png",
   "environment": "*",
   "entrypoints": {
+    "sre:role_client_bootstrap": ["io.wifi.starrailexpress.client.roles.BuiltinClientBootstrap"],
+    "sre:role_bootstrap": ["io.wifi.starrailexpress.api.registry.BuiltinRoleBootstrap"],
     "mixinsquared": [
       "io.wifi.WatheMixinBlocker",
       "io.wifi.SodiumExtraLightOptionMixinBlocker"
@@ -108,8 +110,6 @@
     }
   },
   "mixins": [
-    "noellesroles.mixins.json",
-    "stupid_express.mixins.json",
     "starrailexpress.mixins.json",
     "starrailexpress_exmo.mixins.json",
     "wathe_blocker.mixins.json"

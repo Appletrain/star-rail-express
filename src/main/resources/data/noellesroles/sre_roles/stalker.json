@@ -1,0 +1,24 @@
+{
+  "faction": "starrailexpress:killer",
+  "spawn": {
+    "max_count": 1
+  },
+  "components": {
+    "starrailexpress:shop_catalog": {
+      "entries": [
+        {
+          "item": "trainmurdermystery:lockpick",
+          "cost": 75
+        },
+        {
+          "item": "noellesroles:stalker_knife_offhand",
+          "cost": 325
+        }
+      ]
+    },
+    "starrailexpress:interaction_handler": {
+      "handler": "noellesroles:stalker"
+    }
+  },
+  "state_slot": "noellesroles:stalker"
+}

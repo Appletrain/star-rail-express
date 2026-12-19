@@ -1,0 +1,10 @@
+{
+  "theme": {
+    "primary_color": "#9457FF"
+  },
+  "localization": {
+    "name_key": "role.stupid_express.necromancer.name",
+    "intro_key": "role.stupid_express.necromancer.intro",
+    "announcement_key": "announcement.sre.role.stupid_express.necromancer"
+  }
+}

@@ -1,5 +1,11 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package io.wifi.starrailexpress.mixin.entity.player;
+import io.wifi.starrailexpress.contract.role.RoleBehaviorEvents;
+import io.wifi.starrailexpress.api.registry.RoleInteractionHooks;
+import io.wifi.starrailexpress.api.registry.RoleEquipment;
+import io.wifi.starrailexpress.api.registry.RoleWorldRules;
+import net.minecraft.core.Direction;
+import net.minecraft.world.entity.HumanoidArm;
 import io.wifi.starrailexpress.api.WorldInteractionRules;
 import io.wifi.starrailexpress.api.PlayerActionRules;
 import io.wifi.starrailexpress.contract.client.PlayerDimensionsAndRenderApi;
@@ -126,7 +132,8 @@ public abstract class PlayerEntityMixin extends LivingEntity implements PlayerSt
         if (SRE.isLobby) { return original; }
         final var player = (Player) (Object) this;
         if (GameUtils.isPlayerAliveAndSurvivalIgnoreShitSplit(player)) {
-            float speedModifier = 1.0f;
+            var movement = RoleEquipment.movement(player);
+            float speedModifier = movement == null ? 1.0F : movement.speedMultiplier();
             SREPlayerMoodComponent srePlayerMoodComponent = SREPlayerMoodComponent.KEY.get(player);
             if (srePlayerMoodComponent.isLowerThanDepressed()) {
                 speedModifier *= 0.8f;
@@ -150,6 +157,7 @@ public abstract class PlayerEntityMixin extends LivingEntity implements PlayerSt
         final var player = (Player) (Object) this;
         SREGameWorldComponent gameComponent = CollisionRuntimeCache.getGameWorld(player);
         if (gameComponent != null && gameComponent.isRunning() && GameUtils.isPlayerAliveAndSurvival(player)) {
+            if (this.isSprinting() && !RoleEquipment.allowSprint(player)) this.setSprinting(false);
             SRERole role = CollisionRuntimeCache.getPlayerRole(player);
             int maxSprintTime = Integer.MAX_VALUE;
             if (role != null) { maxSprintTime = role.getMaxSprintTime(player); }
@@ -170,6 +178,8 @@ public abstract class PlayerEntityMixin extends LivingEntity implements PlayerSt
     }
     @WrapMethod(method = "hurt")
     private boolean sre$adjustDamage(net.minecraft.world.damagesource.DamageSource source, float amount, Operation<Boolean> original) {
+        if (source.is(net.minecraft.world.damagesource.DamageTypes.PLAYER_ATTACK)
+                && RoleBehaviorEvents.IMMUNE_TO_MELEE.invoker().matches((Player) (Object) this)) return false;
         return original.call(source, PlayerActionRules.damage((Player) (Object) this, source, amount));
     }
 
@@ -200,15 +210,15 @@ public abstract class PlayerEntityMixin extends LivingEntity implements PlayerSt
                 if (result == InteractionResult.CONSUME || result == InteractionResult.FAIL) { return; }
             }
             var result = io.wifi.starrailexpress.api.RoleMethodDispatcher.callLeftClickEntity(self, target);
-            if (result != InteractionResult.CONSUME)
+            if (result != InteractionResult.CONSUME && !RoleInteractionHooks.of(self).attack(self, target))
                 original.call(target);
         }
     }
     @Inject(method = "eat(Lnet/minecraft/world/level/Level;Lnet/minecraft/world/item/ItemStack;Lnet/minecraft/world/food/FoodProperties;)Lnet/minecraft/world/item/ItemStack;", at = @At(value = "INVOKE", target = "Lnet/minecraft/world/food/FoodData;eat(Lnet/minecraft/world/food/FoodProperties;)V", shift = At.Shift.AFTER))
     private void tmm$poisonedFoodEffect(@NotNull Level world, ItemStack stack, FoodProperties foodComponent,
             CallbackInfoReturnable<ItemStack> cir) {
-        if (world.isClientSide)
-            return;
+        if (world.isClientSide) return;
+        RoleWorldRules.get().consumed((Player) (Object) this, stack);
         if (SRE.isLobby)
             return;
         var player = (Player) (Object) this;
@@ -266,8 +276,12 @@ public abstract class PlayerEntityMixin extends LivingEntity implements PlayerSt
             SRE.REPLAY_MANAGER.recordItemEatFlaggedItem(player, stack.getItem(), flag);
         }
     }
-    @Inject(method = "stopSleepInBed(ZZ)V", at = @At("HEAD"))
+    @Inject(method = "stopSleepInBed(ZZ)V", at = @At("HEAD"), cancellable = true)
     private void tmm$poisonSleep(boolean skipSleepTimer, boolean updateSleepingPlayers, CallbackInfo ci) {
+        if (RoleBehaviorEvents.PREVENT_WAKE.invoker().matches((Player) (Object) this)) {
+            ci.cancel();
+            return;
+        }
         if (this.poisonSleepTask != null) {
             this.poisonSleepTask.cancel();
             this.poisonSleepTask = null;
@@ -316,5 +330,38 @@ public abstract class PlayerEntityMixin extends LivingEntity implements PlayerSt
     private void sre$overridePose(CallbackInfo ci) {
         Player player = (Player) (Object) this;
         if (io.wifi.starrailexpress.contract.match.PlayerRuleEvents.MAINTAIN_FLIGHT.invoker().test(player)) player.setPose(net.minecraft.world.entity.Pose.SWIMMING);
+    }
+
+    @Inject(method = "tick", at = @At("HEAD"))
+    private void sre$beforeTick(CallbackInfo ci) {
+        if ((Object) this instanceof ServerPlayer player) RoleWorldRules.get().playerTick(player);
+    }
+
+    @Inject(method = "die", at = @At("HEAD"), cancellable = true)
+    private void sre$onDeath(CallbackInfo ci) {
+        if (RoleWorldRules.get().interceptDeath((Player) (Object) this)) ci.cancel();
+    }
+
+    @Inject(method = "mayUseItemAt", at = @At("HEAD"), cancellable = true)
+    private void sre$allowPlacement(BlockPos pos, Direction direction, ItemStack stack, CallbackInfoReturnable<Boolean> cir) {
+        var player = (Player) (Object) this;
+        if (RoleInteractionHooks.of(player).allowPlacement(player, stack)) cir.setReturnValue(true);
+    }
+
+    @ModifyReturnValue(method = "getMainArm", at = @At("RETURN"))
+    private HumanoidArm sre$mainArm(HumanoidArm original) {
+        return RoleWorldRules.get().swapHands((Player) (Object) this) ? original.getOpposite() : original;
+    }
+
+    @Inject(method = "isSwimming", at = @At("HEAD"), cancellable = true)
+    private void sre$swimming(CallbackInfoReturnable<Boolean> cir) {
+        if (RoleWorldRules.get().swimming((Player) (Object) this)) cir.setReturnValue(true);
+    }
+
+    @Inject(method = "eat(Lnet/minecraft/world/level/Level;Lnet/minecraft/world/item/ItemStack;Lnet/minecraft/world/food/FoodProperties;)Lnet/minecraft/world/item/ItemStack;",
+            at = @At("RETURN"))
+    private void sre$afterNutrition(Level world, ItemStack stack, FoodProperties food, CallbackInfoReturnable<ItemStack> cir) {
+        if (food != null && (Object) this instanceof ServerPlayer player && player.isAlive() && !player.isSpectator())
+            RoleBehaviorEvents.AFTER_NUTRITION.invoker().run(player);
     }
 }

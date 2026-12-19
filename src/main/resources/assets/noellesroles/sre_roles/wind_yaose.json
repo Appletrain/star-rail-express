@@ -1,0 +1,10 @@
+{
+  "theme": {
+    "primary_color": "#7FE7FF"
+  },
+  "localization": {
+    "name_key": "role.noellesroles.wind_yaose.name",
+    "intro_key": "role.noellesroles.wind_yaose.intro",
+    "announcement_key": "announcement.sre.role.noellesroles.wind_yaose"
+  }
+}

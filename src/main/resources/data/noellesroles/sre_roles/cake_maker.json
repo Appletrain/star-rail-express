@@ -1,0 +1,22 @@
+{
+  "faction": "starrailexpress:civilian",
+  "spawn": {
+    "min_players": 8,
+    "max_count": 1
+  },
+  "components": {
+    "starrailexpress:shop_catalog": {
+      "entries": [
+        {
+          "item": "noellesroles:cake_ingredients",
+          "cost": 100
+        },
+        {
+          "item": "minecraft:smoker",
+          "cost": 100
+        }
+      ]
+    }
+  },
+  "state_slot": "noellesroles:cake_maker"
+}

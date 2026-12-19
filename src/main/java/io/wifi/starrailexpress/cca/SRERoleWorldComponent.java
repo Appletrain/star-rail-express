@@ -1,12 +1,14 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package io.wifi.starrailexpress.cca;
 import io.wifi.starrailexpress.contract.role.RoleCatalogBridgeSpi;
+import io.wifi.starrailexpress.contract.role.RoleAssignment;
+import io.wifi.starrailexpress.api.registry.RoleChanges;
 import io.wifi.starrailexpress.SRE;
 import io.wifi.starrailexpress.api.RoleVisibilityService;
 import io.wifi.starrailexpress.api.SRERole;
 import io.wifi.starrailexpress.api.TMMRoles;
-import io.wifi.starrailexpress.util.CollisionRuntimeCache;
 import io.wifi.starrailexpress.util.SRETrackedMaps;
+import io.wifi.starrailexpress.util.CollisionRuntimeCache;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
@@ -30,6 +32,8 @@ public class SRERoleWorldComponent implements AutoSyncedComponent {
     private final Level world;
     HashMap<String, SRERole> pathToRole = new HashMap<>();
     private final SRETrackedMaps.TrackedRoleMap<SRERole> roles = new SRETrackedMaps.TrackedRoleMap<>();
+    private final Map<UUID, SRERole> roleView = Collections.unmodifiableMap(roles);
+    private final Map<UUID, Change> staged = new HashMap<>();
     public static final int VIEW_VERSION = 2;
     private final RoleVisibilityService visibility;
     private final Set<UUID> teammates = new HashSet<>();
@@ -66,7 +70,7 @@ public class SRERoleWorldComponent implements AutoSyncedComponent {
     }
     public void addRole(UUID player, SRERole role, boolean sync) {
         if (player == null) { return; }
-        if (this.roles.put(player, role) != role && visibility != null) visibility.invalidate(player);
+        write(player, role);
         if (sync)
             this.sync();
     }
@@ -75,20 +79,74 @@ public class SRERoleWorldComponent implements AutoSyncedComponent {
     public void removeRole(UUID player) { this.removeRole(player, true); }
     public void removeRole(UUID player, boolean sync) {
         if (player == null) return;
-        roles.remove(player);
-        if (visibility != null) visibility.invalidate(player);
+        write(player, null);
         if (sync)
             this.sync();
     }
+
+    private void write(UUID player, @Nullable SRERole next) {
+        staged.remove(player);
+        if (next == null) roles.remove(player);
+        else roles.put(player, next);
+        // An inspection belongs to an assignment, even if the same role object is re-used.
+        if (visibility != null) visibility.invalidate(player);
+    }
+
+    /** Server host adapter only. Guard the request before entering this reversible section. */
+    public RoleAssignment stageRole(ServerPlayer player, @Nullable SRERole next) {
+        if (player.level() != world || !player.serverLevel().getServer().isSameThread())
+            throw new IllegalStateException("Role changes require the player's server thread");
+        UUID id = player.getUUID();
+        if (staged.containsKey(id)) throw new IllegalStateException("Role change already staged for " + id);
+        var change = new Change(player, roles.get(id), next);
+        write(id, next);
+        staged.put(id, change);
+        return change;
+    }
+
+    private final class Change implements RoleAssignment {
+        private final ServerPlayer player;
+        private final UUID id;
+        private final SRERole previous;
+        private final SRERole next;
+        private boolean committed;
+
+        private Change(ServerPlayer player, SRERole previous, SRERole next) {
+            this.player = player;
+            this.id = player.getUUID();
+            this.previous = previous;
+            this.next = next;
+        }
+
+        @Override public net.minecraft.resources.ResourceLocation previousRole() {
+            return previous == null ? null : previous.identifier();
+        }
+
+        @Override public void commit() {
+            if (committed || staged.get(id) != this || player.level() != world
+                    || world.getPlayerByUUID(id) != player)
+                throw new IllegalStateException("Expired role change for " + id);
+            committed = true;
+        }
+
+        @Override public boolean rollback() {
+            if (committed || staged.get(id) != this) return false;
+            // Restore absence explicitly. Never rewind the assignment counter or revive grants.
+            write(id, previous);
+            sync();
+            return true;
+        }
+
+        @Override public void publish(boolean record, boolean addStats, java.util.function.Consumer<Runnable> removalScope) {
+            if (!committed || !staged.remove(id, this))
+                throw new IllegalStateException("Role change is not current for " + id);
+            RoleChanges.publish(player, previous, next, record, addStats, removalScope);
+        }
+    }
+
     public void resetRole(SRERole role) { this.resetRole(role, true); }
     public void resetRole(SRERole role, boolean sync) {
-        if (roles.entrySet().removeIf(entry -> {
-            if (entry.getValue() != role) return false;
-            if (visibility != null) visibility.invalidate(entry.getKey());
-            return true;
-        })) {
-            CollisionRuntimeCache.bumpEpoch();
-        }
+        for (UUID player : getAllWithRole(role)) removeRole(player, false);
         if (sync)
             this.sync();
     }
@@ -106,7 +164,9 @@ public class SRERoleWorldComponent implements AutoSyncedComponent {
         }
         this.sync();
     }
-    public HashMap<UUID, SRERole> getRoles() { return roles; }
+    /** Detached snapshot for the legacy HashMap ABI. Use roleView() for read-only iteration. */
+    public HashMap<UUID, SRERole> getRoles() { return new HashMap<>(roles); }
+    public Map<UUID, SRERole> roleView() { return roleView; }
     public SRERole getRole(Player player) {
         if (player == null) { return null; }
         return getRole(player.getUUID());
@@ -157,6 +217,7 @@ public class SRERoleWorldComponent implements AutoSyncedComponent {
         return role != null && role.isInnocent();
     }
     public void clearRoleMap(boolean sync) {
+        staged.clear();
         this.roles.clear();
         teammates.clear();
         inspected.clear();

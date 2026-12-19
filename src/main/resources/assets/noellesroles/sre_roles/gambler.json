@@ -1,0 +1,10 @@
+{
+  "theme": {
+    "primary_color": "#483D8B"
+  },
+  "localization": {
+    "name_key": "role.noellesroles.gambler.name",
+    "intro_key": "role.noellesroles.gambler.intro",
+    "announcement_key": "announcement.sre.role.noellesroles.gambler"
+  }
+}

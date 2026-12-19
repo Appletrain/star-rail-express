@@ -1,0 +1,10 @@
+{
+  "theme": {
+    "primary_color": "#D2691E"
+  },
+  "localization": {
+    "name_key": "role.noellesroles.vulture.name",
+    "intro_key": "role.noellesroles.vulture.intro",
+    "announcement_key": "announcement.sre.role.noellesroles.vulture"
+  }
+}

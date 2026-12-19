@@ -1,0 +1,10 @@
+{
+  "theme": {
+    "primary_color": "#483D8B"
+  },
+  "localization": {
+    "name_key": "role.noellesroles.great_detective.name",
+    "intro_key": "role.noellesroles.great_detective.intro",
+    "announcement_key": "announcement.sre.role.noellesroles.great_detective"
+  }
+}

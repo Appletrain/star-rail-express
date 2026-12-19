@@ -1,0 +1,33 @@
+{
+  "faction": "starrailexpress:civilian",
+  "spawn": {
+    "max_count": 1
+  },
+  "components": {
+    "starrailexpress:shop_catalog": {
+      "entries": [
+        {
+          "item": "noellesroles:singer_music_disc",
+          "cost": 100
+        },
+        {
+          "item": "noellesroles:singer_music_disc",
+          "cost": 100
+        },
+        {
+          "item": "noellesroles:singer_music_disc",
+          "cost": 100
+        },
+        {
+          "item": "noellesroles:singer_music_disc",
+          "cost": 100
+        },
+        {
+          "item": "noellesroles:singer_music_disc",
+          "cost": 500
+        }
+      ]
+    }
+  },
+  "state_slot": "noellesroles:singer"
+}

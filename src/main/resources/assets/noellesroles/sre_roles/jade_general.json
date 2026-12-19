@@ -1,0 +1,10 @@
+{
+  "theme": {
+    "primary_color": "#00A86B"
+  },
+  "localization": {
+    "name_key": "role.noellesroles.jade_general.name",
+    "intro_key": "role.noellesroles.jade_general.intro",
+    "announcement_key": "announcement.sre.role.noellesroles.jade_general"
+  }
+}

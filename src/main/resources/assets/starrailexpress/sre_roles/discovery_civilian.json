@@ -1,0 +1,10 @@
+{
+  "theme": {
+    "primary_color": "#5CFF4A"
+  },
+  "localization": {
+    "name_key": "role.starrailexpress.discovery_civilian.name",
+    "intro_key": "role.starrailexpress.discovery_civilian.intro",
+    "announcement_key": "announcement.sre.role.starrailexpress.discovery_civilian"
+  }
+}

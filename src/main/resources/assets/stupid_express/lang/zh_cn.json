@@ -181,5 +181,15 @@
   "sre.pass.faction.vigilante": "警长阵营卡",
   "sre.pass.faction.neutral": "中立阵营卡",
   "sre.pass.faction.neutral_for_killer": "杀手中立阵营卡",
-  "death_reason.stupid_express.radiation": "核辐射"
+  "death_reason.stupid_express.radiation": "核辐射",
+  "announcement.sre.role.stupid_express.amnesiac": "失忆患者",
+  "announcement.sre.role.stupid_express.arsonist": "纵火犯",
+  "announcement.sre.role.stupid_express.avaricious": "扒手",
+  "announcement.sre.role.stupid_express.initiate": "初学者",
+  "announcement.sre.role.stupid_express.necromancer": "死灵法师",
+  "role.stupid_express.amnesiac.name": "失忆患者",
+  "role.stupid_express.arsonist.name": "纵火犯",
+  "role.stupid_express.avaricious.name": "扒手",
+  "role.stupid_express.initiate.name": "初学者",
+  "role.stupid_express.necromancer.name": "死灵法师"
 }

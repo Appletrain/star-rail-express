@@ -111,6 +111,7 @@ class io/wifi/starrailexpress/cca/SREGameTimeComponent public java/lang/Object o
   method setTime public (I)V - -
 
 class io/wifi/starrailexpress/cca/SREGameWorldComponent public java/lang/Object org/ladysnake/cca/api/v3/component/sync/AutoSyncedComponent,org/ladysnake/cca/api/v3/component/tick/ServerTickingComponent,org/ladysnake/cca/api/v3/component/tick/ClientTickingComponent -
+  method roleView public ()Ljava/util/Map; ()Ljava/util/Map<Ljava/util/UUID;Lio/wifi/starrailexpress/api/SRERole;>; -
   inner io/wifi/starrailexpress/cca/SREGameWorldComponent$GameStatus public,static,final,enum io/wifi/starrailexpress/cca/SREGameWorldComponent GameStatus
   inner io/wifi/starrailexpress/cca/SREGameWorldComponent$Allegiance public,static,interface,abstract io/wifi/starrailexpress/cca/SREGameWorldComponent Allegiance
   field KEY public,static,final Lorg/ladysnake/cca/api/v3/component/ComponentKey; Lorg/ladysnake/cca/api/v3/component/ComponentKey<Lio/wifi/starrailexpress/cca/SREGameWorldComponent;>;
@@ -314,6 +315,7 @@ class io/wifi/starrailexpress/cca/SRERoleDataPlayerComponent public java/lang/Ob
   method restoreServerSnapshot public (Lnet/minecraft/nbt/CompoundTag;Lnet/minecraft/core/HolderLookup$Provider;)V - -
 
 class io/wifi/starrailexpress/cca/SRERoleWorldComponent public java/lang/Object org/ladysnake/cca/api/v3/component/sync/AutoSyncedComponent -
+  method roleView public ()Ljava/util/Map; ()Ljava/util/Map<Ljava/util/UUID;Lio/wifi/starrailexpress/api/SRERole;>; -
   field KEY public,static,final Lorg/ladysnake/cca/api/v3/component/ComponentKey; Lorg/ladysnake/cca/api/v3/component/ComponentKey<Lio/wifi/starrailexpress/cca/SRERoleWorldComponent;>;
   method sync public ()V - -
   method getRole public (Lnet/minecraft/world/entity/player/Player;)Lio/wifi/starrailexpress/api/SRERole; - -

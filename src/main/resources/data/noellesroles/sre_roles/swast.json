@@ -1,0 +1,28 @@
+{
+  "faction": "starrailexpress:vigilante",
+  "spawn": {
+    "max_count": 1
+  },
+  "components": {
+    "starrailexpress:shop_catalog": {
+      "entries": [
+        {
+          "item": "trainmurdermystery:magnum_bullet",
+          "cost": 125
+        },
+        {
+          "item": "trainmurdermystery:scope",
+          "cost": 25
+        },
+        {
+          "item": "trainmurdermystery:iron_door_key",
+          "cost": 75
+        },
+        {
+          "item": "trainmurdermystery:sniper_rifle",
+          "cost": 400
+        }
+      ]
+    }
+  }
+}

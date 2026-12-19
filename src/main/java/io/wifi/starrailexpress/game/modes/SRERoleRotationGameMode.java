@@ -2,6 +2,7 @@
 package io.wifi.starrailexpress.game.modes;
 
 import io.wifi.starrailexpress.SREConfig;
+import io.wifi.starrailexpress.api.RoleSelectionRules;
 import io.wifi.starrailexpress.api.SRERole;
 import io.wifi.starrailexpress.api.TMMRoles;
 import io.wifi.starrailexpress.cca.MurderTimeEventComponent;
@@ -29,9 +30,7 @@ import org.agmas.harpymodloader.commands.RoleCountManager;
 import org.agmas.harpymodloader.config.HarpyModLoaderConfig;
 import org.agmas.harpymodloader.events.ModdedRoleAssigned;
 import org.agmas.harpymodloader.modded_murder.PlayerRoleWeightManager;
-import org.agmas.noellesroles.Noellesroles;
 import org.agmas.noellesroles.init.ModEffects;
-import org.agmas.noellesroles.role.ModRoles;
 import org.agmas.noellesroles.utils.RoleUtils;
 
 import java.util.ArrayList;
@@ -107,7 +106,6 @@ public class SRERoleRotationGameMode extends SREMurderGameMode {
         int vigilanteCount = Math.max(1, RoleCountManager.getVigilanteCount(poolTarget));
         int neutralCount = RoleCountManager.getNeutralCount(poolTarget);
 
-        Harpymodloader.setRoleMaximum(ModRoles.SHERIFF_ID, 100);
         List<RoleInstance> generated = getAllRoles(killerCount, vigilanteCount, neutralCount, poolTarget, 0);
         Set<ResourceLocation> seen = new LinkedHashSet<>();
         for (RoleInstance instance : generated) {
@@ -117,17 +115,12 @@ public class SRERoleRotationGameMode extends SREMurderGameMode {
             }
         }
 
-        if (remainingCandidates.size() < poolTarget) {
-            List<SRERole> extras = new ArrayList<>(Noellesroles.getAllRoles());
-            Collections.shuffle(extras, new java.util.Random(serverWorld.random.nextLong()));
-            for (SRERole role : extras) {
-                if (remainingCandidates.size() >= poolTarget) {
-                    break;
-                }
-                if (isSelectableInRotation(role) && seen.add(role.identifier())) {
-                    remainingCandidates.add(role);
-                }
-            }
+        while (remainingCandidates.size() < poolTarget) {
+            // Companions and duplicate draws may leave gaps. Use the same eligible pool for every extra pick.
+            var extra = RoleSelectionRules.drawAdditional(remainingCandidates, role ->
+                    !seen.contains(role.identifier()) && !role.getFlags().contains("inner.role_rotation.hidden"));
+            if (extra == null || !seen.add(extra.identifier())) break;
+            remainingCandidates.add(extra);
         }
         while (remainingCandidates.size() < playerCount) {
             remainingCandidates.add(TMMRoles.CIVILIAN);
@@ -137,6 +130,7 @@ public class SRERoleRotationGameMode extends SREMurderGameMode {
 
     private static boolean isSelectableInRotation(SRERole role) {
         return role != null
+                && RoleSelectionRules.roundMaximum(role) > 0
                 && !role.isOtherModeRole()
                 && !SREDisableManager.isRoleDisabled(role)
                 && !Harpymodloader.VANNILA_ROLES.contains(role)
@@ -281,7 +275,11 @@ public class SRERoleRotationGameMode extends SREMurderGameMode {
             SRERole killerFallback = remainingCandidates.stream()
                     .filter(SRERole::canUseKiller)
                     .findFirst()
-                    .orElseGet(() -> SREEvilWarGameMode.pickRandomEvilWarKillerRole(serverWorld));
+                    .orElseGet(() -> {
+                        var extra = RoleSelectionRules.drawAdditional(selectedRoles.values(),
+                                role -> role.isKiller() && !role.getFlags().contains("inner.role_rotation.hidden"));
+                        return extra != null ? extra : TMMRoles.KILLER;
+                    });
             selectedRoles.put(adjustedPlayer.getUUID(), killerFallback);
             adjustedPlayer.sendSystemMessage(Component.translatable("gui.sre.role_rotation.role_adjusted",
                     RoleUtils.getRoleName(killerFallback)).withStyle(ChatFormatting.GOLD));

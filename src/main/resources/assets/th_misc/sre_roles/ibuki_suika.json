@@ -1,0 +1,10 @@
+{
+  "theme": {
+    "primary_color": "#954C18"
+  },
+  "localization": {
+    "name_key": "role.th_misc.ibuki_suika.name",
+    "intro_key": "role.th_misc.ibuki_suika.intro",
+    "announcement_key": "announcement.sre.role.th_misc.ibuki_suika"
+  }
+}

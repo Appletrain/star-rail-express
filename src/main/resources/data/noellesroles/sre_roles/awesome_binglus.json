@@ -1,0 +1,23 @@
+{
+  "faction": "starrailexpress:civilian",
+  "spawn": {
+    "max_count": 1
+  },
+  "components": {
+    "starrailexpress:shop_catalog": {
+      "entries": [
+        {
+          "item": "trainmurdermystery:note",
+          "cost": 10
+        },
+        {
+          "item": "noellesroles:giant_note",
+          "cost": 75
+        }
+      ]
+    },
+    "starrailexpress:interaction_handler": {
+      "handler": "noellesroles:awesome_binglus"
+    }
+  }
+}

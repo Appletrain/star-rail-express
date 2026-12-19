@@ -1,0 +1,37 @@
+{
+  "faction": "starrailexpress:loose_end",
+  "spawn": {
+    "max_count": 0
+  },
+  "skills": [
+    {
+      "slot": "primary_g",
+      "handler": "starrailexpress:super_loose_end_ability",
+      "cooldown_ticks": 0,
+      "initial_charges": -1,
+      "show_on_hud": false
+    },
+    {
+      "slot": "secondary_shift_g",
+      "handler": "starrailexpress:super_loose_end_shift",
+      "cooldown_ticks": 0,
+      "initial_charges": -1,
+      "show_on_hud": false
+    }
+  ],
+  "components": {
+    "starrailexpress:shop_catalog": {
+      "entries": [
+        {
+          "item": "noellesroles:throwing_knife",
+          "cost": 100
+        },
+        {
+          "item": "noellesroles:rope",
+          "cost": 150
+        }
+      ]
+    }
+  },
+  "state_slot": "noellesroles:super_loose_end"
+}

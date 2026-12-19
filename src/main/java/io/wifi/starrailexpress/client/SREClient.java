@@ -255,6 +255,11 @@ public class SREClient implements ClientModInitializer {
     }
     public static boolean isPlayerCreative() { return cachedPlayerCreative; }
     @Override public void onInitializeClient() {
+        io.wifi.starrailexpress.contract.client.BlackoutPresentation.install(
+                io.wifi.starrailexpress.client.gui.NocturnalBlackoutLighting::setLightingPhaseAndHud,
+                io.wifi.starrailexpress.client.gui.NocturnalBlackoutLighting::reset,
+                () -> StatusBarHUD.getInstance().reservedHeight());
+        RoleClientAssets.initialize();
         ClientTickEvents.END_CLIENT_TICK.register(client -> OptimizedTextRenderer.INSTANCE.markTickDirty());
         HudRenderCallback.EVENT.register((graphics, tick) -> {
             OptimizedTextRenderer.INSTANCE.beginFrame(graphics);
@@ -285,7 +290,7 @@ public class SREClient implements ClientModInitializer {
                 new io.wifi.starrailexpress.client.render.item.CustomPlayerPlushItemRenderer());
         EntityRendererRegistry.register(TMMEntities.SEAT, NoopRenderer::new);
         EntityRendererRegistry.register(TMMEntities.FIRECRACKER, FirecrackerEntityRenderer::new);
-        EntityRendererRegistry.register(TMMEntities.GRENADE, ThrownItemRenderer::new);
+        EntityRendererRegistry.register(TMMEntities.GRENADE, io.wifi.starrailexpress.client.render.entity.GrenadeRenderer::new);
         EntityRendererRegistry.register(TMMEntities.STICKY_GRENADE, ThrownItemRenderer::new);
         EntityRendererRegistry.register(TMMEntities.TIMED_GRENADE, ThrownItemRenderer::new);
         EntityRendererRegistry.register(TMMEntities.NOTE, NoteEntityRenderer::new);
@@ -345,7 +350,8 @@ public class SREClient implements ClientModInitializer {
                                 || (gameComponent.isRunning() && GameUtils.isPlayerAliveAndSurvival(player)
                                     && gameComponent.hasAudioFlag(SREGameWorldComponent.AUDIO_FLAG_PHANTOM_DRONE))),
                         (sound, plays) -> AmbienceUtil.registerBackgroundAmbience(
-                                new BackgroundAmbience(sound, plays::test, 20))));
+                                new BackgroundAmbience(sound, player -> plays.test(player)
+                                        && io.wifi.starrailexpress.api.role.RoleClient.allowAmbience(sound.getLocation()), 20))));
         AmbienceUtil.registerBackgroundAmbience(new MyBackgroundAmbience(TMMSounds.AMBIENT_TRAIN_INSIDE, SoundSource.AMBIENT,
                 (player) -> gameComponent != null && GameUtils.isPlayerAliveAndSurvivalIgnoreShitSplit(player)
                         && gameComponent.isOutsideSoundsAvailable() && isTrainMoving() && !SRE.isSkyVisible(player)

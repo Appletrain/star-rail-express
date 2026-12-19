@@ -17,12 +17,14 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import java.io.IOException;
+import java.io.OutputStream;
 import java.lang.reflect.Type;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.AtomicMoveNotSupportedException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
+import java.security.DigestInputStream;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.util.HexFormat;
@@ -46,8 +48,6 @@ public final class MapContentVersion {
         void onMapEdited(ServerLevel level, String normalizedMapName);
     }
 
-    private record FileDigestCache(java.time.Instant mtime, long size, String sha256) {}
-
     private static final Logger LOGGER = LoggerFactory.getLogger(MapContentVersion.class);
     private static final String META_DIR = "map_cache_meta";
     private static final String VERSIONS_FILE = "map_versions.json";
@@ -55,7 +55,6 @@ public final class MapContentVersion {
     private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
     private static final Type VERSIONS_MAP_TYPE = new TypeToken<Map<String, Long>>() {}.getType();
 
-    private static final Map<Path, FileDigestCache> FILE_DIGESTS = new ConcurrentHashMap<>();
     private static final Map<Path, Map<String, Long>> WORLD_EDIT_GENERATIONS = new ConcurrentHashMap<>();
     private static final List<EditListener> LISTENERS = new CopyOnWriteArrayList<>();
 
@@ -74,7 +73,6 @@ public final class MapContentVersion {
     }
 
     public static void clearServerCaches() {
-        FILE_DIGESTS.clear();
         WORLD_EDIT_GENERATIONS.clear();
     }
 
@@ -130,12 +128,6 @@ public final class MapContentVersion {
         Path normalizedRoot = worldRoot.toAbsolutePath().normalize();
         String key = normalizeMapKey(mapName);
         String storeKey = key.isEmpty() ? INLINE_KEY : key;
-        if (!key.isEmpty()) {
-            Path configPath = resolveMapConfigPath(normalizedRoot, key);
-            if (configPath != null) {
-                FILE_DIGESTS.remove(configPath);
-            }
-        }
         Map<String, Long> generations = loadWorldGenerations(normalizedRoot);
         long next;
         synchronized (generations) {
@@ -241,30 +233,18 @@ public final class MapContentVersion {
 
     private static String resolveMapConfigSha256(Path worldRoot, String normalizedKey) {
         Path configPath = resolveMapConfigPath(worldRoot, normalizedKey);
-        if (configPath == null || !Files.isRegularFile(configPath)) {
-            if (configPath != null) FILE_DIGESTS.remove(configPath);
-            return "absent";
-        }
+        if (configPath == null || !Files.isRegularFile(configPath)) return "absent";
+        // Two different map definitions can have the same size and modification time.
+        // Stream the contents to validate the L1 and L2 scan keys without retaining the entire JSON.
         try {
-            java.time.Instant mtime = Files.getLastModifiedTime(configPath).toInstant();
-            long size = Files.size(configPath);
-            FileDigestCache cached = FILE_DIGESTS.get(configPath);
-            if (cached != null && cached.mtime().equals(mtime) && cached.size() == size) {
-                return cached.sha256();
+            MessageDigest digest = MessageDigest.getInstance("SHA-256");
+            try (var input = new DigestInputStream(Files.newInputStream(configPath), digest)) {
+                input.transferTo(OutputStream.nullOutputStream());
             }
-            byte[] content = Files.readAllBytes(configPath);
-            String sha256 = sha256Hex(content);
-            FILE_DIGESTS.put(configPath, new FileDigestCache(mtime, size, sha256));
-            return sha256;
+            return HexFormat.of().formatHex(digest.digest());
         } catch (IOException e) {
             LOGGER.warn("Failed hashing map config {}", configPath, e);
             return "unreadable";
-        }
-    }
-
-    private static String sha256Hex(byte[] bytes) {
-        try {
-            return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(bytes));
         } catch (NoSuchAlgorithmException impossible) {
             throw new IllegalStateException(impossible);
         }

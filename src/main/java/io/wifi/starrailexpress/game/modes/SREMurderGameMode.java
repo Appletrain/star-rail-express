@@ -91,7 +91,6 @@ public class SREMurderGameMode extends GameMode {
         executeFunction(serverWorld.getServer().createCommandSourceStack(), "harpymodloader:start_game");
         if (!current.getAsBoolean()) return;
         MurderTimeEventComponent.KEY.get(serverWorld).initializeDefaults();
-        Harpymodloader.setRoleMaximum(ModRoles.SHERIFF_ID, 100);
         assignRole(serverWorld, gameWorldComponent, players);
     }
     public static void assignRole(ServerLevel serverWorld, SREGameWorldComponent gameWorldComponent, List<ServerPlayer> players) {
@@ -319,7 +318,6 @@ public class SREMurderGameMode extends GameMode {
         if (playerSize - forcedRoleSize <= 0)
             return List.of();
         List<SRERole> assignedKillers = killerPool.selectRoles(killerCount);
-        Harpymodloader.setRoleMaximum(ModRoles.SHERIFF_ID, 100);
         List<SRERole> assignedVigilantes = vigilantePool.selectRoles(vigilanteCount);
         List<SRERole> assignedNatures = neutralsPool.selectRoles(neutralsCount);
         long zeroKillers = assignedKillers.stream().filter(r -> r.getOccupiedRoleCount() <= 0).count();

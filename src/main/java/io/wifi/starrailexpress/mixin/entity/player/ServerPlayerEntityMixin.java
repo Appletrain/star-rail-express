@@ -1,6 +1,10 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package io.wifi.starrailexpress.mixin.entity.player;
 
+import io.wifi.starrailexpress.contract.role.RoleBehaviorEvents;
+import io.wifi.starrailexpress.api.registry.RoleEquipment;
+import net.minecraft.world.entity.item.ItemEntity;
+import net.minecraft.world.item.ItemStack;
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import io.wifi.starrailexpress.SRE;
@@ -53,6 +57,10 @@ public abstract class ServerPlayerEntityMixin {
     }
     @Inject(method = "attack", at = @At("HEAD"), cancellable = true)
     public void attack(Entity ctarget, CallbackInfo ci) {
+        if (io.wifi.starrailexpress.api.registry.RoleWorldRules.get().blockAttack((ServerPlayer) (Object) this, ctarget)) {
+            ci.cancel();
+            return;
+        }
         if (SRE.isLobby) { return; }
         ServerPlayer self = (ServerPlayer) (Object) this;
         if (self.isSpectator()) { return; }
@@ -118,5 +126,22 @@ public abstract class ServerPlayerEntityMixin {
             this.sre$poisonToiletTask.cancel();
             this.sre$poisonToiletTask = null;
         }
+    }
+
+    @Inject(method = "drop(Z)Z", at = @At("HEAD"), cancellable = true)
+    private void sre$selectedDrop(boolean entire, CallbackInfoReturnable<Boolean> cir) {
+        var player = (ServerPlayer) (Object) this;
+        if (RoleEquipment.blockDrop(player, player.getInventory().getSelected(), true, entire, false)) cir.setReturnValue(false);
+    }
+
+    @Inject(method = "drop(Lnet/minecraft/world/item/ItemStack;ZZ)Lnet/minecraft/world/entity/item/ItemEntity;",
+            at = @At("HEAD"), cancellable = true)
+    private void sre$drop(ItemStack stack, boolean random, boolean retain, CallbackInfoReturnable<ItemEntity> cir) {
+        if (RoleEquipment.blockDrop((ServerPlayer) (Object) this, stack, false, random, retain)) cir.setReturnValue(null);
+    }
+
+    @Inject(method = "stopSleepInBed", at = @At("HEAD"), cancellable = true)
+    private void sre$guardWake(CallbackInfo ci) {
+        if (RoleBehaviorEvents.PREVENT_WAKE.invoker().matches((ServerPlayer) (Object) this)) ci.cancel();
     }
 }

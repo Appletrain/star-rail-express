@@ -185,5 +185,15 @@
   "message.anime.re0_486.trigger.subtitle": "You were teleported back to your starting room",
   "message.anime.re0_486.trigger.text": "\"486\" %s Return by Position",
   "message.anime.re0_486.trigger.time_stop": "\"486\" Return by Position",
-  "message.anime.re0_486.trigger.title": "\"486\" Return by Position Triggered"
+  "message.anime.re0_486.trigger.title": "\"486\" Return by Position Triggered",
+  "announcement.sre.role.stupid_express.amnesiac": "Amnesiac",
+  "announcement.sre.role.stupid_express.arsonist": "Arsonist",
+  "announcement.sre.role.stupid_express.avaricious": "Pickpocket",
+  "announcement.sre.role.stupid_express.initiate": "Initiate",
+  "announcement.sre.role.stupid_express.necromancer": "Necromancer",
+  "role.stupid_express.amnesiac.name": "Amnesiac",
+  "role.stupid_express.arsonist.name": "Arsonist",
+  "role.stupid_express.avaricious.name": "Pickpocket",
+  "role.stupid_express.initiate.name": "Initiate",
+  "role.stupid_express.necromancer.name": "Necromancer"
 }

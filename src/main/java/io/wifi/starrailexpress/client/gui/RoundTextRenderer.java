@@ -435,6 +435,9 @@ public class RoundTextRenderer {
 
     private static void playAnnouncement(LocalPlayer player, net.minecraft.sounds.SoundEvent sound, float pitch) {
         if (player != null && ClientPresentation.active().allowSound(sound, player.level(), roleTexts)) {
+            if (sound == TMMSounds.UI_PIANO_STINGER && roleTexts != null) {
+                sound = io.wifi.starrailexpress.client.RoleClientAssets.revealSound(roleTexts.getId(), sound);
+            }
             player.level().playSeededSound(player, player.getX(), player.getY(), player.getZ(),
                     sound, SoundSource.MASTER, 10f, pitch, player.getRandom().nextLong());
         }

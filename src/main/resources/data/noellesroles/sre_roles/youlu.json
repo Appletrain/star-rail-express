@@ -1,0 +1,54 @@
+{
+  "faction": "starrailexpress:killer",
+  "spawn": {
+    "max_count": 1
+  },
+  "skills": [
+    {
+      "slot": "primary_g",
+      "handler": "starrailexpress:youlu_freecam",
+      "cooldown_ticks": 1200,
+      "initial_charges": -1,
+      "show_on_hud": true
+    }
+  ],
+  "components": {
+    "starrailexpress:shop_catalog": {
+      "entries": [
+        {
+          "item": "trainmurdermystery:knife",
+          "cost": 130
+        },
+        {
+          "item": "noellesroles:zero_one_five_gun",
+          "cost": 275
+        },
+        {
+          "item": "noellesroles:youlu_anchor",
+          "cost": 80
+        },
+        {
+          "item": "noellesroles:youlu_smoke",
+          "cost": 70
+        },
+        {
+          "item": "noellesroles:dream_blackout",
+          "cost": 160
+        },
+        {
+          "item": "trainmurdermystery:timed_grenade",
+          "cost": 350
+        },
+        {
+          "item": "trainmurdermystery:psycho_mode",
+          "cost": 460
+        },
+        {
+          "item": "trainmurdermystery:lockpick",
+          "cost": 100
+        }
+      ]
+    }
+  },
+  "state_slot": "noellesroles:youlu"
+}

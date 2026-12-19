@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package io.wifi.starrailexpress.mixin.client;
+import io.wifi.starrailexpress.client.RoleClientAssets;
+import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 import io.wifi.starrailexpress.contract.client.RoleViewEvents;
 import net.minecraft.client.gui.screens.Screen;
 import org.spongepowered.asm.mixin.injection.Inject;
@@ -34,6 +36,12 @@ import org.spongepowered.asm.mixin.injection.At;
 public class MinecraftClientMixin {
     @Inject(method = "setScreen", at = @At("HEAD"), cancellable = true)
     private void sre$guardScreen(Screen screen, CallbackInfo ci) {
+        for (var controller : RoleClientAssets.controllers()) {
+            if (controller.blockScreen(screen)) {
+                ci.cancel();
+                return;
+            }
+        }
         if (screen != null && RoleViewEvents.BLOCK_SCREEN.invoker().blocked(screen)) ci.cancel();
     }
     @Shadow
@@ -41,6 +49,10 @@ public class MinecraftClientMixin {
     public LocalPlayer player;
     @ModifyReturnValue(method = "shouldEntityAppearGlowing", at = @At("RETURN"))
     public boolean tmm$hasInstinctOutline(boolean original, @Local(argsOnly = true) Entity entity) {
+        for (var controller : RoleClientAssets.controllers()) {
+            var glow = controller.glow(entity);
+            if (glow != null) return glow;
+        }
         if (SRE.isLobby)
             return original;
         if (entity instanceof Player target && PlayerDimensionsAndRenderApi.GLOW_PLAYER.invoker().test(target)) return true;
@@ -73,5 +85,41 @@ public class MinecraftClientMixin {
                 return;
         }
         original.call(instance, value);
+    }
+
+    @Shadow private int rightClickDelay;
+
+    @Inject(method = "startAttack", at = @At("HEAD"), cancellable = true)
+    private void sre$startAttack(CallbackInfoReturnable<Boolean> cir) {
+        for (var controller : RoleClientAssets.controllers()) {
+            var decision = controller.startAttack();
+            if (decision != null) {
+                cir.setReturnValue(decision);
+                return;
+            }
+        }
+    }
+
+    @Inject(method = "continueAttack", at = @At("HEAD"), cancellable = true)
+    private void sre$continueAttack(boolean attacking, CallbackInfo ci) {
+        if (!attacking) return;
+        for (var controller : RoleClientAssets.controllers()) {
+            if (controller.blockAttack()) {
+                ci.cancel();
+                return;
+            }
+        }
+    }
+
+    @Inject(method = "startUseItem", at = @At("HEAD"), cancellable = true)
+    private void sre$useItem(CallbackInfo ci) {
+        for (var controller : RoleClientAssets.controllers()) {
+            var delay = controller.useItemDelay();
+            if (delay != null) rightClickDelay = Math.max(delay, 0);
+            if (delay != null || controller.blockAttack()) {
+                ci.cancel();
+                return;
+            }
+        }
     }
 }

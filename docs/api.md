@@ -228,12 +228,10 @@ boolean canRefreshTask(Player player, Task taskType)
 
 ```java
 // 示例：某职业永远不会刷出睡觉/马桶任务
-TMMRoles.registerRole(new NormalRole(...)
-        .addUnrefreshableTasks(Task.SLEEP, Task.TOILET));
+role.addUnrefreshableTasks(Task.SLEEP, Task.TOILET);
 
 // 示例：某职业只会刷出进食和喝水任务
-TMMRoles.registerRole(new NormalRole(...)
-        .addOnlyRefreshableTasks(Task.EAT, Task.DRINK));
+role.addOnlyRefreshableTasks(Task.EAT, Task.DRINK);
 ```
 
 #### 获取技能冷却组件
@@ -297,12 +295,14 @@ new ExtraEffectRole(ResourceLocation id, int color, boolean isInnocent,
 
 #### 注册新角色 / Registering a New Role
 
+在 `fabric.mod.json` 的 `sre:role_bootstrap` 中声明 `RoleBootstrap` 实现。对应 ID 必须有 `data/starrailexpress/sre_roles/my_role.json`，例如 `{"faction":"starrailexpress:killer"}`。客户端从 `assets/starrailexpress/sre_roles/my_role.json` 加载样式。行为对象仅在 `register(Context context)` 中绑定。
+
 ```java
 // 1. 创建角色 ID
 public static final ResourceLocation MY_ROLE_ID = SRE.id("my_role");
 
-// 2. 注册角色
-public static final SRERole MY_ROLE = TMMRoles.registerRole(
+// 2. 在启动入口绑定行为
+context.bindBehavior(
     new NormalRole(
         MY_ROLE_ID,
         new Color(75, 0, 130).getRGB(), // 颜色

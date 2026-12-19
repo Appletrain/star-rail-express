@@ -1,0 +1,10 @@
+{
+  "theme": {
+    "primary_color": "#1E64B4"
+  },
+  "localization": {
+    "name_key": "role.noellesroles.water_ghost.name",
+    "intro_key": "role.noellesroles.water_ghost.intro",
+    "announcement_key": "announcement.sre.role.noellesroles.water_ghost"
+  }
+}

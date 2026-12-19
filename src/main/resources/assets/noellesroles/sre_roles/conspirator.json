@@ -1,0 +1,10 @@
+{
+  "theme": {
+    "primary_color": "#551A8B"
+  },
+  "localization": {
+    "name_key": "role.noellesroles.conspirator.name",
+    "intro_key": "role.noellesroles.conspirator.intro",
+    "announcement_key": "announcement.sre.role.noellesroles.conspirator"
+  }
+}

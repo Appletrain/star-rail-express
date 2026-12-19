@@ -1,0 +1,35 @@
+{
+  "faction": "starrailexpress:killer",
+  "spawn": {
+    "min_players": 12,
+    "max_count": 1
+  },
+  "skills": [
+    {
+      "slot": "primary_g",
+      "handler": "starrailexpress:blood_feudist_toggle",
+      "cooldown_ticks": 0,
+      "initial_charges": -1,
+      "show_on_hud": false
+    }
+  ],
+  "components": {
+    "starrailexpress:shop_catalog": {
+      "entries": [
+        {
+          "item": "trainmurdermystery:crowbar",
+          "cost": 35
+        },
+        {
+          "item": "trainmurdermystery:lockpick",
+          "cost": 80
+        },
+        {
+          "item": "trainmurdermystery:psycho_mode",
+          "cost": 275
+        }
+      ]
+    }
+  },
+  "state_slot": "noellesroles:blood_feudist"
+}

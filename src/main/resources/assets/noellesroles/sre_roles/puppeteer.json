@@ -1,0 +1,10 @@
+{
+  "theme": {
+    "primary_color": "#8A2BE2"
+  },
+  "localization": {
+    "name_key": "role.noellesroles.puppeteer.name",
+    "intro_key": "role.noellesroles.puppeteer.intro",
+    "announcement_key": "announcement.sre.role.noellesroles.puppeteer"
+  }
+}

@@ -1,0 +1,10 @@
+{
+  "theme": {
+    "primary_color": "#F4ADC1"
+  },
+  "localization": {
+    "name_key": "role.noellesroles.cake_maker.name",
+    "intro_key": "role.noellesroles.cake_maker.intro",
+    "announcement_key": "announcement.sre.role.noellesroles.cake_maker"
+  }
+}

@@ -1,0 +1,20 @@
+{
+  "faction": "starrailexpress:vigilante",
+  "spawn": {
+    "max_count": 0
+  },
+  "components": {
+    "starrailexpress:shop_catalog": {
+      "entries": [
+        {
+          "item": "minecraft:potion",
+          "cost": 200
+        },
+        {
+          "item": "noellesroles:taomuding",
+          "cost": 150
+        }
+      ]
+    }
+  }
+}

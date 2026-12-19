@@ -1,0 +1,31 @@
+{
+  "faction": "starrailexpress:civilian",
+  "spawn": {
+    "min_players": 12,
+    "max_count": 1
+  },
+  "skills": [
+    {
+      "slot": "primary_g",
+      "handler": "starrailexpress:clockmaker_use_skill",
+      "cooldown_ticks": 0,
+      "initial_charges": -1,
+      "show_on_hud": false
+    }
+  ],
+  "components": {
+    "starrailexpress:shop_catalog": {
+      "entries": [
+        {
+          "item": "minecraft:clock",
+          "cost": 100
+        },
+        {
+          "item": "noellesroles:pocket_watch",
+          "cost": 150
+        }
+      ]
+    }
+  },
+  "state_slot": "noellesroles:clockmaker"
+}

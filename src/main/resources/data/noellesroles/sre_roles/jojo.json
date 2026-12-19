@@ -1,0 +1,20 @@
+{
+  "faction": "starrailexpress:vigilante",
+  "spawn": {
+    "max_count": 0
+  },
+  "skills": [
+    {
+      "slot": "primary_g",
+      "handler": "starrailexpress:jojo_timestop",
+      "cooldown_ticks": 4800,
+      "initial_charges": -1,
+      "show_on_hud": false
+    }
+  ],
+  "components": {
+    "starrailexpress:shop_catalog": {
+      "entries": []
+    }
+  }
+}

@@ -1,0 +1,10 @@
+{
+  "theme": {
+    "primary_color": "#FF3669"
+  },
+  "localization": {
+    "name_key": "role.noellesroles.wayfarer.name",
+    "intro_key": "role.noellesroles.wayfarer.intro",
+    "announcement_key": "announcement.sre.role.noellesroles.wayfarer"
+  }
+}

@@ -46,9 +46,9 @@ import java.util.List;
 import java.util.concurrent.ConcurrentHashMap;
 public class TraitorAndModifiers {
     public static final ResourceLocation TRAITOR_ID = Noellesroles.id("traitor");
-    public static SRERole TRAITOR = TMMRoles.registerBuiltin(new SRERole(TRAITOR_ID, new Color(139, 0, 0).getRGB(), false, true,
+    public static SRERole TRAITOR = new SRERole(TRAITOR_ID, new Color(139, 0, 0).getRGB(), false, true,
             SRERole.MoodType.FAKE, Integer.MAX_VALUE, true
-    ) {}).setDefaultMax(0).setCanBeRandomedByOtherRoles(false);
+    ) {}.setDefaultMax(0).setCanBeRandomedByOtherRoles(false);
     public static SREModifier SNEAKY = HMLModifiers.registerModifier(new SREModifier(Noellesroles.id("sneaky"),
             new Color(75, 0, 130).getRGB(), null, null, false, true)).setDefaultEnableChance(800);
     public static SREModifier BUTTER_FINGERS = HMLModifiers.registerModifier(new SREModifier(Noellesroles.id("butter_fingers"),

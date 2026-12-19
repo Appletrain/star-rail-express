@@ -1,0 +1,10 @@
+{
+  "theme": {
+    "primary_color": "#00FFFF"
+  },
+  "localization": {
+    "name_key": "role.noellesroles.better_vigilante.name",
+    "intro_key": "role.noellesroles.better_vigilante.intro",
+    "announcement_key": "announcement.sre.role.noellesroles.better_vigilante"
+  }
+}

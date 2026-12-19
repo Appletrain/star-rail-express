@@ -1,0 +1,10 @@
+{
+  "theme": {
+    "primary_color": "#7E2454"
+  },
+  "localization": {
+    "name_key": "role.noellesroles.doomed_sinner.name",
+    "intro_key": "role.noellesroles.doomed_sinner.intro",
+    "announcement_key": "announcement.sre.role.noellesroles.doomed_sinner"
+  }
+}

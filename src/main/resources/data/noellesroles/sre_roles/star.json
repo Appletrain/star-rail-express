@@ -1,0 +1,17 @@
+{
+  "faction": "starrailexpress:civilian",
+  "spawn": {
+    "max_count": 1
+  },
+  "components": {
+    "starrailexpress:shop_catalog": {
+      "entries": [
+        {
+          "item": "noellesroles:signature_paper",
+          "cost": 100
+        }
+      ]
+    }
+  },
+  "state_slot": "noellesroles:star"
+}

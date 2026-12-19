@@ -304,3 +304,7 @@ class org/agmas/noellesroles/client/widget/custom_button/ModernButton$ModernButt
   method accentColor public (I)Lorg/agmas/noellesroles/client/widget/custom_button/ModernButton$ModernButtonBuilder; - -
   method accentBar public,varargs ([Lorg/agmas/noellesroles/client/widget/custom_button/ModernButton$AccentSide;)Lorg/agmas/noellesroles/client/widget/custom_button/ModernButton$ModernButtonBuilder; - -
   method build public ()Lorg/agmas/noellesroles/client/widget/custom_button/ModernButton; - -
+
+class io/wifi/starrailexpress/api/role/RoleSeats public,final java/lang/Object - -
+  method kind public,static (Ljava/lang/Object;)Lio/wifi/starrailexpress/contract/client/PlayerSeat$Kind; - -
+  method inspect public,static (Lnet/minecraft/client/gui/components/Button;Lnet/minecraft/client/player/AbstractClientPlayer;Ljava/util/function/Predicate;)Lio/wifi/starrailexpress/contract/client/PlayerSeat$View; (Lnet/minecraft/client/gui/components/Button;Lnet/minecraft/client/player/AbstractClientPlayer;Ljava/util/function/Predicate<Ljava/util/UUID;>;)Lio/wifi/starrailexpress/contract/client/PlayerSeat$View; -

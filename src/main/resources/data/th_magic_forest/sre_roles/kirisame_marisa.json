@@ -1,0 +1,26 @@
+{
+  "faction": "starrailexpress:civilian",
+  "spawn": {
+    "min_players": 18,
+    "max_count": 1
+  },
+  "skills": [
+    {
+      "slot": "primary_g",
+      "handler": "starrailexpress:marisa_magic",
+      "cooldown_ticks": 1200,
+      "initial_charges": -1,
+      "show_on_hud": true
+    }
+  ],
+  "components": {
+    "starrailexpress:shop_catalog": {
+      "entries": [
+        {
+          "item": "noellesroles:mini_bagualu",
+          "cost": 200
+        }
+      ]
+    }
+  }
+}

@@ -1,0 +1,10 @@
+{
+  "theme": {
+    "primary_color": "#8F00FF"
+  },
+  "localization": {
+    "name_key": "role.stupid_express.avaricious.name",
+    "intro_key": "role.stupid_express.avaricious.intro",
+    "announcement_key": "announcement.sre.role.stupid_express.avaricious"
+  }
+}

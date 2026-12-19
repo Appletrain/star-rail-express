@@ -1,0 +1,10 @@
+{
+  "theme": {
+    "primary_color": "#FFD700"
+  },
+  "localization": {
+    "name_key": "role.meetingrole.dummy_bird.name",
+    "intro_key": "role.meetingrole.dummy_bird.intro",
+    "announcement_key": "announcement.sre.role.meetingrole.dummy_bird"
+  }
+}

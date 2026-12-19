@@ -1,0 +1,10 @@
+{
+  "theme": {
+    "primary_color": "#9400D3"
+  },
+  "localization": {
+    "name_key": "role.noellesroles.undead_lord.name",
+    "intro_key": "role.noellesroles.undead_lord.intro",
+    "announcement_key": "announcement.sre.role.noellesroles.undead_lord"
+  }
+}

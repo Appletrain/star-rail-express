@@ -36,7 +36,7 @@ public final class SkillExecutionGameTest implements FabricGameTest {
             if (current == role) before.incrementAndGet();
             return true;
         });
-        RoleSkill.registerLegacy(role, context -> true);
+        RoleSkill.register(role, RoleSkill.skill(SRE.id("handler_probe"), "probe", context -> true).build());
         game.setGameStatus(GameStatus.ACTIVE);
         game.isSkillAvailable = true;
         game.addRole(actor, role, false);
@@ -103,13 +103,13 @@ public final class SkillExecutionGameTest implements FabricGameTest {
             role.result = Result.UNHANDLED;
             helper.assertTrue(press(actor) == Result.UNHANDLED, "Missing fallback reported success");
             role.result = Result.SUCCESS;
-            RoleSkill.registerLegacy(role, context -> false);
+            RoleSkill.register(role, RoleSkill.skill(SRE.id("handler_probe"), "probe", context -> false).build());
             helper.assertTrue(press(actor) == Result.REJECTED && role.calls == 2, "Rejected handler delegated");
             RoleSkill.unregister(role.identifier());
             var calls = new AtomicInteger();
-            RoleSkill.register(role, context -> { calls.incrementAndGet(); });
-            helper.assertTrue(press(actor) == Result.UNCONFIRMED && calls.get() == 1 && role.calls == 2
-                    && successes.get() == 0, "Void handler reported success or delegated");
+            RoleSkill.register(role, RoleSkill.skill(SRE.id("handler_probe"), "probe", context -> { calls.incrementAndGet(); return false; }).build());
+            helper.assertTrue(press(actor) == Result.REJECTED && calls.get() == 1 && role.calls == 2
+                    && successes.get() == 0, "Failed handler reported success or delegated");
             RoleSkill.unregister(role.identifier());
             helper.assertTrue(RoleSkill.beginUse(actor) && successes.get() == 1 && role.calls == 3,
                     "Role success was not delivered once");

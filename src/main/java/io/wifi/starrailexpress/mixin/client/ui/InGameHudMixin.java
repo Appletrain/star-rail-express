@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package io.wifi.starrailexpress.mixin.client.ui;
+import io.wifi.starrailexpress.client.roles.RoleViewRules;
 
 import io.wifi.starrailexpress.contract.client.HudVisibilityGate;
 import com.llamalad7.mixinextras.injector.wrapmethod.WrapMethod;
@@ -186,5 +187,11 @@ public class InGameHudMixin {
                 this.minecraft.getProfiler().pop();
             }
         }
+    }
+
+    @Inject(method = "render", at = @At(value = "INVOKE",
+            target = "Lcom/mojang/blaze3d/systems/RenderSystem;disableDepthTest()V", shift = At.Shift.BEFORE))
+    private void sre$overlay(GuiGraphics graphics, DeltaTracker tracker, CallbackInfo ci) {
+        RoleViewRules.get().overlay(graphics);
     }
 }

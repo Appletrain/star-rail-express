@@ -1,0 +1,53 @@
+{
+  "faction": "starrailexpress:civilian",
+  "spawn": {
+    "min_players": 16,
+    "max_count": 1
+  },
+  "components": {
+    "starrailexpress:shop_catalog": {
+      "entries": [
+        {
+          "item": "noellesroles:fake_knife",
+          "cost": 50
+        },
+        {
+          "item": "noellesroles:fake_crowbar",
+          "cost": 35
+        },
+        {
+          "item": "noellesroles:fake_lockpick",
+          "cost": 80
+        },
+        {
+          "item": "trainmurdermystery:firecracker",
+          "cost": 30
+        },
+        {
+          "item": "noellesroles:fake_body_bag",
+          "cost": 100
+        },
+        {
+          "item": "trainmurdermystery:note",
+          "cost": 100
+        },
+        {
+          "item": "noellesroles:fake_revolver",
+          "cost": 175
+        },
+        {
+          "item": "noellesroles:fake_grenade",
+          "cost": 200
+        },
+        {
+          "item": "noellesroles:fake_psycho_mode",
+          "cost": 325
+        }
+      ]
+    },
+    "starrailexpress:interaction_handler": {
+      "handler": "noellesroles:magician"
+    }
+  },
+  "state_slot": "noellesroles:magician"
+}

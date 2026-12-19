@@ -118,6 +118,28 @@ class MapScannerCacheTest {
     }
 
     @Test
+    void sameSizeRewriteWithPreservedTimestampChangesOnlyTheContentVersion(@TempDir Path worldRoot) throws Exception {
+        Path file = worldRoot.resolve("train_maps/express.json");
+        Files.createDirectories(file.getParent());
+        Files.writeString(file, "{\"map\":\"v1\"}");
+        var timestamp = Files.getLastModifiedTime(file);
+        long size = Files.size(file);
+        String initial = MapContentVersion.resolveVersion(worldRoot, "express");
+
+        Files.writeString(file, "{\"map\":\"v2\"}");
+        Files.setLastModifiedTime(file, timestamp);
+        assertEquals(size, Files.size(file));
+        assertEquals(timestamp, Files.getLastModifiedTime(file));
+        String edited = MapContentVersion.resolveVersion(worldRoot, "express");
+        assertNotEquals(initial, edited);
+        assertEquals(edited, MapContentVersion.resolveVersion(worldRoot, "express.json"));
+
+        Files.writeString(file, "{\"map\":\"v1\"}");
+        Files.setLastModifiedTime(file, timestamp);
+        assertEquals(initial, MapContentVersion.resolveVersion(worldRoot, "express"));
+    }
+
+    @Test
     void sameNameMapEditViaConfigChangeOrEditSignalInvalidatesCache(@TempDir Path worldRoot) throws Exception {
         Path mapFile = worldRoot.resolve("train_maps/express.json");
         Files.createDirectories(mapFile.getParent());

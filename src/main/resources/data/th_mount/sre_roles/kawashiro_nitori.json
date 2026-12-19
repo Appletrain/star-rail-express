@@ -1,0 +1,26 @@
+{
+  "faction": "starrailexpress:loose_end",
+  "spawn": {
+    "min_players": 12,
+    "max_count": 1
+  },
+  "skills": [
+    {
+      "slot": "primary_g",
+      "handler": "starrailexpress:nitori_exchange",
+      "cooldown_ticks": 600,
+      "initial_charges": -1,
+      "show_on_hud": true
+    }
+  ],
+  "components": {
+    "starrailexpress:shop_catalog": {
+      "entries": [
+        {
+          "item": "noellesroles:dealer_package",
+          "cost": 100
+        }
+      ]
+    }
+  }
+}

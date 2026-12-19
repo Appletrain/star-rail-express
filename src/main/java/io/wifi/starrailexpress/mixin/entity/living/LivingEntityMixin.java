@@ -1,6 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package io.wifi.starrailexpress.mixin.entity.living;
 
+import net.minecraft.world.damagesource.DamageSource;
+import com.llamalad7.mixinextras.injector.ModifyReturnValue;
+import io.wifi.starrailexpress.api.registry.RoleEquipment;
 import io.wifi.starrailexpress.content.block_entity.PlateTrayBlockEntity;
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
@@ -191,7 +194,7 @@ public abstract class LivingEntityMixin extends EntityMixin {
 
     @Inject(method = "setSprinting", at = @At("HEAD"), cancellable = true)
     private void sre$restrictSprint(boolean sprinting, CallbackInfo ci) {
-        if (sprinting && (Object) this instanceof Player p && PlayerRuleEvents.BLOCK_SPRINT.invoker().test(p)) ci.cancel();
+        if (sprinting && (Object) this instanceof Player p && (!RoleEquipment.allowSprint(p) || PlayerRuleEvents.BLOCK_SPRINT.invoker().test(p))) ci.cancel();
     }
 
     @Inject(method = "updateFallFlying", at = @At("HEAD"), cancellable = true)
@@ -210,11 +213,31 @@ public abstract class LivingEntityMixin extends EntityMixin {
     private ItemStack sre$consumePortion(ItemStack stack, Level level, net.minecraft.world.entity.LivingEntity user,
                                          Operation<ItemStack> original) {
         if (!(user instanceof ServerPlayer player)) return original.call(stack, level, user);
+        boolean milk = stack.getItem() instanceof net.minecraft.world.item.MilkBucketItem;
         var portion = PlateTrayBlockEntity.takePortion(stack);
         ItemStack result = original.call(stack, level, user);
+        if (milk && player.isAlive() && !player.isSpectator()) RoleBehaviorEvents.AFTER_NUTRITION.invoker().run(player);
         if (!portion.isEmpty() && player.isAlive() && !player.isSpectator()) {
             PlateTrayBlockEntity.consumeSubstances(player, portion);
         }
         return result;
+    }
+
+    @ModifyReturnValue(method = "getJumpPower()F", at = @At("RETURN"))
+    private float sre$jumpMultiplier(float power) {
+        if (!((Object) this instanceof Player player)) return power;
+        var movement = RoleEquipment.movement(player);
+        return movement == null ? power : power * movement.jumpMultiplier();
+    }
+
+    @Inject(method = "hurt", at = @At("RETURN"))
+    private void sre$afterDamage(DamageSource source, float amount, CallbackInfoReturnable<Boolean> cir) {
+        if (cir.getReturnValueZ() && amount > 0 && (Object) this instanceof ServerPlayer player)
+            RoleBehaviorEvents.AFTER_DAMAGE.invoker().run(player);
+    }
+
+    @Inject(method = "stopSleeping", at = @At("HEAD"), cancellable = true)
+    private void sre$guardWake(CallbackInfo ci) {
+        if ((Object) this instanceof Player player && RoleBehaviorEvents.PREVENT_WAKE.invoker().matches(player)) ci.cancel();
     }
 }

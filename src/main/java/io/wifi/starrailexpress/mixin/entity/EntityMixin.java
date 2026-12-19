@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package io.wifi.starrailexpress.mixin.entity;
+import com.llamalad7.mixinextras.injector.ModifyReturnValue;
+import io.wifi.starrailexpress.api.registry.RoleWorldRules;
 
 import io.wifi.starrailexpress.api.WorldInteractionRules;
 import io.wifi.starrailexpress.contract.match.PlayerRuleEvents;
@@ -7,7 +9,6 @@ import net.minecraft.sounds.SoundEvent;
 import com.llamalad7.mixinextras.injector.wrapmethod.WrapMethod;
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import io.wifi.starrailexpress.SRE;
-import io.wifi.starrailexpress.api.SRERole;
 import io.wifi.starrailexpress.cca.SREGameWorldComponent;
 import io.wifi.starrailexpress.cca.SREPlayerAFKComponent;
 import io.wifi.starrailexpress.event.CanCollideWith;
@@ -24,7 +25,6 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.Vec3;
 import net.minecraft.world.scores.PlayerTeam;
 import org.agmas.harpymodloader.component.WorldModifierComponent;
-import org.agmas.noellesroles.role.ModRoles;
 import org.jetbrains.annotations.Nullable;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
@@ -198,36 +198,29 @@ public class EntityMixin implements SRECollisionCacheHolder {
 
     @Inject(method = "canSpawnSprintParticle", at = @At("HEAD"), cancellable = true)
     private void onSpawnSprintParticle(CallbackInfoReturnable<Boolean> ci) {
-        if (SRE.isLobby) {
-            return;
-        }
-        Entity self = (Entity) (Object) this;
-        if (self instanceof Player player && player.isInvisible()) {
-            SRERole role = CollisionRuntimeCache.getPlayerRole(player);
-            if (role == ModRoles.WIND_YAOSE || role == ModRoles.NOSTALGIST) {
-                ci.setReturnValue(false);
-                ci.cancel();
-            }
+        if ((Object) this instanceof Player player && RoleWorldRules.get().hideSteps(player)) {
+            ci.setReturnValue(false);
         }
     }
 
     @Inject(method = "playStepSound", at = @At("HEAD"), cancellable = true)
     private void onPlayStepSound(BlockPos pos, BlockState state, CallbackInfo ci) {
-        if ((Object) this instanceof Player p && PlayerRuleEvents.SILENT_STEPS.invoker().test(p)) { ci.cancel(); return; }
-        if (SRE.isLobby) {
-            return;
-        }
-        if ((Entity) (Object) this instanceof Player player && player.isInvisible()) {
-            SRERole role = CollisionRuntimeCache.getPlayerRole(player);
-            if (role == ModRoles.WIND_YAOSE || role == ModRoles.NOSTALGIST) {
-                ci.cancel();
-            }
+        if ((Object) this instanceof Player player
+                && (PlayerRuleEvents.SILENT_STEPS.invoker().test(player) || RoleWorldRules.get().hideSteps(player))) {
+            ci.cancel();
         }
     }
 
     @Inject(method = "isInvisibleTo", at = @At("HEAD"), cancellable = true)
     private void sre$restrictViewer(Player viewer, CallbackInfoReturnable<Boolean> result) {
         var entity = (Entity) (Object) this;
+        if (entity instanceof Player player) {
+            Boolean hidden = RoleWorldRules.get().invisibleTo(player, viewer);
+            if (hidden != null) {
+                result.setReturnValue(hidden);
+                return;
+            }
+        }
         if (entity instanceof Player p && PlayerRuleEvents.HIDE_FROM.invoker().hide(p, viewer)
                 || entity instanceof net.minecraft.world.entity.item.ItemEntity && WorldInteractionRules.hideDrop(entity, viewer)) {
             result.setReturnValue(true);
@@ -237,5 +230,15 @@ public class EntityMixin implements SRECollisionCacheHolder {
     @Inject(method = "broadcastToPlayer", at = @At("HEAD"), cancellable = true)
     private void sre$limitTracking(ServerPlayer viewer, CallbackInfoReturnable<Boolean> cir) {
         if (WorldInteractionRules.hideMarker((Entity) (Object) this, viewer)) cir.setReturnValue(false);
+    }
+
+    @ModifyReturnValue(method = "isInvisible", at = @At("RETURN"))
+    private boolean sre$hidden(boolean original) {
+        return original || (Object) this instanceof Player player && RoleWorldRules.get().invisible(player);
+    }
+
+    @ModifyReturnValue(method = "isInvisibleTo", at = @At("RETURN"))
+    private boolean sre$viewerVisibility(boolean original, Player viewer) {
+        return original && !RoleWorldRules.get().seeInvisible(viewer);
     }
 }

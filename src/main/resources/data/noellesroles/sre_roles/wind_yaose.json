@@ -1,0 +1,25 @@
+{
+  "faction": "starrailexpress:killer",
+  "spawn": {
+    "max_count": 1
+  },
+  "skills": [
+    {
+      "slot": "primary_g",
+      "handler": "starrailexpress:wind_yaose_volume",
+      "cooldown_ticks": 2400,
+      "initial_charges": -1,
+      "show_on_hud": false
+    }
+  ],
+  "components": {
+    "starrailexpress:shop_catalog": {
+      "entries": [
+        {
+          "item": "minecraft:wind_charge",
+          "cost": 50
+        }
+      ]
+    }
+  }
+}

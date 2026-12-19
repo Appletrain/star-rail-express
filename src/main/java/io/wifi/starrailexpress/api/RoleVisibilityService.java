@@ -155,7 +155,7 @@ public final class RoleVisibilityService {
         var instinctColors = new HashMap<UUID, Integer>();
         var view = new View(visible, teammates, inspected, instinctHidden, instinctColors, access == Access.FINAL, access != Access.NONE);
         if (access == Access.NONE) return view;
-        var roles = SRERoleWorldComponent.KEY.get(world).getRoles();
+        var roles = SRERoleWorldComponent.KEY.get(world).roleView();
         UUID self = viewer.getUUID();
         SRERole own = roles.get(self);
         if (own != null) visible.put(self, own);
@@ -251,7 +251,7 @@ public final class RoleVisibilityService {
                 && (instinctDirty || (world.getGameTime() % 4L) == 0L);
         instinctDirty = false;
         if (sentAccess.isEmpty() && grants.isEmpty() && !checkInstinct) return;
-        Map<UUID, SRERole> roles = checkInstinct ? SRERoleWorldComponent.KEY.get(world).getRoles() : Map.of();
+        Map<UUID, SRERole> roles = checkInstinct ? SRERoleWorldComponent.KEY.get(world).roleView() : Map.of();
         for (ServerPlayer viewer : world.players()) {
             UUID id = viewer.getUUID();
             Access access = access(viewer);
@@ -287,7 +287,7 @@ public final class RoleVisibilityService {
     }
 
     public void invalidate(UUID id) {
-        grants.remove(id);
+        if (grants.remove(id) != null) sentAccess.put(id, Access.NONE);
         instinctDirty = true;
         for (var entry : grants.entrySet()) {
             if (entry.getValue().remove(id) != null) sentAccess.put(entry.getKey(), Access.NONE);

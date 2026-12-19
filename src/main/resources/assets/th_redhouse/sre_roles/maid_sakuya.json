@@ -1,0 +1,10 @@
+{
+  "theme": {
+    "primary_color": "#A4ADC1"
+  },
+  "localization": {
+    "name_key": "role.th_redhouse.maid_sakuya.name",
+    "intro_key": "role.th_redhouse.maid_sakuya.intro",
+    "announcement_key": "announcement.sre.role.th_redhouse.maid_sakuya"
+  }
+}

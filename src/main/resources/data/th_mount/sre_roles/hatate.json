@@ -1,0 +1,25 @@
+{
+  "faction": "starrailexpress:civilian",
+  "spawn": {
+    "max_count": 1
+  },
+  "components": {
+    "starrailexpress:shop_catalog": {
+      "entries": [
+        {
+          "item": "noellesroles:delivery_box",
+          "cost": 100
+        },
+        {
+          "item": "minecraft:bundle",
+          "cost": 150
+        },
+        {
+          "item": "noellesroles:newspaper",
+          "cost": 50
+        }
+      ]
+    }
+  },
+  "state_slot": "noellesroles:ayayaya"
+}

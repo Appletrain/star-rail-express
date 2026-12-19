@@ -77,8 +77,8 @@ public final class PhotographerFrameEvents {
         if (!(player.level() instanceof ServerLevel) || !GameUtils.isPlayerAliveAndSurvival(player)) { return false; }
         if (frame.level() != player.level() || player.distanceToSqr(frame) > 36.0) { return false; }
         NoellesRolesConfig cfg = NoellesRolesConfig.HANDLER.instance();
-        SrePhotographerFrame frameState = (SrePhotographerFrame) frame;
-        if (cfg.photographerFrameMaxTeleports > 0 && frameState.sre$getTeleportCount() >= cfg.photographerFrameMaxTeleports) {
+        FrameState frameState = FrameState.of(frame);
+        if (cfg.photographerFrameMaxTeleports > 0 && frameState.teleports() >= cfg.photographerFrameMaxTeleports) {
             return false;
         }
         long now = player.level().getGameTime();
@@ -117,7 +117,7 @@ public final class PhotographerFrameEvents {
         float yaw = data.get(Frame.YAW).orElse(player.getYRot());
         float pitch = data.get(Frame.PITCH).orElse(player.getXRot());
         LAST_TELEPORT_TICK.put(player.getUUID(), now);
-        frameState.sre$setTeleportCount(frameState.sre$getTeleportCount() + 1);
+        frameState.recordTeleport(frame);
         player.teleportTo(targetLevel, pos.x, pos.y, pos.z, yaw, pitch);
         player.fallDistance = 0.0F;
         player.addEffect(new MobEffectInstance(MobEffects.BLINDNESS,

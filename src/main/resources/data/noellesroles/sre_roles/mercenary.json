@@ -1,0 +1,34 @@
+{
+  "faction": "starrailexpress:loose_end",
+  "spawn": {
+    "min_players": 12,
+    "max_count": 1
+  },
+  "components": {
+    "starrailexpress:shop_catalog": {
+      "entries": [
+        {
+          "item": "noellesroles:mercenary_contract",
+          "cost": 75
+        },
+        {
+          "item": "minecraft:shield",
+          "cost": 150
+        },
+        {
+          "item": "trainmurdermystery:lockpick",
+          "cost": 100
+        },
+        {
+          "item": "trainmurdermystery:derringer",
+          "cost": 300
+        },
+        {
+          "item": "trainmurdermystery:knife",
+          "cost": 130
+        }
+      ]
+    }
+  },
+  "state_slot": "noellesroles:mercenary"
+}

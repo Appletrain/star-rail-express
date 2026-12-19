@@ -117,6 +117,7 @@ public class Noellesroles implements ModInitializer {
         );
         HSRConstants.init();
         ModRoles.init();
+        io.wifi.starrailexpress.api.registry.RolePacks.initialize();
         org.agmas.noellesroles.game.roles.innocence.magician.MagicianPlayerComponent.registerVisibility();
         org.agmas.noellesroles.init.NRInstinctVisibility.register();
         SingerPlayerComponent.registerCleanup();

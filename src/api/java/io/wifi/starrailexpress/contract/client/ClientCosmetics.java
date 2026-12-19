@@ -3,6 +3,7 @@ package io.wifi.starrailexpress.contract.client;
 import java.util.Objects;
 import java.util.UUID;
 import net.minecraft.client.player.AbstractClientPlayer;
+import net.minecraft.resources.ResourceLocation;
 import org.jetbrains.annotations.Nullable;
 
 /** Client-only, live appearance decisions. Consumers never need the underlying config or modifier state. */
@@ -14,6 +15,8 @@ public final class ClientCosmetics {
         @Nullable UUID visibleHatOwner(AbstractClientPlayer player, @Nullable UUID viewer);
         int mainHandChargeTicks(AbstractClientPlayer player, int fallback);
         boolean disableScreenShake();
+        default boolean lowMotion() { return false; }
+        default @Nullable ResourceLocation cameraProfile(ResourceLocation role) { return null; }
     }
 
     private static volatile Provider provider;

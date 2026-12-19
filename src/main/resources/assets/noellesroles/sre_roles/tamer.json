@@ -1,0 +1,10 @@
+{
+  "theme": {
+    "primary_color": "#D2B48C"
+  },
+  "localization": {
+    "name_key": "role.noellesroles.tamer.name",
+    "intro_key": "role.noellesroles.tamer.intro",
+    "announcement_key": "announcement.sre.role.noellesroles.tamer"
+  }
+}

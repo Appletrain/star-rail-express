@@ -1,0 +1,20 @@
+{
+  "faction": "starrailexpress:civilian",
+  "spawn": {
+    "max_count": 1
+  },
+  "components": {
+    "starrailexpress:shop_catalog": {
+      "entries": [
+        {
+          "item": "noellesroles:rope",
+          "cost": 150
+        },
+        {
+          "item": "trainmurdermystery:body_bag",
+          "cost": 75
+        }
+      ]
+    }
+  }
+}

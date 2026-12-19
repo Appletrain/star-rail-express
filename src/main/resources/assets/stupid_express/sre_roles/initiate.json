@@ -1,0 +1,10 @@
+{
+  "theme": {
+    "primary_color": "#FFD154"
+  },
+  "localization": {
+    "name_key": "role.stupid_express.initiate.name",
+    "intro_key": "role.stupid_express.initiate.intro",
+    "announcement_key": "announcement.sre.role.stupid_express.initiate"
+  }
+}

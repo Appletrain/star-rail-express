@@ -1,0 +1,16 @@
+{
+  "faction": "starrailexpress:loose_end",
+  "spawn": {
+    "min_players": 10,
+    "max_count": 1
+  },
+  "components": {
+    "starrailexpress:shop_catalog": {
+      "entries": []
+    },
+    "starrailexpress:interaction_handler": {
+      "handler": "noellesroles:raven"
+    }
+  },
+  "state_slot": "noellesroles:raven"
+}

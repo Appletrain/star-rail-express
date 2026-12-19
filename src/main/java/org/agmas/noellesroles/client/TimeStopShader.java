@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package org.agmas.noellesroles.client;
+import io.wifi.starrailexpress.api.registry.RoleAssets;
+import net.minecraft.resources.ResourceLocation;
 
 import io.wifi.starrailexpress.client.PostProcessor;
 import io.wifi.starrailexpress.client.SREClient;
@@ -16,6 +18,8 @@ import java.util.function.BooleanSupplier;
 
 @Environment(EnvType.CLIENT)
 public class TimeStopShader {
+    private static final ResourceLocation INK = ResourceLocation.parse("noellesroles:monokuma_ink");
+    private static final ResourceLocation GRAY = ResourceLocation.parse("noellesroles:nostalgist_gray");
     public static TimeStopShader instance = new TimeStopShader();
 
     /** Maximum clamped per-frame delta in seconds (prevents GC/alt-tab lag jumps). */
@@ -204,7 +208,9 @@ public class TimeStopShader {
                 return false;
             }
             boolean isActive = mc.player.hasEffect(ModEffects.MONOKUMA_FRENZY);
-            if (SREClient.gameComponent == null || !SREClient.gameComponent.isRole(mc.player, ModRoles.MONOKUMA)) {
+            var role = SREClient.gameComponent == null ? null : SREClient.gameComponent.getRole(mc.player);
+            if (role == null || !RoleAssets.usesShader(role.identifier(), INK)) {
+                inkStrength = 0.0F;
                 return false;
             }
             if (isActive) {
@@ -257,7 +263,9 @@ public class TimeStopShader {
             return true;
         }));
         m_post.addSinglePassEntry("nostalgist_gray", pass -> processPlayer(mc.player, () -> {
-            boolean active = mc.player.hasEffect(ModEffects.NOSTALGIST_BACKWORLD) || YouluFreeCamClient.isActive();
+            boolean active = mc.player.hasEffect(ModEffects.NOSTALGIST_BACKWORLD)
+                    && RoleAssets.usesShader(ModRoles.NOSTALGIST_ID, GRAY)
+                    || YouluFreeCamClient.isActive() && RoleAssets.usesShader(ModRoles.YOULU_ID, GRAY);
             if (active) {
                 nostalgistGray = Math.min(1.0f, nostalgistGray + NOSTALGIST_FADE_IN_SPEED_PER_SEC * currentFrameDtSeconds);
             } else {

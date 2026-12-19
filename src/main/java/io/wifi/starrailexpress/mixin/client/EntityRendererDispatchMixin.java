@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package io.wifi.starrailexpress.mixin.client;
+import net.minecraft.client.renderer.culling.Frustum;
 import com.google.common.collect.ImmutableMap;
 import com.llamalad7.mixinextras.sugar.Local;
 import com.mojang.blaze3d.vertex.PoseStack;
@@ -111,5 +112,11 @@ public class EntityRendererDispatchMixin {
             }
         });
         return builder.build();
+    }
+
+    @Inject(method = "shouldRender", at = @At("HEAD"), cancellable = true)
+    private void sre$skipMissingEntity(Entity entity, Frustum frustum, double x, double y, double z,
+            CallbackInfoReturnable<Boolean> cir) {
+        if (entity == null) cir.setReturnValue(false);
     }
 }

@@ -1,0 +1,10 @@
+{
+  "theme": {
+    "primary_color": "#EFE4B0"
+  },
+  "localization": {
+    "name_key": "role.noellesroles.fortuneteller.name",
+    "intro_key": "role.noellesroles.fortuneteller.intro",
+    "announcement_key": "announcement.sre.role.noellesroles.fortuneteller"
+  }
+}

@@ -28,7 +28,6 @@ import org.agmas.noellesroles.game.roles.innocence.voodoo.VoodooDeathHandler;
 import org.agmas.noellesroles.game.roles.killer.ma_chen_xu.MaChenXuEventHandler;
 import org.agmas.noellesroles.game.roles.neutral.cuckoo.CuckooEggHandler;
 import org.agmas.noellesroles.game.roles.neutral.gambler.GamblerHandler;
-import org.agmas.noellesroles.game.roles.vigilante.guard.GuardPlayerHandler;
 import org.agmas.noellesroles.init.ModItems;
 import org.agmas.noellesroles.role.ModRoles;
 import org.agmas.noellesroles.role.TraitorAndModifiers;
@@ -164,7 +163,6 @@ public class NRCombatEvents {
         RiotShieldHandler.register();
         BenevolenceSwordHandler.register();
         CuckooEggHandler.register();
-        GuardPlayerHandler.register();
         GroselleJourneyManager.register();
     }
     private static void registerCombatRoleEvents() {

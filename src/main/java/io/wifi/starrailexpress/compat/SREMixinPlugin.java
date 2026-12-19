@@ -11,6 +11,13 @@ public class SREMixinPlugin implements IMixinConfigPlugin {
     }
     @Override public String getRefMapperConfig() { return null; }
     @Override public boolean shouldApplyMixin(String targetClassName, String mixinClassName) {
+        if (mixinClassName.endsWith(".LambDynLightsMixin"))
+            return FabricLoader.getInstance().isModLoaded("lambdynlights");
+        if (mixinClassName.endsWith(".ReplayRecordingMixin"))
+            return FabricLoader.getInstance().isModLoaded("replayvoicechat");
+        if (mixinClassName.endsWith(".VoiceRangeMixin")) {
+            return FabricLoader.getInstance().isModLoaded("voicechat");
+        }
         if (!FabricLoader.getInstance().isModLoaded("sodium-extra")) {
             if (mixinClassName.contains("io.wifi.starrailexpress.mixin.compat.sodium_extra"))
                 return false;

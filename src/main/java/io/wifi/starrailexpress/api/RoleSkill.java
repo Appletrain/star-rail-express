@@ -115,6 +115,10 @@ public final class RoleSkill {
         public static Builder builder(ResourceLocation id, String nameKey, Handler handler) {
             return new Builder(id, nameKey, handler);
         }
+        /** Stable declaration for remote peers. Announcement callbacks remain local to the provider. */
+        public String announcementMode() {
+            return announceInfo == null || announceInfo.type == null ? "UNSPECIFIED" : announceInfo.type.name();
+        }
     }
     public static final class Builder {
         private final ResourceLocation id;
@@ -217,7 +221,6 @@ public final class RoleSkill {
     }
     public record SkillEntry(ResourceLocation skillId, ResourceLocation roleId, String nameKey) {
     }
-    private static final Map<ResourceLocation, Function<RoleSkillContext, SkillExecutionService.Result>> LEGACY_SKILLS = new HashMap<>();
     private static final Map<ResourceLocation, List<Definition>> UNIFIED_SKILLS = new HashMap<>();
     private static final Map<ResourceLocation, SkillEntry> SKILL_REGISTRY = new HashMap<>();
     private RoleSkill() {
@@ -234,10 +237,15 @@ public final class RoleSkill {
         validateUniqueIds(role, skills);
         SKILL_REGISTRY.values().removeIf(entry -> role.equals(entry.roleId()));
         UNIFIED_SKILLS.put(role, List.copyOf(skills));
+        io.wifi.starrailexpress.api.registry.RolePacks.bindInitialSkills(role, skills);
         for (Definition def : definitions) { SKILL_REGISTRY.put(def.id(), new SkillEntry(def.id(), role, def.nameKey())); }
     }
     public static void register(SRERole role, Definition... definitions) { register(role.identifier(), definitions); }
     public static List<Definition> getDefinitions(ResourceLocation role) {
+        return io.wifi.starrailexpress.api.registry.RolePacks.skills(role, registeredDefinitions(role));
+    }
+    /** The unprojected registration table, used for reversible runtime overlays. */
+    public static List<Definition> registeredDefinitions(ResourceLocation role) {
         return UNIFIED_SKILLS.getOrDefault(role, List.of());
     }
     public static List<Definition> getDefinitions(SRERole role) {
@@ -325,48 +333,18 @@ public final class RoleSkill {
             ReplayTelemetryEvents.EVENT.invoker().skill(context.player(), context.target(), context.skillId());
         return used;
     }
-    static SkillExecutionService.Result useLegacy(SRERole role, ServerPlayer player, @Nullable UUID target) {
-        var handler = LEGACY_SKILLS.get(role.identifier());
-        return handler == null ? SkillExecutionService.Result.UNHANDLED : handler.apply(new RoleSkillContext(player, target));
-    }
     public static boolean unregister(ResourceLocation role) {
-        if (role == null) { return false; }
-        boolean legacy = LEGACY_SKILLS.remove(role) != null;
-        return unregisterUnified(role) || legacy;
+        return unregisterUnified(role);
     }
 
-    /** Clear only unified definitions, leaving a legacy ability intact. */
     public static boolean unregisterUnified(ResourceLocation role) {
         if (role == null) return false;
         boolean unified = UNIFIED_SKILLS.remove(role) != null;
         boolean registry = SKILL_REGISTRY.values().removeIf(entry -> role.equals(entry.roleId()));
         return unified || registry;
     }
-    public static boolean tryRegister(ResourceLocation role, Consumer<RoleSkillContext> handler) {
-        if (role == null || handler == null || isRegistered(role)) { return false; }
-        LEGACY_SKILLS.put(role, context -> {
-            handler.accept(context);
-            return SkillExecutionService.Result.UNCONFIRMED;
-        });
-        return true;
-    }
-    public static void registerLegacy(SRERole role, Handler handler) {
-        registerLegacy(role.identifier(), handler);
-    }
-    public static void registerLegacy(ResourceLocation role, Handler handler) {
-        if (role == null || handler == null || isRegistered(role)) {
-            throw new IllegalStateException("Invalid or already registered legacy skill for role '" + role + "'");
-        }
-        LEGACY_SKILLS.put(role, context -> SkillExecutionService.Result.handled(handler.use(context)));
-    }
-    public static void register(ResourceLocation role, Consumer<RoleSkillContext> handler) {
-        if (!tryRegister(role, handler)) {
-            throw new IllegalStateException("The handler of role '" + role + "' is already registered");
-        }
-    }
-    public static void register(SRERole role, Consumer<RoleSkillContext> handler) { register(role.identifier(), handler); }
     public static boolean isRegistered(ResourceLocation role) {
-        return role != null && (LEGACY_SKILLS.containsKey(role) || UNIFIED_SKILLS.containsKey(role));
+        return hasUnifiedSkills(role);
     }
     public static boolean isRegistered(SRERole role) { return role != null && isRegistered(role.identifier()); }
     public static boolean beforeUse(ServerPlayer player, SRERole role) {

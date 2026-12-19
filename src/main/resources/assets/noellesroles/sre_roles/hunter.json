@@ -1,0 +1,10 @@
+{
+  "theme": {
+    "primary_color": "#A0522D"
+  },
+  "localization": {
+    "name_key": "role.noellesroles.hunter.name",
+    "intro_key": "role.noellesroles.hunter.intro",
+    "announcement_key": "announcement.sre.role.noellesroles.hunter"
+  }
+}

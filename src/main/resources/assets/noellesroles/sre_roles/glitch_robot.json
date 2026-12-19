@@ -1,0 +1,10 @@
+{
+  "theme": {
+    "primary_color": "#D3C4FA"
+  },
+  "localization": {
+    "name_key": "role.noellesroles.glitch_robot.name",
+    "intro_key": "role.noellesroles.glitch_robot.intro",
+    "announcement_key": "announcement.sre.role.noellesroles.glitch_robot"
+  }
+}

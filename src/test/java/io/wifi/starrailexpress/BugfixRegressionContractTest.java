@@ -141,16 +141,16 @@ class BugfixRegressionContractTest {
     @Test
     void fakeBodyRendererDoesNotGateOnInsaneKillerRole() throws IOException {
         List<Call> calls = collectCalls(
-                "io/wifi/starrailexpress/mixin/client/SrePlayerRenderAdapterMixin",
-                "setupRotations");
+                "org/agmas/noellesroles/client/rules/SrePlayerAppearanceService",
+                "drawFakeBody");
         assertTrue(calls.stream().anyMatch(c ->
                         c.owner().equals("io/wifi/starrailexpress/cca/SREGameWorldComponent")
                                 && c.name().equals("isRunning")),
-                "InsaneKillerRenderMixin must gate on SREGameWorldComponent#isRunning");
+                "Fake body renderer must gate on SREGameWorldComponent#isRunning");
         assertFalse(calls.stream().anyMatch(c ->
                         c.owner().equals("io/wifi/starrailexpress/cca/SREGameWorldComponent")
                                 && c.name().equals("isRole")),
-                "InsaneKillerRenderMixin must not gate on client-side isRole(INSANE_KILLER) so Concussion and hidden-role fake bodies render");
+                "Fake body renderer must not gate on client-side isRole(INSANE_KILLER) so Concussion and hidden-role fake bodies render");
     }
 
     @Test

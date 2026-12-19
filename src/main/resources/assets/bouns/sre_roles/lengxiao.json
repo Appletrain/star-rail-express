@@ -1,0 +1,10 @@
+{
+  "theme": {
+    "primary_color": "#E6B282"
+  },
+  "localization": {
+    "name_key": "role.bouns.lengxiao.name",
+    "intro_key": "role.bouns.lengxiao.intro",
+    "announcement_key": "announcement.sre.role.bouns.lengxiao"
+  }
+}

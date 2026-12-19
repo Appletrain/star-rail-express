@@ -1,0 +1,58 @@
+{
+  "faction": "starrailexpress:killer",
+  "spawn": {
+    "max_count": 1
+  },
+  "skills": [
+    {
+      "slot": "primary_g",
+      "handler": "starrailexpress:ma_chen_xu_veil",
+      "cooldown_ticks": 0,
+      "initial_charges": -1,
+      "show_on_hud": false
+    },
+    {
+      "slot": "primary_g",
+      "handler": "starrailexpress:ma_chen_xu_effigy",
+      "cooldown_ticks": 0,
+      "initial_charges": -1,
+      "show_on_hud": false
+    },
+    {
+      "slot": "primary_g",
+      "handler": "starrailexpress:ma_chen_xu_wail",
+      "cooldown_ticks": 0,
+      "initial_charges": -1,
+      "show_on_hud": false
+    },
+    {
+      "slot": "primary_g",
+      "handler": "starrailexpress:ma_chen_xu_seize",
+      "cooldown_ticks": 0,
+      "initial_charges": -1,
+      "show_on_hud": false
+    }
+  ],
+  "components": {
+    "starrailexpress:shop_catalog": {
+      "entries": [
+        {
+          "item": "minecraft:heart_of_the_sea",
+          "cost": 180
+        },
+        {
+          "item": "trainmurdermystery:lockpick",
+          "cost": 75
+        },
+        {
+          "item": "minecraft:bell",
+          "cost": 105
+        }
+      ]
+    },
+    "starrailexpress:interaction_handler": {
+      "handler": "noellesroles:ma_chen_xu"
+    }
+  },
+  "state_slot": "noellesroles:ma_chen_xu"
+}

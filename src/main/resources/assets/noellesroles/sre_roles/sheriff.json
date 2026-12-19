@@ -1,0 +1,10 @@
+{
+  "theme": {
+    "primary_color": "#1B8AE5"
+  },
+  "localization": {
+    "name_key": "role.noellesroles.sheriff.name",
+    "intro_key": "role.noellesroles.sheriff.intro",
+    "announcement_key": "announcement.sre.role.noellesroles.sheriff"
+  }
+}

@@ -1,0 +1,10 @@
+{
+  "theme": {
+    "primary_color": "#32CD32"
+  },
+  "localization": {
+    "name_key": "role.noellesroles.nutritionist.name",
+    "intro_key": "role.noellesroles.nutritionist.intro",
+    "announcement_key": "announcement.sre.role.noellesroles.nutritionist"
+  }
+}

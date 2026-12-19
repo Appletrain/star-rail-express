@@ -1,0 +1,10 @@
+{
+  "theme": {
+    "primary_color": "#9BAAE8"
+  },
+  "localization": {
+    "name_key": "role.stupid_express.amnesiac.name",
+    "intro_key": "role.stupid_express.amnesiac.intro",
+    "announcement_key": "announcement.sre.role.stupid_express.amnesiac"
+  }
+}

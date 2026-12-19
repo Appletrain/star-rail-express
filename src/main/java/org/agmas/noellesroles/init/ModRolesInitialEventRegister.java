@@ -484,11 +484,6 @@ public class ModRolesInitialEventRegister {
                         return false;
                     return ModComponents.DELAYER.get(player).tryBuyAnchor();
                 }).cooldownSeconds(120).showOnHud(true).build());
-        RoleSkill.registerLegacy(ModRoles.PHANTOM_MUSICIAN, context -> {
-            ServerPlayer player = context.player();
-            var comp = org.agmas.noellesroles.game.roles.neutral.musician_phantom.PhantomMusicianPlayerComponent.KEY.get(player);
-            return comp != null && comp.tryTeleport();
-        });
         RoleSkill.register(ModRoles.SEA_KING, RoleSkill.skill(SRE.id("sea_king_aoe"), "skill.noellesroles.sea_king.aoe",
                 context -> {
                     ServerPlayer player = context.player();

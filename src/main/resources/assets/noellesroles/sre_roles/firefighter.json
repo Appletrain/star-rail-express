@@ -1,0 +1,10 @@
+{
+  "theme": {
+    "primary_color": "#FF4500"
+  },
+  "localization": {
+    "name_key": "role.noellesroles.firefighter.name",
+    "intro_key": "role.noellesroles.firefighter.intro",
+    "announcement_key": "announcement.sre.role.noellesroles.firefighter"
+  }
+}

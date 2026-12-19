@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package org.agmas.noellesroles.client;
+import io.wifi.starrailexpress.api.registry.RoleAssets;
+import net.minecraft.resources.ResourceLocation;
 import io.wifi.starrailexpress.client.PostProcessor;
 import io.wifi.starrailexpress.client.SREClient;
 import net.fabricmc.api.EnvType;
@@ -12,6 +14,7 @@ import org.agmas.noellesroles.role.ModRoles;
 import java.util.function.BooleanSupplier;
 @Environment(EnvType.CLIENT)
 public class OtherworldShader {
+    private static final ResourceLocation OTHERWORLD = ResourceLocation.parse("noellesroles:otherworld");
     public static OtherworldShader instance = new OtherworldShader();
     private PostProcessor m_post;
     private float otherworldStrength = 0.0f;
@@ -50,10 +53,8 @@ public class OtherworldShader {
     private void initOtherworldPostProcess() {
         Minecraft mc = Minecraft.getInstance();
         m_post.addSinglePassEntry("otherworld", pass -> processPlayer(mc.player, () -> {
-            boolean isActive = isAnyOtherworldActive();
+            boolean isActive = RoleAssets.usesShader(ModRoles.MA_CHEN_XU_ID, OTHERWORLD) && isAnyOtherworldActive();
             MaChenXuPlayerComponent localComp = getLocalMaChenXuComponent();
-            if (localComp != null && localComp.otherworldActive) {
-            }
             totalTime += 0.016f;
             if (isActive && !wasActive) { transitionFlash = 1.5f; }
             wasActive = isActive;

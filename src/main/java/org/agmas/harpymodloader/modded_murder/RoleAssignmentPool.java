@@ -3,8 +3,9 @@ package org.agmas.harpymodloader.modded_murder;
 import io.wifi.starrailexpress.api.RoleCatalog;
 import io.wifi.starrailexpress.api.SRERole;
 import io.wifi.starrailexpress.api.TMMRoles;
+import io.wifi.starrailexpress.api.registry.RolePacks;
 import net.minecraft.resources.ResourceLocation;
-import org.agmas.harpymodloader.Harpymodloader;
+import io.wifi.starrailexpress.api.RoleSelectionRules;
 import org.agmas.harpymodloader.SREDisableManager;
 import org.agmas.harpymodloader.WeightedUtil;
 import org.agmas.harpymodloader.config.HarpyModLoaderConfig;
@@ -40,20 +41,19 @@ public class RoleAssignmentPool {
             return SREDisableManager.isRoleDisabled(role);
         });
         HashMap<SRERole, Float> roleWeights = new HashMap<>();
-        for (SRERole role : availableRoles) {
-            float weight = 1f;
-            if (HarpyModLoaderConfig.HANDLER.instance().useCustomRoleWeights) {
-                weight = ModdedWeights.getRoleWeight(role);
-                if (weight <= 0)
-                    continue;
-            }
-            roleWeights.put(role, weight);
-        }
         Map<ResourceLocation, Integer> countMap = new HashMap<>();
+        boolean custom = HarpyModLoaderConfig.HANDLER.instance().useCustomRoleWeights;
         for (SRERole role : availableRoles) {
-            if (allowUnlimitedRepeats) {
-                countMap.put(role.identifier(), Integer.MAX_VALUE);
-            } else { countMap.put(role.identifier(), Harpymodloader.ROLE_MAX.getOrDefault(role.identifier(), 1)); }
+            var id = role.identifier();
+            var spawn = RolePacks.spawn(id);
+            int count = RoleSelectionRules.roundMaximum(role);
+            if (count <= 0) continue;
+            float weight = custom ? ModdedWeights.getRoleWeight(role) : 1f;
+            // Relative draw weights are independent of the once-per-round enable chance.
+            if (spawn != null) weight *= spawn.weight() / 100f;
+            if (weight <= 0) continue;
+            roleWeights.put(role, weight);
+            countMap.put(id, allowUnlimitedRepeats ? Integer.MAX_VALUE : count);
         }
         return new RoleAssignmentPool(poolName, new WeightedUtil<>(roleWeights), countMap, allowUnlimitedRepeats);
     }
@@ -66,7 +66,8 @@ public class RoleAssignmentPool {
         List<SRERole> selected = new ArrayList<>();
         for (int i = 0; i < needCount; i++) {
             for (int j = 0; j < maxTrial; j++) {
-                SRERole role = selectRole(condition);
+                SRERole role = selectRole(candidate -> condition.test(candidate) && selected.stream().noneMatch(
+                        existing -> RolePacks.incompatible(existing.identifier(), candidate.identifier())));
                 if (role != null) {
                     int roleOccupiedCount = role.getOccupiedRoleCount();
                     if (roleOccupiedCount <= 0) {

@@ -1,0 +1,10 @@
+{
+  "theme": {
+    "primary_color": "#48D1CC"
+  },
+  "localization": {
+    "name_key": "role.noellesroles.photographer.name",
+    "intro_key": "role.noellesroles.photographer.intro",
+    "announcement_key": "announcement.sre.role.noellesroles.photographer"
+  }
+}

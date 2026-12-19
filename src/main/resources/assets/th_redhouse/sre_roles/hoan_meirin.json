@@ -1,0 +1,10 @@
+{
+  "theme": {
+    "primary_color": "#F38C84"
+  },
+  "localization": {
+    "name_key": "role.th_redhouse.hoan_meirin.name",
+    "intro_key": "role.th_redhouse.hoan_meirin.intro",
+    "announcement_key": "announcement.sre.role.th_redhouse.hoan_meirin"
+  }
+}

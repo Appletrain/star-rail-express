@@ -1,0 +1,21 @@
+{
+  "faction": "starrailexpress:killer",
+  "spawn": {
+    "min_players": 8,
+    "max_count": 1
+  },
+  "components": {
+    "starrailexpress:shop_catalog": {
+      "entries": [
+        {
+          "item": "minecraft:tipped_arrow",
+          "cost": 100
+        }
+      ]
+    },
+    "starrailexpress:projectile_modifier": {
+      "handler": "noellesroles:cupid"
+    }
+  },
+  "state_slot": "noellesroles:cupid"
+}

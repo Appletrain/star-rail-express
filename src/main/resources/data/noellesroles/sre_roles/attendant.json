@@ -1,0 +1,33 @@
+{
+  "faction": "starrailexpress:civilian",
+  "spawn": {
+    "max_count": 1
+  },
+  "skills": [
+    {
+      "slot": "primary_g",
+      "handler": "starrailexpress:attendant_light",
+      "cooldown_ticks": 1200,
+      "initial_charges": -1,
+      "show_on_hud": false
+    }
+  ],
+  "components": {
+    "starrailexpress:shop_catalog": {
+      "entries": [
+        {
+          "item": "noellesroles:master_key_p",
+          "cost": 50
+        },
+        {
+          "item": "trainmurdermystery:iron_door_key",
+          "cost": 75
+        },
+        {
+          "item": "minecraft:lantern",
+          "cost": 75
+        }
+      ]
+    }
+  }
+}

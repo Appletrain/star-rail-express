@@ -1,0 +1,11 @@
+{
+  "post_shader": "noellesroles:otherworld",
+  "theme": {
+    "primary_color": "#4B0082"
+  },
+  "localization": {
+    "name_key": "role.noellesroles.ma_chen_xu.name",
+    "intro_key": "role.noellesroles.ma_chen_xu.intro",
+    "announcement_key": "announcement.sre.role.noellesroles.ma_chen_xu"
+  }
+}

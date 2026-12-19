@@ -1,0 +1,36 @@
+{
+  "faction": "starrailexpress:loose_end",
+  "spawn": {
+    "min_players": 12,
+    "max_count": 1
+  },
+  "skills": [
+    {
+      "slot": "primary_g",
+      "handler": "starrailexpress:candlebearer_invisibility",
+      "cooldown_ticks": 0,
+      "initial_charges": -1,
+      "show_on_hud": false
+    }
+  ],
+  "components": {
+    "starrailexpress:shop_catalog": {
+      "entries": [
+        {
+          "item": "trainmurdermystery:lockpick",
+          "cost": 75
+        },
+        {
+          "item": "minecraft:potion",
+          "cost": 125
+        },
+        {
+          "item": "minecraft:candle",
+          "cost": 50
+        }
+      ]
+    }
+  },
+  "win_predicate": "noellesroles:candlebearer",
+  "state_slot": "noellesroles:candlebearer"
+}

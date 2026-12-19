@@ -1,0 +1,10 @@
+{
+  "theme": {
+    "primary_color": "#FC9526"
+  },
+  "localization": {
+    "name_key": "role.stupid_express.arsonist.name",
+    "intro_key": "role.stupid_express.arsonist.intro",
+    "announcement_key": "announcement.sre.role.stupid_express.arsonist"
+  }
+}

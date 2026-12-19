@@ -1,0 +1,10 @@
+{
+  "theme": {
+    "primary_color": "#716279"
+  },
+  "localization": {
+    "name_key": "role.th_redhouse.remilia.name",
+    "intro_key": "role.th_redhouse.remilia.intro",
+    "announcement_key": "announcement.sre.role.th_redhouse.remilia"
+  }
+}

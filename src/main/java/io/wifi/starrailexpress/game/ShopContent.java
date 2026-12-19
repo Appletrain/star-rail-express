@@ -74,7 +74,7 @@ public class ShopContent {
         } else {
             if (sreRole.canUseKiller()) { result = getDefaultKnifeEntries(); }
         }
-        return RoleCatalog.active().resolvedShop(role, result);
+        return io.wifi.starrailexpress.api.registry.RoleShops.project(role, RoleCatalog.active().resolvedShop(role, result));
     }
     public static ShopEntry createSheriffBulletEntry() {
         return new ShopEntry(ModItems.BULLET.getDefaultInstance(), SREConfig.instance().sheriffBulletPrice,

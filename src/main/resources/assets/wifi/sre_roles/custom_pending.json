@@ -1,0 +1,10 @@
+{
+  "theme": {
+    "primary_color": "#5CFF4A"
+  },
+  "localization": {
+    "name_key": "role.wifi.custom_pending.name",
+    "intro_key": "role.wifi.custom_pending.intro",
+    "announcement_key": "announcement.sre.role.wifi.custom_pending"
+  }
+}

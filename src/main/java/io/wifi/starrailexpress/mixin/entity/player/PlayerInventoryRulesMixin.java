@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package io.wifi.starrailexpress.mixin.entity.player;
 
+import io.wifi.starrailexpress.api.registry.RoleEquipment;
 import com.llamalad7.mixinextras.injector.wrapmethod.WrapMethod;
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import io.wifi.starrailexpress.SRE;
@@ -88,5 +89,21 @@ public abstract class PlayerInventoryRulesMixin {
                     (!this.player.getInventory().getItem(this.player.getInventory().selected).is(psychoItem))))
                 this.player.getInventory().selected = oldSlot;
         }
+    }
+
+    @WrapMethod(method = "add(ILnet/minecraft/world/item/ItemStack;)Z")
+    private boolean sre$capInsertion(int slot, ItemStack stack, Operation<Boolean> original) {
+        if (stack.isEmpty()) return original.call(slot, stack);
+        int room = RoleEquipment.insertionLimit(player, stack, slot);
+        if (room <= 0) return false;
+        if (slot == -1) {
+            slot = RoleEquipment.autoSlot((Inventory) (Object) this, stack);
+            if (slot == RoleEquipment.NO_SPACE) return false;
+        }
+        if (room >= stack.getCount()) return original.call(slot, stack);
+        ItemStack portion = stack.copyWithCount(room);
+        boolean added = original.call(slot, portion);
+        stack.shrink(room - portion.getCount());
+        return added;
     }
 }

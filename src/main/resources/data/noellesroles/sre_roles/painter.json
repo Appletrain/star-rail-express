@@ -1,0 +1,16 @@
+{
+  "faction": "starrailexpress:civilian",
+  "spawn": {
+    "min_players": 12,
+    "max_count": 1
+  },
+  "components": {
+    "starrailexpress:shop_catalog": {
+      "entries": []
+    },
+    "starrailexpress:interaction_handler": {
+      "handler": "noellesroles:painter"
+    }
+  },
+  "state_slot": "noellesroles:painter"
+}

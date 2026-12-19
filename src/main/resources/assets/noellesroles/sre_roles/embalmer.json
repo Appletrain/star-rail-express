@@ -1,0 +1,10 @@
+{
+  "theme": {
+    "primary_color": "#FF8C8C"
+  },
+  "localization": {
+    "name_key": "role.noellesroles.embalmer.name",
+    "intro_key": "role.noellesroles.embalmer.intro",
+    "announcement_key": "announcement.sre.role.noellesroles.embalmer"
+  }
+}

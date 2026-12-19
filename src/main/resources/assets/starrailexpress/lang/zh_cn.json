@@ -2671,5 +2671,13 @@
   "screen.sre.courier.telegram_header": "星夜快车 · 乘务快件电报笺",
   "screen.sre.courier.recipient_list": "收件乘员席位",
   "screen.sre.note.title": "随身棉浆便笺",
-  "hud.sre.settlement.overflow_archive": "✦ 其余 +%s 名乘员归档详见晨间号外与统计台账"
+  "hud.sre.settlement.overflow_archive": "✦ 其余 +%s 名乘员归档详见晨间号外与统计台账",
+  "announcement.sre.role.starrailexpress.civilian": "平民",
+  "announcement.sre.role.starrailexpress.killer": "杀手",
+  "announcement.sre.role.starrailexpress.loose_end": "亡命徒",
+  "announcement.sre.role.starrailexpress.vigilante": "义警",
+  "role.starrailexpress.civilian.name": "平民",
+  "role.starrailexpress.killer.name": "杀手",
+  "role.starrailexpress.loose_end.name": "亡命徒",
+  "role.starrailexpress.vigilante.name": "义警"
 }

@@ -1,0 +1,45 @@
+{
+  "faction": "starrailexpress:killer",
+  "spawn": {
+    "max_count": 1
+  },
+  "components": {
+    "starrailexpress:shop_catalog": {
+      "entries": [
+        {
+          "item": "trainmurdermystery:knife",
+          "cost": 200
+        },
+        {
+          "item": "noellesroles:short_shotgun",
+          "cost": 450
+        },
+        {
+          "item": "noellesroles:throwing_axe",
+          "cost": 130
+        },
+        {
+          "item": "trainmurdermystery:timed_grenade",
+          "cost": 600
+        },
+        {
+          "item": "trainmurdermystery:blackout",
+          "cost": 153
+        },
+        {
+          "item": "trainmurdermystery:monitor_broken",
+          "cost": 75
+        },
+        {
+          "item": "noellesroles:flash_grenade",
+          "cost": 30
+        },
+        {
+          "item": "noellesroles:decoy_grenade",
+          "cost": 15
+        }
+      ]
+    }
+  },
+  "state_slot": "noellesroles:bandit"
+}

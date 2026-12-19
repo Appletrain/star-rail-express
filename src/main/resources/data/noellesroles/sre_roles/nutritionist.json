@@ -1,0 +1,36 @@
+{
+  "faction": "starrailexpress:loose_end",
+  "spawn": {
+    "max_count": 0
+  },
+  "components": {
+    "starrailexpress:shop_catalog": {
+      "entries": [
+        {
+          "item": "trainmurdermystery:defense_vial",
+          "cost": 325
+        },
+        {
+          "item": "trainmurdermystery:poison_vial",
+          "cost": 200
+        },
+        {
+          "item": "minecraft:splash_potion",
+          "cost": 275
+        },
+        {
+          "item": "minecraft:splash_potion",
+          "cost": 275
+        },
+        {
+          "item": "minecraft:splash_potion",
+          "cost": 175
+        },
+        {
+          "item": "minecraft:splash_potion",
+          "cost": 200
+        }
+      ]
+    }
+  }
+}

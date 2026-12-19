@@ -1,0 +1,10 @@
+{
+  "theme": {
+    "primary_color": "#8264A0"
+  },
+  "localization": {
+    "name_key": "role.noellesroles.raven.name",
+    "intro_key": "role.noellesroles.raven.intro",
+    "announcement_key": "announcement.sre.role.noellesroles.raven"
+  }
+}

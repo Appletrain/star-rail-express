@@ -1,0 +1,10 @@
+{
+  "theme": {
+    "primary_color": "#DC143C"
+  },
+  "localization": {
+    "name_key": "role.noellesroles.morphling.name",
+    "intro_key": "role.noellesroles.morphling.intro",
+    "announcement_key": "announcement.sre.role.noellesroles.morphling"
+  }
+}

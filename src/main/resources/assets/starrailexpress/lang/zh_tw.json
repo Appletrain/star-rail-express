@@ -2672,5 +2672,13 @@
   "screen.sre.courier.telegram_header": "星夜快車 · 乘務快件電報箋",
   "screen.sre.courier.recipient_list": "收件乘員席位",
   "screen.sre.note.title": "隨身棉漿便箋",
-  "hud.sre.settlement.overflow_archive": "✦ 其餘 +%s 名乘員歸檔詳見晨間號外與統計台賬"
+  "hud.sre.settlement.overflow_archive": "✦ 其餘 +%s 名乘員歸檔詳見晨間號外與統計台賬",
+  "announcement.sre.role.starrailexpress.civilian": "平民",
+  "announcement.sre.role.starrailexpress.killer": "殺手",
+  "announcement.sre.role.starrailexpress.loose_end": "亡命徒",
+  "announcement.sre.role.starrailexpress.vigilante": "義警",
+  "role.starrailexpress.civilian.name": "平民",
+  "role.starrailexpress.killer.name": "殺手",
+  "role.starrailexpress.loose_end.name": "亡命徒",
+  "role.starrailexpress.vigilante.name": "義警"
 }

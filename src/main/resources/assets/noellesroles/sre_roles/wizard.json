@@ -1,0 +1,10 @@
+{
+  "theme": {
+    "primary_color": "#7B68EE"
+  },
+  "localization": {
+    "name_key": "role.noellesroles.wizard.name",
+    "intro_key": "role.noellesroles.wizard.intro",
+    "announcement_key": "announcement.sre.role.noellesroles.wizard"
+  }
+}

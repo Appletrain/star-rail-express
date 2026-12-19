@@ -31,10 +31,12 @@ public class RoleMethodDispatcher {
     public static void callOnDeath(Player victim, boolean spawnBody, @Nullable Player killer,
             ResourceLocation deathReason, boolean forceDeath) {
         SRERole role = getCurrentRole(victim);
+        io.wifi.starrailexpress.api.registry.RolePacks.dispatch(victim, role, "on_death");
         if (role != null) role.onDeath(victim, spawnBody, killer, deathReason, forceDeath);
     }
     public static void callOnKill(Player victim, boolean spawnBody, @Nullable Player killer, ResourceLocation deathReason) {
         SRERole role = getCurrentRole(killer);
+        io.wifi.starrailexpress.api.registry.RolePacks.dispatch(killer, role, "on_kill");
         if (role != null) role.onKill(victim, spawnBody, killer, deathReason);
     }
     public static void callOnFinishQuest(Player player, String quest, int taskStreak) {
@@ -59,6 +61,7 @@ public class RoleMethodDispatcher {
         }
         if (QuestEvents.TAKE_OVER_QUEST.invoker().handled(player, quest, taskStreak, isParallelTask)) return;
         SRERole role = getCurrentRole(player);
+        io.wifi.starrailexpress.api.registry.RolePacks.dispatch(player, role, "on_task_complete");
         ProgressionDataManager.onRoundQuestFinished(player, quest);
         if (role != null) {
             int streakBonus = Math.min(taskStreak * GameConstants.STREAK_BONUS_PER_LEVEL, GameConstants.MAX_STREAK_BONUS);
@@ -126,6 +129,7 @@ public class RoleMethodDispatcher {
     }
     public static void callServerTick(ServerPlayer player, SREGameWorldComponent gameComponent) {
         SRERole role = gameComponent.getRole(player);
+        io.wifi.starrailexpress.api.registry.RolePacks.dispatch(player, role, "passive_tick");
         if (role != null) role.serverGameTickEvent(player, gameComponent);
     }
     public static void onRemoveRole(SRERole role, MinecraftServer server, ServerPlayer serverPlayer) {

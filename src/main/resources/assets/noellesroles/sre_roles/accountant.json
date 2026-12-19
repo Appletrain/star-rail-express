@@ -1,0 +1,10 @@
+{
+  "theme": {
+    "primary_color": "#2E8B57"
+  },
+  "localization": {
+    "name_key": "role.noellesroles.accountant.name",
+    "intro_key": "role.noellesroles.accountant.intro",
+    "announcement_key": "announcement.sre.role.noellesroles.accountant"
+  }
+}

@@ -1,0 +1,69 @@
+{
+  "faction": "starrailexpress:killer",
+  "spawn": {
+    "min_players": 12,
+    "max_count": 1
+  },
+  "components": {
+    "starrailexpress:shop_catalog": {
+      "entries": [
+        {
+          "item": "noellesroles:toxin",
+          "cost": 80
+        },
+        {
+          "item": "trainmurdermystery:poison_vial",
+          "cost": 50
+        },
+        {
+          "item": "noellesroles:toilet_poison",
+          "cost": 40
+        },
+        {
+          "item": "trainmurdermystery:scorpion",
+          "cost": 15
+        },
+        {
+          "item": "noellesroles:catalyst",
+          "cost": 100
+        },
+        {
+          "item": "noellesroles:pill",
+          "cost": 20
+        },
+        {
+          "item": "noellesroles:chlorine_bomb",
+          "cost": 275
+        },
+        {
+          "item": "noellesroles:poison_gas_tank",
+          "cost": 215
+        },
+        {
+          "item": "trainmurdermystery:firecracker",
+          "cost": 10
+        },
+        {
+          "item": "trainmurdermystery:note",
+          "cost": 10
+        },
+        {
+          "item": "trainmurdermystery:crowbar",
+          "cost": 35
+        },
+        {
+          "item": "trainmurdermystery:lockpick",
+          "cost": 100
+        },
+        {
+          "item": "trainmurdermystery:blackout",
+          "cost": 100
+        },
+        {
+          "item": "trainmurdermystery:monitor_broken",
+          "cost": 100
+        }
+      ]
+    }
+  }
+}

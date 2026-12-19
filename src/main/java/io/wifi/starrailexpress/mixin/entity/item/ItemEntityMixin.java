@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package io.wifi.starrailexpress.mixin.entity.item;
+import io.wifi.starrailexpress.api.registry.RoleInteractionHooks;
 import io.wifi.starrailexpress.contract.economy.EconomyEvents.LedgerCategory;
 import com.llamalad7.mixinextras.injector.wrapmethod.WrapMethod;
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
@@ -106,5 +107,16 @@ public abstract class ItemEntityMixin {
     private void tmm$spawnBrokenGunParticles(ServerLevel level, ItemEntity item) {
         level.sendParticles(ParticleTypes.SMOKE, item.getX(), item.getY() + 0.15D, item.getZ(), 2, 0.08D, 0.05D, 0.08D, 0.01D);
         level.sendParticles(ParticleTypes.CRIT, item.getX(), item.getY() + 0.1D, item.getZ(), 1, 0.05D, 0.03D, 0.05D, 0.02D);
+    }
+
+    @Inject(method = "playerTouch", at = @At("HEAD"), cancellable = true)
+    private void sre$filterPickup(Player player, CallbackInfo ci) {
+        if (RoleInteractionHooks.of(player).blockPickup(player)) ci.cancel();
+    }
+
+    @Inject(method = "playerTouch", at = @At(value = "INVOKE",
+            target = "Lnet/minecraft/world/entity/player/Player;onItemPickup(Lnet/minecraft/world/entity/item/ItemEntity;)V"))
+    private void sre$pickedUp(Player player, CallbackInfo ci) {
+        RoleInteractionHooks.of(player).pickedUp(player, (ItemEntity) (Object) this);
     }
 }

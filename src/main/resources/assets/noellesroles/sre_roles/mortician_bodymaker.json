@@ -1,0 +1,10 @@
+{
+  "theme": {
+    "primary_color": "#B4A0DC"
+  },
+  "localization": {
+    "name_key": "role.noellesroles.mortician_bodymaker.name",
+    "intro_key": "role.noellesroles.mortician_bodymaker.intro",
+    "announcement_key": "announcement.sre.role.noellesroles.mortician_bodymaker"
+  }
+}

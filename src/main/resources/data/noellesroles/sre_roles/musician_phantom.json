@@ -1,0 +1,44 @@
+{
+  "faction": "starrailexpress:killer",
+  "spawn": {
+    "max_count": 1
+  },
+  "components": {
+    "starrailexpress:shop_catalog": {
+      "entries": [
+        {
+          "item": "minecraft:note_block",
+          "cost": 50
+        },
+        {
+          "item": "minecraft:note_block",
+          "cost": 75
+        },
+        {
+          "item": "minecraft:note_block",
+          "cost": 100
+        },
+        {
+          "item": "trainmurdermystery:psycho_mode",
+          "cost": 350
+        },
+        {
+          "item": "minecraft:note_block",
+          "cost": 25
+        },
+        {
+          "item": "minecraft:music_disc_relic",
+          "cost": 50
+        }
+      ]
+    }
+  },
+  "skills": [
+    {
+      "slot": "primary_g",
+      "handler": "noellesroles:musician_phantom",
+      "show_on_hud": false
+    }
+  ],
+  "state_slot": "noellesroles:phantom_musician"
+}

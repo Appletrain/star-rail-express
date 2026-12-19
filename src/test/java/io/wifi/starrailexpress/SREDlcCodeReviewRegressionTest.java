@@ -70,7 +70,7 @@ class SREDlcCodeReviewRegressionTest {
             assertNotEquals("io.wifi.starrailexpress.datagen.TMMDatagen", el.getAsString());
         }
 
-        JsonObject nrm = JsonParser.parseString(Files.readString(Path.of("src/main/resources/noellesroles.mixins.json"))).getAsJsonObject();
+        JsonObject nrm = JsonParser.parseString(Files.readString(Path.of("src/main/resources/starrailexpress.mixins.json"))).getAsJsonObject();
         List<String> commonMixins = new ArrayList<>();
         nrm.getAsJsonArray("mixins").forEach(e -> commonMixins.add(e.getAsString()));
         List<String> clientMixins = new ArrayList<>();

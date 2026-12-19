@@ -1,0 +1,10 @@
+{
+  "theme": {
+    "primary_color": "#6464C8"
+  },
+  "localization": {
+    "name_key": "role.noellesroles.delayer.name",
+    "intro_key": "role.noellesroles.delayer.intro",
+    "announcement_key": "announcement.sre.role.noellesroles.delayer"
+  }
+}

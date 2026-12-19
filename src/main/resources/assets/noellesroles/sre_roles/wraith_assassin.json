@@ -1,0 +1,10 @@
+{
+  "theme": {
+    "primary_color": "#315B7C"
+  },
+  "localization": {
+    "name_key": "role.noellesroles.wraith_assassin.name",
+    "intro_key": "role.noellesroles.wraith_assassin.intro",
+    "announcement_key": "announcement.sre.role.noellesroles.wraith_assassin"
+  }
+}

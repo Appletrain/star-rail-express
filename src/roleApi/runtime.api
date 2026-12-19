@@ -1,16 +1,65 @@
+class io/wifi/starrailexpress/api/registry/RolePackView public,interface,abstract java/lang/Object - -
+  method current public,static ()Lio/wifi/starrailexpress/api/registry/RolePackView; - -
+  method revision public,abstract ()J - -
+  method loaded public,abstract ()Z - -
+  method available public,abstract (Lnet/minecraft/resources/ResourceLocation;)Z - -
+  method visible public,abstract (Lnet/minecraft/resources/ResourceLocation;)Z - -
+  method aliases public,abstract ()Ljava/util/Map; ()Ljava/util/Map<Lnet/minecraft/resources/ResourceLocation;Lnet/minecraft/resources/ResourceLocation;>; -
+  method defaults public,abstract (Lio/wifi/starrailexpress/api/SRERole;)Lio/wifi/starrailexpress/contract/role/RolePackDefaults; - -
+
+class io/wifi/starrailexpress/api/role/RoleRelations public,final java/lang/Object - -
+  method capture public,static (Lio/wifi/starrailexpress/api/SRERole;)Lio/wifi/starrailexpress/api/role/RoleRelations; - -
+  method occupation public ()Ljava/util/List; ()Ljava/util/List<Lio/wifi/starrailexpress/api/SRERole;>; -
+  method occupiedBy public ()Ljava/util/List; ()Ljava/util/List<Lio/wifi/starrailexpress/api/SRERole;>; -
+  method opposing public ()Ljava/util/List; ()Ljava/util/List<Lio/wifi/starrailexpress/api/SRERole;>; -
+  method related public ()Ljava/util/List; ()Ljava/util/List<Lio/wifi/starrailexpress/api/SRERole;>; -
+  method opposingTwoWay public ()Z - -
+  method hasOutgoing public ()Z - -
+
 class io/wifi/starrailexpress/api/role/RoleRuntime public,final java/lang/Object - -
+  method killerCount public,static (I)I - -
+  method forcedVigilanteCount public,static ()I - -
+  method repairSpawnBounds public,static (Ljava/lang/String;Z)Z - -
+  method gunTracersEnabled public,static ()Z - -
+  method inOtherworld public,static (Lnet/minecraft/server/level/ServerPlayer;)Z - -
+  method inTarotMeeting public,static ()Z - -
+  method inRevivalTransition public,static (Lnet/minecraft/server/level/ServerLevel;)Z - -
+  method extendPlayArea public,static (Lnet/minecraft/server/level/ServerLevel;Lnet/minecraft/world/phys/AABB;)V - -
+  method refundNecromancerRevive public,static (Lnet/minecraft/server/level/ServerPlayer;)V - -
   method inLobby public,static ()Z - -
   method server public,static ()Lnet/minecraft/server/MinecraftServer; - -
   method replay public,static ()Lio/wifi/starrailexpress/api/replay/GameReplayManager; - -
   method id public,static (Ljava/lang/String;)Lnet/minecraft/resources/ResourceLocation; - -
 
+class io/wifi/starrailexpress/api/role/RoleItemActions public,final java/lang/Object - -
+  method projectile public,static (Lnet/minecraft/server/level/ServerLevel;Lio/wifi/starrailexpress/contract/combat/ThrownItem;)Lnet/minecraft/world/entity/projectile/Projectile; - -
+  method firecracker public,static (Lnet/minecraft/server/level/ServerLevel;)Lnet/minecraft/world/entity/Entity; - -
+  method toxin public,static (Lnet/minecraft/server/level/ServerPlayer;Lnet/minecraft/server/level/ServerPlayer;)V - -
+  method hallucination public,static (Lnet/minecraft/server/level/ServerLevel;Lnet/minecraft/world/phys/Vec3;DIILnet/minecraft/server/level/ServerPlayer;)V - -
+  method lockableButton public,static (Lnet/minecraft/world/level/block/state/BlockState;)Z - -
+  method unjamButton public,static (Lnet/minecraft/server/level/ServerLevel;Lnet/minecraft/core/BlockPos;)Z - -
+  method isKeyOrNote public,static (Lnet/minecraft/world/item/Item;)Z - -
+
+class io/wifi/starrailexpress/api/role/RoleVoiceService public,final java/lang/Object - -
+  method joinSpectators public,static (Ljava/util/UUID;)V - -
+  method leaveSpectators public,static (Ljava/util/UUID;)V - -
+  method enableSpatialReplay public,static ()V - -
+
 class io/wifi/starrailexpress/api/role/RoleClient public,final java/lang/Object - -
+  method modifiers public,static ()Lorg/agmas/harpymodloader/component/WorldModifierComponent; - -
+  method bindWorldAudio public,static (Lnet/minecraft/resources/ResourceLocation;Ljava/util/function/BooleanSupplier;)V - -
+  method suppressesAmbience public,static (Lnet/minecraft/resources/ResourceLocation;Lnet/minecraft/resources/ResourceLocation;)Z - -
   method game public,static ()Lio/wifi/starrailexpress/cca/SREGameWorldComponent; - -
   method getCachedPlayerRole public,static ()Lio/wifi/starrailexpress/api/SRERole; - -
   method isRole public,static (Lio/wifi/starrailexpress/api/SRERole;)Z - -
   method isKiller public,static ()Z - -
   method isGameRunning public,static ()Z - -
+  method isMeetingScreen public,static (Lnet/minecraft/client/gui/screens/Screen;)Z - -
   method inLobby public,static ()Z - -
+  method inLobbyOrDisconnected public,static ()Z - -
+  method shouldRenderVanillaHud public,static ()Z - -
+  method hasInstinctNightVision public,static ()Z - -
+  method mapNameOr public,static (Ljava/lang/String;)Ljava/lang/String; - -
   method isInstinctEnabled public,static ()Z - -
   method isPlayerAliveAndInSurvival public,static ()Z - -
   method isPlayerSpectatingOrCreative public,static ()Z - -
@@ -19,5 +68,6 @@ class io/wifi/starrailexpress/api/role/RoleClient public,final java/lang/Object 
   method localPsychoActive public,static ()Z - -
   method psychoActive public,static (Ljava/util/UUID;)Z - -
   method invalidateHighlight public,static (Ljava/util/UUID;)V - -
+  method invalidateHighlights public,static ()V - -
   method spawn public,static (Lio/wifi/starrailexpress/client/particle/HandParticle;)V - -
   method skinsKey public,static ()Lnet/minecraft/client/KeyMapping; - -

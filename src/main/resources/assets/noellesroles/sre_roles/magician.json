@@ -1,0 +1,10 @@
+{
+  "theme": {
+    "primary_color": "#FFA500"
+  },
+  "localization": {
+    "name_key": "role.noellesroles.magician.name",
+    "intro_key": "role.noellesroles.magician.intro",
+    "announcement_key": "announcement.sre.role.noellesroles.magician"
+  }
+}

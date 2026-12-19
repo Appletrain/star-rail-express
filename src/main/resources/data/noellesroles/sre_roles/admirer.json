@@ -1,0 +1,17 @@
+{
+  "faction": "starrailexpress:killer",
+  "spawn": {
+    "max_count": 1
+  },
+  "components": {
+    "starrailexpress:shop_catalog": {
+      "entries": [
+        {
+          "item": "noellesroles:master_key_p",
+          "cost": 150
+        }
+      ]
+    }
+  },
+  "state_slot": "noellesroles:admirer"
+}

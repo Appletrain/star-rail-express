@@ -1,0 +1,10 @@
+{
+  "theme": {
+    "primary_color": "#C790A1"
+  },
+  "localization": {
+    "name_key": "role.th_misc.onozuka_komachi.name",
+    "intro_key": "role.th_misc.onozuka_komachi.intro",
+    "announcement_key": "announcement.sre.role.th_misc.onozuka_komachi"
+  }
+}

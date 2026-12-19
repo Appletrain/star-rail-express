@@ -1,0 +1,33 @@
+{
+  "faction": "starrailexpress:civilian",
+  "spawn": {
+    "max_count": 1
+  },
+  "skills": [
+    {
+      "slot": "primary_g",
+      "handler": "starrailexpress:accountant_ability",
+      "cooldown_ticks": 0,
+      "initial_charges": -1,
+      "show_on_hud": false
+    },
+    {
+      "slot": "secondary_shift_g",
+      "handler": "starrailexpress:accountant_toggle_mode",
+      "cooldown_ticks": 0,
+      "initial_charges": -1,
+      "show_on_hud": false
+    }
+  ],
+  "components": {
+    "starrailexpress:shop_catalog": {
+      "entries": [
+        {
+          "item": "noellesroles:passbook",
+          "cost": 100
+        }
+      ]
+    }
+  },
+  "state_slot": "noellesroles:accountant"
+}

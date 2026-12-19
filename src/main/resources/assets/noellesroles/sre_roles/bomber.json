@@ -1,0 +1,10 @@
+{
+  "theme": {
+    "primary_color": "#333333"
+  },
+  "localization": {
+    "name_key": "role.noellesroles.bomber.name",
+    "intro_key": "role.noellesroles.bomber.intro",
+    "announcement_key": "announcement.sre.role.noellesroles.bomber"
+  }
+}

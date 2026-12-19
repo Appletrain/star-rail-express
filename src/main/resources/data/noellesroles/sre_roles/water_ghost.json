@@ -1,0 +1,24 @@
+{
+  "faction": "starrailexpress:killer",
+  "spawn": {
+    "max_count": 1
+  },
+  "components": {
+    "starrailexpress:shop_catalog": {
+      "entries": [
+        {
+          "item": "trainmurdermystery:lockpick",
+          "cost": 100
+        },
+        {
+          "item": "minecraft:water_bucket",
+          "cost": 150
+        }
+      ]
+    },
+    "starrailexpress:projectile_modifier": {
+      "handler": "noellesroles:water_ghost"
+    }
+  },
+  "state_slot": "noellesroles:water_ghost"
+}

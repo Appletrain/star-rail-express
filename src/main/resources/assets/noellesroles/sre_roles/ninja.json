@@ -1,0 +1,10 @@
+{
+  "theme": {
+    "primary_color": "#2C2C2C"
+  },
+  "localization": {
+    "name_key": "role.noellesroles.ninja.name",
+    "intro_key": "role.noellesroles.ninja.intro",
+    "announcement_key": "announcement.sre.role.noellesroles.ninja"
+  }
+}

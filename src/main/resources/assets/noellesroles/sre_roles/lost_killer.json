@@ -1,0 +1,10 @@
+{
+  "theme": {
+    "primary_color": "#B41E2D"
+  },
+  "localization": {
+    "name_key": "role.noellesroles.lost_killer.name",
+    "intro_key": "role.noellesroles.lost_killer.intro",
+    "announcement_key": "announcement.sre.role.noellesroles.lost_killer"
+  }
+}

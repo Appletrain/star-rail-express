@@ -7,10 +7,11 @@ import io.wifi.starrailexpress.api.EggRole;
 import io.wifi.starrailexpress.api.SRERole;
 import io.wifi.starrailexpress.api.TMMRoles;
 import io.wifi.starrailexpress.api.TouhouRole;
+import io.wifi.starrailexpress.api.registry.RolePacks;
+import io.wifi.starrailexpress.api.registry.RoleFileDefinition.Spawn;
 import io.wifi.starrailexpress.cca.AreasWorldComponent;
 import io.wifi.starrailexpress.cca.SREGameWorldComponent;
 import io.wifi.starrailexpress.game.data.MapStatusBarType;
-import io.wifi.starrailexpress.game.roles.SpecialGameModeRoles;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
@@ -24,9 +25,7 @@ import org.agmas.harpymodloader.modifiers.TouhouModifier;
 import org.agmas.noellesroles.config.NoellesRolesConfig;
 import org.agmas.noellesroles.config.SpawnInfoConfig;
 import org.agmas.noellesroles.config.SpawnInfoConfig.SpawnInfo;
-import org.agmas.noellesroles.role.BounsRoles;
 import org.agmas.noellesroles.role.ModRoles;
-import org.agmas.noellesroles.role.TraitorAndModifiers;
 import org.agmas.noellesroles.role.touhou.RedHouseRoles;
 import pro.fazeclan.river.stupid_express.StupidExpress;
 import pro.fazeclan.river.stupid_express.constants.SEModifiers;
@@ -88,55 +87,6 @@ public class InitModRolesMax {
     public static int EGGS_CHANCE = 10;
     public static int TOUHOU_CHANCE = 10;
     public static void registerStatics() {
-        Harpymodloader.setRoleMaximum(ModRoles.AVENGER_ID, 1);
-        Harpymodloader.setRoleMaximum(ModRoles.PRANKSTER_ID, 1);
-        Harpymodloader.setRoleMaximum(SpecialGameModeRoles.CUSTOM_PENDING, 0);
-        Harpymodloader.setRoleMaximum(ModRoles.ENGINEER_ID, 1);
-        Harpymodloader.setRoleMaximum(BounsRoles.BASEBALL_PLAYER_ID, 1);
-        Harpymodloader.setRoleMaximum(ModRoles.LOCKSMITH_ID, 0);
-        Harpymodloader.setRoleMaximum(ModRoles.FIGHTER_ID, 1);
-        Harpymodloader.setRoleMaximum(ModRoles.THIEF_ID, 1);
-        Harpymodloader.setRoleMaximum(ModRoles.CANDLE_BEARER_ID, 1);
-        Harpymodloader.setRoleMaximum(ModRoles.REASONER_ID, 1);
-        Harpymodloader.setRoleMaximum(ModRoles.PELICAN_ID, 1);
-        Harpymodloader.setRoleMaximum(ModRoles.AGENT_ID, 1);
-        Harpymodloader.setRoleMaximum(ModRoles.ATHLETE_ID, 1);
-        Harpymodloader.setRoleMaximum(ModRoles.SUPERSTAR_ID, 1);
-        Harpymodloader.setRoleMaximum(ModRoles.VETERAN_ID, 1);
-        Harpymodloader.setRoleMaximum(ModRoles.SINGER_ID, 1);
-        Harpymodloader.setRoleMaximum(ModRoles.PSYCHOLOGIST_ID, 1);
-        Harpymodloader.setRoleMaximum(ModRoles.WARLOCK_ID, 1);
-        Harpymodloader.setRoleMaximum(ModRoles.DREAM_ID, 1);
-        Harpymodloader.setRoleMaximum(ModRoles.EMBALMER_ID, 1);
-        Harpymodloader.setRoleMaximum(ModRoles.SKINCRAWLER_ID, 1);
-        Harpymodloader.setRoleMaximum(ModRoles.PHOTOGRAPHER_ID, 1);
-        Harpymodloader.setRoleMaximum(ModRoles.CONSPIRATOR_ID, 1);
-        Harpymodloader.setRoleMaximum(ModRoles.TRAPPER_ID, 1);
-        Harpymodloader.setRoleMaximum(ModRoles.BOMBER_ID, 1);
-        Harpymodloader.setRoleMaximum(ModRoles.WATCHER_ID, 1);
-        Harpymodloader.setRoleMaximum(ModRoles.STALKER_ID, 1);
-        Harpymodloader.setRoleMaximum(ModRoles.ADMIRER_ID, 1);
-        Harpymodloader.setRoleMaximum(ModRoles.POISONER, 1);
-        Harpymodloader.setRoleMaximum(ModRoles.ADMIRER_ID, 1);
-        Harpymodloader.setRoleMaximum(ModRoles.PUPPETEER_ID, 1);
-        Harpymodloader.setRoleMaximum(ModRoles.RECORDER_ID, 1);
-        Harpymodloader.setRoleMaximum(ModRoles.MONITOR_ID, 1);
-        Harpymodloader.setRoleMaximum(ModRoles.GLITCH_ROBOT_ID, 1);
-        Harpymodloader.setRoleMaximum(ModRoles.NIAN_SHOU_ID, 1);
-        Harpymodloader.setRoleMaximum(ModRoles.MAGICIAN_ID, 1);
-        Harpymodloader.setRoleMaximum(ModRoles.LOST_KILLER_ID, 0);
-        Harpymodloader.setRoleMaximum(ModRoles.BANDIT_ID, 1);
-        Harpymodloader.setRoleMaximum(ModRoles.GANGSTERS_ID, 1);
-        Harpymodloader.setRoleMaximum(ModRoles.FITTER_ID, 1);
-        Harpymodloader.setRoleMaximum(ModRoles.DIO_ID, 0);
-        Harpymodloader.setRoleMaximum(ModRoles.BLOOD_FEUDIST_ID, 1);
-        Harpymodloader.setRoleMaximum(ModRoles.BETTER_VIGILANTE_ID, 0);
-        Harpymodloader.setRoleMaximum(BounsRoles.WRITER_ID, 0);
-        Harpymodloader.setRoleMaximum(BounsRoles.TELEGRAPHER_ID, 0);
-        Harpymodloader.setRoleMaximum(ModRoles.POISONER_ID, 0);
-        Harpymodloader.setRoleMaximum(ModRoles.DOCTOR_ID, 0);
-        Harpymodloader.setRoleMaximum(ModRoles.ATTENDANT_ID, 1);
-        Harpymodloader.setRoleMaximum(ModRoles.CORONER_ID, 1);
         Harpymodloader.addOccupationRole(ModRoles.ENGINEER, ModRoles.LOCKSMITH);
         Harpymodloader.addOccupationRole(RedHouseRoles.FURANDORU, RedHouseRoles.PACHURI);
         Harpymodloader.addOccupationRole(ModRoles.MA_CHEN_XU, ModRoles.GUEST_GHOST);
@@ -146,46 +96,6 @@ public class InitModRolesMax {
         RoleAssignmentManager.addOccupationRole(RedHouseRoles.BAKA, ModRoles.EXAMPLER);
         RoleAssignmentManager.addOccupationRole(ModRoles.DIO, ModRoles.JOJO);
         RoleAssignmentManager.addOccupationRole(ModRoles.WATER_GHOST, ModRoles.DIVER);
-        Harpymodloader.setRoleMaximum(ModRoles.CONDUCTOR_ID, 0);
-        Harpymodloader.setRoleMaximum(RedHouseRoles.MAID_SAKUYA, 0);
-        Harpymodloader.setRoleMaximum(ModRoles.DIO, 0);
-        Harpymodloader.setRoleMaximum(ModRoles.BETTER_VIGILANTE, 0);
-        Harpymodloader.setRoleMaximum(RedHouseRoles.BAKA, 0);
-        Harpymodloader.setRoleMaximum(RedHouseRoles.HOAN_MEIRIN, 0);
-        Harpymodloader.setRoleMaximum(RedHouseRoles.PACHURI, 0);
-        Harpymodloader.setRoleMaximum(RedHouseRoles.FURANDORU, 0);
-        Harpymodloader.setRoleMaximum(RedHouseRoles.REMILIA, 0);
-        Harpymodloader.setRoleMaximum(ModRoles.EXAMPLER, 0);
-        Harpymodloader.setRoleMaximum(ModRoles.MANIPULATOR, 0);
-        Harpymodloader.setRoleMaximum(ModRoles.EXECUTIONER_ID, 1);
-        Harpymodloader.setRoleMaximum(ModRoles.VULTURE_ID, 1);
-        Harpymodloader.setRoleMaximum(ModRoles.JESTER_ID, 1);
-        Harpymodloader.setRoleMaximum(ModRoles.MORPHLING_ID, 1);
-        Harpymodloader.setRoleMaximum(ModRoles.SILENCER_ID, 1);
-        Harpymodloader.setRoleMaximum(ModRoles.BARTENDER_ID, 1);
-        Harpymodloader.setRoleMaximum(ModRoles.NOISEMAKER_ID, 1);
-        Harpymodloader.setRoleMaximum(ModRoles.PHANTOM_ID, 1);
-        Harpymodloader.setRoleMaximum(ModRoles.AWESOME_BINGLUS_ID, 1);
-        Harpymodloader.setRoleMaximum(ModRoles.SWAPPER_ID, 1);
-        Harpymodloader.setRoleMaximum(ModRoles.VOODOO_ID, 1);
-        Harpymodloader.setRoleMaximum(ModRoles.CORONER_ID, 1);
-        Harpymodloader.setRoleMaximum(ModRoles.RECALLER_ID, 1);
-        Harpymodloader.setRoleMaximum(ModRoles.BROADCASTER_ID, 1);
-        Harpymodloader.setRoleMaximum(ModRoles.GAMBLER_ID, 1);
-        Harpymodloader.setRoleMaximum(ModRoles.GLITCH_ROBOT_ID, 1);
-        Harpymodloader.setRoleMaximum(ModRoles.GHOST_ID, 1);
-        Harpymodloader.setRoleMaximum(ModRoles.THIEF_ID, 1);
-        Harpymodloader.setRoleMaximum(ModRoles.MERCENARY_ID, 0);
-        Harpymodloader.setRoleMaximum(ModRoles.BANDIT_ID, 1);
-        Harpymodloader.setRoleMaximum(ModRoles.BOMBER_ID, 1);
-        Harpymodloader.setRoleMaximum(ModRoles.OLDMAN_ID, 1);
-        Harpymodloader.setRoleMaximum(ModRoles.JOJO_ID, 0);
-        Harpymodloader.setRoleMaximum(ModRoles.CHEF_ID, 1);
-        Harpymodloader.setRoleMaximum(ModRoles.FORTUNETELLER_ID, 1);
-        Harpymodloader.setRoleMaximum(ModRoles.WIND_YAOSE_ID, 1);
-        Harpymodloader.setRoleMaximum(ModRoles.RESCUER_ID, 1);
-        Harpymodloader.setRoleMaximum(ModRoles.FIREFIGHTER_ID, 1);
-        Harpymodloader.setRoleMaximum(TraitorAndModifiers.TRAITOR_ID, 0);
         RoleAssignmentManager.addOccupationRole(ModRoles.SHADOW_FALCON, ModRoles.PILOT);
         RoleAssignmentManager.addOccupationRole(ModRoles.HUNTER, ModRoles.TAMER);
     }
@@ -263,11 +173,6 @@ public class InitModRolesMax {
                         if (max >= 0) { Harpymodloader.MODIFIER_MAX.put(a.identifier(), max); }
                     }
                 }
-                Harpymodloader.setRoleMaximum(RedHouseRoles.BAKA_ID, 1);
-                Harpymodloader.setRoleMaximum(RedHouseRoles.PACHURI, 1);
-                Harpymodloader.setRoleMaximum(RedHouseRoles.REMILIA, 1);
-                Harpymodloader.setRoleMaximum(RedHouseRoles.FURANDORU, 1);
-                Harpymodloader.setRoleMaximum(RedHouseRoles.HOAN_MEIRIN, 1);
             } else {
                 isTouhouEnabled = false;
                 for (var a : TMMRoles.ROLES.values()) {
@@ -289,9 +194,10 @@ public class InitModRolesMax {
                 Harpymodloader.setRoleMaximum(role, 0);
                 continue;
             }
-            if (isSpecialMapRoleEnabled(serverLevel, role, currentMap, config)) {
-                Harpymodloader.setRoleMaximum(role, Math.max(0, role.spawnInfo.maxSpawn));
-            } else { Harpymodloader.setRoleMaximum(role, 0); }
+            // Only restrict the round draw. A permitted map must not re-enable a failed player or chance check.
+            if (!isSpecialMapRoleEnabled(serverLevel, role, currentMap, config)) {
+                Harpymodloader.setRoleMaximum(role, 0);
+            }
         }
     }
     private static void applySpecialVigilanteRoles(ServerLevel serverLevel, int playersCount,
@@ -311,12 +217,11 @@ public class InitModRolesMax {
         ArrayList<SRERole> selected = new ArrayList<>();
         for (var role : specialVigilantes) {
             if (role.isOtherModeRole()) { continue; }
-            if (role.identifier().equals(BounsRoles.BEST_VIGILANTE_ID) && playersCount < 12) { continue; }
             if (!isSpecialMapRoleEnabled(serverLevel, role, currentMap, config)) { continue; }
             int chance = role.spawnInfo.enableChance;
             if (chance < 0 || random.nextInt(0, 10000) < chance) {
                 selected.add(role);
-                if (role.canRefreshableSpecialVigilante()) {
+                if (role.canRefreshableSpecialVigilante() && role.spawnInfo.maxSpawn > 1) {
                     int secondChance = role.getRefreshableSpecialVigilanteChance();
                     if (secondChance >= 0 && random.nextInt(0, 10000) < secondChance) { selected.add(role); }
                 }
@@ -404,18 +309,31 @@ public class InitModRolesMax {
             if (spinfo != null && entry.canSetSpawnInfoInConfig())
                 entry.setSpawnInfo(spinfo);
         }
-        for (var entry : TMMRoles.ROLES.entrySet()) {
-            SpawnInfo spinfo = config.roleDetails.getSpawnInfo(entry.getValue());
-            if (spinfo != null && entry.getValue().canSetSpawnInfoInConfig())
-                entry.getValue().setSpawnInfo(spinfo);
-        }
-        for (var entry : TMMRoles.ROLES.entrySet()) {
-            var role = entry.getValue();
-            if (!role.isOtherModeRole() && role.spawnInfo.enableChance < 0 && role.isNeutralForKiller()) {
-                role.setDefaultMax(1);
-                role.spawnInfo.enableChance = 7500;
+        for (var role : TMMRoles.ROLES.values()) {
+            var configured = role.canSetSpawnInfoInConfig() ? config.roleDetails.getSpawnInfo(role) : null;
+            if (configured == null) {
+                configured = new SpawnInfo(role.defaultEnableNeedPlayerCount, role.defaultEnableMaxPlayerCount,
+                        role.defaultEnableChance, role.defaultMaxCount, role.defaultSpawnMaps);
             }
+            var info = roundSettings(configured, RolePacks.baseSpawn(role.identifier()),
+                    role.defaultEnableNeedPlayerCount, role.defaultMaxCount);
+            if (!role.isOtherModeRole() && info.enableChance < 0 && role.isNeutralForKiller()) {
+                info.enableChance = 7500;
+            }
+            role.setSpawnInfo(info);
         }
+    }
+
+    /** Reapply data pack changes to untouched defaults without rewriting the admin configuration. */
+    static SpawnInfo roundSettings(SpawnInfo configured, Spawn base, int minimum, int maximum) {
+        // RolePacks resolves omitted minima to the original role's sentinel when appropriate.
+        int min = configured.minEnabledPlayer;
+        int cap = configured.maxSpawn;
+        if (base != null) {
+            min = min == base.minPlayers() ? minimum : Math.max(min, minimum);
+            cap = cap < 0 || cap == base.maxCount() ? maximum : Math.min(cap, maximum);
+        }
+        return new SpawnInfo(min, configured.maxEnabledPlayer, configured.enableChance, cap, configured.map);
     }
     public static void initModifiersCount(int players) {
         Random random = new Random();

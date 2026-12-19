@@ -1,0 +1,41 @@
+{
+  "faction": "starrailexpress:killer",
+  "spawn": {
+    "max_count": 1
+  },
+  "components": {
+    "starrailexpress:shop_catalog": {
+      "entries": [
+        {
+          "item": "trainmurdermystery:knife",
+          "cost": 130
+        },
+        {
+          "item": "noellesroles:throwing_knife",
+          "cost": 145
+        },
+        {
+          "item": "trainmurdermystery:crowbar",
+          "cost": 35
+        },
+        {
+          "item": "trainmurdermystery:lockpick",
+          "cost": 100
+        },
+        {
+          "item": "trainmurdermystery:grenade",
+          "cost": 350
+        },
+        {
+          "item": "minecraft:splash_potion",
+          "cost": 100
+        },
+        {
+          "item": "minecraft:elytra",
+          "cost": 250
+        }
+      ]
+    }
+  },
+  "state_slot": "noellesroles:shadow_falcon"
+}

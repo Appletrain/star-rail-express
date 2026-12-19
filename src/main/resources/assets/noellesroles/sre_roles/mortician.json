@@ -1,0 +1,10 @@
+{
+  "theme": {
+    "primary_color": "#696969"
+  },
+  "localization": {
+    "name_key": "role.noellesroles.mortician.name",
+    "intro_key": "role.noellesroles.mortician.intro",
+    "announcement_key": "announcement.sre.role.noellesroles.mortician"
+  }
+}

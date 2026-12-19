@@ -1,0 +1,30 @@
+{
+  "faction": "starrailexpress:vigilante",
+  "spawn": {
+    "min_players": 24,
+    "max_count": 1
+  },
+  "skills": [
+    {
+      "slot": "primary_g",
+      "handler": "starrailexpress:shikieiki",
+      "cooldown_ticks": 0,
+      "initial_charges": -1,
+      "show_on_hud": false
+    }
+  ],
+  "components": {
+    "starrailexpress:shop_catalog": {
+      "entries": [
+        {
+          "item": "trainmurdermystery:magnum_bullet",
+          "cost": 250
+        },
+        {
+          "item": "minecraft:book",
+          "cost": 400
+        }
+      ]
+    }
+  }
+}

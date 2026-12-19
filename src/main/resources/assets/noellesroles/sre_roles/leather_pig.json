@@ -1,0 +1,10 @@
+{
+  "theme": {
+    "primary_color": "#FF9EAA"
+  },
+  "localization": {
+    "name_key": "role.noellesroles.leather_pig.name",
+    "intro_key": "role.noellesroles.leather_pig.intro",
+    "announcement_key": "announcement.sre.role.noellesroles.leather_pig"
+  }
+}

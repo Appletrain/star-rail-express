@@ -1,0 +1,10 @@
+{
+  "theme": {
+    "primary_color": "#D9F1F0"
+  },
+  "localization": {
+    "name_key": "role.noellesroles.bartender.name",
+    "intro_key": "role.noellesroles.bartender.intro",
+    "announcement_key": "announcement.sre.role.noellesroles.bartender"
+  }
+}

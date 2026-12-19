@@ -225,47 +225,8 @@ public class RoleUtils extends MCItemsUtils {
     }
     public static void changeRole(Player player, SRERole role, boolean record, boolean addStats,
             boolean clearOldItems, boolean noEventCall) {
-        SREGameWorldComponent gameWorldComponent = SREGameWorldComponent.KEY.get(player.level());
-        var oldRole = gameWorldComponent.getRole(player);
-        if (player instanceof ServerPlayer serverPlayer && RoleChangeGuard.BEFORE_CHANGE.invoker().denial(
-                new RoleChangeGuard.Request(serverPlayer, oldRole == null ? null : oldRole.identifier(),
-                        role == null ? null : role.identifier(), RoleChangeGuard.Operation.NATIVE, "changeRole")) != null) {
-            return;
-        }
-        if (oldRole != null) {
-            if (record) { SRE.REPLAY_MANAGER.recordPlayerRoleChange(player.getUUID(), oldRole, role); }
-            if (clearOldItems) {
-                var initialItems = RoleInitialItems.getInitialItemsForRole(oldRole);
-                var cacheItems = new ArrayList<ItemStack>();
-                player.getInventory().items.forEach(itemStack -> {
-                            if (!itemStack.isEmpty() && initialItems.stream()
-                                    .anyMatch(itemStack1 -> itemStack1.getItem().equals(itemStack.getItem()))) {
-                                cacheItems.add(itemStack);
-                            }
-                        });
-                cacheItems.forEach(itemStack -> {
-                            player.getInventory().removeItem(itemStack);
-                        });
-            }
-            if (!noEventCall)
-                ((ModdedRoleRemoved) ModdedRoleRemoved.EVENT.invoker()).removeModdedRole(player, oldRole);
-        }
-        if (addStats) {
-            PlayerStats stats = PlayerStatsManager.get(player);
-            stats.getOrCreateRoleStats(role.identifier()).incrementTimesPlayed();
-            if (role.isVigilanteTeam()) {
-                stats.incrementTotalSheriffGames();
-            } else if (role.canUseKiller()) {
-                stats.incrementTotalKillerGames();
-            } else if (role.isNeutrals()) {
-                stats.incrementTotalNeutralGames();
-            } else if (role.isInnocent() && !role.isVigilanteTeam()) { stats.incrementTotalCivilianGames(); }
-        }
-        gameWorldComponent.addRole(player, role);
-        if (player instanceof ServerPlayer sp) {
-            if (!noEventCall)
-                (ModdedRoleAssigned.EVENT.invoker()).assignModdedRole(sp, role);
-        }
+        io.wifi.starrailexpress.api.registry.RoleChanges.changeRole(
+                player, role, record, addStats, clearOldItems, noEventCall);
     }
     public static MutableComponent getRoleName(ResourceLocation roleIdentifier) {
         if (roleIdentifier == null)

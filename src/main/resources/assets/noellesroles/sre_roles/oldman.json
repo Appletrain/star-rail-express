@@ -1,0 +1,10 @@
+{
+  "theme": {
+    "primary_color": "#7092BE"
+  },
+  "localization": {
+    "name_key": "role.noellesroles.oldman.name",
+    "intro_key": "role.noellesroles.oldman.intro",
+    "announcement_key": "announcement.sre.role.noellesroles.oldman"
+  }
+}

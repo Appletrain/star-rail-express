@@ -1,0 +1,29 @@
+{
+  "faction": "starrailexpress:civilian",
+  "spawn": {
+    "max_count": 1
+  },
+  "skills": [
+    {
+      "slot": "primary_g",
+      "handler": "starrailexpress:maid_sakuya_timestop",
+      "cooldown_ticks": 4800,
+      "initial_charges": -1,
+      "show_on_hud": false
+    }
+  ],
+  "components": {
+    "starrailexpress:shop_catalog": {
+      "entries": [
+        {
+          "item": "noellesroles:throwing_knife",
+          "cost": 250
+        },
+        {
+          "item": "noellesroles:shisiye",
+          "cost": 440
+        }
+      ]
+    }
+  }
+}

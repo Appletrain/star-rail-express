@@ -1,0 +1,17 @@
+{
+  "faction": "starrailexpress:vigilante",
+  "spawn": {
+    "max_count": 2
+  },
+  "components": {
+    "starrailexpress:shop_catalog": {
+      "entries": [
+        {
+          "item": "trainmurdermystery:revolver",
+          "cost": 325
+        }
+      ]
+    }
+  },
+  "state_slot": "noellesroles:patroller"
+}

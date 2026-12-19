@@ -1,0 +1,27 @@
+{
+  "faction": "starrailexpress:vigilante",
+  "spawn": {
+    "max_count": 2
+  },
+  "components": {
+    "starrailexpress:shop_catalog": {
+      "entries": [
+        {
+          "item": "minecraft:crossbow",
+          "cost": 300
+        },
+        {
+          "item": "minecraft:tipped_arrow",
+          "cost": 75
+        },
+        {
+          "item": "minecraft:spectral_arrow",
+          "cost": 50
+        }
+      ]
+    },
+    "starrailexpress:projectile_modifier": {
+      "handler": "noellesroles:elf"
+    }
+  }
+}

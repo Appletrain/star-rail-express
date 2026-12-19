@@ -1,0 +1,52 @@
+{
+  "faction": "starrailexpress:killer",
+  "spawn": {
+    "max_count": 1
+  },
+  "skills": [
+    {
+      "slot": "primary_g",
+      "handler": "starrailexpress:komachi_rush",
+      "cooldown_ticks": 1200,
+      "initial_charges": -1,
+      "show_on_hud": true
+    },
+    {
+      "slot": "secondary_shift_g",
+      "handler": "starrailexpress:komachi_pull",
+      "cooldown_ticks": 1800,
+      "initial_charges": -1,
+      "show_on_hud": true
+    }
+  ],
+  "components": {
+    "starrailexpress:shop_catalog": {
+      "entries": [
+        {
+          "item": "trainmurdermystery:knife",
+          "cost": 130
+        },
+        {
+          "item": "trainmurdermystery:psycho_mode",
+          "cost": 600
+        },
+        {
+          "item": "trainmurdermystery:lockpick",
+          "cost": 230
+        },
+        {
+          "item": "trainmurdermystery:crowbar",
+          "cost": 35
+        },
+        {
+          "item": "trainmurdermystery:body_bag",
+          "cost": 250
+        },
+        {
+          "item": "trainmurdermystery:blackout",
+          "cost": 400
+        }
+      ]
+    }
+  }
+}

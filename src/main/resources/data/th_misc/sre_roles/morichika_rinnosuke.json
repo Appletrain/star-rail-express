@@ -1,0 +1,192 @@
+{
+  "faction": "starrailexpress:loose_end",
+  "spawn": {
+    "min_players": 12,
+    "max_count": 1,
+    "incompatible_roles": [
+      "th_mount:kawashiro_nitori"
+    ]
+  },
+  "components": {
+    "starrailexpress:shop_catalog": {
+      "entries": [
+        {
+          "item": "noellesroles:radio",
+          "cost": 200
+        },
+        {
+          "item": "noellesroles:monitoring_terminal",
+          "cost": 200
+        },
+        {
+          "item": "noellesroles:antidote_reagent",
+          "cost": 100
+        },
+        {
+          "item": "noellesroles:antidote",
+          "cost": 150
+        },
+        {
+          "item": "noellesroles:pill",
+          "cost": 150
+        },
+        {
+          "item": "noellesroles:purify_bomb",
+          "cost": 400
+        },
+        {
+          "item": "minecraft:lantern",
+          "cost": 75
+        },
+        {
+          "item": "noellesroles:mint_candies",
+          "cost": 150
+        },
+        {
+          "item": "noellesroles:alchemist_buff_potion",
+          "cost": 250
+        },
+        {
+          "item": "minecraft:bundle",
+          "cost": 300
+        },
+        {
+          "item": "noellesroles:newspaper",
+          "cost": 200
+        },
+        {
+          "item": "noellesroles:alarm_trap",
+          "cost": 100
+        },
+        {
+          "item": "noellesroles:master_key_p",
+          "cost": 300
+        },
+        {
+          "item": "noellesroles:lock",
+          "cost": 300
+        },
+        {
+          "item": "noellesroles:reinforcement",
+          "cost": 300
+        },
+        {
+          "item": "noellesroles:decoy_grenade",
+          "cost": 200
+        },
+        {
+          "item": "noellesroles:flare",
+          "cost": 100
+        },
+        {
+          "item": "noellesroles:flash_grenade",
+          "cost": 400
+        },
+        {
+          "item": "noellesroles:blank_cartridge",
+          "cost": 300
+        },
+        {
+          "item": "noellesroles:smoke_grenade",
+          "cost": 400
+        },
+        {
+          "item": "trainmurdermystery:crowbar",
+          "cost": 35
+        },
+        {
+          "item": "trainmurdermystery:lockpick",
+          "cost": 200
+        },
+        {
+          "item": "trainmurdermystery:body_bag",
+          "cost": 150
+        },
+        {
+          "item": "noellesroles:rope",
+          "cost": 300
+        },
+        {
+          "item": "starrailexpress:drawing_board",
+          "cost": 500
+        },
+        {
+          "item": "noellesroles:extinguisher",
+          "cost": 400
+        },
+        {
+          "item": "noellesroles:passbook",
+          "cost": 200
+        },
+        {
+          "item": "trainmurdermystery:iron_door_key",
+          "cost": 150
+        },
+        {
+          "item": "minecraft:firework_rocket",
+          "cost": 300
+        },
+        {
+          "item": "noellesroles:blood_bottle",
+          "cost": 200
+        },
+        {
+          "item": "trainmurdermystery:firecracker",
+          "cost": 50
+        },
+        {
+          "item": "noellesroles:problem_set",
+          "cost": 100
+        },
+        {
+          "item": "trainmurdermystery:old_fashioned",
+          "cost": 50
+        },
+        {
+          "item": "trainmurdermystery:mojito",
+          "cost": 50
+        },
+        {
+          "item": "trainmurdermystery:martini",
+          "cost": 50
+        },
+        {
+          "item": "trainmurdermystery:cosmopolitan",
+          "cost": 50
+        },
+        {
+          "item": "trainmurdermystery:champagne",
+          "cost": 50
+        },
+        {
+          "item": "noellesroles:shisiye",
+          "cost": 500
+        },
+        {
+          "item": "minecraft:glow_berries",
+          "cost": 75
+        },
+        {
+          "item": "minecraft:beef",
+          "cost": 50
+        },
+        {
+          "item": "minecraft:mushroom_stew",
+          "cost": 50
+        },
+        {
+          "item": "minecraft:bread",
+          "cost": 50
+        },
+        {
+          "item": "minecraft:potato",
+          "cost": 50
+        },
+        {
+          "item": "minecraft:poisonous_potato",
+          "cost": 50
+        }
+      ]
+    }
+  }
+}

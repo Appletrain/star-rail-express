@@ -1,0 +1,10 @@
+{
+  "theme": {
+    "primary_color": "#B08060"
+  },
+  "localization": {
+    "name_key": "role.noellesroles.mercenary.name",
+    "intro_key": "role.noellesroles.mercenary.intro",
+    "announcement_key": "announcement.sre.role.noellesroles.mercenary"
+  }
+}

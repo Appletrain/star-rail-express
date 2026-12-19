@@ -1,0 +1,10 @@
+{
+  "theme": {
+    "primary_color": "#6F8A24"
+  },
+  "localization": {
+    "name_key": "role.noellesroles.pelican.name",
+    "intro_key": "role.noellesroles.pelican.intro",
+    "announcement_key": "announcement.sre.role.noellesroles.pelican"
+  }
+}

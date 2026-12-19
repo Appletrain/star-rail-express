@@ -1,0 +1,30 @@
+{
+  "faction": "starrailexpress:loose_end",
+  "spawn": {
+    "min_players": 10,
+    "max_count": 1
+  },
+  "skills": [
+    {
+      "slot": "primary_g",
+      "handler": "starrailexpress:thief_ability",
+      "cooldown_ticks": 0,
+      "initial_charges": -1,
+      "show_on_hud": false
+    },
+    {
+      "slot": "secondary_shift_g",
+      "handler": "starrailexpress:thief_toggle_mode",
+      "cooldown_ticks": 0,
+      "initial_charges": -1,
+      "show_on_hud": false
+    }
+  ],
+  "components": {
+    "starrailexpress:shop_catalog": {
+      "entries": []
+    }
+  },
+  "win_predicate": "noellesroles:thief",
+  "state_slot": "noellesroles:thief"
+}

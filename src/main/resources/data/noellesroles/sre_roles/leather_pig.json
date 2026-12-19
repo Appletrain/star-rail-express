@@ -1,0 +1,24 @@
+{
+  "faction": "starrailexpress:civilian",
+  "spawn": {
+    "max_count": 1,
+    "incompatible_roles": [
+      "noellesroles:conspirator"
+    ]
+  },
+  "skills": [
+    {
+      "slot": "primary_g",
+      "handler": "noellesroles:leather_pig_frenzy",
+      "cooldown_ticks": 900,
+      "initial_charges": -1,
+      "show_on_hud": true
+    }
+  ],
+  "components": {
+    "starrailexpress:shop_catalog": {
+      "entries": []
+    }
+  },
+  "state_slot": "noellesroles:leather_pig"
+}

@@ -1,0 +1,10 @@
+{
+  "theme": {
+    "primary_color": "#FEFEFE"
+  },
+  "localization": {
+    "name_key": "role.bouns.writer.name",
+    "intro_key": "role.bouns.writer.intro",
+    "announcement_key": "announcement.sre.role.bouns.writer"
+  }
+}

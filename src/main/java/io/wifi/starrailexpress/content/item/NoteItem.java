@@ -25,6 +25,14 @@ public class NoteItem extends Item implements AdventureUsable {
         if (world.isClientSide && user.isShiftKeyDown()) io.wifi.starrailexpress.content.ClientItemActions.get().openNote();
         return super.use(world, user, hand);
     }
+    @Override public InteractionResult interactLivingEntity(ItemStack stack, Player player,
+            net.minecraft.world.entity.LivingEntity target, InteractionHand hand) {
+        if (stack.is(io.wifi.starrailexpress.index.TMMItems.NOTE)) {
+            return io.wifi.starrailexpress.api.registry.RoleInteractionHooks.of(player).useNote(player, target, stack);
+        }
+        return super.interactLivingEntity(stack, player, target, hand);
+    }
+
     @Override public InteractionResult useOn(@NotNull UseOnContext context) {
         Player player = context.getPlayer();
         if (player == null || player.isShiftKeyDown()) return InteractionResult.PASS;

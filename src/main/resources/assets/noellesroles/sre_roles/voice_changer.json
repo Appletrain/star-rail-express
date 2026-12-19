@@ -1,0 +1,10 @@
+{
+  "theme": {
+    "primary_color": "#9400D3"
+  },
+  "localization": {
+    "name_key": "role.noellesroles.voice_changer.name",
+    "intro_key": "role.noellesroles.voice_changer.intro",
+    "announcement_key": "announcement.sre.role.noellesroles.voice_changer"
+  }
+}

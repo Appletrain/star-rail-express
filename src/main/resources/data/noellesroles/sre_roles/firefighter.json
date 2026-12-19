@@ -1,0 +1,20 @@
+{
+  "faction": "starrailexpress:civilian",
+  "spawn": {
+    "max_count": 1
+  },
+  "components": {
+    "starrailexpress:shop_catalog": {
+      "entries": [
+        {
+          "item": "noellesroles:fire_axe",
+          "cost": 150
+        },
+        {
+          "item": "noellesroles:extinguisher",
+          "cost": 150
+        }
+      ]
+    }
+  }
+}

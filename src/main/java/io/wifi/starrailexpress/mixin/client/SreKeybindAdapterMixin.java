@@ -1,6 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package io.wifi.starrailexpress.mixin.client;
 
+import io.wifi.starrailexpress.api.registry.ClientRoleController.KeyAction;
+import io.wifi.starrailexpress.client.RoleClientAssets;
+import org.spongepowered.asm.mixin.Unique;
 import io.wifi.starrailexpress.client.BuiltinKeyRestrictions;
 import com.llamalad7.mixinextras.injector.ModifyReturnValue;
 import com.mojang.blaze3d.platform.InputConstants;
@@ -82,13 +85,79 @@ public abstract class SreKeybindAdapterMixin {
 
     @Inject(method = "same", at = @At("HEAD"), cancellable = true)
     private void sre$suppressCooperatingReloadConflictWarning(KeyMapping other, CallbackInfoReturnable<Boolean> cir) {
-        if (other != null && SharedReloadKeySupport.areCooperatingReloadKeys(this.name, other.getName())) {
+        if (other == null) return;
+        for (var controller : RoleClientAssets.controllers()) {
+            if (controller.disjoint((KeyMapping) (Object) this, other)) {
+                cir.setReturnValue(false);
+                return;
+            }
+        }
+        if (SharedReloadKeySupport.areCooperatingReloadKeys(this.name, other.getName())) {
             cir.setReturnValue(false);
         }
     }
 
-    @ModifyReturnValue(method = {"consumeClick", "isDown", "matches"}, at = @At("RETURN"))
-    private boolean sre$applyInputRestrictions(boolean pressed) {
-        return pressed && !BuiltinKeyRestrictions.suppress((KeyMapping) (Object) this);
+
+    @Inject(method = "<init>(Ljava/lang/String;Lcom/mojang/blaze3d/platform/InputConstants$Type;ILjava/lang/String;)V",
+            at = @At("TAIL"))
+    private void sre$afterBind(CallbackInfo ci) { sre$reconcile(); }
+
+    @Inject(method = "resetMapping", at = @At("TAIL"))
+    private static void sre$resetMapping(CallbackInfo ci) { sre$reconcile(); }
+
+    @Unique
+    private static boolean sre$exclusive(KeyMapping key) {
+        var controllers = RoleClientAssets.controllers();
+        for (int i = 0; i < controllers.size(); i++) if (controllers.get(i).exclusive(key)) return true;
+        return false;
+    }
+
+    @Unique
+    private static void sre$reconcile() {
+        if (RoleClientAssets.controllers().isEmpty()) return;
+        for (var entry : ALL.values()) {
+            if (entry == null || entry.isUnbound() || sre$exclusive(entry)) continue;
+            var key = ((SreKeybindAdapterMixin) (Object) entry).key;
+            var current = MAP.get(key);
+            if (current == null || sre$exclusive(current)) MAP.put(key, entry);
+        }
+    }
+
+    @Unique
+    private boolean sre$blocked(KeyAction action) {
+        var key = (KeyMapping) (Object) this;
+        var controllers = RoleClientAssets.controllers();
+        for (int i = 0; i < controllers.size(); i++) if (controllers.get(i).suppress(key, action)) return true;
+        return false;
+    }
+
+    @ModifyReturnValue(method = "isDown", at = @At("RETURN"))
+    private boolean sre$down(boolean pressed) {
+        return pressed && !sre$blocked(KeyAction.DOWN) && !BuiltinKeyRestrictions.suppress((KeyMapping) (Object) this);
+    }
+
+    @ModifyReturnValue(method = "consumeClick", at = @At("RETURN"))
+    private boolean sre$click(boolean pressed) {
+        if (sre$blocked(KeyAction.MOUSE)) {
+            clickCount = 0;
+            setDown(false);
+            return false;
+        }
+        if (!pressed) return false;
+        if (sre$blocked(KeyAction.CLICK)) {
+            clickCount = 0;
+            return false;
+        }
+        return !BuiltinKeyRestrictions.suppress((KeyMapping) (Object) this);
+    }
+
+    @ModifyReturnValue(method = "matches", at = @At("RETURN"))
+    private boolean sre$matches(boolean pressed) {
+        return pressed && !sre$blocked(KeyAction.MATCH) && !BuiltinKeyRestrictions.suppress((KeyMapping) (Object) this);
+    }
+
+    @ModifyReturnValue(method = "matchesMouse", at = @At("RETURN"))
+    private boolean sre$matchesMouse(boolean pressed) {
+        return pressed && !sre$blocked(KeyAction.MOUSE);
     }
 }

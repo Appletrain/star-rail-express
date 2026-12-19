@@ -3,6 +3,7 @@ package io.wifi.starrailexpress.api;
 import io.wifi.starrailexpress.contract.economy.EconomyEvents.LedgerCategory;
 import io.wifi.starrailexpress.SRE;
 import io.wifi.starrailexpress.api.data.RoleData;
+import io.wifi.starrailexpress.api.registry.RolePacks;
 import io.wifi.starrailexpress.api.data.RoleDataContext;
 import io.wifi.starrailexpress.cca.SREAbilityPlayerComponent;
 import io.wifi.starrailexpress.cca.SREGameWorldComponent;
@@ -48,18 +49,7 @@ import java.util.*;
 import java.util.function.*;
 public abstract class SRERole extends SREAbstractInfoClass
         implements io.wifi.starrailexpress.contract.role.RoleCatalogBridgeSpi.NativeRole {
-    private boolean nativeRegistration;
-
-    @Override public final boolean registerAs(ResourceLocation declaredId) {
-        if (!identifier().equals(declaredId)) throw new IllegalArgumentException("Role key mismatch: " + declaredId);
-        if (!TMMRoles.installNative(this)) return false;
-        nativeRegistration = true;
-        return true;
-    }
-
-    @Override public final boolean registeredNatively() {
-        return nativeRegistration && TMMRoles.getRole(identifier()) == this;
-    }
+    public final boolean isInCatalog() { return TMMRoles.getRole(identifier()) == this; }
     protected final Random random = new Random();
     protected ResourceLocation identifier;
     protected boolean canSetSpawnInfoInConfig = true;
@@ -402,7 +392,19 @@ public abstract class SRERole extends SREAbstractInfoClass
         }
         return this;
     }
-    public Set<SRERole> getOpposingRoles() { return new HashSet<>(this.opposingRoles); }
+    /** Explicit priority rules are directional. Pack incompatibilities apply in either order. */
+    public boolean conflictsWith(SRERole other) {
+        return other != null && other != this && (opposingRoles.contains(other)
+                || RolePacks.incompatible(identifier(), other.identifier()));
+    }
+    public Set<SRERole> getOpposingRoles() {
+        Set<SRERole> result = new HashSet<>(opposingRoles);
+        if (!RolePacks.loaded()) return result;
+        for (var role : RolePacks.view().values()) {
+            if (conflictsWith(role)) result.add(role);
+        }
+        return result;
+    }
     public SRERole addTwoWayOpposingRole(SRERole... role) {
         for (var r : role) {
             if (r != null) {
@@ -557,7 +559,7 @@ public abstract class SRERole extends SREAbstractInfoClass
         return this;
     }
     protected boolean isVigilanteTeam;
-    public int getColor() { return color; }
+    public int getColor() { return io.wifi.starrailexpress.api.registry.RoleAssets.color(identifier(), color); }
     public boolean isCanUseKiller() { return canUseKiller; }
     public boolean isCanSeeTime() { return canSeeTime; }
     @Environment(EnvType.CLIENT)
@@ -852,12 +854,12 @@ public abstract class SRERole extends SREAbstractInfoClass
     @Override public Component getName() {
         var override = RoleCatalog.active().displayName(this);
         if (override != null) return override;
-        String translationKey = "announcement.star.role." + this.identifier().getPath();
+        String translationKey = io.wifi.starrailexpress.api.registry.RoleAssets.key(identifier(), "name");
         return Component.translatable(translationKey);
     }
     @Override public Component getDescription() {
         var id = this.identifier();
-        String path = "info.screen.roleid." + id.getPath();
+        String path = io.wifi.starrailexpress.api.registry.RoleAssets.key(id, "intro");
         Component base = Language.getInstance().has(path) ? Component.translatable(path)
                 : Component.translatable("info.screen.role.desc.error", path);
         return RoleCatalog.active().description(this, base, false);
@@ -1048,6 +1050,27 @@ public abstract class SRERole extends SREAbstractInfoClass
         return this;
     }
     public int getInitialCoinCount() { return initialCoinCount; }
+
+    /** Undo pack materialization without calling a provider's possibly failing setters again. */
+    public final Runnable checkpointPackDefaults() {
+        int max = defaultMaxCount, minimum = defaultEnableNeedPlayerCount, coins = initialCoinCount;
+        int configuredMax = spawnInfo.maxSpawn, configuredMin = spawnInfo.minEnabledPlayer;
+        boolean innocent = isInnocent, killer = canUseKiller, vigilante = isVigilanteTeam;
+        boolean neutral = isNeutrals, forKiller = isNeutralForKiller, forInnocent = isNeutralForInnocent;
+        return () -> {
+            defaultMaxCount = max;
+            defaultEnableNeedPlayerCount = minimum;
+            initialCoinCount = coins;
+            spawnInfo.maxSpawn = configuredMax;
+            spawnInfo.minEnabledPlayer = configuredMin;
+            isInnocent = innocent;
+            canUseKiller = killer;
+            isVigilanteTeam = vigilante;
+            isNeutrals = neutral;
+            isNeutralForKiller = forKiller;
+            isNeutralForInnocent = forInnocent;
+        };
+    }
     public enum MoodType {
         NONE, REAL, FAKE
     }

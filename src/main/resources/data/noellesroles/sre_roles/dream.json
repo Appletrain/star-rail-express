@@ -1,0 +1,42 @@
+{
+  "faction": "starrailexpress:killer",
+  "spawn": {
+    "max_count": 1
+  },
+  "skills": [
+    {
+      "slot": "primary_g",
+      "handler": "starrailexpress:dream_brew",
+      "cooldown_ticks": 2400,
+      "initial_charges": -1,
+      "show_on_hud": true
+    }
+  ],
+  "components": {
+    "starrailexpress:shop_catalog": {
+      "entries": [
+        {
+          "item": "noellesroles:dream_axe",
+          "cost": 135
+        },
+        {
+          "item": "noellesroles:dream_mask",
+          "cost": 350
+        },
+        {
+          "item": "noellesroles:dream_pickaxe",
+          "cost": 90
+        },
+        {
+          "item": "noellesroles:dream_boat",
+          "cost": 100
+        },
+        {
+          "item": "noellesroles:dream_blackout",
+          "cost": 150
+        }
+      ]
+    }
+  },
+  "state_slot": "noellesroles:dream"
+}

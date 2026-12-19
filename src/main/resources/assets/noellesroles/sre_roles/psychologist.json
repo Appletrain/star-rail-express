@@ -1,0 +1,10 @@
+{
+  "theme": {
+    "primary_color": "#40E0D0"
+  },
+  "localization": {
+    "name_key": "role.noellesroles.psychologist.name",
+    "intro_key": "role.noellesroles.psychologist.intro",
+    "announcement_key": "announcement.sre.role.noellesroles.psychologist"
+  }
+}

@@ -1,0 +1,23 @@
+{
+  "faction": "starrailexpress:vigilante",
+  "spawn": {
+    "max_count": 1
+  },
+  "components": {
+    "starrailexpress:shop_catalog": {
+      "entries": [
+        {
+          "item": "noellesroles:monitoring_terminal",
+          "cost": 150
+        }
+      ]
+    }
+  },
+  "skills": [
+    {
+      "slot": "primary_g",
+      "handler": "noellesroles:guard",
+      "show_on_hud": false
+    }
+  ]
+}

@@ -1,0 +1,33 @@
+{
+  "faction": "starrailexpress:killer",
+  "spawn": {
+    "max_count": 1
+  },
+  "components": {
+    "starrailexpress:shop_catalog": {
+      "entries": [
+        {
+          "item": "minecraft:shield",
+          "cost": 0
+        },
+        {
+          "item": "minecraft:snowball",
+          "cost": 0
+        },
+        {
+          "item": "minecraft:coal",
+          "cost": 0
+        },
+        {
+          "item": "minecraft:fire_charge",
+          "cost": 0
+        },
+        {
+          "item": "minecraft:ender_pearl",
+          "cost": 0
+        }
+      ]
+    }
+  },
+  "state_slot": "noellesroles:wizard"
+}

@@ -1,0 +1,10 @@
+{
+  "theme": {
+    "primary_color": "#8B0000"
+  },
+  "localization": {
+    "name_key": "role.noellesroles.traitor.name",
+    "intro_key": "role.noellesroles.traitor.intro",
+    "announcement_key": "announcement.sre.role.noellesroles.traitor"
+  }
+}

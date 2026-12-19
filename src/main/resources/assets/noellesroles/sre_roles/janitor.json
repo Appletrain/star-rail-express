@@ -1,0 +1,10 @@
+{
+  "theme": {
+    "primary_color": "#FF69B4"
+  },
+  "localization": {
+    "name_key": "role.noellesroles.janitor.name",
+    "intro_key": "role.noellesroles.janitor.intro",
+    "announcement_key": "announcement.sre.role.noellesroles.janitor"
+  }
+}

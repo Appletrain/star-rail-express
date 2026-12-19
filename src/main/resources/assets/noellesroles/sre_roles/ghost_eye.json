@@ -1,0 +1,10 @@
+{
+  "theme": {
+    "primary_color": "#84C4C8"
+  },
+  "localization": {
+    "name_key": "role.noellesroles.ghost_eye.name",
+    "intro_key": "role.noellesroles.ghost_eye.intro",
+    "announcement_key": "announcement.sre.role.noellesroles.ghost_eye"
+  }
+}

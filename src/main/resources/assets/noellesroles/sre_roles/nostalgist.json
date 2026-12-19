@@ -1,0 +1,11 @@
+{
+  "post_shader": "noellesroles:nostalgist_gray",
+  "theme": {
+    "primary_color": "#96A0AA"
+  },
+  "localization": {
+    "name_key": "role.noellesroles.nostalgist.name",
+    "intro_key": "role.noellesroles.nostalgist.intro",
+    "announcement_key": "announcement.sre.role.noellesroles.nostalgist"
+  }
+}

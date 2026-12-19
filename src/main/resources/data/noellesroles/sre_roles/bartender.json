@@ -1,0 +1,17 @@
+{
+  "faction": "starrailexpress:civilian",
+  "spawn": {
+    "max_count": 1
+  },
+  "components": {
+    "starrailexpress:shop_catalog": {
+      "entries": [
+        {
+          "item": "trainmurdermystery:defense_vial",
+          "cost": 200
+        }
+      ]
+    }
+  },
+  "state_slot": "noellesroles:food_drink"
+}

@@ -1,0 +1,42 @@
+{
+  "faction": "starrailexpress:loose_end",
+  "spawn": {
+    "min_players": 16,
+    "max_count": 1,
+    "incompatible_roles": [
+      "stupid_express:arsonist",
+      "noellesroles:candlebearer",
+      "stupid_express:initiate",
+      "noellesroles:godfather",
+      "noellesroles:puppeteer",
+      "noellesroles:raven"
+    ]
+  },
+  "skills": [
+    {
+      "slot": "primary_g",
+      "handler": "starrailexpress:pelican_eat",
+      "cooldown_ticks": 0,
+      "initial_charges": -1,
+      "show_on_hud": false
+    },
+    {
+      "slot": "secondary_shift_g",
+      "handler": "starrailexpress:pelican_release",
+      "cooldown_ticks": 0,
+      "initial_charges": -1,
+      "show_on_hud": false
+    }
+  ],
+  "components": {
+    "starrailexpress:shop_catalog": {
+      "entries": [
+        {
+          "item": "trainmurdermystery:lockpick",
+          "cost": 150
+        }
+      ]
+    }
+  },
+  "state_slot": "noellesroles:pelican"
+}

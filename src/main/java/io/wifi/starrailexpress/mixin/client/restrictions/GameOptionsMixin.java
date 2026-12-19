@@ -1,5 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package io.wifi.starrailexpress.mixin.client.restrictions;
+import io.wifi.starrailexpress.client.roles.RoleViewRules;
+import org.spongepowered.asm.mixin.injection.Inject;
+import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 import com.llamalad7.mixinextras.injector.ModifyReturnValue;
 import io.wifi.starrailexpress.client.SREClient;
 import io.wifi.starrailexpress.event.AllowOtherCameraType;
@@ -44,5 +47,10 @@ public class GameOptionsMixin {
             }
             return CameraType.FIRST_PERSON;
         } else { return original; }
+    }
+
+    @Inject(method = "getSoundSourceVolume", at = @At("HEAD"), cancellable = true)
+    private void sre$freezeSound(CallbackInfoReturnable<Float> cir) {
+        if (RoleViewRules.get().frozen()) cir.setReturnValue(0.0F);
     }
 }

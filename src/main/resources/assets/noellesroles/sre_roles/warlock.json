@@ -1,0 +1,10 @@
+{
+  "theme": {
+    "primary_color": "#8B008B"
+  },
+  "localization": {
+    "name_key": "role.noellesroles.warlock.name",
+    "intro_key": "role.noellesroles.warlock.intro",
+    "announcement_key": "announcement.sre.role.noellesroles.warlock"
+  }
+}

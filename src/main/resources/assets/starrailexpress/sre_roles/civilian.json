@@ -1,0 +1,10 @@
+{
+  "theme": {
+    "primary_color": "#36E51B"
+  },
+  "localization": {
+    "name_key": "role.starrailexpress.civilian.name",
+    "intro_key": "role.starrailexpress.civilian.intro",
+    "announcement_key": "announcement.sre.role.starrailexpress.civilian"
+  }
+}

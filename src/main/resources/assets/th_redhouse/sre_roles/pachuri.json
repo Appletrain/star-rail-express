@@ -1,0 +1,10 @@
+{
+  "theme": {
+    "primary_color": "#B890B6"
+  },
+  "localization": {
+    "name_key": "role.th_redhouse.pachuri.name",
+    "intro_key": "role.th_redhouse.pachuri.intro",
+    "announcement_key": "announcement.sre.role.th_redhouse.pachuri"
+  }
+}

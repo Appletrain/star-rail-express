@@ -1,0 +1,10 @@
+{
+  "theme": {
+    "primary_color": "#9BFFA8"
+  },
+  "localization": {
+    "name_key": "role.noellesroles.awesome_binglus.name",
+    "intro_key": "role.noellesroles.awesome_binglus.intro",
+    "announcement_key": "announcement.sre.role.noellesroles.awesome_binglus"
+  }
+}

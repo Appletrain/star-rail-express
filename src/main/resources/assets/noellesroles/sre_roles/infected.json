@@ -1,0 +1,10 @@
+{
+  "theme": {
+    "primary_color": "#42B500"
+  },
+  "localization": {
+    "name_key": "role.noellesroles.infected.name",
+    "intro_key": "role.noellesroles.infected.intro",
+    "announcement_key": "announcement.sre.role.noellesroles.infected"
+  }
+}

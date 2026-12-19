@@ -1,0 +1,10 @@
+{
+  "theme": {
+    "primary_color": "#CD5C5C"
+  },
+  "localization": {
+    "name_key": "role.noellesroles.fighter.name",
+    "intro_key": "role.noellesroles.fighter.intro",
+    "announcement_key": "announcement.sre.role.noellesroles.fighter"
+  }
+}

@@ -1,0 +1,10 @@
+{
+  "theme": {
+    "primary_color": "#FF69B4"
+  },
+  "localization": {
+    "name_key": "role.noellesroles.party_killer.name",
+    "intro_key": "role.noellesroles.party_killer.intro",
+    "announcement_key": "announcement.sre.role.noellesroles.party_killer"
+  }
+}

@@ -328,6 +328,10 @@ public class SREGameWorldComponent implements AutoSyncedComponent, ServerTicking
         if (roleWorldComponent == null) { roleWorldComponent = SRERoleWorldComponent.KEY.get(world); }
         return roleWorldComponent.getRoles();
     }
+    public java.util.Map<UUID, SRERole> roleView() {
+        if (roleWorldComponent == null) { roleWorldComponent = SRERoleWorldComponent.KEY.get(world); }
+        return roleWorldComponent.roleView();
+    }
     public SRERole getRoleUncached(Player player) {
         if (player == null) { return null; }
         if (roleWorldComponent == null) { roleWorldComponent = SRERoleWorldComponent.KEY.get(world); }

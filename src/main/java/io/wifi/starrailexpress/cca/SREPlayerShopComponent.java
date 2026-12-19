@@ -47,6 +47,7 @@ public class SREPlayerShopComponent implements RoleComponent, ServerTickingCompo
     public int balance = 0;
     public long grenadeLastPurchaseTime = Long.MIN_VALUE;
     public int total_cost = 0;
+    private final java.util.Map<String, Integer> rolePurchases = new java.util.HashMap<>();
     private final ShopPurchaseCooldownTracker purchaseCooldowns = new ShopPurchaseCooldownTracker();
     public SREPlayerShopComponent(Player player) { this.player = player; }
     @Override public Player getPlayer() { return this.player; }
@@ -58,6 +59,7 @@ public class SREPlayerShopComponent implements RoleComponent, ServerTickingCompo
         this.grenadeLastPurchaseTime = Long.MIN_VALUE;
         this.total_cost = 0;
         this.purchaseCooldowns.clear();
+        rolePurchases.clear();
         if (dirty) {
             this.sync();
         }
@@ -151,6 +153,13 @@ public class SREPlayerShopComponent implements RoleComponent, ServerTickingCompo
             if (!(player instanceof ServerPlayer buyer) || index < 0 || index >= getShopEntries().size())
                 return;
             ShopEntry entry = getShopEntries().get(index);
+            var currentRole = SREGameWorldComponent.KEY.get(player.level()).getRole(player);
+            if (currentRole == null) return;
+            var menu = io.wifi.starrailexpress.api.registry.RolePacks.components(currentRole.identifier())
+                    .get(io.wifi.starrailexpress.api.registry.RoleComponents.SHOP);
+            String offerKey = currentRole.identifier() + "/" + index;
+            if (menu != null && (index >= menu.entries().size()
+                    || rolePurchases.getOrDefault(offerKey, 0) >= menu.entries().get(index).maxPurchases())) return;
             if (BuiltinRoleModuleHooks.get().safeTime(player)) {
                 this.player.displayClientMessage(Component.translatable("message.tip.purchase_failed_with_reason",
                                         Component.translatable("message.tip.purchase_failed.safe_time"))
@@ -206,6 +215,7 @@ public class SREPlayerShopComponent implements RoleComponent, ServerTickingCompo
                     && EconomyEvents.ALLOW_PURCHASE.invoker().allow(context, price)
                     && grantPurchase(entry, verdict)) {
                 this.total_cost += price;
+                if (menu != null) rolePurchases.merge(offerKey, 1, Integer::sum);
                 if (entry.stack().is(TMMItems.GRENADE)) { this.grenadeLastPurchaseTime = player.level().getGameTime(); }
                 if (verdict.postPurchaseCooldownTicks() < 0) applyPurchaseCooldownOnBuy(entry);
                 else this.purchaseCooldowns.addCooldown(itemId, verdict.postPurchaseCooldownTicks());

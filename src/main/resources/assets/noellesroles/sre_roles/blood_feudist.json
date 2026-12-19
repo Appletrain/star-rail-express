@@ -1,0 +1,10 @@
+{
+  "theme": {
+    "primary_color": "#B22222"
+  },
+  "localization": {
+    "name_key": "role.noellesroles.blood_feudist.name",
+    "intro_key": "role.noellesroles.blood_feudist.intro",
+    "announcement_key": "announcement.sre.role.noellesroles.blood_feudist"
+  }
+}

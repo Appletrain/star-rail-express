@@ -102,6 +102,7 @@ class io/wifi/starrailexpress/game/GameConstants$DeathReasons public java/lang/O
   field LOOSE_END public,static Lnet/minecraft/resources/ResourceLocation; -
 
 class io/wifi/starrailexpress/game/GameUtils public java/lang/Object - -
+  method isPlayerAliveAndSurvival public,static (Lnet/minecraft/world/entity/player/Player;)Z - -
   inner io/wifi/starrailexpress/game/GameUtils$PlayerKillInfo public,static io/wifi/starrailexpress/game/GameUtils PlayerKillInfo
   inner io/wifi/starrailexpress/game/GameUtils$PlayerKillResultInfo public,static,final io/wifi/starrailexpress/game/GameUtils PlayerKillResultInfo
   inner io/wifi/starrailexpress/game/GameUtils$WinStatus public,static,final,enum io/wifi/starrailexpress/game/GameUtils WinStatus
@@ -263,6 +264,9 @@ class io/wifi/starrailexpress/network/RemoveStatusBarPayload public,final,record
   method <init> public (Ljava/lang/String;)V - -
 
 class io/wifi/starrailexpress/network/ServerPacketPreconditions public,final java/lang/Object - -
+  method allowRateLimited public,static (Ljava/util/UUID;Ljava/lang/String;J)Z - -
+  method isInRunningMatchAlive public,static (Lnet/minecraft/server/level/ServerPlayer;)Z - -
+  method requireLoadedReachableBlockEntity public,static (Lnet/minecraft/server/level/ServerPlayer;Lnet/minecraft/core/BlockPos;DZLjava/lang/Class;)Lnet/minecraft/world/level/block/entity/BlockEntity; <T:Lnet/minecraft/world/level/block/entity/BlockEntity;>(Lnet/minecraft/server/level/ServerPlayer;Lnet/minecraft/core/BlockPos;DZLjava/lang/Class<TT;>;)TT; -
   method hasPendingForcedProblemSet public,static (Ljava/util/UUID;J)Z - -
 
 class io/wifi/starrailexpress/network/TriggerStatusBarPayload public,final,record java/lang/Record net/minecraft/network/protocol/common/custom/CustomPacketPayload -
@@ -543,7 +547,6 @@ class org/agmas/harpymodloader/Harpymodloader public java/lang/Object net/fabric
   method addToForcedRoles public,static (Lio/wifi/starrailexpress/api/SRERole;Lnet/minecraft/world/entity/player/Player;)V - -
   method setRoleMaximum public,static (Lnet/minecraft/resources/ResourceLocation;Ljava/lang/Integer;)V - -
   method getRoleName public,static (Lio/wifi/starrailexpress/api/SRERole;)Lnet/minecraft/network/chat/MutableComponent; - -
-  method addOccupationRole public,static (Lio/wifi/starrailexpress/api/SRERole;Lio/wifi/starrailexpress/api/SRERole;)V - -
 
 class org/agmas/harpymodloader/SREDisableManager public java/lang/Object - -
   method isRoleDisabled public,static (Lio/wifi/starrailexpress/api/SRERole;)Z - -
@@ -563,10 +566,6 @@ class org/agmas/harpymodloader/modded_murder/PlayerRoleWeightManager public java
   method getRoleType public,static (Lio/wifi/starrailexpress/api/SRERole;)I - -
   method getRoleType_OnlyDistinctKiller public,static (Lio/wifi/starrailexpress/api/SRERole;)I - -
   method getRoleType_IgnoreNeutralType public,static (Lio/wifi/starrailexpress/api/SRERole;)I - -
-
-class org/agmas/harpymodloader/modded_murder/RoleAssignmentManager public java/lang/Object - -
-  method getCompanionRoles public,static (Lio/wifi/starrailexpress/api/SRERole;)Ljava/util/ArrayList; (Lio/wifi/starrailexpress/api/SRERole;)Ljava/util/ArrayList<Lio/wifi/starrailexpress/api/SRERole;>; -
-  method addOccupationRole public,static (Lio/wifi/starrailexpress/api/SRERole;Lio/wifi/starrailexpress/api/SRERole;)V - -
 
 class org/agmas/harpymodloader/modded_murder/RoleAssignmentPool public java/lang/Object - -
   method create public,static (Ljava/lang/String;Ljava/util/function/Predicate;)Lorg/agmas/harpymodloader/modded_murder/RoleAssignmentPool; (Ljava/lang/String;Ljava/util/function/Predicate<Lio/wifi/starrailexpress/api/SRERole;>;)Lorg/agmas/harpymodloader/modded_murder/RoleAssignmentPool; -
