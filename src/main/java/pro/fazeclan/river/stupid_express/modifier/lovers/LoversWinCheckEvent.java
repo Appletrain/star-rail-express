@@ -25,12 +25,9 @@ public class LoversWinCheckEvent {
                     if (!loversComponent.isLover()) { continue; }
                     if (loversComponent.won()) {
                         UUID loverUuid = loversComponent.getLover();
-                        var gameRoundEndComponent = SREGameRoundEndComponent.KEY.get(serverWorld);
-                        gameRoundEndComponent.CustomWinnerPlayers.clear();
-                        gameRoundEndComponent.CustomWinnerPlayers.add(player.getUUID());
-                        gameRoundEndComponent.CustomWinnerPlayers.add(loverUuid);
-                        StupidRoleUtils.customWinnerWin(serverWorld, WinStatus.LOVERS,
-                                SEModifiers.LOVERS.identifier().toLanguageKey(), OptionalInt.of(SEModifiers.LOVERS.color()));
+                        GameUtils.requestEnd(serverWorld, new io.wifi.starrailexpress.game.RoundOutcome(
+                                WinStatus.LOVERS, SEModifiers.LOVERS.identifier().toString(), SEModifiers.LOVERS.color(),
+                                java.util.List.of(player.getUUID(), loverUuid), false));
                         return WinStatus.LOVERS;
                     }
                 }

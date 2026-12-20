@@ -68,6 +68,12 @@ public class InfectedWinChecker {
             if (infectedComponent != null && infectedComponent.infectedTicks > 0) { infectedComponent.cure(); }
         }
     }
+    private static WinStatus proposeVictory(ServerLevel level) {
+        RoleUtils.customWinnerWin(level, WinStatus.KILLERS, ModRoles.INFECTED.identifier().toString(),
+                java.util.OptionalInt.of(ModRoles.INFECTED.color()));
+        GameUtils.afterEndApproval(level, () -> clearAllInfection(level));
+        return WinStatus.KILLERS;
+    }
     public static void registerEvent() {
         if (registered) { return; }
         registered = true;
@@ -89,19 +95,9 @@ public class InfectedWinChecker {
                     if (!gameWorldComponent.isRole(player, ModRoles.INFECTED)) { infectedInfectedCount++; }
                 }
             }
-            if (infectedAlive && totalAlive == infectedCount && wasAccelerated) {
-                clearAllInfection(serverWorld);
-                RoleUtils.customWinnerWin(serverWorld, WinStatus.KILLERS,
-                    org.agmas.noellesroles.role.ModRoles.INFECTED.identifier().getPath(),
-                    java.util.OptionalInt.of(org.agmas.noellesroles.role.ModRoles.INFECTED.color()));
-                return WinStatus.KILLERS;
-            }
-            if (infectedAlive && infectedInfectedCount == totalAlive - infectedCount && wasAccelerated) {
-                clearAllInfection(serverWorld);
-                RoleUtils.customWinnerWin(serverWorld, WinStatus.KILLERS,
-                    org.agmas.noellesroles.role.ModRoles.INFECTED.identifier().getPath(),
-                    java.util.OptionalInt.of(org.agmas.noellesroles.role.ModRoles.INFECTED.color()));
-                return WinStatus.KILLERS;
+            if (infectedAlive && wasAccelerated
+                    && (totalAlive == infectedCount || infectedInfectedCount == totalAlive - infectedCount)) {
+                return proposeVictory(serverWorld);
             }
             if (winStatus == WinStatus.KILLERS) { return WinStatus.NOT_MODIFY; }
             if (infectedAlive && winStatus == WinStatus.PASSENGERS) {
@@ -110,10 +106,7 @@ public class InfectedWinChecker {
                 }
                 if (wasAccelerated) {
                     if (noPassengersAndPyromaniac(serverWorld, gameWorldComponent)) {
-                        clearAllInfection(serverWorld);
-                        RoleUtils.customWinnerWin(serverWorld, WinStatus.KILLERS, ModRoles.INFECTED.identifier().getPath(),
-                            java.util.OptionalInt.of(ModRoles.INFECTED.color()));
-                        return WinStatus.KILLERS;
+                        return proposeVictory(serverWorld);
                     }
                     return WinStatus.NONE;
                 }

@@ -13,7 +13,7 @@ public abstract class CustomWinnerRole extends NormalRole {
         return WinStatus.NOT_MODIFY;
     };
     public void win(ServerPlayer player) {
-        RoleUtils.customWinnerWin(player.serverLevel(), this.identifier().getPath(), this.color());
+        RoleUtils.customWinnerWin(player.serverLevel(), this.identifier().toString(), this.color());
     }
     public boolean didPlayerWin(ServerPlayer player, boolean original, WinStatus winStatus){ return original; }
 }

@@ -225,7 +225,8 @@ public class SREClient implements ClientModInitializer {
     private static final ClientKeyEdgeGuard.KeyLatch INSTINCT_KEY_LATCH = new ClientKeyEdgeGuard.KeyLatch();
     public static boolean isInstinctToggleEnabled = false;
     public static boolean prevInstinctKeyDown = false;
-    private static boolean prevInstinctEnabled = false;
+    private static volatile boolean prevInstinctEnabled = false;
+    private static boolean temporaryInstinct;
     private static ResourceLocation lastInstinctRoleId = null;
     private static int lastInstinctModeBucket = -1;
     public static float prevInstinctLightLevel = InstinctPolicy.TRUE_DARKNESS_LIGHT_LEVEL;
@@ -520,6 +521,11 @@ public class SREClient implements ClientModInitializer {
             } else {
                 toggled = INSTINCT_KEY_LATCH.consumeRisingEdge(client, instinctKeybind);
             }
+            boolean granted = gameRunningNow && isPlayerAliveAndInSurvival()
+                    && RoleViewEvents.GRANT_INSTINCT.invoker().active(player);
+            // A newly unlocked vision starts active. Subsequent key presses use the usual toggle.
+            if (granted && !temporaryInstinct) isInstinctToggleEnabled = true;
+            temporaryInstinct = granted;
             boolean canUseInstinct = resolveCanUseInstinct(player);
             boolean aliveInSurvival = isPlayerAliveAndInSurvival();
             boolean spectatingOrCreative = isPlayerSpectatingOrCreative();
@@ -921,6 +927,7 @@ public class SREClient implements ClientModInitializer {
         isInstinctToggleEnabled = false;
         prevInstinctKeyDown = false;
         prevInstinctEnabled = false;
+        temporaryInstinct = false;
         Minecraft client = Minecraft.getInstance();
         boolean keyHeld = instinctKeybind != null
                 && (instinctKeybind.isDown() || ClientKeyEdgeGuard.isPhysicallyDown(client, instinctKeybind));
@@ -945,7 +952,7 @@ public class SREClient implements ClientModInitializer {
         if (player == null) { return false; }
         if (SREClient.gameComponent != null) {
             var role = SREClient.gameComponent.getDisplayRole(player);
-            return role != null && role.canUseInstinct();
+            return role != null && (role.canUseInstinct() || temporaryInstinct);
         }
         return isKiller();
     }
@@ -995,7 +1002,7 @@ public class SREClient implements ClientModInitializer {
         SRERole role = SREClient.gameComponent != null && player != null
                 ? SREClient.gameComponent.getDisplayRole(player)
                 : cachedPlayerRole;
-        if (role != null) { return role.haveInstinctNightVision(); }
+        if (role != null) { return role.haveInstinctNightVision() || temporaryInstinct; }
         return false;
     }
     private static void updateInstinctCache(Minecraft client) {
@@ -1062,7 +1069,8 @@ public class SREClient implements ClientModInitializer {
                 || target instanceof PuppeteerBodyEntity
                 || target instanceof FirecrackerEntity || target instanceof PlayerBodyEntity
                 || target instanceof Display.BlockDisplay)) { return OptionalInt.empty(); }
-        if (target instanceof Player && gameComponent != null && gameComponent.isInstinctHidden(target.getUUID())) {
+        if (target instanceof Player && gameComponent != null
+                && gameComponent.isInstinctHidden(target.getUUID(), prevInstinctEnabled)) {
             return OptionalInt.empty();
         }
         return cachedHighLightMap.getOrDefault(target.getUUID(), OptionalInt.empty());
@@ -1070,7 +1078,7 @@ public class SREClient implements ClientModInitializer {
     public static OptionalInt getCachedInstinctHighlight(Entity target) {
         OptionalInt color = resolveInstinctHighlight(target);
         if (target != null && com.mojang.blaze3d.systems.RenderSystem.isOnRenderThread()) {
-            color = RoleViewEvents.INSTINCT.invoker().apply(target, color);
+            color = applyInstinctEvents(target, color);
             ClientPresentation.active().recordHighlight(target, color);
         }
         return color;
@@ -1086,9 +1094,6 @@ public class SREClient implements ClientModInitializer {
                 || target instanceof Display.BlockDisplay)) { return OptionalInt.empty(); }
         if (!com.mojang.blaze3d.systems.RenderSystem.isOnRenderThread()) {
             return getCachedInstinctHighlightReadOnly(target);
-        }
-        if (target instanceof Player && gameComponent != null && gameComponent.isInstinctHidden(target.getUUID())) {
-            return OptionalInt.empty();
         }
         if (!cachedHighLightMap.containsKey(target.getUUID())) {
             OptionalInt color = InstinctManager.getInstinctHighlight(target);
@@ -1109,7 +1114,15 @@ public class SREClient implements ClientModInitializer {
         }
         return 0;
     }
-    public static OptionalInt getInstinctHighlight(Entity target) { return RoleViewEvents.INSTINCT.invoker().apply(target, InstinctManager.getInstinctHighlight(target)); }
+    private static OptionalInt applyInstinctEvents(Entity target, OptionalInt base) {
+        // A color provider must never restore a target suppressed by the authoritative view.
+        if (target instanceof Player && gameComponent != null
+                && gameComponent.isInstinctHidden(target.getUUID(), isInstinctEnabled())) return OptionalInt.empty();
+        return RoleViewEvents.INSTINCT.invoker().apply(target, base);
+    }
+    public static OptionalInt getInstinctHighlight(Entity target) {
+        return applyInstinctEvents(target, InstinctManager.getInstinctHighlight(target));
+    }
     static Predicate<Player> isHoldSpecialItem = (player) -> {
         if (player == null)
             return false;

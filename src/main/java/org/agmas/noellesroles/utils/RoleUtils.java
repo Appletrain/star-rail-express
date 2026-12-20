@@ -60,12 +60,8 @@ public class RoleUtils extends MCItemsUtils {
     }
     public static void customWinnerWin(ServerLevel serverWorld, GameUtils.WinStatus WinStatus,
             @Nullable String winnerId, @Nullable OptionalInt winnerColor) {
-        GameUtils.stopWithWinner(serverWorld, winnerId, () -> {
-            var round = SREGameRoundEndComponent.KEY.get(serverWorld);
-            if (winnerId != null) round.CustomWinnerID = winnerId;
-            if (winnerColor != null && winnerColor.isPresent()) round.CustomWinnerColor = winnerColor.getAsInt();
-            round.setRoundEndData(serverWorld.players(), WinStatus);
-        });
+        GameUtils.requestEnd(serverWorld, new io.wifi.starrailexpress.game.RoundOutcome(WinStatus, winnerId,
+                winnerColor == null ? 0 : winnerColor.orElse(0), java.util.List.of(), false));
     }
     public static void playSound(ServerPlayer serverPlayer, SoundEvent soundEvent, SoundSource soundSource, float volume,
             float pitch) {

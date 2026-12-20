@@ -13,7 +13,7 @@ import io.wifi.starrailexpress.game.GameConstants;
 import io.wifi.starrailexpress.game.GameUtils;
 import io.wifi.starrailexpress.index.TMMItems;
 import io.wifi.starrailexpress.util.SREItemUtils;
-import net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents;
+import io.wifi.starrailexpress.game.ServerDisconnect;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.core.NonNullList;
@@ -82,7 +82,7 @@ public class PuppeteerPlayerComponent implements RoleComponent, ServerTickingCom
     public static void registerEvents() {
         if (eventsRegistered) return;
         eventsRegistered = true;
-        ServerPlayConnectionEvents.DISCONNECT.register((handler, server) -> {
+        ServerDisconnect.round((handler, server) -> {
             ServerPlayer sp = handler.getPlayer();
             PuppeteerPlayerComponent comp = KEY.getNullable(sp);
             if (comp == null) return;

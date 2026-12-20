@@ -2,7 +2,7 @@
 package org.agmas.noellesroles.game.roles.neutral.panda;
 import io.wifi.starrailexpress.api.RoleComponent;
 import io.wifi.starrailexpress.cca.SREGameWorldComponent;
-import net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents;
+import io.wifi.starrailexpress.game.ServerDisconnect;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.server.level.ServerPlayer;
@@ -25,7 +25,7 @@ public class PandaComponent implements RoleComponent, ClientTickingComponent {
     public static void registerEvents() {
         if (eventsRegistered) return;
         eventsRegistered = true;
-        ServerPlayConnectionEvents.DISCONNECT.register((handler, server) -> {
+        ServerDisconnect.round((handler, server) -> {
             PandaComponent comp = KEY.getNullable(handler.getPlayer());
             if (comp != null && comp.isPanda) {
                 comp.clear();

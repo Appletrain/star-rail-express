@@ -10,7 +10,7 @@ import io.wifi.starrailexpress.event.OnGameEnd;
 import io.wifi.starrailexpress.event.OnPlayerDeath;
 import io.wifi.starrailexpress.game.GameUtils;
 import net.fabricmc.fabric.api.entity.event.v1.ServerEntityWorldChangeEvents;
-import net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents;
+import io.wifi.starrailexpress.game.ServerDisconnect;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.Holder;
@@ -111,7 +111,7 @@ public class SingerPlayerComponent implements RoleComponent, ServerTickingCompon
                 stopAllMusic(level.getServer());
             }
         });
-        ServerPlayConnectionEvents.DISCONNECT.register((handler, server) -> {
+        ServerDisconnect.round((handler, server) -> {
             if (handler != null) {
                 onPlayerStopped(handler.getPlayer());
             }

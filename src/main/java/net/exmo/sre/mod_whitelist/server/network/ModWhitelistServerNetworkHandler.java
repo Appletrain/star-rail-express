@@ -14,6 +14,7 @@ import net.exmo.sre.mod_whitelist.server.config.MismatchType;
 import net.exmo.sre.mod_whitelist.server.storage.PlayerModInfoStorage;
 import net.exmo.sre.mod_whitelist.server.storage.ViolationRecordStorage;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
+import io.wifi.starrailexpress.game.ServerDisconnect;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
 import net.minecraft.network.chat.Component;
@@ -58,7 +59,7 @@ public class ModWhitelistServerNetworkHandler {
 			MWLogger.LOGGER.debug("Sent mod whitelist config to player {} (sync hashes: {})", handler.player.getName().getString(), syncHashValues);
 			JarAuthServerHandler.onPlayerJoin(handler.player);
 		});
-		ServerPlayConnectionEvents.DISCONNECT.register((handler, server) -> {
+		ServerDisconnect.connection((handler, server) -> {
 			ModWhitelistTimeoutTracker.removePlayer(handler.player.getUUID());
 			initiallyVerifiedPlayers.remove(handler.player.getUUID());
 			verificationInProgress.remove(handler.player.getUUID());

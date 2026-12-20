@@ -1,6 +1,9 @@
 package io.wifi.starrailexpress.api.registry;
 
 import io.wifi.starrailexpress.util.ShopEntry;
+import io.wifi.starrailexpress.api.SRERole;
+import io.wifi.starrailexpress.api.RoleCatalog;
+import io.wifi.starrailexpress.game.ShopContent;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.entity.player.Player;
@@ -14,28 +17,45 @@ public final class RoleShops {
     public static List<ShopEntry> project(ResourceLocation id, List<ShopEntry> original) {
         var rule = RolePacks.components(id).get(RoleComponents.SHOP);
         if (rule == null) return RolePacks.loaded() ? List.of() : original;
+        return project(rule, RolePacks.packagedShop(id), original);
+    }
+
+    static void validate(ResourceLocation roleId, SRERole role, RoleComponents.Shop rule) {
+        if (rule == null || rule.entries().isEmpty()) return;
+        var base = ShopContent.sourceEntries(roleId, role);
+        bindings(rule, RolePacks.packagedShop(roleId), RoleCatalog.active().resolvedShop(roleId, base));
+    }
+
+    private static List<OfferBindings.Binding> bindings(RoleComponents.Shop rule, RoleComponents.Shop packaged,
+                                                        List<ShopEntry> original) {
+        List<OfferBindings.Source> callbacks = new ArrayList<>();
+        if (original != null) for (var source : original) {
+            callbacks.add(new OfferBindings.Source(BuiltInRegistries.ITEM.getKey(source.stack().getItem()),
+                    source.price(), source.offerId()));
+        }
+        return OfferBindings.bind(rule.entries(), packaged == null ? List.of() : packaged.entries(), callbacks);
+    }
+
+    static List<ShopEntry> project(RoleComponents.Shop rule, RoleComponents.Shop packaged, List<ShopEntry> original) {
+        var bindings = bindings(rule, packaged, original);
         List<ShopEntry> result = new ArrayList<>();
-        List<ShopEntry> remaining = original == null ? new ArrayList<>() : new ArrayList<>(original);
-        for (var row : rule.entries()) {
-            var item = BuiltInRegistries.ITEM.get(row.item());
-            ShopEntry found = null;
-            for (var it = remaining.iterator(); it.hasNext();) {
-                var candidate = it.next();
-                if (candidate.stack().is(item)) {
-                    found = candidate;
-                    it.remove();
-                    break;
-                }
+        for (int i = 0; i < bindings.size(); i++) {
+            var binding = bindings.get(i);
+            var row = rule.entries().get(i);
+            if (binding.source() < 0) {
+                result.add(new ShopEntry(binding.id(), new ItemStack(BuiltInRegistries.ITEM.get(row.item())),
+                        row.cost(), ShopEntry.Type.TOOL));
+            } else {
+                var source = original.get(binding.source());
+                result.add(source.price() == row.cost() && binding.id().equals(source.offerId())
+                        ? source : bind(source, binding.id(), row.cost()));
             }
-            if (found == null) result.add(new ShopEntry(new ItemStack(item), row.cost(), ShopEntry.Type.TOOL));
-            else if (found.price() == row.cost()) result.add(found);
-            else result.add(reprice(found, row.cost()));
         }
         return List.copyOf(result);
     }
 
-    private static ShopEntry reprice(ShopEntry original, int cost) {
-        return new ShopEntry(original.stack(), cost, original.type(), original.currency(), original.weight()) {
+    private static ShopEntry bind(ShopEntry original, String id, int cost) {
+        return new ShopEntry(id, original.stack(), cost, original.type(), original.currency(), original.weight()) {
             @Override public boolean canDisplay(Player p) { return original.canDisplay(p); }
             @Override public boolean canBuy(Player p) {
                 original.setFailedMessage(null);

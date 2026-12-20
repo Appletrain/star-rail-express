@@ -449,6 +449,7 @@ public class ModRoles {
                 @Override public ResourceLocation getPsychoSkin(Player player, boolean isSlim) {
                     return SRE.id("textures/entity/custom_psycho/jester.png");
                 };
+                @Override public boolean canIdentifyKillerTeammates() { return false; }
                 @Override public boolean hasCustomPsychoSkin() { return true; }
             }.setNeutralForKiller(true).setCanSeeTeammateKillerRole(false).setCanUseInstinctAndNightVision(true)
             .setPassiveIncome(true).setServerGameTickEvent((sp, cca) -> JesterHandler.handler(sp, cca)).setDefaultMax(1)

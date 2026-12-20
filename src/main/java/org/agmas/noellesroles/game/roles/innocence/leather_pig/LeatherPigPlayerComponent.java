@@ -10,7 +10,7 @@ import io.wifi.starrailexpress.event.EarlyKillPlayer;
 import io.wifi.starrailexpress.event.OnGameEnd;
 import io.wifi.starrailexpress.game.GameConstants;
 import io.wifi.starrailexpress.game.GameUtils;
-import net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents;
+import io.wifi.starrailexpress.game.ServerDisconnect;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.core.particles.ParticleTypes;
@@ -197,7 +197,7 @@ public class LeatherPigPlayerComponent implements RoleComponent, ServerTickingCo
             PUSHED.remove(serverVictim.getUUID());
             return pusher;
         });
-        ServerPlayConnectionEvents.DISCONNECT.register((handler, server) -> {
+        ServerDisconnect.round((handler, server) -> {
             UUID id = handler.player.getUUID();
             PUSHED.entrySet().removeIf(e -> e.getKey().equals(id) || e.getValue().pusher().equals(id));
         });

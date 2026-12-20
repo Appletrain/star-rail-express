@@ -251,7 +251,10 @@ public class RoleShopHandler {
                     @Override public boolean onBuy(@NotNull Player player) {
                         ShootingFrenzyPlayerComponent frenzyComponent = ShootingFrenzyPlayerComponent.KEY.get(player);
                         boolean success = frenzyComponent.startFrenzy();
-                        if (success) { player.getCooldowns().addCooldown(TMMItems.PSYCHO_MODE, 20 * 60); }
+                        if (success) {
+                            player.getCooldowns().addCooldown(TMMItems.PSYCHO_MODE,
+                                    GameConstants.ITEM_COOLDOWNS.getOrDefault(TMMItems.PSYCHO_MODE, 0));
+                        }
                         return success;
                     }
                 });
@@ -345,7 +348,7 @@ public class RoleShopHandler {
                 singer_shop_item.set(DataComponents.LORE, new ItemLore(lores));
                 final int idx = i;
                 int price = (i == 5) ? 500 : 100;
-                SINGER_SHOP.add(new ShopEntry(singer_shop_item, price, ShopEntry.Type.TOOL) {
+                SINGER_SHOP.add(new ShopEntry("disc_" + idx, singer_shop_item, price, ShopEntry.Type.TOOL) {
                     public boolean onBuy(@NotNull Player player) { return SingerPlayerComponent.buyDisc(player, idx); }
                 });
             }
@@ -695,28 +698,28 @@ public class RoleShopHandler {
                 var speedList = List.of(new MobEffectInstance(MobEffects.MOVEMENT_SPEED, 5 * 20, 2, false, true, true));
                 var speedContent = new PotionContents(Optional.empty(), Optional.of(53503), speedList);
                 SPEED_SPLASH.set(DataComponents.POTION_CONTENTS, speedContent);
-                NUTRITIONIST_SHOP.add(new ShopEntry(SPEED_SPLASH, 275, ShopEntry.Type.WEAPON));
+                NUTRITIONIST_SHOP.add(new ShopEntry("speed", SPEED_SPLASH, 275, ShopEntry.Type.WEAPON));
             }
             {
                 var IMMOBILE_SPLASH = Items.SPLASH_POTION.getDefaultInstance();
                 var immobileList = List.of(new MobEffectInstance(ModEffects.MOVE_BANED, 50, 0, false, true, true));
                 var immobileContent = new PotionContents(Optional.empty(), Optional.of(0x8B0000), immobileList);
                 IMMOBILE_SPLASH.set(DataComponents.POTION_CONTENTS, immobileContent);
-                NUTRITIONIST_SHOP.add(new ShopEntry(IMMOBILE_SPLASH, 275, ShopEntry.Type.WEAPON));
+                NUTRITIONIST_SHOP.add(new ShopEntry("immobile", IMMOBILE_SPLASH, 275, ShopEntry.Type.WEAPON));
             }
             {
                 var NOCLIP_SPLASH = Items.SPLASH_POTION.getDefaultInstance();
                 var noclipList = List.of(new MobEffectInstance(ModEffects.NO_COLLIDE, 20 * 20, 0, false, true, true));
                 var noclipContent = new PotionContents(Optional.empty(), Optional.of(0x00FF7F), noclipList);
                 NOCLIP_SPLASH.set(DataComponents.POTION_CONTENTS, noclipContent);
-                NUTRITIONIST_SHOP.add(new ShopEntry(NOCLIP_SPLASH, 175, ShopEntry.Type.WEAPON));
+                NUTRITIONIST_SHOP.add(new ShopEntry("noclip", NOCLIP_SPLASH, 175, ShopEntry.Type.WEAPON));
             }
             {
                 var STAMINA_SPLASH = Items.SPLASH_POTION.getDefaultInstance();
                 var staminaList = List.of(new MobEffectInstance(ModEffects.INFINITE_STAMINA, 15 * 20, 0, false, true, true));
                 var staminaContent = new PotionContents(Optional.empty(), Optional.of(0x00CED1), staminaList);
                 STAMINA_SPLASH.set(DataComponents.POTION_CONTENTS, staminaContent);
-                NUTRITIONIST_SHOP.add(new ShopEntry(STAMINA_SPLASH, 200, ShopEntry.Type.WEAPON));
+                NUTRITIONIST_SHOP.add(new ShopEntry("stamina", STAMINA_SPLASH, 200, ShopEntry.Type.WEAPON));
             }
         }
         {
@@ -877,7 +880,7 @@ public class RoleShopHandler {
             {
                 ItemStack s = new ItemStack(Items.NOTE_BLOCK);
                 s.set(DataComponents.ITEM_NAME, Component.translatable("item.noellesroles.musician_phantom.knife_sound"));
-                PHANTOM_MUSICIAN_SHOP.add(new ShopEntry(s, 50, ShopEntry.Type.TOOL) {
+                PHANTOM_MUSICIAN_SHOP.add(new ShopEntry("knife", s, 50, ShopEntry.Type.TOOL) {
                     @Override public int getPurchaseCooldownTicks() { return 0; }
                     @Override public boolean onBuy(@NotNull Player p) {
                         var c = org.agmas.noellesroles.game.roles.neutral.musician_phantom.PhantomMusicianPlayerComponent.KEY
@@ -894,7 +897,7 @@ public class RoleShopHandler {
             {
                 ItemStack s = new ItemStack(Items.NOTE_BLOCK);
                 s.set(DataComponents.ITEM_NAME, Component.translatable("item.noellesroles.musician_phantom.revolver_sound"));
-                PHANTOM_MUSICIAN_SHOP.add(new ShopEntry(s, 75, ShopEntry.Type.TOOL) {
+                PHANTOM_MUSICIAN_SHOP.add(new ShopEntry("revolver", s, 75, ShopEntry.Type.TOOL) {
                     @Override public int getPurchaseCooldownTicks() { return 0; }
                     @Override public boolean onBuy(@NotNull Player p) {
                         var c = org.agmas.noellesroles.game.roles.neutral.musician_phantom.PhantomMusicianPlayerComponent.KEY
@@ -911,7 +914,7 @@ public class RoleShopHandler {
             {
                 ItemStack s = new ItemStack(Items.NOTE_BLOCK);
                 s.set(DataComponents.ITEM_NAME, Component.translatable("item.noellesroles.musician_phantom.stalker_sound"));
-                PHANTOM_MUSICIAN_SHOP.add(new ShopEntry(s, 100, ShopEntry.Type.TOOL) {
+                PHANTOM_MUSICIAN_SHOP.add(new ShopEntry("stalker", s, 100, ShopEntry.Type.TOOL) {
                     @Override public int getPurchaseCooldownTicks() { return 0; }
                     @Override public boolean onBuy(@NotNull Player p) {
                         var c = org.agmas.noellesroles.game.roles.neutral.musician_phantom.PhantomMusicianPlayerComponent.KEY
@@ -949,7 +952,7 @@ public class RoleShopHandler {
             {
                 ItemStack s = new ItemStack(Items.NOTE_BLOCK);
                 s.set(DataComponents.ITEM_NAME, Component.translatable("item.noellesroles.musician_phantom.crowbar_sound"));
-                PHANTOM_MUSICIAN_SHOP.add(new ShopEntry(s, 25, ShopEntry.Type.TOOL) {
+                PHANTOM_MUSICIAN_SHOP.add(new ShopEntry("crowbar", s, 25, ShopEntry.Type.TOOL) {
                     @Override public int getPurchaseCooldownTicks() { return 0; }
                     @Override public boolean onBuy(@NotNull Player p) {
                         var c = org.agmas.noellesroles.game.roles.neutral.musician_phantom.PhantomMusicianPlayerComponent.KEY

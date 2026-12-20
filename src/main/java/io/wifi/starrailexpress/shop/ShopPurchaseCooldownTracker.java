@@ -26,7 +26,10 @@ public final class ShopPurchaseCooldownTracker {
     private long currentTick = 0L;
 
     public void tick() {
-        this.currentTick++;
+        advance(1);
+    }
+    public void advance(long ticks) {
+        this.currentTick += Math.clamp(ticks, 0, MAX_COOLDOWN_TICKS);
         if (this.cooldowns.isEmpty()) {
             return;
         }

@@ -17,6 +17,12 @@ import java.util.function.Predicate;
 public class ArmorRules {
     public static List<Predicate<DeathInfo>> canStickArmor = new ArrayList<>();
 
+    /** These causes bypass psycho armor, independently of the separate ordinary armor rules. */
+    public static boolean bypassesPsychoArmor(ResourceLocation reason) {
+        return DeathReasons.VOODOO.equals(reason) || DeathReasons.BROKEN_HEART.equals(reason)
+                || DeathReasons.IGNITED.equals(reason);
+    }
+
     /** Bypasses shield layers only. Other death vetoes still run. */
     public static boolean isShieldPiercingShot(Player victim, @Nullable Player killer, ResourceLocation reason) {
         if (!(killer instanceof ServerPlayer shooter) || shooter == victim) return false;

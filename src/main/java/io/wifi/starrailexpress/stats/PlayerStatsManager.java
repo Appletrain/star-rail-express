@@ -9,6 +9,7 @@ import io.wifi.starrailexpress.network.PlayerStatsSyncPayload;
 import io.wifi.starrailexpress.util.PlayerStatsSerializer;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
+import io.wifi.starrailexpress.game.ServerDisconnect;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
 import net.fabricmc.loader.api.FabricLoader;
@@ -59,7 +60,7 @@ public final class PlayerStatsManager {
 
     public static void registerEvents() {
         ServerPlayConnectionEvents.JOIN.register((handler, sender, server) -> onPlayerJoin(handler.getPlayer()));
-        ServerPlayConnectionEvents.DISCONNECT.register((handler, server) -> onPlayerDisconnect(handler.getPlayer()));
+        ServerDisconnect.connection((handler, server) -> onPlayerDisconnect(handler.getPlayer()));
         ServerTickEvents.END_SERVER_TICK.register(PlayerStatsManager::tick);
         ServerLifecycleEvents.SERVER_STOPPING.register(PlayerStatsManager::flushAllLocalBlocking);
         ServerLifecycleEvents.SERVER_STOPPED.register(server -> {
@@ -195,6 +196,9 @@ public final class PlayerStatsManager {
     }
 
     static void loadLocal(Entry entry) {
+        // A fast reconnect can reuse the live entry before its queued disconnect runs.
+        // The in-memory snapshot may already be newer than the last persisted file.
+        if (entry.localLoaded) return;
         Path path = getSaveFilePath(entry.stats.getPlayerUuid());
         entry.localLoaded = true;
         if (!Files.exists(path)) {

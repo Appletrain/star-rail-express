@@ -10,7 +10,7 @@ import io.wifi.starrailexpress.cca.SREPlayerShopComponent;
 import io.wifi.starrailexpress.event.OnPlayerDeath;
 import io.wifi.starrailexpress.game.GameUtils;
 import io.wifi.starrailexpress.util.PlayerStaminaGetter;
-import net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents;
+import io.wifi.starrailexpress.game.ServerDisconnect;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
@@ -53,7 +53,7 @@ public class SilencerPlayerComponent implements RoleComponent, ServerTickingComp
                 }
             }
         });
-        ServerPlayConnectionEvents.DISCONNECT.register((handler, server) -> {
+        ServerDisconnect.round((handler, server) -> {
             SilencerPlayerComponent comp = KEY.getNullable(handler.getPlayer());
             if (comp != null && (comp.phase != 0 || comp.targetUUID != null || comp.phaseTimer != 0)) {
                 comp.endSkill();

@@ -16,19 +16,23 @@
         },
         {
           "item": "minecraft:splash_potion",
-          "cost": 275
+          "cost": 275,
+          "offer_id": "speed"
         },
         {
           "item": "minecraft:splash_potion",
-          "cost": 275
+          "cost": 275,
+          "offer_id": "immobile"
         },
         {
           "item": "minecraft:splash_potion",
-          "cost": 175
+          "cost": 175,
+          "offer_id": "noclip"
         },
         {
           "item": "minecraft:splash_potion",
-          "cost": 200
+          "cost": 200,
+          "offer_id": "stamina"
         }
       ]
     }

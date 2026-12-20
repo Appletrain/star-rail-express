@@ -7,6 +7,7 @@ import io.wifi.starrailexpress.cca.SREGameWorldComponent;
 import io.wifi.starrailexpress.event.AllowOobImmunity;
 import io.wifi.starrailexpress.game.GameUtils;
 import io.wifi.starrailexpress.network.CloseUiPayload;
+import io.wifi.starrailexpress.game.ServerDisconnect;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.world.entity.player.Player;
@@ -50,12 +51,14 @@ public class TarotAssemblyManager {
     public static final double MEETING_Y = 200;
     public static final double MEETING_X = 0.0;
     public static final double MEETING_Z = 20000.0;
-    private static final int BLINDNESS_DURATION_TICKS = MEETING_DURATION_TICKS + VOTE_DURATION_TICKS + 60;
+    private static final int MEETING_EFFECT_TICKS = MEETING_DURATION_TICKS + VOTE_DURATION_TICKS + 60;
     private static final int MANUAL_ADVANCE_LOCK_TICKS = 20;
     @SuppressWarnings("unused")
     private static final int LEAST_MEMBER_REQUIRED = 1;
     private static UUID activeFoolUuid = null;
     private static boolean activeFoolStartedAlive = false;
+    private static @Nullable MobEffectInstance meetingNightVision;
+    private static long meetingVisionExpires;
     private static long activeMeetingEndTick = 0L;
     private static final Map<UUID, double[]> activeOriginalPositions = new LinkedHashMap<>();
     private static final Map<UUID, Integer> activePuppetIds = new HashMap<>();
@@ -84,8 +87,6 @@ public class TarotAssemblyManager {
             PendingReturn pending = pendingOfflineReturns.remove(player.getUUID());
             boolean inHall = isInsideMeetingHall(player);
             if (pending == null && !inHall) { return; }
-            player.removeEffect(MobEffects.NIGHT_VISION);
-            player.removeEffect(MobEffects.BLINDNESS);
             player.removeEffect(ModEffects.TAROT_ASSEMBLY);
             syncParticipantMeetingState(player, false, 0, false, 0);
             if (inHall) {
@@ -97,7 +98,7 @@ public class TarotAssemblyManager {
                 player.fallDistance = 0.0F;
             }
         });
-        ServerPlayConnectionEvents.DISCONNECT.register((handler, server) -> {
+        ServerDisconnect.round((handler, server) -> {
             ServerPlayer player = handler.getPlayer();
             if (player == null || !(player.level() instanceof ServerLevel serverLevel)) { return; }
             UUID uuid = player.getUUID();
@@ -111,6 +112,7 @@ public class TarotAssemblyManager {
                     || isInsideMeetingHall(player)
                     || (foolComp != null && foolComp.meetingOriginalPositions.containsKey(uuid));
             if (!trackedInMeeting) { return; }
+            clearMeetingEffects(player);
             recordPendingOfflineReturn(uuid, serverLevel, foolComp);
             discardPlayerPuppet(serverLevel, uuid, foolComp);
             activeParticipantUuids.remove(uuid);
@@ -240,7 +242,6 @@ public class TarotAssemblyManager {
         activeOriginalPositions.put(player.getUUID(), originalPos);
         activeParticipantUuids.add(player.getUUID());
         syncParticipantMeetingState(player, true, foolComp.meetingEndTick, foolComp.voteInProgress, foolComp.voteEndTick);
-        player.addEffect(new MobEffectInstance(ModEffects.BLACK_MONITOR, 20 * 1, 0, false, false, false));
         if (GameUtils.isPlayerAliveAndSurvival(player)) { spawnMeetingPuppet(player, foolComp, serverLevel); }
         int index = Math.max(0, foolComp.meetingOriginalPositions.size() - 1);
         double angle = (Math.PI * 2.0D * index) / 8.0D;
@@ -252,15 +253,35 @@ public class TarotAssemblyManager {
         player.setDeltaMovement(0.0D, 0.0D, 0.0D);
         player.fallDistance = 0.0F;
         if (!foolComp.getPlayer().getUUID().equals(player.getUUID())) {
-            player.addEffect(new MobEffectInstance(ModEffects.TAROT_ASSEMBLY, BLINDNESS_DURATION_TICKS, 0, false, false, false));
-            player.addEffect(new MobEffectInstance(MobEffects.BLINDNESS, BLINDNESS_DURATION_TICKS, 0, false, false, false));
+            player.addEffect(new MobEffectInstance(ModEffects.TAROT_ASSEMBLY, MEETING_EFFECT_TICKS, 0, false, false, false));
         } else {
-            player.addEffect(new MobEffectInstance(MobEffects.NIGHT_VISION, BLINDNESS_DURATION_TICKS, 0, false, false, false));
+            grantMeetingVision(player);
         }
         ServerPlayNetworking.send(player, new CloseUiPayload());
         player.displayClientMessage(Component.translatable("message.noellesroles.fool.entered_meeting")
                         .withStyle(ChatFormatting.GOLD), true);
     }
+    private static void grantMeetingVision(ServerPlayer fool) {
+        if (fool.hasEffect(MobEffects.NIGHT_VISION)) return;
+        var vision = new MobEffectInstance(MobEffects.NIGHT_VISION, MEETING_EFFECT_TICKS, 0, false, false, false);
+        if (fool.addEffect(vision)) {
+            meetingNightVision = vision;
+            meetingVisionExpires = fool.level().getGameTime() + MEETING_EFFECT_TICKS;
+        }
+    }
+
+    private static void clearMeetingEffects(ServerPlayer player) {
+        player.removeEffect(ModEffects.TAROT_ASSEMBLY);
+        // Other roles may already have night vision, or replace/extend it during the meeting.
+        if (!player.getUUID().equals(activeFoolUuid) || meetingNightVision == null) return;
+        var vision = player.getEffect(MobEffects.NIGHT_VISION);
+        if (vision == meetingNightVision && vision.getAmplifier() == 0 && !vision.isInfiniteDuration()
+                && vision.getDuration() <= meetingVisionExpires - player.level().getGameTime() + 1) {
+            player.removeEffect(MobEffects.NIGHT_VISION);
+        }
+        meetingNightVision = null;
+    }
+
     public static void memberLeaveMeeting(ServerPlayer member) {
         if (member == null || !(member.level() instanceof ServerLevel serverLevel)) { return; }
         SREGameWorldComponent gameComponent = SREGameWorldComponent.KEY.get(serverLevel);
@@ -341,9 +362,7 @@ public class TarotAssemblyManager {
         }
         syncParticipantMeetingState(player, false, 0, false, 0);
         discardPlayerPuppet(serverLevel, player.getUUID(), foolComp);
-        player.removeEffect(MobEffects.NIGHT_VISION);
-        player.removeEffect(MobEffects.BLINDNESS);
-        player.removeEffect(ModEffects.TAROT_ASSEMBLY);
+        clearMeetingEffects(player);
         player.displayClientMessage(
                 Component.translatable("message.noellesroles.fool.left_meeting").withStyle(ChatFormatting.GRAY), true);
     }
@@ -438,6 +457,7 @@ public class TarotAssemblyManager {
                 forceReleaseMeeting(serverLevel);
                 return;
             }
+            grantMeetingVision(fool);
             tickMeetingState(fool, serverLevel);
             return;
         }
@@ -593,6 +613,7 @@ public class TarotAssemblyManager {
     private static void clearStaticMeetingState() {
         havingMeeting = false;
         activeFoolUuid = null;
+        meetingNightVision = null;
         activeFoolStartedAlive = false;
         activeMeetingEndTick = 0L;
         activeOriginalPositions.clear();

@@ -7,10 +7,26 @@ import net.minecraft.world.entity.player.Abilities;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import org.spongepowered.asm.mixin.Mixin;
+import org.spongepowered.asm.mixin.Unique;
+import com.llamalad7.mixinextras.injector.ModifyReturnValue;
+import org.agmas.noellesroles.init.RoleInitialItems.Grant;
+import org.agmas.noellesroles.init.RoleInitialItems.GrantedStack;
 import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.injection.At;
 @Mixin(ItemStack.class)
-public abstract class ItemStackMixin {
+public abstract class ItemStackMixin implements GrantedStack {
+    @Unique private Grant sre$grant;
+
+    @Override public Grant sre$getGrant() { return sre$grant; }
+    @Override public void sre$setGrant(Grant grant) { sre$grant = grant; }
+
+    // The inventory copies stacks on insertion and when moving equipment between slots.
+    @ModifyReturnValue(method = "copy", at = @At("RETURN"))
+    private ItemStack sre$copyGrant(ItemStack result) {
+        if (sre$grant != null && !result.isEmpty()) ((GrantedStack) (Object) result).sre$setGrant(sre$grant);
+        return result;
+    }
+
     @Shadow
     public abstract Item getItem();
     @WrapOperation(method = "useOn", at = @At(value = "FIELD", target = "Lnet/minecraft/world/entity/player/Abilities;mayBuild:Z"))

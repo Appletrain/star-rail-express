@@ -1,12 +1,19 @@
 gradle.beforeProject { project ->
     project.pluginManager.withPlugin('java') {
         if (project != gradle.rootProject || !project.hasProperty('lifecycleGameTest')) return
-        def lottery = project.file('../habitrain-lottery')
-        def properties = new Properties()
-        new File(lottery, 'gradle.properties').withInputStream { properties.load(it) }
-        def jar = new File(lottery, "build/devlibs/${properties.archives_base_name}-${properties.mod_version}-dev.jar")
-        if (!jar.isFile()) throw new GradleException('Lottery development jar missing')
-        project.dependencies.add('runtimeOnly', project.files(jar))
+        // Lottery requires Core at runtime. Keep its world and report separate from the Core test suite.
+        def devJars = ['habitrain-core', 'habitrain-lottery'].collect { id ->
+            def module = project.file("../${id}")
+            def properties = new Properties()
+            new File(module, 'gradle.properties').withInputStream { properties.load(it) }
+            def jar = new File(module, "build/devlibs/${properties.archives_base_name}-${properties.mod_version}-dev.jar")
+            if (!jar.isFile()) throw new GradleException("${id} development jar missing")
+            jar
+        }
+        def animator = project.fileTree(project.file('../habitrain-core/.gradle/loom-cache/remapped_mods')) {
+            include '**/player-animation-lib-fabric-*-2.0.4+1.21.1.jar'
+        }.singleFile
+        project.dependencies.add('runtimeOnly', project.files(devJars, animator))
         project.afterEvaluate {
             project.loom.runs.server.runDir('build/lifecycle-lottery-world')
             project.loom.runs.server.vmArg('-Dsre.testLotteryRecords=true')

@@ -436,16 +436,17 @@ public class ReasonerPlayerComponent implements RoleComponent, ServerTickingComp
         return count;
     }
     private boolean isVictoryReady(ServerLevel level) {
+        return solvedAliveCount && solvedRole && solvedDeathReason && solvedKillerCount
+                && (solvedTask || getRemainingTaskTargets(level).isEmpty());
+    }
+    private void checkWin(ServerLevel level) {
         if (!solvedTask && getRemainingTaskTargets(level).isEmpty()) {
             solvedTask = true;
             sync();
         }
-        return solvedAliveCount && solvedRole && solvedDeathReason && solvedTask && solvedKillerCount;
-    }
-    private void checkWin(ServerLevel level) {
         if (isVictoryReady(level)) {
             RoleUtils.customWinnerWin(level, GameUtils.WinStatus.CUSTOM,
-                    ModRoles.REASONER_ID.getPath(), OptionalInt.of(ModRoles.REASONER.color()));
+                    ModRoles.REASONER_ID.toString(), OptionalInt.of(ModRoles.REASONER.color()));
         }
     }
     public static boolean checkReasonerVictory(ServerLevel level) {
@@ -458,7 +459,7 @@ public class ReasonerPlayerComponent implements RoleComponent, ServerTickingComp
             ReasonerPlayerComponent comp = KEY.getNullable(sp);
             if (comp != null && comp.isVictoryReady(level)) {
                 RoleUtils.customWinnerWin(level, GameUtils.WinStatus.CUSTOM,
-                        ModRoles.REASONER_ID.getPath(), OptionalInt.of(ModRoles.REASONER.color()));
+                        ModRoles.REASONER_ID.toString(), OptionalInt.of(ModRoles.REASONER.color()));
                 return true;
             }
         }

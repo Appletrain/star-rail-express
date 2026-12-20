@@ -46,6 +46,8 @@ public class SREReceiverRegister {
         ServerPlayNetworking.registerGlobalReceiver(GunShootPayload.ID, new GunShootPayload.Receiver());
         ServerPlayNetworking.registerGlobalReceiver(SniperShootPayload.TYPE, new SniperShootPayload.Receiver());
         ServerPlayNetworking.registerGlobalReceiver(StoreBuyPayload.ID, new StoreBuyPayload.Receiver());
+        ServerPlayNetworking.registerGlobalReceiver(StoreOfferBuyPayload.ID, StoreOfferBuyPayload::receive);
+        io.wifi.starrailexpress.cca.SREPlayerShopComponent.registerReconnect();
         ServerPlayNetworking.registerGlobalReceiver(io.wifi.starrailexpress.shop.network.ShopPriceRequestC2SPayload.TYPE,
                 (payload, context) -> context.server().execute(() -> io.wifi.starrailexpress.shop.ShopPriceSyncServer.handleRequest(context.player(), payload.hash())));
         ServerPlayNetworking.registerGlobalReceiver(NoteEditPayload.ID, new NoteEditPayload.Receiver());

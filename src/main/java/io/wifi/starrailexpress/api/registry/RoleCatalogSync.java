@@ -1,5 +1,6 @@
 package io.wifi.starrailexpress.api.registry;
 
+import io.wifi.starrailexpress.game.ServerDisconnect;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import net.fabricmc.fabric.api.networking.v1.*;
@@ -29,7 +30,7 @@ public record RoleCatalogSync(String data) implements CustomPacketPayload {
         ServerPlayConnectionEvents.JOIN.register((handler, sender, server) -> {
             if (!RolePacks.pairedSync()) send(handler.player, snapshot());
         });
-        ServerPlayConnectionEvents.DISCONNECT.register((handler, server) -> SENT.remove(handler));
+        ServerDisconnect.handler((handler, server) -> SENT.remove(handler));
     }
     private static RoleCatalogSync snapshot() {
         long revision = RolePacks.revision();

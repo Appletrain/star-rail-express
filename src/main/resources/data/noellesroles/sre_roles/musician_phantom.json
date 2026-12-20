@@ -8,15 +8,18 @@
       "entries": [
         {
           "item": "minecraft:note_block",
-          "cost": 50
+          "cost": 50,
+          "offer_id": "knife"
         },
         {
           "item": "minecraft:note_block",
-          "cost": 75
+          "cost": 75,
+          "offer_id": "revolver"
         },
         {
           "item": "minecraft:note_block",
-          "cost": 100
+          "cost": 100,
+          "offer_id": "stalker"
         },
         {
           "item": "trainmurdermystery:psycho_mode",
@@ -24,7 +27,8 @@
         },
         {
           "item": "minecraft:note_block",
-          "cost": 25
+          "cost": 25,
+          "offer_id": "crowbar"
         },
         {
           "item": "minecraft:music_disc_relic",

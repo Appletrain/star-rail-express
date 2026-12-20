@@ -39,12 +39,15 @@ public abstract class FoolHud {
             FoolPlayerComponent comp = FoolPlayerComponent.KEY.getNullable(player);
             if (comp == null) return;
             boolean hasGun = ExecutionerGunItem.hasExecutionerGun(player);
-            Component bulletText = Component.translatable("hud.noellesroles.fool.gun",
-                    Component.translatable(hasGun ? "hud.noellesroles.fool.gun_ready" : "hud.noellesroles.fool.gun_missing"));
-            SKILLS.line(bulletText, hasGun ? 0x55FF55 : 0xFF5555);
+            boolean active = comp.hasActiveHeretic(player.level().getGameTime())
+                    && player.connection.getPlayerInfo(comp.hereticTarget) != null;
+            String status = !hasGun ? "hud.noellesroles.fool.gun_missing"
+                    : active ? "hud.noellesroles.fool.gun_ready" : "hud.noellesroles.fool.gun_inactive";
+            Component bulletText = Component.translatable("hud.noellesroles.fool.gun", Component.translatable(status));
+            SKILLS.line(bulletText, !hasGun ? 0xFF5555 : active ? 0x55FF55 : 0xFFAA00);
             Component memberText = Component.translatable("hud.noellesroles.fool.tarot_members", comp.tarotMembers.size());
             SKILLS.line(memberText, 0xFFAA00);
-            if (comp.hereticTarget != null) {
+            if (active) {
                 var info = client.player.connection.getPlayerInfo(comp.hereticTarget);
                 String name = info != null ? info.getProfile().getName() : "???";
                 Component hereticText = Component.translatable("hud.noellesroles.fool.heretic", name);

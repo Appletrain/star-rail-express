@@ -467,7 +467,8 @@ public final class MapResetPerformanceGameTest implements FabricGameTest {
         helper.succeed();
     }
 
-    @GameTest(template = EMPTY_STRUCTURE, timeoutTicks = 120)
+    // Other fixtures explicitly reset the whole server generation. Do not share it while tickets are pending.
+    @GameTest(template = EMPTY_STRUCTURE, timeoutTicks = 120, batch = "unloaded_chunk_tickets")
     public void partialResetLoadsUnloadedChunksIncrementallyWithoutSyncBurst(GameTestHelper helper) {
         ServerLevel world = helper.getLevel();
         AreasWorldComponent areas = AreasWorldComponent.KEY.get(world);
@@ -506,7 +507,14 @@ public final class MapResetPerformanceGameTest implements FabricGameTest {
             if (task.finished) {
                 return;
             }
-            java.util.concurrent.locks.LockSupport.parkNanos(nextPoll[0] - System.nanoTime());
+            // Dedicated servers drain chunk completions between ticks. Sleeping on the
+            // GameTest thread alone can starve that queue even when the I/O is done.
+            long remaining;
+            while ((remaining = nextPoll[0] - System.nanoTime()) > 0) {
+                if (!world.getChunkSource().pollTask()) {
+                    java.util.concurrent.locks.LockSupport.parkNanos(Math.min(remaining, 1_000_000L));
+                }
+            }
             nextPoll[0] = System.nanoTime() + 50_000_000L;
             boolean done = task.onTick(world.getServer());
             helper.assertTrue(task.progress >= prevProgress.get(), "Partial reset progress regressed");

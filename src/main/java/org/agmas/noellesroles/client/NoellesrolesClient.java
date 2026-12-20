@@ -259,6 +259,7 @@ public class NoellesrolesClient implements ClientModInitializer {
     public static PlayerBodyEntity targetBody;
     @Override public void onInitializeClient() {
         io.wifi.starrailexpress.internal.BuiltinRoleClientHooks.install(new RoleClientEffects());
+        io.wifi.starrailexpress.internal.BuiltinSeatHooks.install(new NativeRoleSeats());
         org.agmas.noellesroles.client.panel.BuiltinInventoryPanels.register();
         NoellesrolesClientAmbientSounds.register();
         org.agmas.noellesroles.game.roles.killer.dream.client.DreamClientHandler.register();

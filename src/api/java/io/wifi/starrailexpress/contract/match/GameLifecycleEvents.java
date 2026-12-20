@@ -8,6 +8,7 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 
 import java.util.List;
+import java.util.UUID;
 
 /** Server-thread events. Vetoes short circuit and status callbacks run after component sync. */
 public final class GameLifecycleEvents {
@@ -16,6 +17,12 @@ public final class GameLifecycleEvents {
     @FunctionalInterface public interface AllowStart { boolean allow(ServerLevel world, boolean confirmation); }
     @FunctionalInterface public interface StartResult { void confirmed(ServerLevel world, boolean success); }
     @FunctionalInterface public interface StartFailure { void failed(ServerLevel world, Throwable failure); }
+    @FunctionalInterface public interface StartReservation {
+        boolean reserve(ServerLevel world, UUID request, boolean confirmation);
+    }
+    @FunctionalInterface public interface StartResolution {
+        void resolve(ServerLevel world, UUID request, boolean started);
+    }
     @FunctionalInterface public interface StatusChange { void changed(ServerLevel world, String status); }
     @FunctionalInterface public interface AllowEnd { boolean allow(ServerLevel world, String winner, boolean looseEnds); }
     @FunctionalInterface public interface AllowStop { boolean allow(ServerLevel world, @org.jetbrains.annotations.Nullable String winnerId); }
@@ -51,6 +58,26 @@ public final class GameLifecycleEvents {
     }
     @FunctionalInterface public interface ReplayGate { boolean allow(ServerLevel world); }
 
+    /** Server thread. Hosts claim the request before legacy vetoes. A direct confirmation may be the first call. */
+    public static final Event<StartReservation> RESERVE_START = EventFactory.createArrayBacked(StartReservation.class,
+            listeners -> (world, request, confirmation) -> {
+                for (var listener : listeners) if (!listener.reserve(world, request, confirmation)) return false;
+                return true;
+            });
+    /** A host must ignore resolutions for requests it did not reserve. Delivered once, including veto and failure. */
+    public static final Event<StartResolution> START_RESOLVED = EventFactory.createArrayBacked(StartResolution.class,
+            listeners -> (world, request, started) -> {
+                Throwable first = null;
+                for (var listener : listeners) {
+                    try { listener.resolve(world, request, started); }
+                    catch (RuntimeException | Error error) {
+                        if (first == null) first = error;
+                        else if (first != error) first.addSuppressed(error);
+                    }
+                }
+                if (first instanceof RuntimeException error) throw error;
+                if (first instanceof Error error) throw error;
+            });
     public static final Event<AllowStart> ALLOW_START = EventFactory.createArrayBacked(AllowStart.class,
             listeners -> (world, confirmation) -> {
                 for (var listener : listeners) if (!listener.allow(world, confirmation)) return false;

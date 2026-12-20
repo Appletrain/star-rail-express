@@ -121,8 +121,7 @@ public class CandleBearerPlayerComponent implements RoleComponent, ServerTicking
                 || !GameUtils.isPlayerAliveAndSurvival(serverPlayer)) {
             return false;
         }
-        if (serverPlayer.hasEffect(ModEffects.SAFE_TIME)
-                || serverPlayer.hasEffect(ModEffects.SKILL_BANED)
+        if (serverPlayer.hasEffect(ModEffects.SKILL_BANED)
                 || serverPlayer.hasEffect(ModEffects.SKILL_FREEZED)) {
             return false;
         }
@@ -207,7 +206,7 @@ public class CandleBearerPlayerComponent implements RoleComponent, ServerTicking
         serverPlayer.displayClientMessage(actionbarMsg, true);
         if (requiredCandles > 0 && successfulCandles >= requiredCandles && player.level() instanceof ServerLevel serverLevel) {
             broadcastCandleResonateSound(serverLevel);
-            RoleUtils.customWinnerWin(serverLevel, GameUtils.WinStatus.CUSTOM, ModRoles.CANDLE_BEARER_ID.getPath(),
+            RoleUtils.customWinnerWin(serverLevel, GameUtils.WinStatus.CUSTOM, ModRoles.CANDLE_BEARER_ID.toString(),
                     OptionalInt.of(ModRoles.CANDLE_BEARER.color()));
         } else {
             pendingCampfireSounds.add(GLOW_DELAY_TICKS);
@@ -256,7 +255,7 @@ public class CandleBearerPlayerComponent implements RoleComponent, ServerTicking
             if (!gameWorld.isRole(sp, ModRoles.CANDLE_BEARER)) { continue; }
             CandleBearerPlayerComponent component = KEY.getNullable(sp);
             if (component != null && component.successfulCandles >= component.requiredCandles && component.requiredCandles > 0) {
-                RoleUtils.customWinnerWin(serverLevel, GameUtils.WinStatus.CUSTOM, ModRoles.CANDLE_BEARER_ID.getPath(),
+                RoleUtils.customWinnerWin(serverLevel, GameUtils.WinStatus.CUSTOM, ModRoles.CANDLE_BEARER_ID.toString(),
                         OptionalInt.of(ModRoles.CANDLE_BEARER.color()));
                 return true;
             }

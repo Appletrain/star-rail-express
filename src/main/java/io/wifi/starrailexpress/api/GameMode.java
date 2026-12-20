@@ -331,7 +331,7 @@ public abstract class GameMode {
             }
         }
         if (psychocca.getPsychoTicks() > 0) {
-            if (checkShields && psychocca.getArmour() > 0) {
+            if (checkShields && !ArmorRules.bypassesPsychoArmor(deathReason) && psychocca.getArmour() > 0) {
                 psychocca.setArmour(psychocca.getArmour() - 1);
                 if (SRE.REPLAY_MANAGER != null) { SRE.REPLAY_MANAGER.breakArmor(victim.getUUID()); }
                 victim.displayClientMessage(Component.translatable("message.bartender.armor_broke_self")

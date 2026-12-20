@@ -187,7 +187,7 @@ public class PelicanPlayerComponent implements RoleComponent, ServerTickingCompo
     public void checkWinCondition() {
         if (eatenCount >= requiredEaten && requiredEaten > 0) {
             if (player.level() instanceof ServerLevel serverLevel) {
-                RoleUtils.customWinnerWin(serverLevel, GameUtils.WinStatus.CUSTOM, ModRoles.PELICAN_ID.getPath(),
+                RoleUtils.customWinnerWin(serverLevel, GameUtils.WinStatus.CUSTOM, ModRoles.PELICAN_ID.toString(),
                         OptionalInt.of(ModRoles.PELICAN.color()));
             }
         }
@@ -200,7 +200,7 @@ public class PelicanPlayerComponent implements RoleComponent, ServerTickingCompo
             if (!KEY.isProvidedBy(sp)) continue;
             PelicanPlayerComponent comp = KEY.get(sp);
             if (comp.eatenCount >= comp.requiredEaten && comp.requiredEaten > 0) {
-                RoleUtils.customWinnerWin(serverLevel, GameUtils.WinStatus.CUSTOM, ModRoles.PELICAN_ID.getPath(),
+                RoleUtils.customWinnerWin(serverLevel, GameUtils.WinStatus.CUSTOM, ModRoles.PELICAN_ID.toString(),
                         OptionalInt.of(ModRoles.PELICAN.color()));
                 return true;
             }

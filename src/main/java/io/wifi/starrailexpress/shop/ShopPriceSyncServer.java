@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package io.wifi.starrailexpress.shop;
+import io.wifi.starrailexpress.api.registry.RolePacks;
 import io.wifi.starrailexpress.shop.network.ShopPriceDataS2CPayload;
 import io.wifi.starrailexpress.shop.network.ShopPriceHandshakeS2CPayload;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
@@ -7,10 +8,14 @@ import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
 public final class ShopPriceSyncServer {
     private static volatile ShopPriceTable current;
+    private static long revision;
     private ShopPriceSyncServer() {
     }
     public static synchronized ShopPriceTable current() {
-        if (current == null) { current = ShopPriceTable.build(); }
+        if (current == null || revision != RolePacks.revision()) {
+            current = ShopPriceTable.build();
+            revision = RolePacks.revision();
+        }
         return current;
     }
     public static synchronized void invalidate() { current = null; }

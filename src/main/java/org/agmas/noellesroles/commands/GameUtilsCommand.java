@@ -19,6 +19,7 @@ import io.wifi.starrailexpress.content.vote.VoteOption;
 import io.wifi.starrailexpress.content.vote.VoteSession.VoteResultOption;
 import io.wifi.starrailexpress.game.GameConstants;
 import io.wifi.starrailexpress.game.GameUtils;
+import io.wifi.starrailexpress.game.RoundOutcome;
 import io.wifi.starrailexpress.game.GameUtils.WinStatus;
 import io.wifi.starrailexpress.game.MapResetManager;
 import io.wifi.starrailexpress.game.ServerTaskInfoClasses;
@@ -616,25 +617,17 @@ public class GameUtilsCommand {
       context.getSource().sendFailure(Component.literal("Unknown WinStatus ID!").withStyle(ChatFormatting.RED));
       return 0;
     }
-    var roundComponent = SREGameRoundEndComponent.KEY.get(context.getSource().getLevel());
-    roundComponent.setRoundEndData(context.getSource().getLevel().players(), winStatus);
-    roundComponent.sync();
+    if (winStatus == WinStatus.NONE || winStatus == WinStatus.NOT_MODIFY
+        || !GameUtils.requestEnd(context.getSource().getLevel(), RoundOutcome.faction(winStatus))) return 0;
     context.getSource().sendSuccess(() -> Component.translatable("Stop the game with WinStatus ID [%s]", id), true);
-    GameUtils.stopGame(context.getSource().getLevel());
     return 1;
   }
   public static int executeCustomWinWithOnlyId(CommandContext<CommandSourceStack> context) {
     String id = StringArgumentType.getString(context, "id");
     int color = ModColorArgument.getColor(context, "color");
-    var roundComponent = SREGameRoundEndComponent.KEY.get(context.getSource().getLevel());
-    roundComponent.CustomWinnerID = id;
-    roundComponent.CustomWinnerSubtitle = null;
-    roundComponent.CustomWinnerTitle = null;
-    roundComponent.CustomWinnerColor = color;
-    roundComponent.setRoundEndData(context.getSource().getLevel().players(), WinStatus.CUSTOM);
-    roundComponent.sync();
+    if (!GameUtils.requestEnd(context.getSource().getLevel(),
+        new RoundOutcome(WinStatus.CUSTOM, id, color, List.of(), false))) return 0;
     context.getSource().sendSuccess(() -> Component.translatable("Stop the game with custom winner id [%s] (CUSTOM)", id), true);
-    GameUtils.stopGame(context.getSource().getLevel());
     return 1;
   }
   public static int executeCustomWinWithIdAndTitle(CommandContext<CommandSourceStack> context) {
@@ -653,16 +646,10 @@ public class GameUtilsCommand {
         return 0;
       }
     }
-    var roundComponent = SREGameRoundEndComponent.KEY.get(context.getSource().getLevel());
-    roundComponent.CustomWinnerID = id;
-    roundComponent.CustomWinnerColor = color;
-    roundComponent.CustomWinnerSubtitle = subtitle;
-    roundComponent.CustomWinnerTitle = title;
-    roundComponent.setRoundEndData(context.getSource().getLevel().players(), WinStatus.CUSTOM_COMPONENT);
-    roundComponent.sync();
+    if (!GameUtils.requestEnd(context.getSource().getLevel(),
+        new RoundOutcome(WinStatus.CUSTOM_COMPONENT, id, color, List.of(), false, title, subtitle))) return 0;
     context.getSource().sendSuccess(
         () -> Component.translatable("Stop the game with custom winner id [%s] (CUSTOM_COMPONENT)", id), true);
-    GameUtils.stopGame(context.getSource().getLevel());
     return 1;
   }
   public static class WinStatusSuggestions {

@@ -132,7 +132,9 @@ public final class S3GameplayAndNetworkGameTest implements FabricGameTest {
         helper.succeed();
     }
 
-    @GameTest(template = EMPTY_STRUCTURE, batch = "s3_gameplay_network")
+    // This test counts every player within 100 blocks. The network test holds two more
+    // players in the same test chunk across multiple ticks, in unspecified test order.
+    @GameTest(template = EMPTY_STRUCTURE, batch = "s3_interaction_rolls")
     public void interactionBlockSkipsEmptyNarrowsSpatialAndHandlesMidTickExpansion(GameTestHelper helper) {
         ServerLevel world = helper.getLevel();
         BlockPos pos = helper.absolutePos(new BlockPos(2, 2, 2));
@@ -213,10 +215,13 @@ public final class S3GameplayAndNetworkGameTest implements FabricGameTest {
             probability.value = 50;
             cPass.logicOperator = LogicOperator.AND;
             be.updateFromServer(List.of(cPass, probability), List.of(), 1);
+            var nearby = world.getEntitiesOfClass(ServerPlayer.class, new AABB(pos).inflate(100));
+            helper.assertTrue(nearby.size() == 2 && nearby.containsAll(List.of(p1, p2)),
+                    "Roll test requires exactly the two participating players, got " + nearby.size());
             EntityInteractionBlockEntity.resetDiagnostics();
             EntityInteractionBlockEntity.tick(world, pos, blockState, be);
-            helper.assertTrue(EntityInteractionBlockEntity.getDiagnosticsSnapshot().candidateChecks() == 2,
-                    "Spatial narrowing must not skip random rolls");
+            var rolls = EntityInteractionBlockEntity.getDiagnosticsSnapshot();
+            helper.assertTrue(rolls.candidateChecks() == 2, "Spatial narrowing must not skip random rolls: " + rolls);
 
             // 3) CLICK_BLOCK (triggerOnce=true): skips without click, triggers once after click, skips thereafter
             monitor.reset();

@@ -210,7 +210,8 @@ public class RoleNameRenderer {
                 }
             }
 
-            {
+            var viewerRole = component.getRole(self);
+            if (viewerRole != null && viewerRole.canIdentifyKillerTeammates()) {
                 Component cohortText = Component.translatable("game.tip.cohort");
                 boolean allowRenderCohort = true;
                 var result = OnRenderRoleName.RENDER_PLAYER_COHORT.invoker().allowRender(

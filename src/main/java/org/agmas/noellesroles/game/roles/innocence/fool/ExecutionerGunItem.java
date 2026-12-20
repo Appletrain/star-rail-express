@@ -1,7 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package org.agmas.noellesroles.game.roles.innocence.fool;
-import net.fabricmc.api.EnvType;
-import net.fabricmc.api.Environment;
 import io.wifi.StarRailExpressID;
 import io.wifi.starrailexpress.api.SRERole;
 import io.wifi.starrailexpress.cca.SREGameWorldComponent;
@@ -9,17 +7,17 @@ import io.wifi.starrailexpress.client.SREClient;
 import io.wifi.starrailexpress.client.particle.HandParticle;
 import io.wifi.starrailexpress.client.render.TMMRenderLayers;
 import io.wifi.starrailexpress.game.GameUtils;
+import io.wifi.starrailexpress.util.WeaponRaycastUtils;
+import net.fabricmc.api.EnvType;
+import net.fabricmc.api.Environment;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.minecraft.ChatFormatting;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.sounds.SoundEvents;
-import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResultHolder;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.player.Player;
-import net.minecraft.world.entity.projectile.ProjectileUtil;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
@@ -34,6 +32,7 @@ public class ExecutionerGunItem extends Item {
     @Override public @NotNull InteractionResultHolder<ItemStack> use(@NotNull Level world, @NotNull Player user,
             @NotNull InteractionHand hand) {
         ItemStack stack = user.getItemInHand(hand);
+        if (user.getCooldowns().isOnCooldown(this)) return InteractionResultHolder.fail(stack);
         if (world.isClientSide) {
             return handleClientUse(user, stack);
         }
@@ -62,12 +61,10 @@ public class ExecutionerGunItem extends Item {
     public static boolean handleServerShoot(ServerPlayer shooter, Player target) {
         SREGameWorldComponent gameComponent = SREGameWorldComponent.KEY.get(shooter.level());
         if (!gameComponent.isRole(shooter, ModRoles.THE_FOOL)) { return false; }
-        FoolPlayerComponent comp = FoolPlayerComponent.KEY.get(shooter);
-        if (comp.isCurrentHeretic(target)) {
+        FoolPlayerComponent comp = FoolPlayerComponent.KEY.getNullable(shooter);
+        if (comp != null && comp.isCurrentHeretic(target)) {
             return true;
         }
-        shooter.level().playSound(null, shooter.getX(), shooter.getY(), shooter.getZ(),
-                SoundEvents.DISPENSER_FAIL, SoundSource.PLAYERS, 1.0F, 1.0F);
         shooter.displayClientMessage(
                 Component.translatable("message.noellesroles.fool.empty_shot").withStyle(ChatFormatting.GRAY), true);
         return false;
@@ -80,11 +77,11 @@ public class ExecutionerGunItem extends Item {
         SREClient.handParticleManager.spawn(handParticle);
     }
     public static HitResult getGunTarget(Player user) {
-        return ProjectileUtil.getHitResultOnViewVector(user, entity -> {
+        return WeaponRaycastUtils.traceView(user, 15.0D, entity -> {
             if (io.wifi.starrailexpress.contract.combat.WeaponUsePredicates.EXTRA_TARGET.invoker().accepts(entity)) return true;
             if (entity instanceof Player player) { return GameUtils.isPlayerAliveAndSurvival(player); }
             return false;
-        }, 15.0);
+        });
     }
     public static boolean hasExecutionerGun(Player player) {
         for (ItemStack stack : player.getInventory().items) {

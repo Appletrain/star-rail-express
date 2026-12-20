@@ -28,6 +28,7 @@ import net.minecraft.server.network.CommonListenerCookie;
 import net.minecraft.world.level.GameType;
 import org.agmas.noellesroles.game.roles.innocence.magician.MagicianPlayerComponent;
 import org.agmas.noellesroles.role.ModRoles;
+import org.agmas.noellesroles.role.touhou.RedHouseRoles;
 import org.ladysnake.cca.internal.base.ComponentUpdatePayload;
 
 import java.util.List;
@@ -95,16 +96,39 @@ public final class RoleVisibilityGameTest implements FabricGameTest {
             int previousTime = clock.getTime();
             try {
                 clock.setTime(GameConstants.getFurandoruSafeLine());
-                game.addRole(target, org.agmas.noellesroles.role.touhou.RedHouseRoles.FURANDORU);
+                game.addRole(target, RedHouseRoles.FURANDORU);
                 helper.assertTrue(teamWire.view().isInstinctHidden(target.getUUID()), "Furandoru visible at safe line");
+                game.addRole(ally, ModRoles.CANDLE_BEARER);
+                helper.assertTrue(teamWire.view().isInstinctHidden(target.getUUID()), "Neutral bypassed safe line");
+                clock.setTime(GameConstants.getFurandoruSafeLine() - 1);
+                service.markInstinctDirty();
+                service.tick();
+                helper.assertTrue(!teamWire.view().isInstinctHidden(target.getUUID()), "Safe line protection persisted");
             } finally {
                 clock.setTime(previousTime);
             }
+            for (var viewer : List.of(ModRoles.CANDLE_BEARER, ModRoles.JESTER, RedHouseRoles.KOAKUMA)) {
+                game.addRole(ally, viewer);
+                helper.assertTrue(viewer.canUseInstinct() && viewer.haveInstinctNightVision(), "Missing instinct lighting");
+                game.addRole(target, ModRoles.GHOST);
+                helper.assertTrue(teamWire.view().isInstinctHidden(target.getUUID(), true), "Neutral bypassed Ghost");
+                game.addRole(target, ModRoles.MERCENARY);
+                helper.assertTrue(teamWire.view().isInstinctHidden(target.getUUID(), true)
+                        && !teamWire.view().isInstinctHidden(target.getUUID(), false)
+                        && teamWire.view().getRole(target) == null, "Anonymous on-only hiding lost");
+            }
             game.addRole(target, ModRoles.BOMBER);
-            helper.assertTrue(!teamWire.view().isInstinctHidden(target.getUUID()), "Stale instinct after role change");
+            helper.assertTrue(!teamWire.view().isInstinctHidden(target.getUUID(), true), "Stale instinct after role change");
             game.addRole(ally, ModRoles.JESTER);
-            helper.assertTrue(teamWire.view().isVisibleTeammate(target.getUUID()) && teamWire.view().getRole(target) == null
-                    && !teamWire.tag.toString().contains(ModRoles.BOMBER.identifier().toString()), "Faction-only view sent real role");
+            helper.assertTrue(!teamWire.view().isVisibleTeammate(target.getUUID()) && teamWire.view().getRole(target) == null
+                    && teamWire.view().getInstinctColorOverride(target.getUUID()) == null
+                    && !teamWire.tag.contains("teammates"), "Jester received killer team information");
+            helper.assertTrue(service.grant(ally, target, 100) && teamWire.view().isInspected(target.getUUID())
+                    && !teamWire.view().isVisibleTeammate(target.getUUID()), "Jester inspection granted team membership");
+            service.revoke(ally, target.getUUID());
+            game.addRole(ally, ModRoles.VULTURE);
+            helper.assertTrue(teamWire.view().isVisibleTeammate(target.getUUID()) && teamWire.view().getRole(target) == null,
+                    "Faction-only roles lost teammate visibility");
             game.addRole(ally, ModRoles.LOST_KILLER);
             helper.assertTrue(!teamWire.view().isVisibleTeammate(target.getUUID()) && teamWire.view().getRole(target) == null,
                     "Hidden killer received team information");

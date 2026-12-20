@@ -6,6 +6,7 @@ import io.wifi.starrailexpress.game.ProductionBalance;
 import io.wifi.starrailexpress.contract.match.RoleBalancePreset.Role;
 import io.wifi.starrailexpress.contract.economy.EconomyEvents;
 import io.wifi.starrailexpress.internal.BuiltinRoleModuleHooks;
+import io.wifi.starrailexpress.shop.OfferKey;
 import io.wifi.starrailexpress.cca.SREPlayerMinigameTaskComponent;
 import io.wifi.starrailexpress.cca.SREPlayerShopComponent;
 import net.minecraft.network.chat.Component;
@@ -18,6 +19,7 @@ import org.jetbrains.annotations.NotNull;
 import java.util.Arrays;
 import java.util.List;
 public class ShopEntry extends dev.doctor4t.wathe.util.ShopEntry implements EconomyEvents.Offer {
+    private final String offerId;
     private final Currency currency;
     private final int weight;
     private Component failedMessage = null;
@@ -28,10 +30,21 @@ public class ShopEntry extends dev.doctor4t.wathe.util.ShopEntry implements Econ
         this(stack, price, type, currency, 1);
     }
     public ShopEntry(ItemStack stack, int price, dev.doctor4t.wathe.util.ShopEntry.Type type, Currency currency, int weight) {
+        this(null, stack, price, type, currency, weight);
+    }
+    /** A stable, role-local name. The role resource must use the same offer_id. */
+    public ShopEntry(String offerId, ItemStack stack, int price, dev.doctor4t.wathe.util.ShopEntry.Type type) {
+        this(offerId, stack, price, type, Currency.MONEY, 1);
+    }
+    public ShopEntry(String offerId, ItemStack stack, int price, dev.doctor4t.wathe.util.ShopEntry.Type type,
+                     Currency currency, int weight) {
         super(stack, price, type);
+        this.offerId = offerId == null ? null : OfferKey.requireId(offerId);
         this.currency = currency == null ? Currency.MONEY : currency;
         this.weight = Math.max(1, weight);
     }
+    /** Null only on unbound legacy entries. A projected shop always has an identity. */
+    public String offerId() { return offerId; }
     public Currency currency() { return this.currency; }
     public int weight() { return this.weight; }
     public void setFailedMessage(Component message) { this.failedMessage = message; }

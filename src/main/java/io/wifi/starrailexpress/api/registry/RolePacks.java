@@ -52,6 +52,7 @@ public final class RolePacks {
     private static final Map<ResourceLocation, SRERole> BEHAVIORS = new LinkedHashMap<>();
     private static final Map<ResourceLocation, Integer> ORIGINAL_MINIMUM = new HashMap<>();
     private static final Map<ResourceLocation, RoleFileDefinition.Spawn> BASE_SPAWN = new HashMap<>();
+    private static final Map<ResourceLocation, RoleComponents.Shop> BASE_SHOPS = new HashMap<>();
     private static final Map<ResourceLocation, String> SOURCES = new TreeMap<>();
     private static final Map<String, Entry> FAILED_PROVIDERS = new HashMap<>();
     private static final Map<ResourceLocation, Entry> FAILURES = new TreeMap<>();
@@ -75,7 +76,7 @@ public final class RolePacks {
     }
     private static volatile Publication published = new Publication(Catalog.EMPTY, 0);
     private static final ThreadLocal<Publication> CANDIDATE = new ThreadLocal<>();
-    private static volatile Map<ResourceLocation, Entry> pending, prepared;
+    private static volatile Map<ResourceLocation, Entry> pending, prepared, rejected;
     private static Map<ResourceLocation, Entry> failed;
     private static Host host;
     private static volatile MinecraftServer server;
@@ -119,7 +120,7 @@ public final class RolePacks {
     }
 
     record Binding(ResourceLocation id, SRERole role, int originalMinimum,
-                   RoleFileDefinition.Spawn spawn, Exception failure) {
+                   RoleFileDefinition.Spawn spawn, RoleComponents.Shop shop, Exception failure) {
         boolean available() { return spawn != null; }
     }
 
@@ -133,16 +134,16 @@ public final class RolePacks {
                     .orElseThrow(() -> new IllegalArgumentException("Missing behavior descriptor " + file)));
             try (var reader = Files.newBufferedReader(path)) {
                 var data = RoleDataPackReloadListener.merge(null, JsonParser.parseReader(reader).getAsJsonObject());
-                if (data == null) return new Binding(id, role, original, null, null);
+                if (data == null) return new Binding(id, role, original, null, null, null);
                 var definition = codec.parse(JsonOps.INSTANCE, data).getOrThrow();
                 definition.validateStructure();
                 applyDefaults(role, definition, data, original);
                 TMMRoles.addRoleComponents(role.getComponentKey());
                 TMMRoles.addRoleComponents(role.getSparseSlotKey());
-                return new Binding(id, role, original, definition.spawn(), null);
+                return new Binding(id, role, original, definition.spawn(), definition.components().get(RoleComponents.SHOP), null);
             }
         } catch (Exception ex) {
-            return new Binding(id, role, original, null, ex);
+            return new Binding(id, role, original, null, null, ex);
         }
     }
 
@@ -156,6 +157,7 @@ public final class RolePacks {
                 FAILURES.remove(id);
                 ORIGINAL_MINIMUM.put(id, binding.originalMinimum());
                 BASE_SPAWN.put(id, binding.spawn());
+                if (binding.shop() != null) BASE_SHOPS.put(id, binding.shop());
                 BEHAVIORS.put(id, binding.role());
             }
         }
@@ -199,7 +201,7 @@ public final class RolePacks {
         });
         ServerLifecycleEvents.SERVER_STOPPED.register(s -> {
             server = null;
-            pending = prepared = failed = null;
+            pending = prepared = failed = rejected = null;
             publishBindings();
         });
     }
@@ -225,8 +227,9 @@ public final class RolePacks {
     static void seal() { collectingSkills = false; }
 
     static void stage(Map<ResourceLocation, Entry> entries) { prepared = Collections.unmodifiableMap(new TreeMap<>(entries)); }
-    private static void acceptPrepared() {
+    static void acceptPrepared() {
         if (prepared == null) return;
+        rejected = null;
         pending = prepared;
         prepared = null;
         if (!locked()) promote();
@@ -275,6 +278,21 @@ public final class RolePacks {
 
     private static void activate(Map<ResourceLocation, Entry> entries, Host coordinator) {
         var next = new Publication(compile(entries), published.revision + 1);
+        // A broken overlay must not silently remove an already working role, or let Core
+        // publish a snapshot built from only the surviving part of that overlay.
+        if (published.loaded()) {
+            var invalid = new TreeMap<ResourceLocation, Entry>();
+            next.catalog.entries.forEach((id, entry) -> {
+                if ("INVALID".equals(entry.status()) && published.catalog.roles.containsKey(id)) invalid.put(id, entry);
+            });
+            if (!invalid.isEmpty()) {
+                if (pending == entries) {
+                    rejected = Map.copyOf(invalid);
+                    pending = null;
+                }
+                throw new IllegalArgumentException("Invalid role overrides " + invalid.keySet());
+            }
+        }
         CANDIDATE.set(next);
         try {
             if (coordinator == null || !coordinator.activate(next.revision)) refreshDefaults();
@@ -304,6 +322,7 @@ public final class RolePacks {
                 }
                 if (role == null) role = new NormalRole(id, 0xFFFFFF, true, false, SRERole.MoodType.REAL, 200, false);
                 var compiled = RoleSkills.compile(id, def.skills());
+                RoleShops.validate(id, role, def.components().get(RoleComponents.SHOP));
                 roles.put(id, role);
                 skills.put(id, compiled);
                 for (var alias : def.aliases()) if (!entries.containsKey(alias)) aliases.putIfAbsent(alias, id);
@@ -372,7 +391,8 @@ public final class RolePacks {
         return preview == null ? published : preview;
     }
     static Catalog active() { return publication().catalog; }
-    static Map<ResourceLocation, Entry> pending() { return pending; }
+    static Map<ResourceLocation, Entry> pending() { return pending == null ? rejected : pending; }
+    static RoleComponents.Shop packagedShop(ResourceLocation id) { return BASE_SHOPS.get(id); }
     static RoleFileDefinition definition(ResourceLocation role) {
         var entry = role == null ? null : active().entries.get(role);
         return entry == null ? null : entry.definition();

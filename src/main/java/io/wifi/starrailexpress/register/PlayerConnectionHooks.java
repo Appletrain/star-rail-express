@@ -5,6 +5,7 @@ import io.wifi.starrailexpress.SRE;
 import io.wifi.starrailexpress.cca.SREGameWorldComponent;
 import io.wifi.starrailexpress.cca.SRERoleDataPlayerComponent;
 import io.wifi.starrailexpress.game.GameConstants;
+import io.wifi.starrailexpress.game.ServerDisconnect;
 import io.wifi.starrailexpress.game.GameUtils;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents;
 import org.agmas.harpymodloader.modded_murder.PlayerRoleWeightManager;
@@ -23,9 +24,9 @@ public final class PlayerConnectionHooks {
             RoleUtils.removeAllPlayerAttributes(player);
             PlayerJoinUtils.onPlayerJoin(player);
         });
-        ServerPlayConnectionEvents.DISCONNECT.register((handler, server) -> {
+        ServerDisconnect.connection((handler, server) -> PlayerRoleWeightManager.clearWeight(handler.player.getUUID()));
+        ServerDisconnect.round((handler, server) -> {
             var player = handler.player;
-            PlayerRoleWeightManager.clearWeight(player.getUUID());
             var game = SREGameWorldComponent.KEY.get(player.level());
             if (game.isRunning() && GameUtils.isPlayerAliveAndSurvival(player))
                 GameUtils.forceKillPlayer(player, true, null, GameConstants.DeathReasons.DISCONNECT);

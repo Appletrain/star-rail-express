@@ -39,6 +39,7 @@ public class SRERoleWorldComponent implements AutoSyncedComponent {
     private final Set<UUID> teammates = new HashSet<>();
     private final Set<UUID> inspected = new HashSet<>();
     private volatile Set<UUID> instinctHidden = Set.of();
+    private volatile Set<UUID> hiddenWhenEnabled = Set.of();
     private final Map<UUID, Integer> instinctColors = new HashMap<>();
     private boolean incompatibleView;
     private long viewRevision;
@@ -57,6 +58,9 @@ public class SRERoleWorldComponent implements AutoSyncedComponent {
     public boolean isVisibleTeammate(UUID target) { return teammates.contains(target); }
     public boolean isInspected(UUID target) { return inspected.contains(target); }
     public boolean isInstinctHidden(UUID target) { return target != null && instinctHidden.contains(target); }
+    public boolean isInstinctHidden(UUID target, boolean enabled) {
+        return isInstinctHidden(target) || (enabled && target != null && hiddenWhenEnabled.contains(target));
+    }
     public @Nullable Integer getInstinctColorOverride(UUID target) { return target == null ? null : instinctColors.get(target); }
     public boolean incompatibleView() { return incompatibleView; }
     public long viewRevision() { return viewRevision; }
@@ -222,6 +226,7 @@ public class SRERoleWorldComponent implements AutoSyncedComponent {
         teammates.clear();
         inspected.clear();
         instinctHidden = Set.of();
+        hiddenWhenEnabled = Set.of();
         instinctColors.clear();
         if (visibility != null) visibility.reset();
         if (sync)
@@ -240,6 +245,7 @@ public class SRERoleWorldComponent implements AutoSyncedComponent {
         writeIds(tag, "teammates", view.teammates());
         writeIds(tag, "inspected", view.inspected());
         writeIds(tag, "instinctHidden", view.instinctHidden());
+        writeIds(tag, "instinctHiddenWhenEnabled", view.hiddenWhenEnabled());
         writeInstinctColors(tag, view.instinctColors());
         buf.writeNbt(tag);
         visibility.recordSync(recipient, view);
@@ -264,6 +270,9 @@ public class SRERoleWorldComponent implements AutoSyncedComponent {
         var hidden = new HashSet<UUID>();
         readIds(tag, "instinctHidden", hidden);
         instinctHidden = Set.copyOf(hidden);
+        var conditional = new HashSet<UUID>();
+        readIds(tag, "instinctHiddenWhenEnabled", conditional);
+        hiddenWhenEnabled = Set.copyOf(conditional);
         readInstinctColors(tag, instinctColors);
         inspected.retainAll(roles.keySet());
         if (tag.getBoolean("active")) {

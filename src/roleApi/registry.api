@@ -406,6 +406,7 @@ class org/agmas/noellesroles/init/NRSounds public java/lang/Object - -
   field BAKA_BAKA public,static,final Lnet/minecraft/sounds/SoundEvent; -
 
 class org/agmas/noellesroles/init/RoleInitialItems public java/lang/Object - -
+  method reclaimInitialItems public,static (Lnet/minecraft/world/entity/player/Player;Lio/wifi/starrailexpress/api/SRERole;)V - -
   method getInitialItemsForRole public,static (Lio/wifi/starrailexpress/api/SRERole;)Ljava/util/ArrayList; (Lio/wifi/starrailexpress/api/SRERole;)Ljava/util/ArrayList<Lnet/minecraft/world/item/ItemStack;>; -
 
 class org/agmas/noellesroles/init/XiaoNaoHandler public java/lang/Object - -

@@ -4,7 +4,7 @@ import io.wifi.starrailexpress.compat.TrainVoicePlugin;
 import de.maxhenkel.voicechat.api.Group;
 import net.minecraft.resources.ResourceLocation;
 import io.wifi.starrailexpress.event.OnGameEnd;
-import net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents;
+import io.wifi.starrailexpress.game.ServerDisconnect;
 import net.minecraft.server.level.ServerPlayer;
 import org.agmas.harpymodloader.events.ModdedRoleRemoved;
 import java.util.concurrent.ConcurrentHashMap;
@@ -23,7 +23,7 @@ public final class RoleVoiceService {
         ModdedRoleRemoved.EVENT.register((player, role) -> {
             if (player instanceof ServerPlayer) leaveIsolated(player.getUUID());
         });
-        ServerPlayConnectionEvents.DISCONNECT.register((handler, server) -> leaveIsolated(handler.player.getUUID()));
+        ServerDisconnect.connection((handler, server) -> leaveIsolated(handler.player.getUUID()));
         OnGameEnd.EVENT.register((level, game) -> level.players().forEach(player -> leaveIsolated(player.getUUID())));
     }
 

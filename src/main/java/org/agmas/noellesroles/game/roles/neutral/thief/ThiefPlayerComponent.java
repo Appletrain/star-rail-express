@@ -372,7 +372,7 @@ public class ThiefPlayerComponent implements RoleComponent, ServerTickingCompone
             ItemStack heldItem = thief.getMainHandItem();
             if (!heldItem.is(Items.GOLD_INGOT) || !thief.isSleeping()) { continue; }
             RoleUtils.customWinnerWin(serverLevel, GameUtils.WinStatus.CUSTOM,
-                    ModRoles.THIEF.identifier().getPath(), OptionalInt.of(ModRoles.THIEF.color()));
+                    ModRoles.THIEF.identifier().toString(), OptionalInt.of(ModRoles.THIEF.color()));
             return true;
         }
         return false;

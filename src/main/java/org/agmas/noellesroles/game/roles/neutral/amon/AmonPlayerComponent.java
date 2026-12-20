@@ -569,7 +569,7 @@ public final class AmonPlayerComponent implements RoleComponent, ServerTickingCo
             if (comp.finalePhase) {
                 block = true;
             } else if (pendingStatus != GameUtils.WinStatus.NONE && !comp.maturedHosts.isEmpty()) {
-                comp.startFinale();
+                io.wifi.starrailexpress.game.EndEvaluation.onContinuation(level, comp::startFinale);
                 block = true;
             }
         }
@@ -646,7 +646,7 @@ public final class AmonPlayerComponent implements RoleComponent, ServerTickingCo
         finalePhase = false;
         broadcastFinale(level, false);
         RoleUtils.customWinnerWin(level, GameUtils.WinStatus.CUSTOM,
-                ModRoles.AMON_ID.getPath(), OptionalInt.of(ModRoles.AMON.color()));
+                ModRoles.AMON_ID.toString(), OptionalInt.of(ModRoles.AMON.color()));
     }
     public void endFinaleOnDeath() {
         if (!finalePhase)

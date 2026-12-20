@@ -50,7 +50,8 @@ public record GunShootPayload(int target) implements CustomPacketPayload {
             if (!GameUtils.isPlayerAliveAndSurvivalOrCreative(player)) return;
             ItemStack mainHandStack = player.getMainHandItem();
             if (!mainHandStack.is(TMMItemTags.GUNS) && !hooks.sheriff(mainHandStack) && !mainHandStack.is(TMMItems.DERRINGER)) return;
-            if (hooks.fakeRevolver(mainHandStack)) return;
+            // Both have dedicated use paths. The ordinary revolver packet must not bypass their restrictions.
+            if (hooks.fakeRevolver(mainHandStack) || hooks.executioner(mainHandStack)) return;
             SREGameWorldComponent game = SREGameWorldComponent.KEY.get(player.level());
             if (!player.isCreative()) {
                 if (game == null || !game.isRunning()) return;
@@ -89,7 +90,6 @@ public record GunShootPayload(int target) implements CustomPacketPayload {
                 boolean isDerringer = mainHandStack.is(TMMItems.DERRINGER);
                 ResourceLocation deathReason = isDerringer ? GameConstants.DeathReasons.DERRINGER
                         : GameConstants.DeathReasons.REVOLVER;
-                if (hooks.executioner(mainHandStack)) { deathReason = GameConstants.DeathReasons.EXECUTE; }
                 boolean backfire = false;
                 final var role = game.getRole(player);
                 if (role != null) {

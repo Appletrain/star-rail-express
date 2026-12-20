@@ -26,6 +26,8 @@ public class SREGameRoundEndComponent implements AutoSyncedComponent {
     public final List<RoundEndData> players = new ArrayList<>();
     private GameUtils.WinStatus winStatus = GameUtils.WinStatus.NONE;
     public ArrayList<UUID> CustomWinnerPlayers = new ArrayList<>();
+    /** A personal victory does not automatically make everyone with the same role a winner. */
+    public boolean explicitWinners;
     public List<String> CustomWinnerExtraRoleIds = new ArrayList<>();
     public Component CustomWinnerTitle = null;
     public Component CustomWinnerSubtitle = null;
@@ -41,6 +43,7 @@ public class SREGameRoundEndComponent implements AutoSyncedComponent {
         players.clear();
         winStatus = WinStatus.NONE;
         CustomWinnerPlayers.clear();
+        explicitWinners = false;
         CustomWinnerExtraRoleIds = new ArrayList<>();
         CustomWinnerTitle = null;
         CustomWinnerSubtitle = null;
@@ -61,7 +64,8 @@ public class SREGameRoundEndComponent implements AutoSyncedComponent {
         this.players.clear();
         for (ServerPlayer player : inputPlayers) {
             this.players.add(new RoundEndData(player.getGameProfile(),
-                    !io.wifi.starrailexpress.game.GameUtils.isPlayerAliveAndSurvival(player), false));
+                    !io.wifi.starrailexpress.game.GameUtils.isPlayerAliveAndSurvival(player),
+                    explicitWinners && CustomWinnerPlayers.contains(player.getUUID())));
         }
         this.winStatus = winStatus;
         this.sync();
@@ -90,7 +94,8 @@ public class SREGameRoundEndComponent implements AutoSyncedComponent {
         clearResult();
         for (Tag element : tag.getList("players", 10))
             this.players.add(new RoundEndData((CompoundTag) element));
-        this.winStatus = GameUtils.WinStatus.values()[tag.getInt("winstatus")];
+        int ordinal = tag.getInt("winstatus");
+        this.winStatus = ordinal >= 0 && ordinal < WinStatus.values().length ? WinStatus.values()[ordinal] : WinStatus.NONE;
         if (tag.contains("winner_title")) {
             String winner_title = tag.getString("winner_title");
             try {
@@ -103,8 +108,16 @@ public class SREGameRoundEndComponent implements AutoSyncedComponent {
                 this.CustomWinnerSubtitle = Component.Serializer.fromJson(winner_subtitle, registryLookup);
             } catch (Exception e) { e.printStackTrace(); }
         }
-        CustomWinnerID = tag.getString("winner_id");
+        CustomWinnerID = io.wifi.starrailexpress.game.WinnerIds.canonical(tag.getString("winner_id"));
         CustomWinnerColor = tag.getInt("winner_color");
+        explicitWinners = tag.getBoolean("winner_explicit");
+        for (Tag entry : tag.getList("winner_players", Tag.TAG_COMPOUND)) {
+            var data = (CompoundTag) entry;
+            if (data.hasUUID("id")) CustomWinnerPlayers.add(data.getUUID("id"));
+        }
+        for (Tag id : tag.getList("winner_roles", Tag.TAG_STRING)) {
+            CustomWinnerExtraRoleIds.add(io.wifi.starrailexpress.game.WinnerIds.canonical(id.getAsString()));
+        }
     }
     public boolean didWin(UUID uuid) {
         if (GameUtils.WinStatus.NONE == this.winStatus)
@@ -121,7 +134,21 @@ public class SREGameRoundEndComponent implements AutoSyncedComponent {
         for (RoundEndData detail : this.players)
             list.add(detail.writeToNbt());
         tag.put("players", list);
-        if (winStatus.equals(WinStatus.CUSTOM) || winStatus.equals(WinStatus.CUSTOM_COMPONENT)) {
+        var winners = new ListTag();
+        for (var id : CustomWinnerPlayers) {
+            var entry = new CompoundTag();
+            entry.putUUID("id", id);
+            winners.add(entry);
+        }
+        tag.put("winner_players", winners);
+        tag.putBoolean("winner_explicit", explicitWinners);
+        var roles = new ListTag();
+        if (CustomWinnerExtraRoleIds != null) {
+            for (var id : CustomWinnerExtraRoleIds) roles.add(net.minecraft.nbt.StringTag.valueOf(id));
+        }
+        tag.put("winner_roles", roles);
+        if (winStatus.equals(WinStatus.CUSTOM) || winStatus.equals(WinStatus.CUSTOM_COMPONENT)
+                || (CustomWinnerID != null && !CustomWinnerID.isBlank())) {
             if (CustomWinnerID == null) {
                 tag.putString("winner_id", "");
             } else { tag.putString("winner_id", CustomWinnerID); }

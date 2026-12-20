@@ -29,6 +29,7 @@ public final class RoleVisibilityService {
     private final ServerLevel world;
     private final Map<UUID, Access> sentAccess = new HashMap<>();
     private final Map<UUID, Set<UUID>> sentInstinctHidden = new HashMap<>();
+    private final Map<UUID, Set<UUID>> sentHiddenWhenEnabled = new HashMap<>();
     private final Map<UUID, Map<UUID, Integer>> sentInstinctColors = new HashMap<>();
     private final Set<UUID> bodyReaders = new HashSet<>();
     private final Map<UUID, Map<UUID, Grant>> grants = new HashMap<>();
@@ -89,7 +90,12 @@ public final class RoleVisibilityService {
     private record Grant(int viewerId, int targetId, SRERole viewerRole, SRERole targetRole, long until) {}
     public record View(Map<UUID, SRERole> roles, Set<UUID> teammates, Set<UUID> inspected,
                        Set<UUID> instinctHidden, Map<UUID, Integer> instinctColors,
+                       Set<UUID> hiddenWhenEnabled,
                        boolean finalRoles, boolean active) {
+        public View(Map<UUID, SRERole> roles, Set<UUID> teammates, Set<UUID> inspected,
+                    Set<UUID> instinctHidden, Map<UUID, Integer> instinctColors, boolean finalRoles, boolean active) {
+            this(roles, teammates, inspected, instinctHidden, instinctColors, Set.of(), finalRoles, active);
+        }
         public View(Map<UUID, SRERole> roles, Set<UUID> teammates, Set<UUID> inspected, boolean finalRoles, boolean active) {
             this(roles, teammates, inspected, Set.of(), Map.of(), finalRoles, active);
         }
@@ -152,8 +158,10 @@ public final class RoleVisibilityService {
         var teammates = new HashSet<UUID>();
         var inspected = new HashSet<UUID>();
         var instinctHidden = new HashSet<UUID>();
+        var hiddenWhenEnabled = new HashSet<UUID>();
         var instinctColors = new HashMap<UUID, Integer>();
-        var view = new View(visible, teammates, inspected, instinctHidden, instinctColors, access == Access.FINAL, access != Access.NONE);
+        var view = new View(visible, teammates, inspected, instinctHidden, instinctColors, hiddenWhenEnabled,
+                access == Access.FINAL, access != Access.NONE);
         if (access == Access.NONE) return view;
         var roles = SRERoleWorldComponent.KEY.get(world).roleView();
         UUID self = viewer.getUUID();
@@ -162,7 +170,7 @@ public final class RoleVisibilityService {
         if (access == Access.SELF) {
             // A living restricted viewer (e.g. split personality) must still honor hidden targets.
             if (own != null && SREGameWorldComponent.KEY.get(world).isRunning()) {
-                computeInstinctVisibility(viewer, own, roles, instinctHidden, new HashMap<>());
+                computeInstinctVisibility(viewer, own, roles, instinctHidden, hiddenWhenEnabled, new HashMap<>());
             }
             return view;
         }
@@ -183,7 +191,8 @@ public final class RoleVisibilityService {
                 visible.put(target, role);
                 inspected.add(target);
             }
-            if ((convertedViewer || own.isKillerTeam()) && !own.isHideRoleInfoWhenSeen() && !role.isHideRoleInfoWhenSeen()) {
+            if (own.canIdentifyKillerTeammates() && (convertedViewer || own.isKillerTeam())
+                    && !own.isHideRoleInfoWhenSeen() && !role.isHideRoleInfoWhenSeen()) {
                 var disguise = DISGUISES.get(role.identifier());
                 SRERole seenRole = role;
                 if (disguise != null) {
@@ -196,14 +205,14 @@ public final class RoleVisibilityService {
             }
         }
         if (access == Access.PLAYING && own != null) {
-            computeInstinctVisibility(viewer, own, roles, instinctHidden, instinctColors);
+            computeInstinctVisibility(viewer, own, roles, instinctHidden, hiddenWhenEnabled, instinctColors);
         }
         return view;
     }
 
     private void computeInstinctVisibility(ServerPlayer viewer, SRERole viewerRole, Map<UUID, SRERole> roles,
-                                           Set<UUID> hiddenOut, Map<UUID, Integer> colorsOut) {
-        if (INSTINCT_PROVIDERS.isEmpty() || !GameUtils.isPlayerAliveAndSurvival(viewer)) {
+                                           Set<UUID> hiddenOut, Set<UUID> hiddenWhenEnabled, Map<UUID, Integer> colorsOut) {
+        if (!GameUtils.isPlayerAliveAndSurvival(viewer)) {
             return;
         }
         UUID selfId = viewer.getUUID();
@@ -216,17 +225,29 @@ public final class RoleVisibilityService {
             if (targetRole == null) {
                 continue;
             }
+            // Explicit grants and vetoes take precedence over a provider that merely supplies a color.
+            InstinctOverride result = InstinctOverride.pass();
             for (PrioritizedInstinctProvider entry : INSTINCT_PROVIDERS) {
                 InstinctOverride override = entry.provider().evaluate(world, viewer, viewerRole, target, targetRole);
                 if (override == null || override.mode() == InstinctMode.PASS) {
                     continue;
                 }
-                if (override.mode() == InstinctMode.HIDE) {
-                    hiddenOut.add(targetId);
-                } else if (override.mode() == InstinctMode.COLOR) {
-                    colorsOut.put(targetId, override.color());
+                if (override.mode() == InstinctMode.COLOR) {
+                    if (result.mode() == InstinctMode.PASS) result = override;
+                    continue;
                 }
+                result = override;
                 break;
+            }
+            if (result.mode() == InstinctMode.ALLOW) continue;
+            if (result.mode() == InstinctMode.HIDE) {
+                hiddenOut.add(targetId);
+            } else if (targetRole.getToggledOnBeSeenInstinctType().isNone()) {
+                // The server does not know the local toggle. Preserve independent marks while it is off.
+                if (targetRole.getToggledOffBeSeenInstinctType().isNone()) hiddenOut.add(targetId);
+                else hiddenWhenEnabled.add(targetId);
+            } else if (result.mode() == InstinctMode.COLOR) {
+                colorsOut.put(targetId, result.color());
             }
         }
     }
@@ -237,6 +258,7 @@ public final class RoleVisibilityService {
             sentAccess.put(id, access(viewer));
             if (view != null) {
                 sentInstinctHidden.put(id, Set.copyOf(view.instinctHidden()));
+                sentHiddenWhenEnabled.put(id, Set.copyOf(view.hiddenWhenEnabled()));
                 sentInstinctColors.put(id, Map.copyOf(view.instinctColors()));
             }
         }
@@ -247,8 +269,7 @@ public final class RoleVisibilityService {
     }
 
     public void tick() {
-        boolean checkInstinct = !INSTINCT_PROVIDERS.isEmpty()
-                && (instinctDirty || (world.getGameTime() % 4L) == 0L);
+        boolean checkInstinct = instinctDirty || (world.getGameTime() % 4L) == 0L;
         instinctDirty = false;
         if (sentAccess.isEmpty() && grants.isEmpty() && !checkInstinct) return;
         Map<UUID, SRERole> roles = checkInstinct ? SRERoleWorldComponent.KEY.get(world).roleView() : Map.of();
@@ -272,12 +293,14 @@ public final class RoleVisibilityService {
                     && (access == Access.PLAYING || (access == Access.SELF && SREGameWorldComponent.KEY.get(world).isRunning()))) {
                 SRERole own = roles.get(id);
                 var hidden = new HashSet<UUID>();
+                var hiddenWhenEnabled = new HashSet<UUID>();
                 var colors = new HashMap<UUID, Integer>();
                 if (own != null) {
-                    computeInstinctVisibility(viewer, own, roles, hidden, colors);
+                    computeInstinctVisibility(viewer, own, roles, hidden, hiddenWhenEnabled, colors);
                     if (access == Access.SELF) colors.clear();
                 }
                 if (!Objects.equals(sentInstinctHidden.getOrDefault(id, Set.of()), hidden)
+                        || !Objects.equals(sentHiddenWhenEnabled.getOrDefault(id, Set.of()), hiddenWhenEnabled)
                         || !Objects.equals(sentInstinctColors.getOrDefault(id, Map.of()), colors)) {
                     changed = true;
                 }
@@ -298,6 +321,7 @@ public final class RoleVisibilityService {
         invalidate(id);
         sentAccess.remove(id);
         sentInstinctHidden.remove(id);
+        sentHiddenWhenEnabled.remove(id);
         sentInstinctColors.remove(id);
         bodyReaders.remove(id);
     }
@@ -313,6 +337,7 @@ public final class RoleVisibilityService {
         instinctDirty = false;
         sentAccess.clear();
         sentInstinctHidden.clear();
+        sentHiddenWhenEnabled.clear();
         sentInstinctColors.clear();
         bodyReaders.clear();
         grants.clear();

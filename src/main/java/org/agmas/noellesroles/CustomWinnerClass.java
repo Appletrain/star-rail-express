@@ -6,6 +6,10 @@ import io.wifi.starrailexpress.api.TMMRoles;
 import io.wifi.starrailexpress.cca.SREGameWorldComponent;
 import io.wifi.starrailexpress.event.AllowGameEnd;
 import io.wifi.starrailexpress.game.GameUtils;
+import io.wifi.starrailexpress.game.EndEvaluation;
+import io.wifi.starrailexpress.game.RoundOutcome;
+import io.wifi.starrailexpress.game.WinnerIds;
+import org.agmas.noellesroles.game.roles.neutral.cuckoo.CuckooPlayerComponent;
 import io.wifi.starrailexpress.game.GameUtils.WinStatus;
 import net.minecraft.server.level.ServerPlayer;
 import io.wifi.starrailexpress.api.registry.RolePacks;
@@ -22,6 +26,10 @@ import pro.fazeclan.river.stupid_express.modifier.refugee.cca.RefugeeComponent;
 import java.util.OptionalInt;
 public class CustomWinnerClass {
     public static void registerCustomWinners() {
+        WinnerIds.bind(WinStatus.GAMBLER, ModRoles.GAMBLER_ID);
+        WinnerIds.bind(WinStatus.NIAN_SHOU, ModRoles.NIAN_SHOU_ID);
+        WinnerIds.bind(WinStatus.RECORDER, ModRoles.RECORDER_ID);
+        EndEvaluation.registerClaim(CuckooPlayerComponent::victory);
         AllowGameEnd.EVENT.register((serverLevel, winStatus, isLooseEnd) -> {
             if (isLooseEnd) { return WinStatus.NOT_MODIFY; }
             var refugeeCCA = RefugeeComponent.KEY.get(serverLevel);
@@ -62,7 +70,7 @@ public class CustomWinnerClass {
             if (predicateWinner != null) {
                 var winner = gameComponent.getRole(predicateWinner);
                 int color = winner == ModRoles.THIEF ? 0xffffd700 : winner.color();
-                RoleUtils.customWinnerWin(serverLevel, WinStatus.CUSTOM, winner.identifier().getPath(), OptionalInt.of(color));
+                GameUtils.requestEnd(serverLevel, RoundOutcome.personal(winner, color, predicateWinner));
                 return WinStatus.CUSTOM;
             }
             for (ServerPlayer player : serverLevel.players()) {
@@ -72,7 +80,7 @@ public class CustomWinnerClass {
                 DoomedSinnerPlayerComponent doomedSinner = ModComponents.DOOMED_SINNER.getNullable(player);
                 if (doomedSinner != null && !doomedSinner.isPermanentlyDead() && doomedSinner.requiredReasons > 0
                         && doomedSinner.getDistinctCount() >= doomedSinner.requiredReasons) {
-                    RoleUtils.customWinnerWin(serverLevel, WinStatus.CUSTOM, ModRoles.DOOMED_SINNER_ID.getPath(),
+                    RoleUtils.customWinnerWin(serverLevel, WinStatus.CUSTOM, ModRoles.DOOMED_SINNER_ID.toString(),
                             OptionalInt.of(ModRoles.DOOMED_SINNER.color()));
                     return WinStatus.CUSTOM;
                 }
@@ -84,7 +92,7 @@ public class CustomWinnerClass {
                 }
                 RavenPlayerComponent raven = ModComponents.RAVEN.getNullable(player);
                 if (raven != null && raven.kills >= raven.requiredKills && raven.requiredKills > 0) {
-                    RoleUtils.customWinnerWin(serverLevel, WinStatus.CUSTOM, ModRoles.RAVEN_ID.getPath(),
+                    RoleUtils.customWinnerWin(serverLevel, WinStatus.CUSTOM, ModRoles.RAVEN_ID.toString(),
                             OptionalInt.of(ModRoles.RAVEN.color()));
                     return WinStatus.CUSTOM;
                 }
@@ -118,7 +126,7 @@ public class CustomWinnerClass {
                     return WinStatus.NONE;
                 }
                 if (hasPelicanAlive && (alivePlayerCount == 1 || (alivePlayerCount == 2 && hasMonokumaAlive))) {
-                    RoleUtils.customWinnerWin(serverLevel, ModRoles.PELICAN_ID.getPath(), ModRoles.PELICAN.color());
+                    RoleUtils.customWinnerWin(serverLevel, ModRoles.PELICAN_ID.toString(), ModRoles.PELICAN.color());
                     return WinStatus.CUSTOM;
                 }
                 if (hasPelicanAlive && (winStatus == WinStatus.KILLERS || winStatus == WinStatus.PASSENGERS)) {
@@ -126,7 +134,7 @@ public class CustomWinnerClass {
                 }
                 if (hasFurandoru) {
                     if (alivePlayerCount <= 1 || winStatus.equals(WinStatus.TIME)) {
-                        RoleUtils.customWinnerWin(serverLevel, "furandoru", RedHouseRoles.FURANDORU.color());
+                        RoleUtils.customWinnerWin(serverLevel, RedHouseRoles.FURANDORU.identifier().toString(), RedHouseRoles.FURANDORU.color());
                         return WinStatus.CUSTOM;
                     }
                     if (winStatus == WinStatus.KILLERS || winStatus == WinStatus.PASSENGERS) {

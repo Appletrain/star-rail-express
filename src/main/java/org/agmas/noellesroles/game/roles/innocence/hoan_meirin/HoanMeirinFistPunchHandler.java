@@ -7,7 +7,7 @@ import io.wifi.starrailexpress.event.OnPlayerDeath;
 import io.wifi.starrailexpress.event.OnShieldBroken;
 import io.wifi.starrailexpress.game.GameUtils;
 import net.fabricmc.fabric.api.event.player.AttackEntityCallback;
-import net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents;
+import io.wifi.starrailexpress.game.ServerDisconnect;
 import net.minecraft.ChatFormatting;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.InteractionHand;
@@ -106,7 +106,7 @@ public class HoanMeirinFistPunchHandler {
                 PUNCH_RECORDS.remove(player.getUUID());
             }
         });
-        ServerPlayConnectionEvents.DISCONNECT.register((handler, server) -> {
+        ServerDisconnect.round((handler, server) -> {
             if (handler.getPlayer() != null) {
                 UUID playerUuid = handler.getPlayer().getUUID();
                 PUNCH_RECORDS.remove(playerUuid);

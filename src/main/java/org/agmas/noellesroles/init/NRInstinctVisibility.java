@@ -57,10 +57,14 @@ public final class NRInstinctVisibility {
                 }
             }
         }
-        // Furandoru hidden from killer instinct while gameTime >= safe line
-        if (viewerRole.isKillerTeam()
+        // This protection also applies to neutral instinct and temporarily unlocked vision.
+        if ((viewerRole.isKillerTeam() || viewerRole.isNeutrals())
                 && RoleUtils.compareRole(targetRole, RedHouseRoles.FURANDORU)
                 && SREGameTimeComponent.KEY.get(level).getTime() >= GameConstants.getFurandoruSafeLine()) {
+            return InstinctOverride.hide();
+        }
+        if (RoleUtils.compareRole(targetRole, ModRoles.NOSTALGIST) && target.hasEffect(ModEffects.NOSTALGIST_BACKWORLD)
+                || RoleUtils.compareRole(targetRole, ModRoles.SALTED_FISH) && target.isInvisible()) {
             return InstinctOverride.hide();
         }
         // Anonymous targets have no client-side role, so getMood() there defaults to full SAN.
@@ -87,7 +91,7 @@ public final class NRInstinctVisibility {
                 && RoleUtils.compareRole(targetRole, ModRoles.JOJO)) {
             return InstinctOverride.color(DIO_JOJO_CYAN);
         }
-        if (viewerRole.isKillerTeam() && viewerRole.canUseInstinct()) {
+        if (viewerRole.isKillerTeam() && viewerRole.canIdentifyKillerTeammates() && viewerRole.canUseInstinct()) {
             if (RoleUtils.compareRole(targetRole, ModRoles.MEATBALL)
                     && viewer.distanceTo(target) <= 4.0F) {
                 return InstinctOverride.color(MEATBALL_BLUE);

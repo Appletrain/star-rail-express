@@ -17,7 +17,8 @@ public record StoreBuyPayload(int index) implements CustomPacketPayload {
     public static class Receiver implements ServerPlayNetworking.PlayPayloadHandler<StoreBuyPayload> {
         @Override public void receive(@NotNull StoreBuyPayload payload, ServerPlayNetworking.@NotNull Context context) {
             if (!ServerPacketPreconditions.isInRunningMatchAlive(context.player())) return;
-            SREPlayerShopComponent.KEY.get(context.player()).tryBuy(payload.index());
+            // An index proves neither the displayed offer nor its price. Keep the codec for old clients.
+            SREPlayerShopComponent.KEY.get(context.player()).rejectLegacyOrder();
         }
     }
 }

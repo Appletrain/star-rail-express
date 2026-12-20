@@ -16,7 +16,7 @@ import net.minecraft.world.entity.player.Player;
 import org.agmas.noellesroles.Noellesroles;
 import org.agmas.noellesroles.init.ModEffects;
 import org.agmas.noellesroles.role.ModRoles;
-import org.agmas.noellesroles.utils.RoleUtils;
+import io.wifi.starrailexpress.game.RoundOutcome;
 import org.jetbrains.annotations.NotNull;
 import org.joml.AxisAngle4f;
 import org.joml.Quaternionf;
@@ -124,23 +124,21 @@ public class CuckooPlayerComponent implements RoleComponent, ServerTickingCompon
         }
     }
     public static boolean checkCuckooVictory(ServerLevel serverLevel) {
+        return victory(serverLevel) != null;
+    }
+    public static @org.jetbrains.annotations.Nullable RoundOutcome victory(ServerLevel serverLevel) {
         var gameWorld = SREGameWorldComponent.KEY.get(serverLevel);
-        if (!gameWorld.isRunning()) { return false; }
+        if (!gameWorld.isRunning()) return null;
         for (var p : serverLevel.players()) {
             if (!gameWorld.isRole(p, ModRoles.CUCKOO)) continue;
             CuckooPlayerComponent comp = KEY.getNullable(p);
             if (comp == null || comp.requiredEggs <= 0) continue;
             int liveEggs = CuckooEggData.countOwnedEggs(p.getUUID());
-            if (comp.survivingEggs != liveEggs) {
-                comp.survivingEggs = liveEggs;
-                comp.sync();
-            }
             if (liveEggs >= comp.requiredEggs) {
-                RoleUtils.customWinnerWin(serverLevel, GameUtils.WinStatus.CUSTOM, ModRoles.CUCKOO_ID.getPath(), java.util.OptionalInt.of(ModRoles.CUCKOO.color()));
-                return true;
+                return RoundOutcome.personal(ModRoles.CUCKOO, ModRoles.CUCKOO.color(), p);
             }
         }
-        return false;
+        return null;
     }
     @Override public void writeToSyncNbt(@NotNull CompoundTag tag, HolderLookup.Provider registryLookup) {
         tag.putInt("SurvivingEggs", survivingEggs);

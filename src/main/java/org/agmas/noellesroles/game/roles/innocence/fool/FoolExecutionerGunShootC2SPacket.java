@@ -1,13 +1,16 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package org.agmas.noellesroles.game.roles.innocence.fool;
-import io.wifi.starrailexpress.internal.ServerWeaponPipeline;
-import io.wifi.starrailexpress.contract.combat.WeaponCombatEvents.GunKind;
 import io.wifi.starrailexpress.SRE;
 import io.wifi.starrailexpress.cca.SREGameWorldComponent;
+import io.wifi.starrailexpress.contract.combat.WeaponCombatEvents.GunKind;
+import io.wifi.starrailexpress.contract.combat.WeaponCombatEvents.GunTarget;
 import io.wifi.starrailexpress.game.GameConstants;
 import io.wifi.starrailexpress.game.GameUtils;
 import io.wifi.starrailexpress.index.TMMSounds;
+import io.wifi.starrailexpress.contract.match.PlayerParticipation;
+import io.wifi.starrailexpress.internal.ServerWeaponPipeline;
 import io.wifi.starrailexpress.network.PacketTracker;
+import io.wifi.starrailexpress.network.ServerPacketPreconditions;
 import io.wifi.starrailexpress.network.original.ShootMuzzleS2CPayload;
 import io.wifi.starrailexpress.util.WeaponRaycastUtils;
 import net.fabricmc.fabric.api.networking.v1.PlayerLookup;
@@ -20,6 +23,8 @@ import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.phys.EntityHitResult;
+import org.agmas.noellesroles.gunfx.GunTracers;
 import org.agmas.noellesroles.init.ModItems;
 import org.agmas.noellesroles.role.ModRoles;
 import org.jetbrains.annotations.NotNull;
@@ -42,42 +47,46 @@ public record FoolExecutionerGunShootC2SPacket(int targetId) implements CustomPa
             if (shooter.getCooldowns().isOnCooldown(gunStack.getItem())) { return; }
             SREGameWorldComponent game = SREGameWorldComponent.KEY.get(shooter.level());
             if (game == null) { return; }
-            if (!shooter.isCreative() && !game.isRunning()) { return; }
-            if (!game.isRole(shooter, ModRoles.THE_FOOL)) { return; }
-            if (payload.targetId() < 0) { return; }
-            var candidate = shooter.serverLevel().getEntity(payload.targetId());
-            boolean trainingTarget = candidate instanceof io.wifi.starrailexpress.contract.combat.WeaponCombatEvents.GunTarget;
-            if (!trainingTarget && (!(candidate instanceof ServerPlayer foundTarget)
-                    || foundTarget == shooter || foundTarget.level() != shooter.level()
-                    || !GameUtils.isPlayerAliveAndSurvivalIgnoreShitSplit(foundTarget)
-                    || !WeaponRaycastUtils.hasWeaponLineOfSight(shooter.level(), shooter, foundTarget, 16.0D, false))) {
-                return;
-            }
+            if (!shooter.isCreative() && !ServerPacketPreconditions.canCombatAction(shooter, true)) return;
+            if (!game.isRole(shooter, ModRoles.THE_FOOL) || payload.targetId() < -1) return;
+            var ray = ExecutionerGunItem.getGunTarget(shooter);
+            var candidate = ray instanceof EntityHitResult hit ? hit.getEntity() : null;
+            // The packet only confirms the intent. Never take a target from behind an obstruction.
+            if (payload.targetId() >= 0 && (candidate == null || candidate.getId() != payload.targetId())) return;
+            if (payload.targetId() == -1) candidate = null;
+            if (candidate != null && !(candidate instanceof GunTarget)
+                    && (!(candidate instanceof ServerPlayer target) || target == shooter
+                    || !GameUtils.isPlayerAliveAndSurvivalIgnoreShitSplit(target)
+                    || !WeaponRaycastUtils.hasWeaponLineOfSight(shooter.level(), shooter, target, 16.0D, false))) return;
+
             var shot = ServerWeaponPipeline.begin(shooter, gunStack, GunKind.EXECUTIONER, candidate, 100, 0);
             if (shot == null) return;
-            if (trainingTarget) {
-                if (shot.verdict().resolvedTarget() == candidate) shot.finish();
-                return;
-            }
-            if (!(shot.verdict().resolvedTarget() instanceof ServerPlayer resolved)) return;
-            if (!shooter.isCreative()) { shooter.getCooldowns().addCooldown(ModItems.EXECUTIONER_GUN, shot.cooldown(100)); }
-            // This packet always represents the executioner gun, even with another gun in the main hand.
-            if (ExecutionerGunItem.handleServerShoot(shooter, resolved)) {
-                if (!shot.verdict().suppressSound()) shooter.level().playSound(null, shooter.getX(), shooter.getEyeY(), shooter.getZ(),
-                        TMMSounds.ITEM_REVOLVER_CLICK, SoundSource.PLAYERS, 0.5f,
-                        1f + shooter.getRandom().nextFloat() * .1f - .05f);
-                GameUtils.killPlayer(resolved, true, shooter, GameConstants.DeathReasons.EXECUTE);
-                if (!shot.verdict().suppressSound()) shooter.level().playSound(null, shooter.getX(), shooter.getEyeY(), shooter.getZ(),
+            if (!shooter.isCreative()) shooter.getCooldowns().addCooldown(ModItems.EXECUTIONER_GUN, shot.cooldown(100));
+            var verdict = shot.verdict();
+            if (!verdict.suppressSound()) {
+                shooter.level().playSound(null, shooter.getX(), shooter.getEyeY(), shooter.getZ(),
                         TMMSounds.ITEM_REVOLVER_SHOOT, SoundSource.PLAYERS, 5f,
                         1f + shooter.getRandom().nextFloat() * .1f - .05f);
-                if (!shot.verdict().suppressMuzzleFlash()) {
-                    for (ServerPlayer tracking : PlayerLookup.tracking(shooter)) {
-                        PacketTracker.sendToClient(tracking, new ShootMuzzleS2CPayload(shooter.getId()));
-                    }
-                    PacketTracker.sendToClient(shooter, new ShootMuzzleS2CPayload(shooter.getId()));
-                }
-                shot.finish();
             }
+            if (!verdict.suppressMuzzleFlash()) {
+                for (ServerPlayer tracking : PlayerLookup.tracking(shooter)) {
+                    PacketTracker.sendToClient(tracking, new ShootMuzzleS2CPayload(shooter.getId()));
+                }
+                PacketTracker.sendToClient(shooter, new ShootMuzzleS2CPayload(shooter.getId()));
+            }
+
+            // Killing the marked player clears the mark synchronously, so decide visuals first.
+            var comp = FoolPlayerComponent.KEY.getNullable(shooter);
+            var heretic = comp != null && comp.hasActiveHeretic(shooter.level().getGameTime())
+                    ? shooter.serverLevel().getPlayerByUUID(comp.hereticTarget) : null;
+            boolean active = heretic != null && heretic.isAlive() && !heretic.isRemoved()
+                    && PlayerParticipation.isActive(heretic);
+            if (active && !verdict.suppressTracer()) GunTracers.broadcastVisual(shooter, ray);
+            if (active && verdict.resolvedTarget() == candidate && candidate instanceof ServerPlayer target
+                    && ExecutionerGunItem.handleServerShoot(shooter, target)) {
+                GameUtils.killPlayer(target, true, shooter, GameConstants.DeathReasons.EXECUTE);
+            }
+            shot.finish();
         }
     }
 }

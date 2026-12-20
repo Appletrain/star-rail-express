@@ -8,7 +8,7 @@ import io.wifi.starrailexpress.game.GameConstants;
 import io.wifi.starrailexpress.game.GameUtils;
 import io.wifi.starrailexpress.index.TMMItems;
 import io.wifi.starrailexpress.index.tag.TMMItemTags;
-import net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents;
+import io.wifi.starrailexpress.game.ServerDisconnect;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.player.Player;
@@ -40,7 +40,7 @@ public class VeteranKnifeHandler {
         OnGameEnd.EVENT.register((world, gameWorldComponent) -> {
             grantedInitialKnife.clear();
         });
-        ServerPlayConnectionEvents.DISCONNECT.register((handler, server) -> {
+        ServerDisconnect.round((handler, server) -> {
             grantedInitialKnife.remove(handler.player.getUUID());
         });
         OnPlayerDeathWithKiller.EVENT.register((victim, killer, deathReason) -> {

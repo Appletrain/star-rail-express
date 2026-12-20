@@ -43,10 +43,10 @@ public class InstinctManager {
         Minecraft client = Minecraft.getInstance();
         if (client == null || client.player == null || SREClient.gameComponent == null) { return OptionalInt.empty(); }
         // Evaluate the server veto before addon callbacks can supply an early color.
-        if (target instanceof Player && SREClient.gameComponent.isInstinctHidden(target.getUUID())) {
+        boolean instinctEnabled = SREClient.isInstinctEnabled();
+        if (target instanceof Player && SREClient.gameComponent.isInstinctHidden(target.getUUID(), instinctEnabled)) {
             return OptionalInt.empty();
         }
-        boolean instinctEnabled = SREClient.isInstinctEnabled();
         {
             int deathPenaltyType = SREClient.getDeathPenaltyType(client.player);
             if (deathPenaltyType == 1) {

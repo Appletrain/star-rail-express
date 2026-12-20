@@ -34,6 +34,27 @@ class GameStartRollbackTest {
     }
 
     @Test
+    void timeoutDisposesOnceAndLateCancellationDoesNotAffectAnIdenticalRetry() {
+        var cleanups = new AtomicInteger();
+        start(new SchedulerTask(Integer.MAX_VALUE, () -> fail("stalled task fired")) {
+            @Override public void onCleanup() { cleanups.incrementAndGet(); }
+        });
+        var old = GameLifecycleManager.current();
+        old.preparingTicks = GameUtils.MAX_PREPARING_TICKS;
+        GameUtils.tickResetQueue(null);
+        assertReleased();
+        assertEquals(1, cleanups.get());
+        var replacement = new SchedulerTask(2, () -> fail("early continuation"));
+        start(replacement);
+        GameUtils.cancelPendingStart(old, null);
+        GameUtils.cancelPendingStart(old, new IllegalStateException("late"));
+        assertEquals(1, cleanups.get());
+        assertTrue(GameUtils.isStartingGame);
+        assertTrue(GameUtils.ownsStartTask(replacement));
+        assertEquals(List.of(replacement), GameUtils.serverTaskQueue);
+    }
+
+    @Test
     void cancellingNonHeadStartLeavesUnrelatedTasksAloneAndAllowsRetry() throws Exception {
         var manual = new SchedulerTask(3, () -> fail("manual reset completed early"));
         GameUtils.serverTaskQueue.add(manual);

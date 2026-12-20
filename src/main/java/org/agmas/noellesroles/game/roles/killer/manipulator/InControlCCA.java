@@ -6,7 +6,7 @@ import io.wifi.starrailexpress.event.AllowPlayerDeathWithKiller;
 import io.wifi.starrailexpress.event.OnPlayerDeath;
 import io.wifi.starrailexpress.game.GameConstants;
 import io.wifi.starrailexpress.game.GameUtils;
-import net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents;
+import io.wifi.starrailexpress.game.ServerDisconnect;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.resources.ResourceLocation;
@@ -100,7 +100,7 @@ public class InControlCCA implements RoleComponent, ServerTickingComponent {
                 if (comp != null) { comp.clearControlAndWander(); }
             }
         });
-        ServerPlayConnectionEvents.DISCONNECT.register((handler, server) -> {
+        ServerDisconnect.round((handler, server) -> {
             ServerPlayer sp = handler.getPlayer();
             if (sp == null) { return; }
             ManipulatorPlayerComponent comp = ManipulatorPlayerComponent.KEY.getNullable(sp);

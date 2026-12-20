@@ -3,6 +3,11 @@ package io.wifi.starrailexpress.client;
 import io.wifi.starrailexpress.SRE;
 import io.wifi.starrailexpress.api.SREGameModes;
 import io.wifi.starrailexpress.api.TMMRoles;
+import io.wifi.starrailexpress.api.role.RoleSeats;
+import io.wifi.starrailexpress.contract.client.PlayerSeat;
+import io.wifi.starrailexpress.client.gui.screen.ingame.LimitedInventoryScreen;
+import org.agmas.noellesroles.client.widget.BodymakerDeathReasonWidget;
+import org.agmas.noellesroles.client.widget.MorphlingPlayerWidget;
 import io.wifi.starrailexpress.api.replay.GameReplayManager;
 import io.wifi.starrailexpress.api.replay.board.ReplayBoardSavedData;
 import io.wifi.starrailexpress.api.replay.board.ReplayBoardService;
@@ -80,6 +85,28 @@ public final class WorldCycleTest implements ClientModInitializer {
         SRE.LOGGER.info("World cycle {}: {}", visit, step);
     }
 
+    private static void verifySeats(Minecraft client) {
+        var player = client.player;
+        var screen = new LimitedInventoryScreen(player);
+        var item = net.minecraft.world.item.Items.PAPER.getDefaultInstance();
+        var button = new BodymakerDeathReasonWidget(screen, 0, 0, item, "starrailexpress:knife", player.getUUID());
+        button.active = false;
+        check(RoleSeats.kind(button) == PlayerSeat.Kind.DEATH_REASON
+                && RoleSeats.inspect(button, player, id -> false) instanceof PlayerSeat.Plaque plaque
+                && plaque.dimmed() && plaque.icon() == item && plaque.reason() != null
+                && plaque.name().equals(Component.translatable("death_reason.starrailexpress.knife").getString()),
+                "Death reason projection changed");
+        var info = client.getConnection().getPlayerInfo(player.getUUID());
+        var target = new MorphlingPlayerWidget(screen, 0, 0, info);
+        check(RoleSeats.kind(target) == PlayerSeat.Kind.PLAYER
+                && RoleSeats.inspect(target, player, id -> false) instanceof PlayerSeat.Target view
+                && view.info() == info && !view.selected() && !view.marked() && view.cooldownSeconds() == 0,
+                "Target projection changed");
+        check(RoleSeats.kind(screen) == PlayerSeat.Kind.UNKNOWN
+                && RoleSeats.inspect(target, null, id -> false) == null, "Unexpected seat without an owner");
+        SRE.LOGGER.info("Verified player, death reason and unknown seat projections");
+    }
+
     private void tick(Minecraft client) {
         if (step == Step.DONE) return;
         check(System.nanoTime() < deadline, "Timed out in " + step + ", screen=" + client.screen);
@@ -102,6 +129,7 @@ public final class WorldCycleTest implements ClientModInitializer {
                 var server = client.getSingleplayerServer();
                 check(RoundTextRenderer.lastRole.isEmpty() && SREGameWorldComponent.KEY.get(client.level).getRoles().isEmpty(),
                         "Previous role view on join");
+                verifySeats(client);
                 if (visit == 0) MapHelperClientTest.run(client);
                 serverCheck = server.submit(() -> startVote(server, map));
                 advance(Step.VOTE);

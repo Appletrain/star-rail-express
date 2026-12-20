@@ -81,15 +81,23 @@ public final class RoleComponents {
 
     public record Entry(ResourceLocation item,
             int cost,
-            int maxPurchases) {
+            int maxPurchases,
+            String offerId) {
+        public Entry(ResourceLocation item, int cost, int maxPurchases) {
+            this(item, cost, maxPurchases, null);
+        }
+
         public static final Codec<Entry> CODEC = RecordCodecBuilder.create(i -> i.group(
                 ResourceLocation.CODEC.fieldOf("item").forGetter(Entry::item),
                 Codec.intRange(0, Integer.MAX_VALUE).fieldOf("cost").forGetter(Entry::cost),
-                Codec.intRange(1, Integer.MAX_VALUE).optionalFieldOf("max_purchases", Integer.MAX_VALUE).forGetter(Entry::maxPurchases)).apply(i, Entry::new));
+                Codec.intRange(1, Integer.MAX_VALUE).optionalFieldOf("max_purchases", Integer.MAX_VALUE).forGetter(Entry::maxPurchases),
+                Codec.STRING.optionalFieldOf("offer_id").forGetter((Entry row) -> Optional.ofNullable(row.offerId())))
+                .apply(i, (item, cost, limit, id) -> new Entry(item, cost, limit, id.orElse(null))));
     }
 
     public record Shop(int initialCoins,
             List<Entry> entries) {
+        public Shop { entries = List.copyOf(entries); }
         public static final Codec<Shop> CODEC = RecordCodecBuilder.create(i -> i.group(
                 Codec.intRange(0, Integer.MAX_VALUE).optionalFieldOf("initial_coins", -1).forGetter(Shop::initialCoins),
                 Entry.CODEC.listOf().optionalFieldOf("entries", List.of()).forGetter(Shop::entries)).apply(i, Shop::new));

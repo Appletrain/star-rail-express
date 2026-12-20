@@ -12,6 +12,8 @@ import io.wifi.starrailexpress.cca.SREPlayerPsychoComponent;
 import io.wifi.starrailexpress.index.TMMItems;
 import java.util.Map.Entry;
 import java.util.function.Predicate;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.ListTag;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.Container;
 import net.minecraft.world.entity.player.Inventory;
@@ -24,13 +26,59 @@ import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
+import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
+import org.spongepowered.asm.mixin.Unique;
+import org.agmas.noellesroles.init.RoleInitialItems.Grant;
+import org.agmas.noellesroles.init.RoleInitialItems.GrantedStack;
 
 @Mixin(Inventory.class)
 public abstract class PlayerInventoryRulesMixin {
     @Shadow
     @Final
     public Player player;
+
+    // Keep provenance in the server's inventory save, outside the item components sent to clients.
+    @Inject(method = "save", at = @At("RETURN"))
+    private void sre$saveRoleGrants(ListTag entries, CallbackInfoReturnable<ListTag> cir) {
+        if (player.level().isClientSide) return;
+        for (var entry : cir.getReturnValue()) {
+            if (!(entry instanceof CompoundTag slot)) continue;
+            var stack = sre$grantedStack(slot);
+            if (stack != null && stack.sre$getGrant() != null) {
+                var grant = stack.sre$getGrant();
+                slot.putUUID("sre_grant_owner", grant.owner());
+                slot.putString("sre_grant_role", grant.role().toString());
+            }
+        }
+    }
+
+    @Inject(method = "load", at = @At("RETURN"))
+    private void sre$loadRoleGrants(ListTag entries, CallbackInfo ci) {
+        if (player.level().isClientSide) return;
+        for (var entry : entries) {
+            if (!(entry instanceof CompoundTag slot) || !slot.hasUUID("sre_grant_owner")) continue;
+            var role = ResourceLocation.tryParse(slot.getString("sre_grant_role"));
+            var stack = sre$grantedStack(slot);
+            if (role != null && stack != null) {
+                stack.sre$setGrant(new Grant(slot.getUUID("sre_grant_owner"), role));
+            }
+        }
+    }
+
+    @Unique
+    private GrantedStack sre$grantedStack(CompoundTag tag) {
+        if (!tag.contains("Slot", net.minecraft.nbt.Tag.TAG_BYTE)) return null;
+        int slot = Byte.toUnsignedInt(tag.getByte("Slot"));
+        var inventory = (Inventory) (Object) this;
+        ItemStack stack;
+        if (slot < inventory.items.size()) stack = inventory.items.get(slot);
+        else if (slot >= 100 && slot < 100 + inventory.armor.size()) stack = inventory.armor.get(slot - 100);
+        else if (slot >= 150 && slot < 150 + inventory.offhand.size()) stack = inventory.offhand.get(slot - 150);
+        else return null;
+        return stack.isEmpty() ? null : (GrantedStack) (Object) stack;
+    }
+
     @Inject(method = "clearOrCountMatchingItems", at = @At("RETURN"), cancellable = true)
     private void onClearOrCountMatchingItems(Predicate<ItemStack> predicate, int i, Container container,
             CallbackInfoReturnable<Integer> cir) {

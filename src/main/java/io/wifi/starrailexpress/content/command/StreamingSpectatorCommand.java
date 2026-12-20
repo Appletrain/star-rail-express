@@ -11,7 +11,7 @@ import io.wifi.starrailexpress.network.PacketTracker;
 import io.wifi.starrailexpress.network.StreamingSpectatorPayload;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
-import net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents;
+import io.wifi.starrailexpress.game.ServerDisconnect;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
 import net.minecraft.network.chat.Component;
@@ -39,7 +39,7 @@ public final class StreamingSpectatorCommand {
         if (eventsRegistered) { return; }
         eventsRegistered = true;
         ServerTickEvents.END_SERVER_TICK.register(StreamingSpectatorCommand::tick);
-        ServerPlayConnectionEvents.DISCONNECT.register((handler, server) -> {
+        ServerDisconnect.connection((handler, server) -> {
             SESSIONS.remove(handler.getPlayer().getUUID());
         });
         ServerLifecycleEvents.SERVER_STOPPED.register(server -> SESSIONS.clear());

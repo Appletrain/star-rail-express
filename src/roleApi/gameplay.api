@@ -237,6 +237,9 @@ class io/wifi/starrailexpress/game/modes/SREMurderGameMode public io/wifi/starra
 class io/wifi/starrailexpress/game/roles/SpecialGameModeRoles public java/lang/Object - -
   field SUPER_LOOSE_END public,static Lio/wifi/starrailexpress/api/SRERole; -
 
+class io/wifi/starrailexpress/game/WinnerIds public,final java/lang/Object - -
+  method translationKey public,static (Ljava/lang/String;Ljava/lang/String;)Ljava/lang/String; - -
+
 class io/wifi/starrailexpress/game/utils/RoleInstance public,final,record java/lang/Record - -
   method <init> public (Ljava/util/UUID;Lio/wifi/starrailexpress/api/SRERole;)V - -
   method uuid public ()Ljava/util/UUID; - -
@@ -264,6 +267,7 @@ class io/wifi/starrailexpress/network/RemoveStatusBarPayload public,final,record
   method <init> public (Ljava/lang/String;)V - -
 
 class io/wifi/starrailexpress/network/ServerPacketPreconditions public,final java/lang/Object - -
+  method canCombatAction public,static (Lnet/minecraft/server/level/ServerPlayer;Z)Z - -
   method allowRateLimited public,static (Ljava/util/UUID;Ljava/lang/String;J)Z - -
   method isInRunningMatchAlive public,static (Lnet/minecraft/server/level/ServerPlayer;)Z - -
   method requireLoadedReachableBlockEntity public,static (Lnet/minecraft/server/level/ServerPlayer;Lnet/minecraft/core/BlockPos;DZLjava/lang/Class;)Lnet/minecraft/world/level/block/entity/BlockEntity; <T:Lnet/minecraft/world/level/block/entity/BlockEntity;>(Lnet/minecraft/server/level/ServerPlayer;Lnet/minecraft/core/BlockPos;DZLjava/lang/Class<TT;>;)TT; -
@@ -284,6 +288,10 @@ class io/wifi/starrailexpress/network/original/KnifeStabPayload public,final,rec
 
 class io/wifi/starrailexpress/network/original/ShootMuzzleS2CPayload public,final,record java/lang/Record net/minecraft/network/protocol/common/custom/CustomPacketPayload -
   method <init> public (I)V - -
+
+class io/wifi/starrailexpress/network/original/StoreOfferBuyPayload public,final,record java/lang/Record net/minecraft/network/protocol/common/custom/CustomPacketPayload -
+  field CODEC public,static,final Lnet/minecraft/network/codec/StreamCodec; Lnet/minecraft/network/codec/StreamCodec<Lnet/minecraft/network/FriendlyByteBuf;Lio/wifi/starrailexpress/network/original/StoreOfferBuyPayload;>;
+  method key public ()Lio/wifi/starrailexpress/shop/OfferKey; - -
 
 class io/wifi/starrailexpress/progression/ProgressionDataManager public,final java/lang/Object - -
   inner io/wifi/starrailexpress/progression/ProgressionDataManager$RoundSettled public,static,interface,abstract io/wifi/starrailexpress/progression/ProgressionDataManager RoundSettled
@@ -315,6 +323,7 @@ class io/wifi/starrailexpress/progression/ProgressionState$FactionCardType publi
 
 class io/wifi/starrailexpress/rules/ArmorRules public java/lang/Object - -
   field canStickArmor public,static Ljava/util/List; Ljava/util/List<Ljava/util/function/Predicate<Lio/wifi/starrailexpress/DeathInfo;>;>;
+  method bypassesPsychoArmor public,static (Lnet/minecraft/resources/ResourceLocation;)Z - -
   method isShieldPiercingShot public,static (Lnet/minecraft/world/entity/player/Player;Lnet/minecraft/world/entity/player/Player;Lnet/minecraft/resources/ResourceLocation;)Z - -
 
 class io/wifi/starrailexpress/rules/ChatHudRules public java/lang/Object - -
@@ -406,10 +415,17 @@ class io/wifi/starrailexpress/util/SRENetworkMessageUtils public java/lang/Objec
   method sendBroadcast public,static (Lnet/minecraft/server/level/ServerPlayer;Lnet/minecraft/network/chat/Component;)V - -
   method sendCODSubtitleToAll public,static (Lnet/minecraft/network/chat/Component;Lnet/minecraft/network/chat/Component;IIZI)V - -
 
+class io/wifi/starrailexpress/shop/OfferKey public,final,record java/lang/Record - -
+  method role public ()Lnet/minecraft/resources/ResourceLocation; - -
+  method id public ()Ljava/lang/String; - -
+
 class io/wifi/starrailexpress/util/ShopEntry public dev/doctor4t/wathe/util/ShopEntry io/wifi/starrailexpress/contract/economy/EconomyEvents$Offer -
   inner io/wifi/starrailexpress/util/ShopEntry$Currency public,static,abstract,enum io/wifi/starrailexpress/util/ShopEntry Currency
   method <init> public (Lnet/minecraft/world/item/ItemStack;ILdev/doctor4t/wathe/util/ShopEntry$Type;)V - -
   method <init> public (Lnet/minecraft/world/item/ItemStack;ILdev/doctor4t/wathe/util/ShopEntry$Type;Lio/wifi/starrailexpress/util/ShopEntry$Currency;I)V - -
+  method <init> public (Ljava/lang/String;Lnet/minecraft/world/item/ItemStack;ILdev/doctor4t/wathe/util/ShopEntry$Type;)V - -
+  method <init> public (Ljava/lang/String;Lnet/minecraft/world/item/ItemStack;ILdev/doctor4t/wathe/util/ShopEntry$Type;Lio/wifi/starrailexpress/util/ShopEntry$Currency;I)V - -
+  method offerId public ()Ljava/lang/String; - -
   method currency public ()Lio/wifi/starrailexpress/util/ShopEntry$Currency; - -
   method weight public ()I - -
   method setFailedMessage public (Lnet/minecraft/network/chat/Component;)V - -
@@ -820,6 +836,8 @@ class org/agmas/noellesroles/gunfx/GunTracerS2CPacket public,final,record java/l
   method <init> public (IDDD)V - -
 
 class org/agmas/noellesroles/gunfx/GunTracers public,final java/lang/Object - -
+  method broadcastFake public,static (Lnet/minecraft/server/level/ServerPlayer;)V - -
+  method broadcastVisual public,static (Lnet/minecraft/server/level/ServerPlayer;Lnet/minecraft/world/phys/HitResult;)V - -
   method broadcast public,static (Lnet/minecraft/server/level/ServerPlayer;Lnet/minecraft/world/entity/Entity;D)V - -
 
 class org/agmas/noellesroles/packet/BroadcastMessageS2CPacket public,final,record java/lang/Record net/minecraft/network/protocol/common/custom/CustomPacketPayload -
@@ -877,4 +895,5 @@ class pro/fazeclan/river/stupid_express/constants/SERoles public java/lang/Objec
 class pro/fazeclan/river/stupid_express/utils/StupidRoleUtils public org/agmas/noellesroles/utils/RoleUtils - -
 
 class io/wifi/starrailexpress/util/WeaponRaycastUtils public,final java/lang/Object - -
+  method tracePlayers public,static (Lnet/minecraft/world/entity/player/Player;D)Lnet/minecraft/world/phys/HitResult; - -
   method isPassThroughBarrier public,static (Lnet/minecraft/world/level/Level;Lnet/minecraft/core/BlockPos;)Z - -

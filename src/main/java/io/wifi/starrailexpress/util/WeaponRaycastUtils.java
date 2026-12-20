@@ -1,25 +1,27 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package io.wifi.starrailexpress.util;
-import io.wifi.starrailexpress.util.SniperProjectileUtil;
-import net.minecraft.world.entity.projectile.ProjectileUtil;
-import net.minecraft.world.phys.EntityHitResult;
-import net.minecraft.world.entity.player.Player;
 import io.wifi.starrailexpress.contract.combat.WeaponUsePredicates;
-
+import io.wifi.starrailexpress.game.GameUtils;
 import io.wifi.starrailexpress.index.SREBlocks;
 import io.wifi.starrailexpress.index.TMMBlocks;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.entity.projectile.ProjectileUtil;
 import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.phys.EntityHitResult;
 import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
 import org.agmas.noellesroles.game.roles.innocence.builder.BuilderWallPositions;
 import org.jetbrains.annotations.Nullable;
+
+import java.util.function.Predicate;
 
 /**
  * Shared raycast and multi-point line-of-sight checks for guns and weapons.
@@ -42,6 +44,41 @@ public final class WeaponRaycastUtils {
             return hit;
         }
         return original;
+    }
+
+    /** Non-piercing eye ray, with no projectile, enlarged hitbox or combat side effects. */
+    public static HitResult tracePlayers(Player shooter, double range) {
+        return traceView(shooter, range, entity -> entity instanceof Player player && player != shooter
+                && player.isAlive() && !player.isRemoved() && GameUtils.isPlayerAliveAndSurvival(player));
+    }
+
+    public static HitResult traceView(Player shooter, double range, Predicate<Entity> targets) {
+        Vec3 start = shooter.getEyePosition();
+        Vec3 look = shooter.getLookAngle().normalize();
+        Vec3 end = start.add(look.scale(range));
+        Level level = shooter.level();
+        BlockHitResult block = level.clip(new ClipContext(start, end, ClipContext.Block.COLLIDER,
+                ClipContext.Fluid.NONE, shooter));
+        Vec3 wall = findBuilderWallHit(level, start, block.getLocation());
+        if (wall != null) {
+            block = BlockHitResult.miss(wall, Direction.getNearest(look.x, look.y, look.z), BlockPos.containing(wall));
+        }
+        // AABB.clip excludes the segment endpoint. Include the exact range limit on an unobstructed ray.
+        Vec3 limit = wall == null && block.getType() == HitResult.Type.MISS
+                ? end.add(look.scale(1.0E-7D)) : block.getLocation();
+        HitResult nearest = block;
+        double distance = start.distanceToSqr(limit);
+        for (Entity candidate : level.getEntities(shooter, new AABB(start, limit).inflate(1), targets)) {
+            AABB box = candidate.getBoundingBox();
+            Vec3 point = box.contains(start) ? start : box.clip(start, limit).orElse(null);
+            if (point == null) continue;
+            double distanceSq = start.distanceToSqr(point);
+            if (distanceSq < distance) {
+                nearest = new EntityHitResult(candidate, point);
+                distance = distanceSq;
+            }
+        }
+        return nearest;
     }
 
     public static boolean isPassThroughBarrier(Level level, BlockPos pos) {

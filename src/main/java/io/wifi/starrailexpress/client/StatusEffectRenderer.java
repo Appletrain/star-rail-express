@@ -1,7 +1,10 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package io.wifi.starrailexpress.client;
 
+import io.wifi.starrailexpress.cca.SREGameWorldComponent;
 import io.wifi.starrailexpress.client.gui.TrainHudChrome;
+import io.wifi.starrailexpress.contract.client.HudVisibilityGate;
+import io.wifi.starrailexpress.game.GameUtils;
 import io.wifi.utils.client.betterrender.FakeGuiGraphics;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
@@ -58,6 +61,18 @@ public final class StatusEffectRenderer {
 
     public static void clearAuditOverrides() {
         setAuditPreviewEffect(false);
+    }
+
+    /** Both the HUD and vanilla inventory must respect the same live match privacy rule. */
+    public static boolean suppressEffects(LocalPlayer player) {
+        if (HudVisibilityGate.suppressed(HudVisibilityGate.Layer.EFFECTS)) return true;
+        if (player == null || auditPreviewEffect || SREClient.isInLobby()) return false;
+        var game = SREGameWorldComponent.KEY.getNullable(player.level());
+        return game != null && game.isRunning() && GameUtils.isPlayerAliveAndSurvival(player);
+    }
+
+    public static void resetLayout() {
+        lastTopOccupiedY = Integer.MAX_VALUE;
     }
 
     /**

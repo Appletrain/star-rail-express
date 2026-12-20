@@ -3,7 +3,7 @@ package org.agmas.noellesroles.game.roles.innocence.builder;
 import io.wifi.starrailexpress.api.RoleComponent;
 import io.wifi.starrailexpress.cca.SREGameWorldComponent;
 import io.wifi.starrailexpress.game.GameUtils;
-import net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents;
+import io.wifi.starrailexpress.game.ServerDisconnect;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -48,7 +48,7 @@ public class BuilderPlayerComponent implements RoleComponent, ServerTickingCompo
     public static void registerEvents() {
         if (eventsRegistered) { return; }
         eventsRegistered = true;
-        ServerPlayConnectionEvents.DISCONNECT.register((handler, server) -> {
+        ServerDisconnect.round((handler, server) -> {
             BuilderPlayerComponent comp = KEY.getNullable(handler.getPlayer());
             if (comp != null) {
                 comp.clearAllWalls();

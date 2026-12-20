@@ -10,7 +10,7 @@ import io.wifi.starrailexpress.api.SRERole;
 import io.wifi.starrailexpress.api.TMMRoles;
 import io.wifi.starrailexpress.cca.SREAbilityPlayerComponent;
 import io.wifi.starrailexpress.cca.SREArmorPlayerComponent;
-import io.wifi.starrailexpress.cca.SREGameRoundEndComponent;
+import io.wifi.starrailexpress.game.RoundOutcome;
 import io.wifi.starrailexpress.cca.SREGameTimeComponent;
 import io.wifi.starrailexpress.cca.SREGameWorldComponent;
 import io.wifi.starrailexpress.cca.SREPlayerPoisonComponent;
@@ -492,29 +492,18 @@ public class SREEvilWarGameMode extends GameMode {
         aliveSuperLooseEnds.removeIf(p -> !GameUtils.isPlayerAliveAndSurvivalIgnoreShitSplit(p));
         aliveKillers.removeIf(p -> !GameUtils.isPlayerAliveAndSurvivalIgnoreShitSplit(p));
 
-        SREGameRoundEndComponent roundEnd = SREGameRoundEndComponent.KEY.get(serverWorld);
         if (aliveSuperLooseEnds.isEmpty() && aliveKillers.isEmpty()) {
-            roundEnd.setRoundEndData(new ArrayList<>(serverWorld.players()), GameUtils.WinStatus.NO_PLAYER);
-            GameUtils.stopGame(serverWorld);
+            GameUtils.requestEnd(serverWorld, RoundOutcome.faction(GameUtils.WinStatus.NO_PLAYER));
         } else if (aliveSuperLooseEnds.isEmpty()) {
-            roundEnd.setRoundEndData(new ArrayList<>(serverWorld.players()), GameUtils.WinStatus.KILLERS);
-            GameUtils.stopGame(serverWorld);
+            GameUtils.requestEnd(serverWorld, RoundOutcome.faction(GameUtils.WinStatus.KILLERS));
         } else if (aliveKillers.isEmpty() && aliveSuperLooseEnds.size() == 1) {
             ServerPlayer winner = aliveSuperLooseEnds.getFirst();
-            gameWorldComponent.setLooseEndWinner(winner.getUUID());
-            roundEnd.CustomWinnerID = "loose_end";
-            roundEnd.CustomWinnerPlayers.clear();
-            roundEnd.CustomWinnerPlayers.add(winner.getUUID());
-            roundEnd.setRoundEndData(new ArrayList<>(serverWorld.players()), GameUtils.WinStatus.LOOSE_END);
-            roundEnd.setPlayerWin(winner.getUUID(), true);
-            roundEnd.sync();
-            GameUtils.stopGame(serverWorld);
+            GameUtils.requestEnd(serverWorld, RoundOutcome.looseEnd(winner));
         } else if (!SREGameTimeComponent.KEY.get(serverWorld).hasTime()) {
             GameUtils.WinStatus timeoutWin = !aliveKillers.isEmpty()
                     ? GameUtils.WinStatus.KILLERS
                     : GameUtils.WinStatus.TIME;
-            roundEnd.setRoundEndData(new ArrayList<>(serverWorld.players()), timeoutWin);
-            GameUtils.stopGame(serverWorld);
+            GameUtils.requestEnd(serverWorld, RoundOutcome.faction(timeoutWin));
         }
     }
 

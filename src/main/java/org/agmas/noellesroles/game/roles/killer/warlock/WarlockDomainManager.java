@@ -6,6 +6,7 @@ import io.wifi.starrailexpress.event.OnGameEnd;
 import io.wifi.starrailexpress.game.GameUtils;
 import io.wifi.starrailexpress.index.TMMEntities;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
+import io.wifi.starrailexpress.game.ServerDisconnect;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
@@ -78,7 +79,7 @@ public final class WarlockDomainManager {
                 return true;
             return PENDING_OFFLINE_RETURNS.containsKey(uuid) && isInsideDomainBounds(player);
         });
-        ServerPlayConnectionEvents.DISCONNECT.register((handler, server) -> {
+        ServerDisconnect.round((handler, server) -> {
             ServerPlayer sp = handler.getPlayer();
             if (sp == null)
                 return;

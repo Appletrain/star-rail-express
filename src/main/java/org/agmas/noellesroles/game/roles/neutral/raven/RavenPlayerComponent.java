@@ -8,7 +8,7 @@ import io.wifi.starrailexpress.game.GameConstants;
 import io.wifi.starrailexpress.game.GameUtils;
 import io.wifi.starrailexpress.index.TMMItems;
 import io.wifi.starrailexpress.util.SREItemUtils;
-import net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents;
+import io.wifi.starrailexpress.game.ServerDisconnect;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.nbt.CompoundTag;
@@ -68,7 +68,7 @@ public final class RavenPlayerComponent implements RoleComponent, ServerTickingC
     public static void registerEvents() {
         if (eventsRegistered) return;
         eventsRegistered = true;
-        ServerPlayConnectionEvents.DISCONNECT.register((handler, server) -> {
+        ServerDisconnect.round((handler, server) -> {
             RavenPlayerComponent raven = KEY.getNullable(handler.getPlayer());
             if (raven != null && (raven.isHunting() || raven.bodyUuid != null)) {
                 raven.endHunt(false);
@@ -317,7 +317,7 @@ public final class RavenPlayerComponent implements RoleComponent, ServerTickingC
             }
         }
         if (kills >= requiredKills && player.level() instanceof ServerLevel level) {
-            RoleUtils.customWinnerWin(level, GameUtils.WinStatus.CUSTOM, ModRoles.RAVEN_ID.getPath(),
+            RoleUtils.customWinnerWin(level, GameUtils.WinStatus.CUSTOM, ModRoles.RAVEN_ID.toString(),
                     OptionalInt.of(ModRoles.RAVEN.color()));
         }
         sync();

@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package io.wifi.starrailexpress.shop.client;
+import io.wifi.starrailexpress.api.registry.RolePacks;
 import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
 import io.wifi.starrailexpress.SRE;
@@ -86,6 +87,9 @@ public final class ShopPriceClientCache {
         appliedHash = hash;
     }
     public static int overrideBasePrice(ResourceLocation roleId, int index, ItemStack stack, int fallback) {
+        // The synced role catalog projects the server price onto this exact offer.
+        // The old disk table has no identity and may be from an earlier order.
+        if (RolePacks.loaded()) return fallback;
         ShopPriceTable table = applied;
         if (table == null || roleId == null || stack == null) { return fallback; }
         List<ShopPriceTable.Entry> entries = table.get(roleId.toString());

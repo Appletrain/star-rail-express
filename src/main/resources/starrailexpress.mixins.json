@@ -114,6 +114,7 @@
     "client.ui.ItemCooldownOverlayMixin",
     "client.ui.PauseScreenMixin",
     "client.ui.RenderEffectMixin",
+    "client.ui.InventoryEffectsMixin",
     "client.ui.SpectatorQuickGameMenu",
     "client.ui.TooltipBackgroundRendererMixin",
     "client.vc.BetterVoiceChatVolumeManageMixin",

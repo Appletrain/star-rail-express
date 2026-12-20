@@ -10,6 +10,7 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 import org.objectweb.asm.ClassReader;
 import org.objectweb.asm.tree.ClassNode;
+import org.objectweb.asm.tree.FieldInsnNode;
 import org.objectweb.asm.tree.MethodInsnNode;
 
 import java.io.IOException;
@@ -164,6 +165,43 @@ class CombatEconomyContractTest {
                     && call.desc.equals("(Ljava/util/UUID;Lnet/minecraft/resources/ResourceLocation;IIZ)V")) ledgerCalls++;
         }
         assertEquals(1, ledgerCalls);
+    }
+
+    @Test
+    void tarotKeepsMeetingStateWithoutBlackoutOrBlindness() throws IOException {
+        var manager = read("org/agmas/noellesroles/game/roles/innocence/fool/TarotAssemblyManager");
+        var fields = new java.util.HashSet<String>();
+        for (var method : manager.methods) for (var instruction : method.instructions) {
+            if (instruction instanceof FieldInsnNode field) fields.add(field.name);
+        }
+        assertTrue(fields.containsAll(List.of("TAROT_ASSEMBLY", "NIGHT_VISION")));
+        assertFalse(fields.contains("BLACK_MONITOR"));
+        assertFalse(fields.contains("BLINDNESS"));
+    }
+
+    @Test
+    void specialDamageBypassesOnlyPsychoArmor() throws IOException {
+        var rules = read("io/wifi/starrailexpress/rules/ArmorRules");
+        var reasons = new java.util.HashSet<String>();
+        for (var method : rules.methods) {
+            if (!method.name.equals("bypassesPsychoArmor")) continue;
+            for (var instruction : method.instructions) {
+                if (instruction instanceof FieldInsnNode field && field.owner.endsWith("/GameConstants$DeathReasons")) {
+                    reasons.add(field.name);
+                }
+            }
+        }
+        assertEquals(java.util.Set.of("VOODOO", "BROKEN_HEART", "IGNITED"), reasons);
+        var calls = new ArrayList<String>();
+        for (var method : read("io/wifi/starrailexpress/api/GameMode").methods) {
+            if (!method.name.equals("killPlayer")) continue;
+            for (var instruction : method.instructions) {
+                if (instruction instanceof MethodInsnNode call) calls.add(call.name);
+            }
+        }
+        int guard = calls.indexOf("bypassesPsychoArmor");
+        assertTrue(calls.contains("getPsychoTicks") && guard > calls.indexOf("getPsychoTicks"));
+        assertTrue(guard < calls.indexOf("setArmour"));
     }
 
     private static ClassNode read(String name) throws IOException {

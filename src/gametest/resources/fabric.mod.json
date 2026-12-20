@@ -6,6 +6,11 @@
   "entrypoints": {
     "main": ["io.wifi.starrailexpress.game.LifecycleGameTest", "io.wifi.starrailexpress.game.RoleRecoveryGameTest"],
     "fabric-gametest": [
+      "io.wifi.starrailexpress.game.RefactorGameTest",
+      "io.wifi.starrailexpress.game.StartOwnershipGameTest",
+      "io.wifi.starrailexpress.game.WinResolutionGameTest",
+      "io.wifi.starrailexpress.game.WinnerIdentityGameTest",
+      "io.wifi.starrailexpress.game.OfferGameTest",
       "io.wifi.starrailexpress.game.LifecycleGameTest",
       "io.wifi.starrailexpress.game.ComponentSyncGameTest",
       "io.wifi.starrailexpress.game.RoleVisibilityGameTest",

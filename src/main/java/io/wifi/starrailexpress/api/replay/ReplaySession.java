@@ -67,6 +67,11 @@ public final class ReplaySession {
         if (event.getTargetPlayer() != null) { result.put("targetPlayer", event.getTargetPlayer().toString()); }
         if (event.getItemUsed() != null) { result.put("itemUsed", event.getItemUsed()); }
         if (event.getMessage() != null) { result.put("message", event.getMessage()); }
+        if (event.getType() == GameReplayData.EventType.STORE_BUY && event.text_a != null
+                && !event.text_a.isEmpty() && event.text_b != null && !event.text_b.isEmpty()) {
+            result.put("offer_role", event.text_a);
+            result.put("offer_id", event.text_b);
+        }
         result.put("winningTeam", String.valueOf(data.getWinningTeam()));
         result.put("winStatus", GameUtils.WinStatus.NONE.name());
         return result;

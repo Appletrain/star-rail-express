@@ -7,7 +7,7 @@ import io.wifi.starrailexpress.content.entity.PlayerBodyEntity;
 import io.wifi.starrailexpress.event.OnGameEnd;
 import io.wifi.starrailexpress.game.GameUtils;
 import io.wifi.starrailexpress.util.CollisionRuntimeCache;
-import net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents;
+import io.wifi.starrailexpress.game.ServerDisconnect;
 import org.agmas.noellesroles.content.entity.SaltedFishBodyEntity;
 import org.agmas.noellesroles.init.ModEntities;
 import net.minecraft.ChatFormatting;
@@ -56,7 +56,7 @@ public class SaltedFishPlayerComponent implements RoleComponent, ServerTickingCo
     public static void registerEvents() {
         if (eventsRegistered) { return; }
         eventsRegistered = true;
-        ServerPlayConnectionEvents.DISCONNECT.register((handler, server) -> {
+        ServerDisconnect.round((handler, server) -> {
             SaltedFishPlayerComponent comp = KEY.getNullable(handler.player);
             if (comp != null && (comp.activeTicks > 0 || comp.fakeBodyUuid != null)) {
                 comp.discardFakeBody();

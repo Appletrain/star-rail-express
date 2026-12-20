@@ -3,6 +3,8 @@ package io.wifi.starrailexpress.game.modes;
 
 import io.wifi.starrailexpress.contract.record.RoleCardProviderSpi;
 import io.wifi.starrailexpress.contract.match.PlayerRuleEvents;
+import io.wifi.starrailexpress.game.EndEvaluation;
+import io.wifi.starrailexpress.game.RoundOutcome;
 import io.wifi.starrailexpress.contract.economy.EconomyEvents.LedgerCategory;
 import io.wifi.starrailexpress.contract.match.GameLifecycleEvents;
 
@@ -555,18 +557,15 @@ public class SREMurderGameMode extends GameMode {
         }
         if (!SREGameTimeComponent.KEY.get(serverWorld).hasTime())
             winStatus = GameUtils.WinStatus.TIME;
-        GameUtils.WinStatus modifiedWinStatus = allowGameEnd(serverWorld, winStatus, this.isLooseEndMode(), gameWorldComponent);
-        if (!modifiedWinStatus.equals(GameUtils.WinStatus.NOT_MODIFY)) { winStatus = modifiedWinStatus; }
-        if (winStatus != GameUtils.WinStatus.NONE
-                && gameWorldComponent.getGameStatus() == SREGameWorldComponent.GameStatus.ACTIVE) {
-            // Only claim an actual ending, after neutral continuation checks have run.
-            if (!isLooseEndMode() && (winStatus == GameUtils.WinStatus.PASSENGERS
-                    || winStatus == GameUtils.WinStatus.KILLERS || winStatus == GameUtils.WinStatus.TIME
-                    || winStatus == GameUtils.WinStatus.NIAN_SHOU)
-                    && org.agmas.noellesroles.game.roles.neutral.cuckoo.CuckooPlayerComponent.checkCuckooVictory(serverWorld)) {
-                winStatus = GameUtils.WinStatus.CUSTOM;
-            }
-            var roundEnd = SREGameRoundEndComponent.KEY.get(serverWorld);
+        RoundOutcome outcome;
+        var evaluation = EndEvaluation.begin(serverWorld);
+        try (evaluation) {
+            if (evaluation == null) return;
+            boolean looseEnds = isLooseEndMode();
+            var modified = allowGameEnd(serverWorld, winStatus, looseEnds, gameWorldComponent);
+            if (modified != GameUtils.WinStatus.NOT_MODIFY) winStatus = modified;
+            if (gameWorldComponent.getGameStatus() != SREGameWorldComponent.GameStatus.ACTIVE) return;
+            RoundOutcome fallback = winStatus == GameUtils.WinStatus.NONE ? null : RoundOutcome.faction(winStatus);
             if (winStatus == GameUtils.WinStatus.LOOSE_END) {
                 if (looseEndWinnerPlayer == null) {
                     for (ServerPlayer player : serverWorld.players()) {
@@ -576,14 +575,11 @@ public class SREMurderGameMode extends GameMode {
                         }
                     }
                 }
-                roundEnd.CustomWinnerID = "loose_end";
-                if (looseEndWinnerPlayer != null) {
-                    roundEnd.CustomWinnerPlayers.add(looseEndWinnerPlayer.getUUID());
-                }
+                if (looseEndWinnerPlayer != null) fallback = RoundOutcome.looseEnd(looseEndWinnerPlayer);
             }
-            roundEnd.setRoundEndData(new ArrayList<>(serverWorld.players()), winStatus);
-            GameUtils.stopGame(serverWorld);
+            outcome = evaluation.choose(winStatus, looseEnds, fallback);
         }
+        evaluation.submit(outcome);
     }
     public GameUtils.WinStatus allowGameEnd(ServerLevel serverWorld, GameUtils.WinStatus winStatus,
             boolean isLooseEndsMode, SREGameWorldComponent gameWorldComponent) {

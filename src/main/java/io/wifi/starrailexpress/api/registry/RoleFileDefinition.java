@@ -86,6 +86,16 @@ public record RoleFileDefinition(ResourceLocation faction, List<ResourceLocation
         require(faction.getNamespace().equals("starrailexpress")
                 && Set.of("civilian", "vigilante", "killer", "loose_end").contains(faction.getPath()), "faction", faction);
         var seen = new HashSet<ResourceLocation>();
+        var shop = components.get(RoleComponents.SHOP);
+        if (shop != null) {
+            var ids = new HashSet<String>();
+            for (int i = 0; i < shop.entries().size(); i++) {
+                String id = shop.entries().get(i).offerId();
+                if (id == null) continue;
+                io.wifi.starrailexpress.shop.OfferKey.requireId(id);
+                require(ids.add(id), "components.shop_catalog.entries[" + i + "].offer_id", id);
+            }
+        }
         for (int i = 0; i < skills.size(); i++) {
             var id = skills.get(i).handler();
             require(seen.add(id), "skills[" + i + "].handler", id);

@@ -7,7 +7,7 @@ import io.wifi.starrailexpress.event.EarlyKillPlayer;
 import io.wifi.starrailexpress.event.OnGameEnd;
 import io.wifi.starrailexpress.game.GameConstants;
 import io.wifi.starrailexpress.game.GameUtils;
-import net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents;
+import io.wifi.starrailexpress.game.ServerDisconnect;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.nbt.CompoundTag;
@@ -66,7 +66,7 @@ public class NoiseMakerPlayerComponent implements RoleComponent, ServerTickingCo
             }
             return pusher;
         });
-        ServerPlayConnectionEvents.DISCONNECT.register((handler, server) -> {
+        ServerDisconnect.round((handler, server) -> {
             UUID id = handler.player.getUUID();
             PUSH_CREDITS.entrySet().removeIf(e -> e.getKey().equals(id) || e.getValue().pusherUuid().equals(id));
         });

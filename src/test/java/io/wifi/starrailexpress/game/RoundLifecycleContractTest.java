@@ -39,7 +39,7 @@ class RoundLifecycleContractTest {
                 .findFirst().orElseThrow().instructions) {
             if (instruction instanceof MethodInsnNode call) {
                 result.add(call.owner.substring(call.owner.lastIndexOf('/') + 1) + "." + call.name);
-            } else if ((method.equals("rollbackInitialization") || method.equals("registerEventHandlers"))
+            } else if ((method.equals("rollbackInitialization") || method.equals("resolveStart") || method.equals("registerEventHandlers"))
                     && instruction instanceof InvokeDynamicInsnNode dynamic
                     && dynamic.bsmArgs.length > 1 && dynamic.bsmArgs[1] instanceof Handle target) {
                 if (target.getOwner().equals(owner.name) && target.getName().startsWith("lambda$")) {
@@ -125,9 +125,14 @@ class RoundLifecycleContractTest {
 
     @Test
     void failedMapAndCancelledResetUseTheNativeConfirmationHookWithoutStarting() throws IOException {
-        inOrder(calls("game/GameUtils", "startGame"), "MapManager.loadRandomMap", "MapManager.loadMap",
-                "GameUtils.cancelPendingStart", "MapResetManager.loadArea", "GameUtils.queueResetTask");
-        inOrder(calls("game/GameUtils", "cancelPendingStart"), "GameLifecycleEvents$StartResult.confirmed", "GameUtils.releaseStart");
+        var start = calls("game/GameUtils", "startGame");
+        inOrder(start, "GameUtils.beginStart", "GameUtils.allowStart", "GameUtils.cancelPendingStart",
+                "MapManager.loadRandomMap", "MapManager.loadMap");
+        inOrder(start.subList(start.indexOf("MapManager.loadMap"), start.size()),
+                "MapManager.loadMap", "GameUtils.cancelPendingStart", "MapResetManager.loadArea", "GameUtils.queueResetTask");
+        inOrder(calls("game/GameUtils", "cancelPendingStart"), "GameSession.preparing", "GameUtils.resolveStart");
+        inOrder(calls("game/GameUtils", "resolveStart"), "GameLifecycleManager.cancel", "GameUtils.releaseStart",
+                "GameLifecycleEvents$StartResolution.resolve", "GameLifecycleEvents$StartResult.confirmed");
         inOrder(calls("game/GameUtils", "trueStartGame"), "GameUtils.hasEnoughPlayers",
                 "GameUtils.executeFunction", "SREGameTimeComponent.setResetTime", "SREGameWorldComponent.setGameStatus");
         for (String task : List.of("FullTrainResetTask", "OnlySomeBlockResetTask")) {

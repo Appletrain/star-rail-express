@@ -28,9 +28,24 @@ import java.util.Set;
 public class ServerTaskInfoClasses {
     public static abstract class ServerTaskInfo {
         final GameSession.Tasks owner = GameLifecycleManager.taskOwner();
+        private final Object server = GameLifecycleManager.serverGeneration();
+        private boolean disposed;
         public boolean finished = false;
         public boolean cancelled = false;
-        boolean canRun() { return !cancelled && (owner == null || !owner.cancelled()); }
+        boolean canRun() {
+            return !cancelled && !disposed && server == GameLifecycleManager.serverGeneration()
+                    && (owner == null || !owner.cancelled());
+        }
+        String dropReason() {
+            if (server != GameLifecycleManager.serverGeneration()) return "previous-server";
+            if (owner != null && owner.cancelled()) return "previous-round";
+            return disposed ? "disposed" : "cancelled";
+        }
+        final void dispose() {
+            if (disposed) return;
+            disposed = true;
+            onCleanup();
+        }
         public boolean onTick(MinecraftServer server) { return true; }
         public void onFinished() {}
         /** Idempotent resource cleanup hook called on completion, cancellation, failure, or server reset. */

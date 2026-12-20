@@ -35,7 +35,7 @@ public class ModMeetingRoleEvents {
             var game = SREGameWorldComponent.KEY.getNullable(level);
             if (game != null && game.isRole(player, ModMeetingRoles.DUMMY_BIRD)) {
                 RoleUtils.customWinnerWin(level, GameUtils.WinStatus.CUSTOM,
-                        "dummy_bird", java.util.OptionalInt.of(ModMeetingRoles.DUMMY_BIRD.color()));
+                        ModMeetingRoles.DUMMY_BIRD.identifier().toString(), java.util.OptionalInt.of(ModMeetingRoles.DUMMY_BIRD.color()));
                 return false;
             }
             return true;

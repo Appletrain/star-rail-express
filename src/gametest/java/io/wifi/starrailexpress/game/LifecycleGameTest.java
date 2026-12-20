@@ -993,7 +993,7 @@ public class LifecycleGameTest implements FabricGameTest, ModInitializer {
         helper.succeed();
     }
 
-    private static void verifySavedMatch(GameTestHelper helper, Map<UUID, Boolean> expected) {
+    static void verifySavedMatch(GameTestHelper helper, Map<UUID, Boolean> expected) {
         helper.assertTrue(MatchRecordStore.isAvailable(), "Lottery match store is unavailable");
         var page = MatchRecordStore.listWindowAsync(0, 10).orTimeout(5, TimeUnit.SECONDS).join();
         int matches = 0;

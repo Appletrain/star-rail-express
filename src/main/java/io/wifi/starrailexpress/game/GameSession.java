@@ -23,6 +23,11 @@ final class GameSession {
     final GameMode mode;
     final GameModeSession modeSession;
     final int time;
+    final UUID request = UUID.randomUUID();
+    final ShopRound shop = new ShopRound();
+    boolean checkingStart;
+    boolean startResolved;
+    int preparingTicks;
     Set<UUID> forcedReadyPlayers;
     Set<UUID> participants;
     ServerTaskInfo task;
@@ -30,8 +35,7 @@ final class GameSession {
     RoundSettlementService settlement;
     GameMode previousMode;
     int previousTime;
-    Phase phase = Phase.PREPARING;
-    private Set<ServerTaskInfo> existingTasks;
+    volatile Phase phase = Phase.PREPARING;
     private final Map<ServerPlayer, GameType> previousPlayerModes = new LinkedHashMap<>();
 
     GameSession(ServerLevel world, GameMode mode, int time, Set<UUID> forcedReadyPlayers) {
@@ -51,18 +55,11 @@ final class GameSession {
     }
 
     boolean acceptsConfirmation(ServerLevel level, GameMode requestedMode, int duration) {
-        return preparing() && world == level && mode == requestedMode && time == duration
+        return preparing() && !checkingStart && world == level && mode == requestedMode && time == duration
                 && (task == null || (task.finished && !task.cancelled));
     }
 
-    void snapshotTasks() {
-        existingTasks = Collections.newSetFromMap(new IdentityHashMap<>());
-        existingTasks.addAll(GameUtils.serverTaskQueue);
-        existingTasks.addAll(GameUtils.serverAsynTaskLists);
-    }
-
     void discardSnapshots() {
-        existingTasks = null;
         previousMode = null;
         previousPlayerModes.clear();
     }
@@ -77,25 +74,16 @@ final class GameSession {
     }
 
     void cancelTasks() {
-        tasks.cancel();
+        var cleanup = new GameLifecycleManager.Cleanup();
         if (task != null) {
-            task.cancelled = true;
-            task.onCleanup();
-            GameUtils.serverTaskQueue.remove(task);
+            var pending = task;
             task = null;
+            GameUtils.serverTaskQueue.remove(pending);
+            pending.cancelled = true;
+            cleanup.run(pending::dispose);
         }
-        if (existingTasks != null) {
-            GameUtils.serverTaskQueue.removeIf(this::cancelNewTask);
-            GameUtils.serverAsynTaskLists.removeIf(this::cancelNewTask);
-            existingTasks = null;
-        }
-    }
-
-    private boolean cancelNewTask(ServerTaskInfo candidate) {
-        if (existingTasks.contains(candidate)) return false;
-        candidate.cancelled = true;
-        candidate.onCleanup();
-        return true;
+        cleanup.run(tasks::cancel);
+        cleanup.rethrow();
     }
 
     static final class Tasks {
@@ -114,17 +102,20 @@ final class GameSession {
         synchronized void cancel() {
             if (cancelled) return;
             cancelled = true;
-            scheduled.forEach(Scheduler.ScheduledTask::cancel);
+            var cleanup = new GameLifecycleManager.Cleanup();
+            for (var task : List.copyOf(scheduled)) cleanup.run(task::cancel);
             scheduled.clear();
-            GameUtils.serverTaskQueue.removeIf(this::cancelOwned);
-            GameUtils.serverAsynTaskLists.removeIf(this::cancelOwned);
+            cancelOwned(GameUtils.serverTaskQueue, cleanup);
+            cancelOwned(GameUtils.serverAsynTaskLists, cleanup);
+            cleanup.rethrow();
         }
 
-        private boolean cancelOwned(ServerTaskInfo task) {
-            if (task.owner != this) return false;
-            task.cancelled = true;
-            task.onCleanup();
-            return true;
+        private void cancelOwned(List<ServerTaskInfo> queue, GameLifecycleManager.Cleanup cleanup) {
+            for (var task : List.copyOf(queue)) {
+                if (task.owner != this || !queue.remove(task)) continue;
+                task.cancelled = true;
+                cleanup.run(task::dispose);
+            }
         }
 
         boolean cancelled() { return cancelled; }

@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package net.exmo.sre.record;
 import io.wifi.starrailexpress.contract.record.MatchRecordStorageSpi;
+import io.wifi.starrailexpress.game.GameLifecycleManager;
 import io.wifi.starrailexpress.SRE;
 import io.wifi.starrailexpress.SREConfig;
 import io.wifi.starrailexpress.api.SRERole;
@@ -30,21 +31,37 @@ public final class MatchRecordService {
     private MatchRecordService() {
     }
     public static void recordFinishedMatch(ServerLevel level) {
-        MatchRecordStore.provider().beforeBuild(level);
-        if (level == null || !MatchRecordStore.isAvailable()) return;
+        if (level == null) return;
+        var request = GameLifecycleManager.currentRequest(level);
+        var world = level.dimension().location();
+        try {
+            MatchRecordStore.provider().beforeBuild(level);
+        } catch (RuntimeException | Error failure) {
+            logger.warn("全局战绩准备失败，待对账。world={} request={}", world, request, failure);
+            throw failure;
+        }
+        if (!MatchRecordStore.isAvailable()) return;
         GameReplayManager manager = SRE.REPLAY_MANAGER;
         if (manager == null || manager.currentReplayData == null) { return; }
+        String attempt = "before-id";
         try {
             MatchRecord record = build(manager, manager.currentReplayData, level.registryAccess());
-            if (record != null) record.matchId = MatchRecordStorageSpi.BEFORE_STORE.invoker().resolveMatchId(level, record.matchId);
+            attempt = record.matchId;
+            record.matchId = MatchRecordStorageSpi.BEFORE_STORE.invoker().resolveMatchId(level, record.matchId);
+            String id = record.matchId;
+            attempt = id;
             MatchRecordStore.saveAsync(record).whenComplete((ok, err) -> {
                 if (err != null) {
-                    logger.warn("异步保存全局战绩失败。", err);
+                    logger.warn("全局战绩 {} 异步保存异常，待对账。", id, err);
                 } else if (Boolean.TRUE.equals(ok)) {
-                    logger.info("全局战绩 {} 已保存（{} 条事件）。", record.matchId, record.events.size());
+                    logger.info("全局战绩 {} 已保存（{} 条事件）。", id, record.events.size());
+                } else {
+                    logger.warn("全局战绩 {} 未确认保存，待对账。", id);
                 }
             });
-        } catch (Exception exception) { logger.warn("构造全局战绩时出错，已跳过本局保存。", exception); }
+        } catch (Exception exception) {
+            logger.warn("全局战绩 {} 构造或提交失败，待对账。world={} request={}", attempt, world, request, exception);
+        }
     }
     private static MatchRecord build(GameReplayManager manager, GameReplayData data, RegistryAccess registryAccess) {
         MatchRecord record = new MatchRecord();

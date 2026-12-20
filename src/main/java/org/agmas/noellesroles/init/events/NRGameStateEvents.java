@@ -12,7 +12,6 @@ import io.wifi.starrailexpress.game.ServerTaskInfoClasses;
 import io.wifi.starrailexpress.index.TMMItems;
 import io.wifi.starrailexpress.network.PacketTracker;
 import io.wifi.starrailexpress.network.RemoveStatusBarPayload;
-import io.wifi.starrailexpress.network.ServerPacketPreconditions;
 import io.wifi.starrailexpress.network.packet.SyncWaypointVisibilityPacket;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
@@ -389,10 +388,6 @@ public class NRGameStateEvents {
             NRDeathEvents.handleDeathPenalty(player, true, true);
             var cfg = NoellesRolesConfig.HANDLER != null ? NoellesRolesConfig.HANDLER.instance() : null;
             sender.sendPacket(new BloodConfigS2CPacket(cfg == null || cfg.enableClientBlood));
-        });
-        ServerPlayConnectionEvents.DISCONNECT.register((handler, server) -> {
-            ServerPlayer player = handler.getPlayer();
-            ServerPacketPreconditions.clearPlayerSessions(player.getUUID());
         });
     }
 }

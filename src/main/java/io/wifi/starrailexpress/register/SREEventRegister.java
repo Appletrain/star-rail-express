@@ -13,6 +13,7 @@ import io.wifi.starrailexpress.content.vote.VoteManager;
 import io.wifi.starrailexpress.event.*;
 import io.wifi.starrailexpress.game.GameUtils;
 import io.wifi.starrailexpress.game.PlayerMountainHandler;
+import io.wifi.starrailexpress.game.ServerDisconnect;
 import io.wifi.starrailexpress.game.data.ServerMapConfig;
 import io.wifi.starrailexpress.game.modes.SREMurderGameMode;
 import io.wifi.starrailexpress.network.*;
@@ -157,22 +158,26 @@ public class SREEventRegister {
             io.wifi.starrailexpress.util.WaypointSync.syncTo(handler.player);
             io.wifi.starrailexpress.shop.ShopPriceSyncServer.syncTo(handler.player);
         });
-        ServerPlayConnectionEvents.DISCONNECT.register((handler, server) -> {
-            io.wifi.starrailexpress.api.RoleVisibilityService.get(handler.player.serverLevel()).disconnect(handler.player.getUUID());
-            ServerPacketPreconditions.clearPlayerSessions(handler.player.getUUID());
-            io.wifi.starrailexpress.content.block.SecurityMonitorBlock.clearServerSession(handler.player.getUUID());
-            org.agmas.noellesroles.scene.SceneTaskManager.clear(handler.player.getUUID());
-            SREGameWorldComponent.perPlayerDarknessTime.remove(handler.player.getUUID());
-            SREGameWorldComponent gameWorldComponent = SREGameWorldComponent.KEY.get(handler.player.level());
-            var psychocca = SREPlayerPsychoComponent.KEY.get(handler.player);
+        ServerDisconnect.connection((handler, server) -> {
+            var player = handler.player;
+            ServerPacketPreconditions.clearPlayerSessions(player.getUUID());
+            io.wifi.starrailexpress.content.block.SecurityMonitorBlock.clearServerSession(player.getUUID());
+            org.agmas.noellesroles.scene.SceneTaskManager.clear(player.getUUID());
+        });
+        ServerDisconnect.round((handler, server) -> {
+            var player = handler.player;
+            io.wifi.starrailexpress.api.RoleVisibilityService.get(player.serverLevel()).disconnect(player.getUUID());
+            SREGameWorldComponent.perPlayerDarknessTime.remove(player.getUUID());
+            SREGameWorldComponent gameWorldComponent = SREGameWorldComponent.KEY.get(player.level());
+            var psychocca = SREPlayerPsychoComponent.KEY.get(player);
             if (psychocca.psychoTicks > 0) {
                 psychocca.stopPsychoAndRefreshPsychoCount(true);
                 psychocca.sync();
             }
-            var rfcca = RefugeeComponent.KEY.get(handler.player.level());
-            if (rfcca.isAnyRevivals) rfcca.players_stats.remove(handler.player.getUUID());
-            if (SRE.REPLAY_MANAGER != null && gameWorldComponent.getRole(handler.player) != null) {
-                SRE.REPLAY_MANAGER.addEvent(GameReplayData.EventType.PLAYER_LEAVE, handler.player.getUUID(), null, null, handler.player.getScoreboardName());
+            var rfcca = RefugeeComponent.KEY.get(player.level());
+            if (rfcca.isAnyRevivals) rfcca.players_stats.remove(player.getUUID());
+            if (SRE.REPLAY_MANAGER != null && gameWorldComponent.getRole(player) != null) {
+                SRE.REPLAY_MANAGER.addEvent(GameReplayData.EventType.PLAYER_LEAVE, player.getUUID(), null, null, player.getScoreboardName());
             }
         });
     }

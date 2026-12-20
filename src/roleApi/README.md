@@ -4,6 +4,17 @@ Role subclasses, skill handlers and component keys need the same binary type ide
 
 Use `:api` for general integrations. In particular, use `PlayerParticipation.isActive`, `RoundTime.ticks` and `ClientCosmetics.current()` for round membership, timing and appearance. Role extensions can additionally use `RoleClient` and `RoleRuntime` for live queries. Never cache a server or world beyond its lifetime.
 
+## Reading a shop quote or winner label
+
+Use `StoreOfferBuyPayload.CODEC` to forward the original displayed quote inside a compatible envelope.
+Use `key().role()` and `key().id()` together for lookup. Keep the quote opaque and preserve its
+price and ticket on the wire. Only the server validates the ticket and executes the purchase.
+Role authors register offers using the named `ShopEntry` constructors.
+
+Call `WinnerIds.translationKey(prefix, qualifiedWinner)` for client labels and replays.
+Provide the full translation key such as `game.win.star.example.watch` to support identical paths
+in different namespaces. A translation is for display only and cannot decide the winner.
+
 ## Maintaining the declarations
 
 - The seven files in this directory are the complete export list in the project's named namespace. The compiler takes only these files as inputs. Adding a public class or member to the game does not export it.

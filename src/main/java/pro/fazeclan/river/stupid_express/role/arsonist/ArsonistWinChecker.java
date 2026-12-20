@@ -27,9 +27,9 @@ public class ArsonistWinChecker {
                 }
             }
             if (players.size() == 1 && arsonistAlive) {
-                if (CuckooPlayerComponent.checkCuckooVictory(serverWorld)) { return GameUtils.WinStatus.CUSTOM; }
-                StupidRoleUtils.customWinnerWin(serverWorld, GameUtils.WinStatus.CUSTOM,
-                        SERoles.ARSONIST.identifier().getPath(), java.util.OptionalInt.of(SERoles.ARSONIST.color()));
+                var cuckoo = CuckooPlayerComponent.victory(serverWorld);
+                GameUtils.requestEnd(serverWorld, cuckoo != null ? cuckoo :
+                        io.wifi.starrailexpress.game.RoundOutcome.personal(SERoles.ARSONIST, SERoles.ARSONIST.color(), players.getFirst()));
                 return GameUtils.WinStatus.CUSTOM;
             }
             if (config.rolesSection.arsonistSection.arsonistKeepsGameGoing && arsonistAlive

@@ -2,6 +2,7 @@
 package net.exmo.sre.record;
 import com.google.gson.Gson;
 import com.google.gson.reflect.TypeToken;
+import io.wifi.starrailexpress.game.WinnerIds;
 import java.lang.reflect.Type;
 import java.util.ArrayList;
 import java.util.List;
@@ -52,11 +53,15 @@ public final class MatchRecord {
     public String toSummaryJson() { return GSON.toJson(toSummary()); }
     public static MatchRecord fromJson(String json) {
         if (json == null || json.isBlank()) { return null; }
-        return GSON.fromJson(json, MatchRecord.class);
+        MatchRecord record = GSON.fromJson(json, MatchRecord.class);
+        if (record != null) record.winningTeam = WinnerIds.storedTeam(record.winningTeam);
+        return record;
     }
     public static Summary summaryFromJson(String json) {
         if (json == null || json.isBlank()) { return null; }
-        return GSON.fromJson(json, Summary.class);
+        Summary summary = GSON.fromJson(json, Summary.class);
+        if (summary != null) summary.winningTeam = WinnerIds.storedTeam(summary.winningTeam);
+        return summary;
     }
     public static String summaryListToJson(List<Summary> summaries) {
         return GSON.toJson(summaries == null ? new ArrayList<Summary>() : summaries);
@@ -64,6 +69,10 @@ public final class MatchRecord {
     public static List<Summary> summaryListFromJson(String json) {
         if (json == null || json.isBlank()) { return new ArrayList<>(); }
         List<Summary> parsed = GSON.fromJson(json, SUMMARY_LIST_TYPE);
-        return parsed == null ? new ArrayList<>() : parsed;
+        if (parsed == null) return new ArrayList<>();
+        for (Summary summary : parsed) {
+            if (summary != null) summary.winningTeam = WinnerIds.storedTeam(summary.winningTeam);
+        }
+        return parsed;
     }
 }

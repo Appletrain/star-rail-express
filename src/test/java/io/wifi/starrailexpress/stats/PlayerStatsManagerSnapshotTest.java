@@ -29,6 +29,28 @@ class PlayerStatsManagerSnapshotTest {
     }
 
     @Test
+    void reconnectBeforeQueuedDisconnectRetainsDirtyStats(@TempDir Path dir) {
+        PlayerStatsManager.pathResolver = id -> dir.resolve(id + ".json");
+        var id = UUID.randomUUID();
+        var entry = PlayerStatsManager.entryForTest(id);
+        PlayerStatsManager.loadLocal(entry);
+        entry.stats.incrementTotalGamesPlayed();
+        PlayerStatsManager.saveLocalBlocking(entry);
+        entry.stats.incrementTotalGamesPlayed();
+        var returning = PlayerStatsManager.entryForTest(id);
+        assertSame(entry, returning);
+        PlayerStatsManager.loadLocal(returning);
+        assertTrue(returning.localDirty);
+        assertEquals(2, returning.stats.getTotalGamesPlayed());
+        PlayerStatsManager.saveLocalBlocking(returning);
+        PlayerStatsManager.resetForTest();
+        PlayerStatsManager.pathResolver = key -> dir.resolve(key + ".json");
+        var loaded = PlayerStatsManager.entryForTest(id);
+        PlayerStatsManager.loadLocal(loaded);
+        assertEquals(2, loaded.stats.getTotalGamesPlayed());
+    }
+
+    @Test
     void sameVersionSerializesOnceAcrossSaveAndSyncAndUpdatesBothClientCaches(@TempDir Path tempDir) {
         var now = new AtomicLong(10_000L);
         var serializeCalls = new AtomicInteger();

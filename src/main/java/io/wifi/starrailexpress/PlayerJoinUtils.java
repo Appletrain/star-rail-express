@@ -16,7 +16,6 @@ import io.wifi.starrailexpress.cca.SREGameWorldComponent;
 import io.wifi.starrailexpress.cca.SREGameWorldComponent.GameStatus;
 import io.wifi.starrailexpress.event.OnGameInitialized;
 import io.wifi.starrailexpress.network.SyncMapConfigPayload;
-import io.wifi.starrailexpress.util.SREItemUtils;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.MinecraftServer;
@@ -26,7 +25,8 @@ public class PlayerJoinUtils {
     private static final long WAITING_TIME = 100;
     public static record NewPlayerInfo(UUID player, long joinTime) {
     }
-    private static final ConcurrentHashMap<UUID, Long> pendingJoins = new ConcurrentHashMap<>();
+    private record PendingJoin(ServerPlayer player, ServerLevel world, long joinedAt) {}
+    private static final ConcurrentHashMap<UUID, PendingJoin> pendingJoins = new ConcurrentHashMap<>();
     private static final List<Predicate<ServerPlayer>> SKIP_PREDICATES = new CopyOnWriteArrayList<>();
     public static void registerSkipPredicate(Predicate<ServerPlayer> predicate) {
         if (predicate != null) {
@@ -61,23 +61,25 @@ public class PlayerJoinUtils {
         PlayerJoinUtils.adjustPlayerPosition(serverPlayer);
         SyncMapConfigPayload.sendToPlayer(serverPlayer);
         SREGameWorldComponent.KEY.syncWith(serverPlayer, (ComponentProvider) serverPlayer.level());
-        pendingJoins.put(serverPlayer.getUUID(), System.currentTimeMillis());
+        pendingJoins.put(serverPlayer.getUUID(),
+                new PendingJoin(serverPlayer, serverPlayer.serverLevel(), System.currentTimeMillis()));
     }
     public static void tick(MinecraftServer server) {
         long now = System.currentTimeMillis();
-        Iterator<Map.Entry<UUID, Long>> it = pendingJoins.entrySet().iterator();
+        Iterator<Map.Entry<UUID, PendingJoin>> it = pendingJoins.entrySet().iterator();
         while (it.hasNext()) {
-            Map.Entry<UUID, Long> entry = it.next();
+            Map.Entry<UUID, PendingJoin> entry = it.next();
             UUID uuid = entry.getKey();
-            long joinTime = entry.getValue();
-            if (now - joinTime >= WAITING_TIME) {
+            PendingJoin join = entry.getValue();
+            if (now - join.joinedAt() >= WAITING_TIME && pendingJoins.remove(uuid, join)) {
                 ServerPlayer player = server.getPlayerList().getPlayer(uuid);
                 // Rest and direct game-mode revivals also take precedence over the login snapshot.
-                if (player != null && !PlayerEliminationEvents.IS_RESTING.invoker().matches(player)
+                if (player == join.player() && player.serverLevel() == join.world()
+                        && server.getLevel(join.world().dimension()) == join.world()
+                        && !PlayerEliminationEvents.IS_RESTING.invoker().matches(player)
                         && (player.isSpectator() || SREGameWorldComponent.KEY.get(player.level()).getGameStatus() != GameStatus.ACTIVE)) {
                     adjustPlayerPosition(player);
                 }
-                it.remove();
             }
         }
     }
@@ -104,7 +106,7 @@ public class PlayerJoinUtils {
                 BlockPos spawn = serverWorld.getSharedSpawnPos();
                 float angle = serverWorld.getSharedSpawnAngle();
                 serverPlayer.teleportTo(serverWorld, spawn.getX(), spawn.getY(), spawn.getZ(), angle, 0);
-                SREItemUtils.clearItem(serverPlayer, (a) -> true);
+                // PlayerConnectionHooks clears once on login. Position retries must preserve restored items.
                 if (!serverPlayer.isCreative())
                     serverPlayer.setGameMode(net.minecraft.world.level.GameType.ADVENTURE);
             }

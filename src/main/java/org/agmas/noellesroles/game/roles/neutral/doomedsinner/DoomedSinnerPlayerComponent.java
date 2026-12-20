@@ -146,7 +146,7 @@ public class DoomedSinnerPlayerComponent implements RoleComponent, ServerTicking
         if (isNewReason && distinctReasons.size() >= requiredReasons && player.level() instanceof ServerLevel serverLevel) {
             announceProgress(deathReason, true);
             sync();
-            RoleUtils.customWinnerWin(serverLevel, GameUtils.WinStatus.CUSTOM, ModRoles.DOOMED_SINNER_ID.getPath(),
+            RoleUtils.customWinnerWin(serverLevel, GameUtils.WinStatus.CUSTOM, ModRoles.DOOMED_SINNER_ID.toString(),
                     OptionalInt.of(ModRoles.DOOMED_SINNER.color()));
             return;
         }
@@ -410,7 +410,7 @@ public class DoomedSinnerPlayerComponent implements RoleComponent, ServerTicking
             DoomedSinnerPlayerComponent component = KEY.getNullable(player);
             if (component != null && !component.permanentlyDead && component.requiredReasons > 0
                     && component.distinctReasons.size() >= component.requiredReasons) {
-                RoleUtils.customWinnerWin(serverLevel, GameUtils.WinStatus.CUSTOM, ModRoles.DOOMED_SINNER_ID.getPath(),
+                RoleUtils.customWinnerWin(serverLevel, GameUtils.WinStatus.CUSTOM, ModRoles.DOOMED_SINNER_ID.toString(),
                         OptionalInt.of(ModRoles.DOOMED_SINNER.color()));
                 return true;
             }

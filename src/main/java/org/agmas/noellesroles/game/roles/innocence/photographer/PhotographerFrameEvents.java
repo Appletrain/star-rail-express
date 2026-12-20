@@ -10,7 +10,7 @@ import io.wifi.starrailexpress.cca.SREGameWorldComponent;
 import io.wifi.starrailexpress.event.OnGameEnd;
 import io.wifi.starrailexpress.game.GameUtils;
 import net.fabricmc.fabric.api.event.player.UseEntityCallback;
-import net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents;
+import io.wifi.starrailexpress.game.ServerDisconnect;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.Registries;
@@ -59,7 +59,7 @@ public final class PhotographerFrameEvents {
             }
             return InteractionResult.PASS;
         });
-        ServerPlayConnectionEvents.DISCONNECT.register((handler, server) -> {
+        ServerDisconnect.connection((handler, server) -> {
             LAST_TELEPORT_TICK.remove(handler.player.getUUID());
         });
         OnGameEnd.EVENT.register((level, gameWorld) -> LAST_TELEPORT_TICK.clear());

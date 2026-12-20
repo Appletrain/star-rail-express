@@ -16,6 +16,7 @@ import io.wifi.starrailexpress.index.SREDataComponentTypes;
 import io.wifi.starrailexpress.index.TMMItems;
 import io.wifi.starrailexpress.network.ServerPacketPreconditions;
 import net.fabricmc.fabric.api.networking.v1.PayloadTypeRegistry;
+import io.wifi.starrailexpress.game.ServerDisconnect;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
 import net.minecraft.core.component.DataComponents;
@@ -61,7 +62,7 @@ public final class MafiaManager {
             }
         });
         GameUtils.CustomWinnersPredicates.add(entry -> {
-            if (entry != null && "godfather".equals(entry.getValue())
+            if (entry != null && io.wifi.starrailexpress.game.WinnerIds.matches(ModRoles.GODFATHER.identifier(), entry.getValue())
                     && entry.getKey() instanceof ServerPlayer sp) {
                 return isMafiaMember(sp);
             }
@@ -114,7 +115,7 @@ public final class MafiaManager {
                 }
             }
         });
-        ServerPlayConnectionEvents.DISCONNECT.register((handler, server) -> {
+        ServerDisconnect.round((handler, server) -> {
             ServerPlayer sp = handler.getPlayer();
             if (sp == null) return;
             if (SREGameWorldComponent.KEY.get(sp.level()).isRunning() && isGodfather(sp)) {
@@ -297,7 +298,7 @@ public final class MafiaManager {
                 mafiaAlive++;
         }
         if (mafiaAlive > 0 && alive == mafiaAlive) {
-            RoleUtils.customWinnerWin(level, WinStatus.CUSTOM, "godfather", java.util.OptionalInt.of(ModRoles.GODFATHER.color()));
+            RoleUtils.customWinnerWin(level, WinStatus.CUSTOM, ModRoles.GODFATHER.identifier().toString(), java.util.OptionalInt.of(ModRoles.GODFATHER.color()));
             return true;
         }
         return false;

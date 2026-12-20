@@ -157,9 +157,14 @@ class BugfixRegressionContractTest {
     void neutralEndChecksRunBeforeCuckooCanCommitAnEnding() throws IOException {
         var loop = collectCalls("io/wifi/starrailexpress/game/modes/SREMurderGameMode", "tickServerGameLoop")
                 .stream().map(Call::name).toList();
-        int claim = loop.indexOf("checkCuckooVictory");
+        int claim = loop.indexOf("choose");
         assertTrue(loop.indexOf("allowGameEnd") >= 0 && loop.indexOf("allowGameEnd") < claim);
-        assertTrue(claim < loop.indexOf("setRoundEndData"));
+        assertTrue(claim < loop.indexOf("submit"));
+        assertTrue(collectCalls("io/wifi/starrailexpress/game/EndEvaluation", "submit").stream()
+                .anyMatch(call -> call.name().equals("requestEnd")));
+        assertFalse(loop.contains("setRoundEndData") || loop.contains("stopGame") || loop.contains("checkCuckooVictory"));
+        var registration = collectCalls("org/agmas/noellesroles/CustomWinnerClass", "registerCustomWinners");
+        assertTrue(registration.stream().anyMatch(call -> call.name().equals("registerClaim")));
     }
 
     @Test

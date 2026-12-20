@@ -97,7 +97,7 @@ public class WayfarerPlayerComponent implements RoleComponent, ServerTickingComp
     private void finishAndWin() {
         this.phase = 4;
         if (this.player instanceof ServerPlayer sp) {
-            RoleUtils.customWinnerWin(sp.serverLevel(), WinStatus.CUSTOM, "wayfarer",
+            RoleUtils.customWinnerWin(sp.serverLevel(), WinStatus.CUSTOM, ModRoles.WAYFARER_ID.toString(),
                     OptionalInt.of(ModRoles.WAYFARER.getColor()));
         }
         this.sync();

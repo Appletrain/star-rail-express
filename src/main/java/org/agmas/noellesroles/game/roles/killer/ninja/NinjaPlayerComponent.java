@@ -10,7 +10,7 @@ import io.wifi.starrailexpress.event.OnPlayerDeath;
 import io.wifi.starrailexpress.event.OnPlayerKilledPlayer;
 import io.wifi.starrailexpress.game.GameUtils;
 import io.wifi.starrailexpress.index.TMMSounds;
-import net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents;
+import io.wifi.starrailexpress.game.ServerDisconnect;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.nbt.CompoundTag;
@@ -175,7 +175,7 @@ public class NinjaPlayerComponent implements RoleComponent, ServerTickingCompone
                 if (comp != null) { comp.clearShieldAndState(); }
             }
         });
-        ServerPlayConnectionEvents.DISCONNECT.register((handler, server) -> {
+        ServerDisconnect.round((handler, server) -> {
             NinjaPlayerComponent comp = KEY.getNullable(handler.getPlayer());
             if (comp != null) { comp.clearShieldAndState(); }
         });

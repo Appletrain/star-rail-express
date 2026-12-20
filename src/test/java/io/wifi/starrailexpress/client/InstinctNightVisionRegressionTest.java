@@ -40,6 +40,19 @@ class InstinctNightVisionRegressionTest {
     }
 
     @Test
+    void hudAndInventorySuppressLiveEffectsBeforeDrawing() throws IOException {
+        Path ui = Path.of("src/main/java/io/wifi/starrailexpress/mixin/client/ui");
+        String hud = Files.readString(ui.resolve("RenderEffectMixin.java"));
+        int guard = hud.indexOf("StatusEffectRenderer.suppressEffects(minecraft.player)");
+        assertTrue(guard > hud.indexOf("StatusEffectRenderer.resetLayout()") && guard >= 0);
+        assertTrue(hud.indexOf("ci.cancel()", guard) < hud.indexOf("StatusEffectRenderer.render("));
+        String inventory = Files.readString(ui.resolve("InventoryEffectsMixin.java"));
+        assertTrue(inventory.contains("StatusEffectRenderer.suppressEffects(Minecraft.getInstance().player)"));
+        assertTrue(Files.readString(Path.of("src/main/resources/starrailexpress.mixins.json"))
+                .contains("client.ui.InventoryEffectsMixin"));
+    }
+
+    @Test
     void killerRoleDefaultsToInstinctAndNightVisionWhileInnocentDoesNot() {
         SRERole killer = new NormalRole(ResourceLocation.fromNamespaceAndPath("starrailexpress", "test_killer"), 0xC13838, false, true, SRERole.MoodType.FAKE, -1, true);
         SRERole civilian = new NormalRole(ResourceLocation.fromNamespaceAndPath("starrailexpress", "test_civilian"), 0x36E51B, true, false, SRERole.MoodType.REAL, 200, false);

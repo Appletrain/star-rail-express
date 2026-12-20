@@ -500,6 +500,8 @@ public abstract class SRERole extends SREAbstractInfoClass
     public boolean isNeutralForKiller() { return this.isNeutralForKiller; }
     public boolean getNeutralForKiller() { return this.isNeutralForKiller; }
     public boolean isNeutralForInnocent() { return this.isNeutralForInnocent; }
+    /** Viewer permission for teammate membership, independent of seeing a teammate's actual role. */
+    public boolean canIdentifyKillerTeammates() { return true; }
     public boolean canSeeTeammateKillerRole() { return this.canSeeTeammateKillerRole; }
     public SRERole setCanSeeTeammateKillerRole(boolean canSeeKiller) {
         this.canSeeTeammateKillerRole = canSeeKiller;

@@ -58,9 +58,10 @@ public final class LifecyclePairTest implements ClientModInitializer {
                 int step = ++liveViews;
                 boolean inspected = port != 0 && step == 2;
                 boolean observing = port != 0 && step == 5;
-                boolean teammate = step == 4;
+                // Only the killer (host) sees its ally. The Jester guest receives no membership bit.
+                boolean teammate = step == 4 && port == 0;
                 var expected = inspected || observing ? io.wifi.starrailexpress.api.TMMRoles.CIVILIAN
-                        : teammate && port == 0 ? org.agmas.noellesroles.role.ModRoles.JESTER : null;
+                        : teammate ? org.agmas.noellesroles.role.ModRoles.JESTER : null;
                 if (step != Integer.parseInt(parts[0]) || game.getVisibleRole(client.player.getUUID()) == null
                         || game.getRoles().size() != (expected == null ? 1 : 2) || game.getVisibleRole(target) != expected
                         || game.isVisibleTeammate(target) != teammate || game.isInspected(target) != inspected

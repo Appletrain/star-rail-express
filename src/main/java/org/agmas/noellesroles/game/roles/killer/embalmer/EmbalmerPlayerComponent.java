@@ -3,7 +3,7 @@ package org.agmas.noellesroles.game.roles.killer.embalmer;
 import io.wifi.starrailexpress.api.RoleComponent;
 import io.wifi.starrailexpress.cca.SREGameWorldComponent;
 import io.wifi.starrailexpress.game.GameUtils;
-import net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents;
+import io.wifi.starrailexpress.game.ServerDisconnect;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.nbt.CompoundTag;
@@ -29,7 +29,7 @@ public class EmbalmerPlayerComponent implements RoleComponent, ServerTickingComp
     public static final int PITCH_MIN = 70;
     public static final int PITCH_MAX = 130;
     static {
-        ServerPlayConnectionEvents.DISCONNECT.register((handler, server) -> {
+        ServerDisconnect.round((handler, server) -> {
             EmbalmerPlayerComponent comp = KEY.getNullable(handler.getPlayer());
             if (comp != null && comp.masqueradeActive) {
                 comp.clear();

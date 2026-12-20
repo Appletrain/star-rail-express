@@ -8,6 +8,8 @@ import net.minecraft.core.component.DataComponents;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
+import net.minecraft.resources.ResourceLocation;
+import java.util.UUID;
 import net.minecraft.world.item.component.Unbreakable;
 import org.agmas.noellesroles.role.BounsRoles;
 import org.agmas.noellesroles.role.ModMeetingRoles;
@@ -50,31 +52,36 @@ public class RoleInitialItems {
         }
         return result;
     }
+    // Never send role ownership to clients, change item equality or conflate a purchase with a grant.
+    // Only distinct equipment is reclaimable. Ordinary stackable supplies may merge with personal items.
+    public interface GrantedStack {
+        Grant sre$getGrant();
+        void sre$setGrant(Grant grant);
+    }
+    public record Grant(UUID owner, ResourceLocation role) {}
+
     public static void addInitialItemsForRole(Player player, SRERole role) {
-        var patch = patchedItems(role, player);
-        if (patch != null) {
-            for (var stack : patch) MCItemsUtils.insertStackInFreeSlot(player, stack);
-            return;
-        }
-        List<Supplier<ItemStack>> itemSuppliers = RoleInitialItems.INITIAL_ITEMS_MAP.get(role);
-        if (itemSuppliers != null) {
-            for (Supplier<ItemStack> itemSupplier : itemSuppliers) {
-                ItemStack itemStack = itemSupplier.get();
-                if (itemStack != null && !itemStack.isEmpty()) {
-                    MCItemsUtils.insertStackInFreeSlot(player, normalizeInitialItemForRole(role, itemStack));
-                }
+        if (role == null || player.level().isClientSide) return;
+        Grant grant = new Grant(player.getUUID(), role.identifier());
+        for (var stack : getInitialItemsForRole(role, player)) {
+            if (stack.getMaxStackSize() == 1 && (Object) stack instanceof GrantedStack equipment) {
+                equipment.sre$setGrant(grant);
             }
-        } else {
-            List<ItemStack> defaultItems = role.getDefaultItems();
-            if (defaultItems != null) {
-                for (ItemStack stack : defaultItems) {
-                    if (stack != null && !stack.isEmpty()) {
-                        MCItemsUtils.insertStackInFreeSlot(player, normalizeInitialItemForRole(role, stack));
-                    }
-                }
+            MCItemsUtils.insertStackInFreeSlot(player, stack);
+        }
+    }
+
+    /** Use both identities so another player's dropped equipment of the same role is safe. */
+    public static void reclaimInitialItems(Player player, SRERole role) {
+        var grant = new Grant(player.getUUID(), role.identifier());
+        var inventory = player.getInventory();
+        for (int slot = 0; slot < inventory.getContainerSize(); slot++) {
+            if ((Object) inventory.getItem(slot) instanceof GrantedStack equipment && grant.equals(equipment.sre$getGrant())) {
+                inventory.setItem(slot, ItemStack.EMPTY);
             }
         }
     }
+
     public static ArrayList<ItemStack> getInitialItemsForRole(SRERole role) {
         var patch = patchedItems(role, null);
         if (patch != null) return patch;

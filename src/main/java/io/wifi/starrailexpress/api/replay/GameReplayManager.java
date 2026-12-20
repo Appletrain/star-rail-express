@@ -360,8 +360,10 @@ public class GameReplayManager implements IGameReplayRecorder {
       String message, HolderLookup.Provider provider, boolean hidden) {
     String safeItemUsed = itemUsed != null ? itemUsed : "minecraft:air";
     String safeMessage = message != null ? message : "";
+    var offer = type == GameReplayData.EventType.STORE_BUY
+        ? io.wifi.starrailexpress.game.SuccessfulShopEffectScope.consumeStoreReplay(sourcePlayer) : null;
     GameReplayData.ReplayEvent event = new GameReplayData.ReplayEvent(type, sourcePlayer, targetPlayer,
-        safeItemUsed, safeMessage, hidden);
+        safeItemUsed, safeMessage, offer == null ? "" : offer.role().toString(), offer == null ? "" : offer.id(), hidden);
     currentReplayData.addEvent(event);
     ReplayEvent event1 = convertReplayEvent(event, provider);
     Component eventText = null;

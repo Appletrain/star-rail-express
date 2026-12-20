@@ -141,7 +141,7 @@ public class RecorderPlayerComponent implements RoleComponent, ServerTickingComp
         if (correctGuesses >= requiredCorrect) {
             if (player.level() instanceof ServerLevel serverLevel) {
                 RoleUtils.customWinnerWin(serverLevel, GameUtils.WinStatus.CUSTOM,
-                        ModRoles.RECORDER_ID.getPath(), OptionalInt.of(ModRoles.RECORDER.color()));
+                        ModRoles.RECORDER_ID.toString(), OptionalInt.of(ModRoles.RECORDER.color()));
             }
             for (Player p : player.level().players()) {
                 p.displayClientMessage(Component.translatable("message.noellesroles.recorder.win", player.getName())

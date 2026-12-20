@@ -6,7 +6,7 @@ import io.wifi.starrailexpress.event.AllowShootRevolverDrop;
 import io.wifi.starrailexpress.event.OnPlayerDeath;
 import io.wifi.starrailexpress.game.GameConstants;
 import io.wifi.starrailexpress.util.TrueFalseResult;
-import net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents;
+import io.wifi.starrailexpress.game.ServerDisconnect;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.player.Player;
@@ -27,7 +27,7 @@ public final class AmonEventHandler {
             AmonPlayerComponent comp = AmonPlayerComponent.KEY.getNullable(amon);
             if (comp != null) { comp.cleanupOnDeathOrDisconnect(); }
         });
-        ServerPlayConnectionEvents.DISCONNECT.register((handler, server) -> {
+        ServerDisconnect.round((handler, server) -> {
             ServerPlayer sp = handler.getPlayer();
             if (sp == null) return;
             AmonPlayerComponent comp = AmonPlayerComponent.KEY.getNullable(sp);

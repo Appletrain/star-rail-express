@@ -13,6 +13,7 @@ import net.fabricmc.fabric.api.event.EventFactory;
 import net.minecraft.client.DeltaTracker;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.player.Player;
 
 /** Client-only hooks for the live camera and the final, viewer-specific presentation. */
 public final class RoleViewEvents {
@@ -53,10 +54,17 @@ public final class RoleViewEvents {
 
     @FunctionalInterface public interface Camera { void beforeRender(DeltaTracker delta); }
     @FunctionalInterface public interface Highlight { OptionalInt apply(Entity target, OptionalInt current); }
+    @FunctionalInterface public interface InstinctGrant { boolean active(Player viewer); }
     @FunctionalInterface public interface ScreenLock { boolean blocked(Screen screen); }
 
     public static final Event<Camera> BEFORE_RENDER_LEVEL = EventFactory.createArrayBacked(Camera.class,
             listeners -> delta -> { for (var listener : listeners) listener.beforeRender(delta); });
+    /** Temporarily grants ordinary instinct and its night vision. Read synchronized state only. */
+    public static final Event<InstinctGrant> GRANT_INSTINCT = EventFactory.createArrayBacked(InstinctGrant.class,
+            listeners -> viewer -> {
+                for (var listener : listeners) if (listener.active(viewer)) return true;
+                return false;
+            });
     public static final Event<Highlight> INSTINCT = EventFactory.createArrayBacked(Highlight.class,
             listeners -> (target, current) -> {
                 for (var listener : listeners) current = listener.apply(target, current);

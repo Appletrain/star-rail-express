@@ -4,7 +4,7 @@ import io.wifi.starrailexpress.contract.economy.EconomyEvents.LedgerCategory;
 
 import io.wifi.starrailexpress.SREConfig;
 import io.wifi.starrailexpress.api.GameMode;
-import io.wifi.starrailexpress.cca.SREGameRoundEndComponent;
+import io.wifi.starrailexpress.game.RoundOutcome;
 import io.wifi.starrailexpress.cca.SREGameTimeComponent;
 import io.wifi.starrailexpress.cca.SREGameWorldComponent;
 import io.wifi.starrailexpress.cca.SREPlayerShopComponent;
@@ -102,23 +102,13 @@ public class SRESuperLooseEndGameMode extends GameMode {
             }
         }
 
-        SREGameRoundEndComponent roundEnd = SREGameRoundEndComponent.KEY.get(serverWorld);
         if (alive.isEmpty()) {
-            roundEnd.setRoundEndData(new ArrayList<>(serverWorld.players()), GameUtils.WinStatus.NO_PLAYER);
-            GameUtils.stopGame(serverWorld);
+            GameUtils.requestEnd(serverWorld, RoundOutcome.faction(GameUtils.WinStatus.NO_PLAYER));
         } else if (alive.size() == 1) {
             ServerPlayer winner = alive.getFirst();
-            gameWorldComponent.setLooseEndWinner(winner.getUUID());
-            roundEnd.CustomWinnerID = "loose_end";
-            roundEnd.CustomWinnerPlayers.clear();
-            roundEnd.CustomWinnerPlayers.add(winner.getUUID());
-            roundEnd.setRoundEndData(new ArrayList<>(serverWorld.players()), GameUtils.WinStatus.LOOSE_END);
-            roundEnd.setPlayerWin(winner.getUUID(), true);
-            roundEnd.sync();
-            GameUtils.stopGame(serverWorld);
+            GameUtils.requestEnd(serverWorld, RoundOutcome.looseEnd(winner));
         } else if (!SREGameTimeComponent.KEY.get(serverWorld).hasTime()) {
-            roundEnd.setRoundEndData(new ArrayList<>(serverWorld.players()), GameUtils.WinStatus.TIME);
-            GameUtils.stopGame(serverWorld);
+            GameUtils.requestEnd(serverWorld, RoundOutcome.faction(GameUtils.WinStatus.TIME));
         }
     }
 }

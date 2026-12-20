@@ -77,10 +77,13 @@ public class GameReplayData {
     public List<UUID> getLooseEndPlayers() { return looseEndPlayers; }
     public UUID getWinningPlayer() { return winningPlayer; }
     public MutableComponent getWinningTitle() {
-        if (winningTitle == null) { return Component.translatable("announcement.star.win." + getWinningTeam().toLowerCase()); }
+        if (winningTitle == null) {
+            String team = winningTeam == null ? "" : getWinningTeam().toLowerCase(Locale.ROOT);
+            return Component.translatable(io.wifi.starrailexpress.game.WinnerIds.translationKey("announcement.star.win.", team));
+        }
         return winningTitle;
     }
-    public String getWinningTeam() { return winningTeam; }
+    public String getWinningTeam() { return io.wifi.starrailexpress.game.WinnerIds.storedTeam(winningTeam); }
     public List<ReplayEvent> getTimeline() { return timeline; }
     public Map<UUID, String> getPlayerRoles() { return playerRoles; }
     public Map<UUID, Boolean> getPlayerResults() {

@@ -127,7 +127,9 @@ public class FoolPlayerComponent implements RoleComponent {
         this.sync();
         return true;
     }
-    public boolean hasActiveHeretic(long currentTick) { return hereticTarget != null; }
+    public boolean hasActiveHeretic(long currentTick) {
+        return hereticTarget != null && (hereticEndTick <= 0 || currentTick < hereticEndTick);
+    }
     public boolean isCurrentHeretic(Player target) {
         return hasActiveHeretic(player.level().getGameTime()) && target.getUUID().equals(hereticTarget);
     }

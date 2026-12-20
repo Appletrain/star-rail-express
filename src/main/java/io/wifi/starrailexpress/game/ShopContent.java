@@ -65,6 +65,10 @@ public class ShopContent {
     public static List<ShopEntry> getShopEntries(ResourceLocation role) {
         SRERole sreRole = TMMRoles.ROLES.get(role);
         if (sreRole == null) { return List.of(); }
+        var result = sourceEntries(role, sreRole);
+        return io.wifi.starrailexpress.api.registry.RoleShops.project(role, RoleCatalog.active().resolvedShop(role, result));
+    }
+    public static List<ShopEntry> sourceEntries(ResourceLocation role, SRERole sreRole) {
         final var shopEntries = sreRole.getShopEntries();
         List<ShopEntry> result = List.of();
         if (shopEntries != null) {
@@ -74,7 +78,7 @@ public class ShopContent {
         } else {
             if (sreRole.canUseKiller()) { result = getDefaultKnifeEntries(); }
         }
-        return io.wifi.starrailexpress.api.registry.RoleShops.project(role, RoleCatalog.active().resolvedShop(role, result));
+        return result;
     }
     public static ShopEntry createSheriffBulletEntry() {
         return new ShopEntry(ModItems.BULLET.getDefaultInstance(), SREConfig.instance().sheriffBulletPrice,

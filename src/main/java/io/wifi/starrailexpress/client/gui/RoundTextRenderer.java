@@ -359,7 +359,7 @@ public class RoundTextRenderer {
             case NO_PLAYER:
                 return Component.translatable("announcement.star.win.noplayer", winner).withColor(Color.LIGHT_GRAY.getRGB());
             case CUSTOM:
-                return Component.translatable("announcement.star.win." + roundEnd.CustomWinnerID, winner)
+                return Component.translatable(winnerKey("announcement.star.win.", roundEnd.CustomWinnerID), winner)
                         .withColor(roundEnd.CustomWinnerColor);
             case CUSTOM_COMPONENT:
                 return Component.literal("").withColor(roundEnd.CustomWinnerColor).append(roundEnd.CustomWinnerTitle);
@@ -377,13 +377,16 @@ public class RoundTextRenderer {
         cachedGoalText = null;
         cachedCanJumpTip = null;
     }
+    private static String winnerKey(String prefix, String id) {
+        return io.wifi.starrailexpress.game.WinnerIds.translationKey(prefix, id);
+    }
     private static MutableComponent getWinMessage(SREGameRoundEndComponent roundEnd, String winner) {
         if (roundEnd.getWinStatus().equals(WinStatus.CUSTOM)) {
             if (winner != null) {
-                return Component.translatable("game.win.star." + roundEnd.CustomWinnerID, winner);
+                return Component.translatable(winnerKey("game.win.star.", roundEnd.CustomWinnerID), winner);
             } else {
                 Component winners = roundEnd.getCustomWinners();
-                return Component.translatable("game.win.star." + roundEnd.CustomWinnerID, winners);
+                return Component.translatable(winnerKey("game.win.star.", roundEnd.CustomWinnerID), winners);
             }
         } else if (roundEnd.getWinStatus().equals(WinStatus.CUSTOM_COMPONENT)) {
             if (roundEnd.CustomWinnerSubtitle != null)

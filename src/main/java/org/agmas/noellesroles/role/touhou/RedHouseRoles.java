@@ -35,7 +35,7 @@ public class RedHouseRoles {
   public static final ResourceLocation MAID_SAKUYA_ID = id("maid_sakuya");
   public static final ResourceLocation HOAN_MEIRIN_ID = id("hoan_meirin");
   public static SRERole KOAKUMA = new TouhouRole(KOAKUMA_ID, new Color(175, 94, 83).getRGB(),
-          false, false, SRERole.MoodType.FAKE, Integer.MAX_VALUE, true).addFlag("th_redhouse").setNeutralForKiller(true).setCanUseInstinct(true);
+          false, false, SRERole.MoodType.FAKE, Integer.MAX_VALUE, true).addFlag("th_redhouse").setNeutralForKiller(true).setCanUseInstinctAndNightVision(true);
   public static SRERole DAIYOUSEI = new TouhouRole(DAIYOUSEI_ID, new Color(171, 216, 167).getRGB(),
           true, false, SRERole.MoodType.FAKE, TMMRoles.CIVILIAN_MAX_SPRINT_TICKS, false) {
         @Override public InteractionResult onDropItem(Player player, ItemStack item) {

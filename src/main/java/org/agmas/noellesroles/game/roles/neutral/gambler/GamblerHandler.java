@@ -153,7 +153,7 @@ public class GamblerHandler {
             net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking.send(serverPlayer,
                     new org.agmas.noellesroles.packet.GamblerMiracleS2CPacket(victimPos));
         }
-        RoleUtils.customWinnerWin(serverWorld, GameUtils.WinStatus.GAMBLER, "gambler", null);
+        RoleUtils.customWinnerWin(serverWorld, GameUtils.WinStatus.GAMBLER, ModRoles.GAMBLER.identifier().toString(), null);
     }
     private static void spawnLightning(ServerLevel level, Vec3 pos) {
         LightningBolt lightning = EntityType.LIGHTNING_BOLT.create(level);

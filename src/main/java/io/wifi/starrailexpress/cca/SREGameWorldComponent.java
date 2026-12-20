@@ -358,6 +358,9 @@ public class SREGameWorldComponent implements AutoSyncedComponent, ServerTicking
     public boolean isInstinctHidden(UUID target) {
         return SRERoleWorldComponent.KEY.get(world).isInstinctHidden(target);
     }
+    public boolean isInstinctHidden(UUID target, boolean enabled) {
+        return SRERoleWorldComponent.KEY.get(world).isInstinctHidden(target, enabled);
+    }
     public @Nullable Integer getInstinctColorOverride(UUID target) {
         return SRERoleWorldComponent.KEY.get(world).getInstinctColorOverride(target);
     }
@@ -595,8 +598,7 @@ public class SREGameWorldComponent implements AutoSyncedComponent, ServerTicking
                     }
                 }
                 if (!anyStrictAlive) {
-                    SREGameRoundEndComponent.KEY.get(serverWorld).setRoundEndData(new ArrayList<>(levelPlayers), WinStatus.NO_PLAYER);
-                    GameUtils.stopGame(serverWorld);
+                    GameUtils.requestEnd(serverWorld, io.wifi.starrailexpress.game.RoundOutcome.faction(WinStatus.NO_PLAYER));
                     return;
                 }
                 var worldModifierComponent = WorldModifierComponent.KEY.get(world);
@@ -986,8 +988,9 @@ public class SREGameWorldComponent implements AutoSyncedComponent, ServerTicking
         }
     }
     public boolean canSeeKillerTeammate(Player player) {
-        if (player != null && isConverted(player.getUUID())) return true;
         SRERole role = getRole(player);
+        if (role != null && !role.canIdentifyKillerTeammates()) return false;
+        if (player != null && isConverted(player.getUUID())) return true;
         return role != null && role.canSeeTeammateKillerRole();
     }
     public boolean isKillerTeamRole(SRERole role) {

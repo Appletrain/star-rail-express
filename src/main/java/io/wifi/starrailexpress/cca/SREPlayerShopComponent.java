@@ -3,6 +3,13 @@ package io.wifi.starrailexpress.cca;
 import io.wifi.starrailexpress.game.ProductionBalance;
 import io.wifi.starrailexpress.contract.match.RoleBalancePreset.Role;
 import io.wifi.starrailexpress.game.SuccessfulShopEffectScope;
+import io.wifi.starrailexpress.game.ShopRound;
+import io.wifi.starrailexpress.api.registry.RoleComponents;
+import io.wifi.starrailexpress.api.registry.RolePacks;
+import io.wifi.starrailexpress.network.original.StoreOfferBuyPayload;
+import io.wifi.starrailexpress.shop.OfferKey;
+import net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents;
+import net.fabricmc.fabric.api.event.lifecycle.v1.ServerEntityEvents;
 
 import io.wifi.starrailexpress.contract.role.RoleBehaviorEvents;
 import io.wifi.starrailexpress.api.RoundRules;
@@ -39,6 +46,7 @@ import org.ladysnake.cca.api.v3.component.ComponentRegistry;
 import org.ladysnake.cca.api.v3.component.tick.ClientTickingComponent;
 import org.ladysnake.cca.api.v3.component.tick.ServerTickingComponent;
 import java.util.List;
+import java.util.UUID;
 public class SREPlayerShopComponent implements RoleComponent, ServerTickingComponent, ClientTickingComponent {
     public static final ComponentKey<SREPlayerShopComponent> KEY = ComponentRegistry.getOrCreate(SRE.id("shop"),
             SREPlayerShopComponent.class);
@@ -47,7 +55,12 @@ public class SREPlayerShopComponent implements RoleComponent, ServerTickingCompo
     public int balance = 0;
     public long grenadeLastPurchaseTime = Long.MIN_VALUE;
     public int total_cost = 0;
-    private final java.util.Map<String, Integer> rolePurchases = new java.util.HashMap<>();
+    private ShopRound.Account local = new ShopRound.Account();
+    private final ShopRound.Quotes quotes = new ShopRound.Quotes();
+    private UUID displayedToken;
+    private StoreOfferBuyPayload order;
+    private boolean purchasing;
+    private long lastRejection = Long.MIN_VALUE;
     private final ShopPurchaseCooldownTracker purchaseCooldowns = new ShopPurchaseCooldownTracker();
     public SREPlayerShopComponent(Player player) { this.player = player; }
     @Override public Player getPlayer() { return this.player; }
@@ -59,7 +72,9 @@ public class SREPlayerShopComponent implements RoleComponent, ServerTickingCompo
         this.grenadeLastPurchaseTime = Long.MIN_VALUE;
         this.total_cost = 0;
         this.purchaseCooldowns.clear();
-        rolePurchases.clear();
+        local = new ShopRound.Account();
+        quotes.clear();
+        displayedToken = null;
         if (dirty) {
             this.sync();
         }
@@ -148,18 +163,91 @@ public class SREPlayerShopComponent implements RoleComponent, ServerTickingCompo
         return applied;
     }
 
+    /** Only an owner's private component sync contains the ticket used to submit a displayed quote. */
+    public UUID displayedToken() { return displayedToken; }
+
+    public void buyDisplayed(StoreOfferBuyPayload request) {
+        if (purchasing || order != null || request == null) return;
+        var previous = quotes.current();
+        order = request;
+        try {
+            tryBuy(-1);
+        } finally {
+            order = null;
+            // Success with a balance delta already synced, so normally this is only the refusal path.
+            if (previous != null && quotes.current() == null) refreshOwner();
+        }
+    }
+
+    public void rejectLegacyOrder() {
+        rejectOrder(Component.translatableWithFallback("message.tip.shop_version",
+                "Shop versions are incompatible. Update the client and server to buy items."));
+    }
+
+    private void staleOrder() { rejectOrder(Component.translatable("message.tip.shop_quote_changed")); }
+
+    private void rejectOrder(Component reason) {
+        if (!(player instanceof ServerPlayer buyer)) return;
+        long now = buyer.serverLevel().getGameTime();
+        if (lastRejection <= now && lastRejection > now - 5) return;
+        lastRejection = now;
+        buyer.displayClientMessage(reason.copy().withStyle(ChatFormatting.DARK_RED), true);
+        refreshOwner();
+    }
+
+    private void refreshOwner() {
+        if (!(player instanceof ServerPlayer buyer)) return;
+        refreshQuote(buyer);
+        sync();
+    }
+
+    private boolean refreshQuote(ServerPlayer buyer) {
+        var account = ShopRound.active(buyer);
+        var role = account == null || !GameUtils.isPlayerAliveAndSurvival(buyer)
+                ? null : SREGameWorldComponent.KEY.get(buyer.serverLevel()).getRole(buyer);
+        return quotes.refresh(account, role == null ? null : role.identifier(), RolePacks.revision(),
+                buyer.serverLevel().getGameTime());
+    }
+
+    /** The int overload is retained for trusted in-process callers. Network orders resolve by identity. */
     public void tryBuy(int index) {
+        if (!(player instanceof ServerPlayer buyer) || purchasing) return;
+        if (!buyer.getServer().isSameThread()) throw new IllegalStateException("Shop purchases require the server thread");
+        var account = ShopRound.active(buyer);
+        if (account == null) {
+            if (order != null) { staleOrder(); return; }
+            if (ShopRound.inProgress()) return;
+            account = local;
+        }
+        if (!account.enter()) return;
+        purchasing = true;
+        OfferKey deliveredKey = null;
         try (var scope = SuccessfulShopEffectScope.begin(player)) {
-            if (!(player instanceof ServerPlayer buyer) || index < 0 || index >= getShopEntries().size())
-                return;
-            ShopEntry entry = getShopEntries().get(index);
             var currentRole = SREGameWorldComponent.KEY.get(player.level()).getRole(player);
             if (currentRole == null) return;
-            var menu = io.wifi.starrailexpress.api.registry.RolePacks.components(currentRole.identifier())
-                    .get(io.wifi.starrailexpress.api.registry.RoleComponents.SHOP);
-            String offerKey = currentRole.identifier() + "/" + index;
-            if (menu != null && (index >= menu.entries().size()
-                    || rolePurchases.getOrDefault(offerKey, 0) >= menu.entries().get(index).maxPurchases())) return;
+            var roleId = currentRole.identifier();
+            if (order != null && (!roleId.equals(order.key().role()) || !quotes.consume(order.token(), account,
+                    roleId, RolePacks.revision(), buyer.serverLevel().getGameTime()))) {
+                staleOrder();
+                return;
+            }
+            var entries = getShopEntries();
+            if (order != null) {
+                for (int i = 0; i < entries.size(); i++) {
+                    if (order.key().id().equals(entries.get(i).offerId())) { index = i; break; }
+                }
+            }
+            if (index < 0 || index >= entries.size()) {
+                if (order != null) staleOrder();
+                return;
+            }
+            ShopEntry entry = entries.get(index);
+            var itemId = BuiltInRegistries.ITEM.getKey(entry.stack().getItem());
+            var key = new OfferKey(roleId, entry.offerId() == null ? OfferKey.itemId(itemId) : entry.offerId());
+            var menu = RolePacks.components(roleId).get(RoleComponents.SHOP);
+            if (menu != null && index >= menu.entries().size()) return;
+            int limit = menu == null ? Integer.MAX_VALUE : menu.entries().get(index).maxPurchases();
+            if (!account.available(key, limit)) return;
             if (BuiltinRoleModuleHooks.get().safeTime(player)) {
                 this.player.displayClientMessage(Component.translatable("message.tip.purchase_failed_with_reason",
                                         Component.translatable("message.tip.purchase_failed.safe_time"))
@@ -189,7 +277,6 @@ public class SREPlayerShopComponent implements RoleComponent, ServerTickingCompo
                 this.grenadeLastPurchaseTime = Long.MIN_VALUE;
             }
             int quote = DynamicShopComponent.KEY.get(this.player).effectivePrice(entry);
-            var itemId = BuiltInRegistries.ITEM.getKey(entry.stack().getItem());
             List<Runnable> afterSuccess = new java.util.ArrayList<>();
             var context = new ShopPurchaseContext(buyer, itemId, index, quote,
                     entry.stack().copy(), player.level().getGameTime(), entry, afterSuccess::add);
@@ -207,19 +294,43 @@ public class SREPlayerShopComponent implements RoleComponent, ServerTickingCompo
             }
             int price = verdict.finalPrice();
             if (price < 0) return;
+            if (order != null && price != order.displayedPrice()) { staleOrder(); return; }
             boolean isOnCooldown = this.isShopOnCooldown(entry);
             boolean haveEnoughBalance = this.balance >= price;
             entry.setFailedMessage(null);
+            boolean delivered = false;
             if (haveEnoughBalance && !isOnCooldown
                     && entry.canDisplay(this.player) && entry.canBuy(this.player) && !entry.isSafeTime(this.player)
-                    && EconomyEvents.ALLOW_PURCHASE.invoker().allow(context, price)
-                    && grantPurchase(entry, verdict)) {
+                    && EconomyEvents.ALLOW_PURCHASE.invoker().allow(context, price)) {
+                if (order != null && (ShopRound.active(buyer) != account ||
+                        SREGameWorldComponent.KEY.get(player.level()).getRole(player) != currentRole)) return;
+                var checkpoint = new PurchaseCheckpoint(buyer);
+                try {
+                    delivered = grantPurchase(entry, verdict);
+                } catch (RuntimeException | Error failure) {
+                    // A third-party callback may already have changed the world. Roll back local
+                    // inventory, but never re-run a callback with unknown external side effects.
+                    account.requireReview(key);
+                    SRE.LOGGER.error("Shop grant needs review: buyer={} offer={}", buyer.getUUID(), key, failure);
+                    buyer.displayClientMessage(Component.translatable("message.tip.shop_review"), true);
+                    if (failure instanceof Error error) throw error;
+                    return;
+                } finally {
+                    if (!delivered) {
+                        scope.discardPendingEffects();
+                        checkpoint.rollback();
+                    }
+                }
+            }
+            if (delivered) {
+                deliveredKey = key;
+                account.commit(key);
                 this.total_cost += price;
-                if (menu != null) rolePurchases.merge(offerKey, 1, Integer::sum);
                 if (entry.stack().is(TMMItems.GRENADE)) { this.grenadeLastPurchaseTime = player.level().getGameTime(); }
                 if (verdict.postPurchaseCooldownTicks() < 0) applyPurchaseCooldownOnBuy(entry);
-                else this.purchaseCooldowns.addCooldown(itemId, verdict.postPurchaseCooldownTicks());
+                else this.purchaseCooldowns.addCooldown(key.cooldown(itemId), verdict.postPurchaseCooldownTicks());
                 // Record the offer first. The committed balance delta is authoritative for accounting.
+                scope.expectStoreReplay(buyer.getUUID(), key);
                 SRE.REPLAY_MANAGER.recordStoreBuy(buyer.getUUID(), itemId, entry.stack().getCount(), price);
                 int applied = mutateBalance(-price, LedgerCategory.SHOP_PURCHASE, itemId, null);
                 if (this.player instanceof ServerPlayer player) {
@@ -263,6 +374,58 @@ public class SREPlayerShopComponent implements RoleComponent, ServerTickingCompo
                 }
             }
             this.sync();
+        } catch (RuntimeException failure) {
+            if (deliveredKey == null) throw failure;
+            // Delivery succeeded. A replay, accounting, or post-commit hook failed.
+            // The item and quota must never be retried as a new grant.
+            account.requireReview(deliveredKey);
+            SRE.LOGGER.error("Shop commit needs review: buyer={} offer={} balance={} spent={}",
+                    buyer.getUUID(), deliveredKey, balance, total_cost, failure);
+            buyer.displayClientMessage(Component.translatable("message.tip.shop_review"), true);
+        } finally {
+            purchasing = false;
+            account.leave();
+        }
+    }
+
+    private final class PurchaseCheckpoint {
+        private final ServerPlayer buyer;
+        private final List<ItemStack> inventory = new java.util.ArrayList<>();
+        private final int before = balance;
+        private final int spent = total_cost;
+        private final long grenade = grenadeLastPurchaseTime;
+        private final CompoundTag cooldowns = new CompoundTag();
+        private final java.util.Map<Item, ItemCooldowns.CooldownInstance> skills;
+        PurchaseCheckpoint(ServerPlayer buyer) {
+            this.buyer = buyer;
+            skills = new java.util.HashMap<>(buyer.getCooldowns().cooldowns);
+            for (int i = 0; i < buyer.getInventory().getContainerSize(); i++) {
+                inventory.add(buyer.getInventory().getItem(i).copy());
+            }
+            purchaseCooldowns.writeToNbt(cooldowns, NBT_PURCHASE_COOLDOWNS);
+        }
+        void rollback() {
+            boolean dirty = false;
+            for (int i = 0; i < inventory.size(); i++) {
+                if (!ItemStack.matches(inventory.get(i), buyer.getInventory().getItem(i))) {
+                    buyer.getInventory().setItem(i, inventory.get(i));
+                    dirty = true;
+                }
+            }
+            if (dirty) buyer.containerMenu.broadcastChanges();
+            total_cost = spent;
+            grenadeLastPurchaseTime = grenade;
+            purchaseCooldowns.readFromNbt(cooldowns, NBT_PURCHASE_COOLDOWNS);
+            var tracker = buyer.getCooldowns();
+            for (Item item : List.copyOf(tracker.cooldowns.keySet())) {
+                if (!skills.containsKey(item)) tracker.removeCooldown(item);
+            }
+            skills.forEach((item, previous) -> {
+                if (tracker.cooldowns.put(item, previous) != previous) {
+                    tracker.onCooldownStarted(item, previous.endTime - tracker.tickCount);
+                }
+            });
+            if (balance != before) replaceBalance(before, LedgerCategory.MODIFIER_EFFECT);
         }
     }
     private boolean grantPurchase(ShopEntry entry, ShopPurchaseVerdict verdict) {
@@ -321,8 +484,15 @@ public class SREPlayerShopComponent implements RoleComponent, ServerTickingCompo
         }
         int cdTicks = resolvePurchaseCooldownTicks(entry);
         if (cdTicks > 0) {
-            this.purchaseCooldowns.addCooldown(BuiltInRegistries.ITEM.getKey(entry.stack().getItem()), cdTicks);
+            this.purchaseCooldowns.addCooldown(cooldownKey(entry), cdTicks);
         }
+    }
+    private ResourceLocation cooldownKey(ShopEntry entry) {
+        var item = BuiltInRegistries.ITEM.getKey(entry.stack().getItem());
+        if (entry.offerId() == null || entry.offerId().equals(OfferKey.itemId(item))) return item;
+        var game = SREGameWorldComponent.KEY.getNullable(player.level());
+        var role = game == null ? null : game.getRole(player);
+        return role == null ? item : new OfferKey(role.identifier(), entry.offerId()).cooldown(item);
     }
     public void setPurchaseCooldown(@Nullable Item item, int durationTicks) {
         if (item == null) { return; }
@@ -359,7 +529,8 @@ public class SREPlayerShopComponent implements RoleComponent, ServerTickingCompo
     public boolean isShopOnCooldown(@Nullable ShopEntry entry) {
         if (entry == null || entry.stack().isEmpty()) { return false; }
         Item item = entry.stack().getItem();
-        if (this.purchaseCooldowns.isOnCooldown(BuiltInRegistries.ITEM.getKey(item))) { return true; }
+        if (this.purchaseCooldowns.isOnCooldown(cooldownKey(entry))
+                || this.purchaseCooldowns.isOnCooldown(BuiltInRegistries.ITEM.getKey(item))) { return true; }
         return usesItemCooldownAsShopCooldown(entry) && this.player.getCooldowns().isOnCooldown(item);
     }
     public boolean isShopOnCooldown(@Nullable Item item) {
@@ -371,6 +542,7 @@ public class SREPlayerShopComponent implements RoleComponent, ServerTickingCompo
         if (entry == null || entry.stack().isEmpty()) { return 0.0f; }
         Item item = entry.stack().getItem();
         float pct = this.purchaseCooldowns.getCooldownPercent(BuiltInRegistries.ITEM.getKey(item), partialTick);
+        pct = Math.max(pct, this.purchaseCooldowns.getCooldownPercent(cooldownKey(entry), partialTick));
         if (usesItemCooldownAsShopCooldown(entry)) {
             pct = Math.max(pct, this.player.getCooldowns().getCooldownPercent(item, partialTick));
         }
@@ -388,6 +560,7 @@ public class SREPlayerShopComponent implements RoleComponent, ServerTickingCompo
         if (entry == null || entry.stack().isEmpty()) { return 0; }
         Item item = entry.stack().getItem();
         int sec = this.purchaseCooldowns.getRemainingSeconds(BuiltInRegistries.ITEM.getKey(item));
+        sec = Math.max(sec, this.purchaseCooldowns.getRemainingSeconds(cooldownKey(entry)));
         if (usesItemCooldownAsShopCooldown(entry)) {
             sec = Math.max(sec, resolveItemCooldownRemainingSeconds(this.player.getCooldowns(), item));
         }
@@ -421,6 +594,53 @@ public class SREPlayerShopComponent implements RoleComponent, ServerTickingCompo
     }
     @Override public void serverTick() {
         this.purchaseCooldowns.tick();
+        if (player instanceof ServerPlayer buyer && refreshQuote(buyer)) sync();
+    }
+
+    public static void registerReconnect() {
+        // PlayerList.remove unloads the old player on the server thread before releasing its UUID.
+        // A queued channelInactive callback could otherwise run after the replacement's JOIN.
+        ServerEntityEvents.ENTITY_UNLOAD.register((entity, level) -> {
+            if (entity instanceof ServerPlayer leaving
+                    && entity.getRemovalReason() == net.minecraft.world.entity.Entity.RemovalReason.UNLOADED_WITH_PLAYER
+                    && level.getServer().getPlayerList().getPlayer(leaving.getUUID()) == leaving) {
+                KEY.get(leaving).disconnect();
+            }
+        });
+        ServerPlayConnectionEvents.JOIN.register((handler, sender, server) -> KEY.get(handler.player).reconnect());
+    }
+
+    /** Same-session transfer only. Do not restore a prior match from durable player NBT. */
+    private void disconnect() {
+        quotes.clear();
+        if (!(player instanceof ServerPlayer buyer)) return;
+        var account = ShopRound.active(buyer);
+        if (account == null) return;
+        var role = SREGameWorldComponent.KEY.get(player.level()).getRole(player);
+        if (role == null) return;
+        var tag = new CompoundTag();
+        tag.putInt("Balance", balance);
+        tag.putInt("Spent", total_cost);
+        tag.putLong("Grenade", grenadeLastPurchaseTime);
+        purchaseCooldowns.writeToNbt(tag, NBT_PURCHASE_COOLDOWNS);
+        account.disconnect(new ShopRound.Snapshot(role.identifier(), player.level().getGameTime(), tag));
+    }
+
+    private void reconnect() {
+        if (!(player instanceof ServerPlayer buyer)) return;
+        var account = ShopRound.active(buyer);
+        if (account == null) return;
+        var snapshot = account.reconnect();
+        if (snapshot == null) return;
+        var role = SREGameWorldComponent.KEY.get(player.level()).getRole(player);
+        if (role == null || !role.identifier().equals(snapshot.role())) return;
+        var tag = snapshot.values();
+        balance = tag.getInt("Balance");
+        total_cost = tag.getInt("Spent");
+        grenadeLastPurchaseTime = tag.getLong("Grenade");
+        purchaseCooldowns.readFromNbt(tag, NBT_PURCHASE_COOLDOWNS);
+        purchaseCooldowns.advance(player.level().getGameTime() - snapshot.tick());
+        refreshOwner();
     }
     public static boolean useBlackoutWithMultiplier(@NotNull Player player, double multtiplier) {
         return useBlackout(player, (int) ((double) SREWorldBlackoutComponent.getMaxDuration(player.level()) * multtiplier));
@@ -507,10 +727,13 @@ public class SREPlayerShopComponent implements RoleComponent, ServerTickingCompo
     public static boolean usePsychoMode(@NotNull Player player) { return usePsychoMode(player, 1d); }
     @Override public void writeToSyncNbt(@NotNull CompoundTag tag, HolderLookup.Provider registryLookup) {
         tag.putInt("Balance", this.balance);
+        if (player instanceof ServerPlayer buyer && buyer.getServer().isSameThread()) refreshQuote(buyer);
+        if (quotes.current() != null) tag.putUUID("OfferTicket", quotes.current());
         this.purchaseCooldowns.writeToNbt(tag, NBT_PURCHASE_COOLDOWNS);
     }
     @Override public void readFromSyncNbt(@NotNull CompoundTag tag, HolderLookup.Provider registryLookup) {
         this.balance = tag.getInt("Balance");
+        this.displayedToken = tag.hasUUID("OfferTicket") ? tag.getUUID("OfferTicket") : null;
         this.purchaseCooldowns.readFromNbt(tag, NBT_PURCHASE_COOLDOWNS);
     }
     @Override public void writeToNbt(CompoundTag tag, HolderLookup.Provider registryLookup) {

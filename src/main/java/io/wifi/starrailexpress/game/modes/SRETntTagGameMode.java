@@ -294,22 +294,13 @@ public class SRETntTagGameMode extends GameMode {
     }
 
     private void finishWithSurvivor(ServerLevel serverWorld, SREGameWorldComponent gameWorldComponent, List<ServerPlayer> alive) {
-        SREGameRoundEndComponent roundEnd = SREGameRoundEndComponent.KEY.get(serverWorld);
-        roundEnd.CustomWinnerPlayers.clear();
         if (alive.isEmpty()) {
-            roundEnd.setRoundEndData(new ArrayList<>(serverWorld.players()), GameUtils.WinStatus.NO_PLAYER);
-            GameUtils.stopGame(serverWorld);
+            GameUtils.requestEnd(serverWorld, io.wifi.starrailexpress.game.RoundOutcome.faction(GameUtils.WinStatus.NO_PLAYER));
             return;
         }
         ServerPlayer winner = alive.getFirst();
-        gameWorldComponent.setLooseEndWinner(winner.getUUID());
-        roundEnd.CustomWinnerID = "hot_potato";
-        roundEnd.CustomWinnerColor = HOT_POTATO_WIN_COLOR;
-        roundEnd.setRoundEndData(new ArrayList<>(serverWorld.players()), GameUtils.WinStatus.CUSTOM);
-        roundEnd.CustomWinnerPlayers.add(winner.getUUID());
-        roundEnd.setPlayerWin(winner.getUUID(), true);
-        roundEnd.sync();
-        GameUtils.stopGame(serverWorld);
+        GameUtils.requestEnd(serverWorld, new io.wifi.starrailexpress.game.RoundOutcome(GameUtils.WinStatus.CUSTOM,
+                "starrailexpress:hot_potato", HOT_POTATO_WIN_COLOR, List.of(winner.getUUID()), true));
     }
 
     @Override

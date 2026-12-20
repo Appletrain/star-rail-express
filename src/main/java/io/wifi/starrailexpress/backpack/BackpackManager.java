@@ -6,6 +6,7 @@ import com.google.gson.GsonBuilder;
 import io.wifi.starrailexpress.network.PlayerDataPartSyncPayload;
 import io.wifi.starrailexpress.progression.ProgressionState.FactionCardType;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
+import io.wifi.starrailexpress.game.ServerDisconnect;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
 import net.minecraft.network.chat.Component;
@@ -27,7 +28,7 @@ public final class BackpackManager {
             entry.loaded = true;
             send(player, entry);
         });
-        ServerPlayConnectionEvents.DISCONNECT.register((handler, server) -> ENTRIES.remove(handler.getPlayer().getUUID()));
+        ServerDisconnect.connection((handler, server) -> ENTRIES.remove(handler.getPlayer().getUUID()));
         ServerLifecycleEvents.SERVER_STOPPED.register(server -> ENTRIES.clear());
     }
     public static Map<FactionCardType, Integer> getCards(ServerPlayer player) {

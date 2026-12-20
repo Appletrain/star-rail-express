@@ -1,5 +1,8 @@
 package io.wifi.starrailexpress.game;
 
+import io.wifi.starrailexpress.shop.OfferKey;
+import java.util.UUID;
+
 /** Finalizes a successful skill's personal cooldown after the complete purchase callback. */
 public final class SuccessfulShopEffectScope implements AutoCloseable {
     private static final ThreadLocal<SuccessfulShopEffectScope> CURRENT = new ThreadLocal<>();
@@ -8,6 +11,8 @@ public final class SuccessfulShopEffectScope implements AutoCloseable {
     private final Object buyer;
     private final SuccessfulShopEffectScope previous;
     private final java.util.List<Runnable> completions = new java.util.ArrayList<>();
+    private UUID replayBuyer;
+    private OfferKey replayOffer;
 
     private SuccessfulShopEffectScope(Object buyer) {
         this.buyer = buyer;
@@ -18,6 +23,22 @@ public final class SuccessfulShopEffectScope implements AutoCloseable {
     public static SuccessfulShopEffectScope begin(Object buyer) {
         return new SuccessfulShopEffectScope(buyer);
     }
+
+    /** Retain the original replay call descriptor used by existing accounting integrations. */
+    public void expectStoreReplay(UUID player, OfferKey key) {
+        replayBuyer = player;
+        replayOffer = key;
+    }
+
+    public static OfferKey consumeStoreReplay(UUID player) {
+        var scope = CURRENT.get();
+        if (scope == null || player == null || !player.equals(scope.replayBuyer)) return null;
+        var key = scope.replayOffer;
+        scope.replayOffer = null;
+        return key;
+    }
+
+    public void discardPendingEffects() { completions.clear(); }
 
     public static void completeSuccessfulEffect(Object actor, Runnable completion) {
         SuccessfulShopEffectScope scope = CURRENT.get();

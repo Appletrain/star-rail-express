@@ -8,23 +8,28 @@
       "entries": [
         {
           "item": "noellesroles:singer_music_disc",
-          "cost": 100
+          "cost": 100,
+          "offer_id": "disc_1"
         },
         {
           "item": "noellesroles:singer_music_disc",
-          "cost": 100
+          "cost": 100,
+          "offer_id": "disc_2"
         },
         {
           "item": "noellesroles:singer_music_disc",
-          "cost": 100
+          "cost": 100,
+          "offer_id": "disc_3"
         },
         {
           "item": "noellesroles:singer_music_disc",
-          "cost": 100
+          "cost": 100,
+          "offer_id": "disc_4"
         },
         {
           "item": "noellesroles:singer_music_disc",
-          "cost": 500
+          "cost": 500,
+          "offer_id": "disc_5"
         }
       ]
     }

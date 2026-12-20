@@ -21,10 +21,20 @@ import java.util.function.Consumer;
 public final class GameLifecycleManager {
     private static volatile GameSession current;
     private static GameSession.Tasks postRoundTasks;
+    private static volatile Object generation = new Object();
+
+    static Object serverGeneration() { return generation; }
+    static void invalidateServerTasks() { generation = new Object(); }
 
     private GameLifecycleManager() {}
 
     static GameSession current() { return current; }
+
+    /** Correlate early record failures even if the storage provider cannot assign its own ID. */
+    public static UUID currentRequest(ServerLevel level) {
+        GameSession owner = current;
+        return owner != null && owner.world == level ? owner.request : null;
+    }
 
     public static GameMode runtime(Level world, GameMode registered) {
         GameSession owner = current;
@@ -89,7 +99,6 @@ public final class GameLifecycleManager {
         }
         if (current.world != world || current.phase != Phase.STARTING) return null;
         current.phase = Phase.INITIALIZING;
-        current.snapshotTasks();
         return current;
     }
 
@@ -103,17 +112,24 @@ public final class GameLifecycleManager {
     }
 
     static void cancel(GameSession start) {
+        if (start != current || start.phase == Phase.CANCELLED) return;
         start.phase = Phase.CANCELLED;
         start.cancelTasks();
     }
 
     static void release() {
-        if (current != null) {
-            if (current.phase == Phase.CLEANING) postRoundTasks = current.tasks;
-            else cancel(current);
+        var owner = current;
+        try {
+            if (owner != null) {
+                if (owner.phase == Phase.CLEANING) postRoundTasks = owner.tasks;
+                else cancel(owner);
+            }
+        } finally {
+            if (current == owner) {
+                current = null;
+                GameUtils.isStartingGame = false;
+            }
         }
-        current = null;
-        GameUtils.isStartingGame = false;
     }
 
     static boolean canFinish(ServerLevel world) {
@@ -137,12 +153,12 @@ public final class GameLifecycleManager {
         return true;
     }
 
-    static GameSession beginSettlement(ServerLevel world, SREGameWorldComponent game) {
+    static GameSession beginSettlement(ServerLevel world, SREGameWorldComponent game, Cleanup cleanup) {
         if (!canFinish(world)) return null;
         GameSession round = activeRound(world, game);
         if (round.phase != Phase.ACTIVE && round.phase != Phase.SELECTING && round.phase != Phase.STOPPING) return null;
         round.phase = Phase.SETTLING;
-        round.tasks.cancel();
+        cleanup.run(round.tasks::cancel);
         round.tasks = new GameSession.Tasks();
         return round;
     }

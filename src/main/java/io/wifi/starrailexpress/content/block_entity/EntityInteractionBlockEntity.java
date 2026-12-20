@@ -10,6 +10,7 @@ import io.wifi.starrailexpress.cca.*;
 import io.wifi.starrailexpress.content.entity.PlayerBodyEntity;
 import io.wifi.starrailexpress.game.GameConstants;
 import io.wifi.starrailexpress.game.GameUtils;
+import io.wifi.starrailexpress.game.RoundOutcome;
 import io.wifi.starrailexpress.index.TMMBlockEntities;
 import io.wifi.starrailexpress.network.EntityInteractionBlockServerNetwork;
 import io.wifi.starrailexpress.network.packet.CustomNarratorPacket;
@@ -1331,44 +1332,32 @@ public class EntityInteractionBlockEntity extends BlockEntity {
             }
             case GAME_WIN -> {
                 String winnerMessage = action.stringValue.isEmpty() ? "custom" : action.stringValue;
-                SREGameRoundEndComponent roundEnd = SREGameRoundEndComponent.KEY.get(world);
-                roundEnd.CustomWinnerID = winnerMessage;
-                roundEnd.setRoundEndData(world.players(), GameUtils.WinStatus.CUSTOM);
-                GameUtils.stopGame(world);
+                GameUtils.requestEnd(world, new RoundOutcome(GameUtils.WinStatus.CUSTOM, winnerMessage, 0, List.of(), false));
             }
             case ROLE_CUSTOM_WIN -> {
                 String roleId = action.roleWinId != null ? action.roleWinId : "";
                 String description = action.roleWinDescription != null ? action.roleWinDescription : "";
                 String subtitle = action.roleWinSubtitle != null ? action.roleWinSubtitle : "";
-                SREGameRoundEndComponent roundEnd = SREGameRoundEndComponent.KEY.get(world);
                 ResourceLocation roleRl = ResourceLocation.tryParse(roleId);
                 String winnerIdPath;
                 int winnerColor = 0xFFFFFF;
                 if (roleRl != null) {
                     SRERole role = TMMRoles.ROLES.get(roleRl);
                     if (role != null) {
-                        winnerIdPath = role.identifier().getPath();
+                        winnerIdPath = role.identifier().toString();
                         winnerColor = role.color();
                     } else if (!roleRl.getNamespace().equals("minecraft")) {
-                        winnerIdPath = roleRl.getPath();
+                        winnerIdPath = roleRl.toString();
                         player.sendSystemMessage(net.minecraft.network.chat.Component.literal(
                                 "§6提示: 未找到职业 '" + roleId + "', 使用默认颜色，路径为 '" + winnerIdPath + "'"));
                     } else { winnerIdPath = roleId; }
                 } else { winnerIdPath = roleId.isEmpty() ? "custom" : roleId; }
-                roundEnd.CustomWinnerID = winnerIdPath;
-                roundEnd.CustomWinnerColor = winnerColor;
-                if (!description.isEmpty()) {
-                    roundEnd.CustomWinnerTitle = net.minecraft.network.chat.Component.literal(description);
-                } else { roundEnd.CustomWinnerTitle = null; }
-                if (!subtitle.isEmpty()) {
-                    roundEnd.CustomWinnerSubtitle = net.minecraft.network.chat.Component.literal(subtitle);
-                } else { roundEnd.CustomWinnerSubtitle = null; }
                 GameUtils.WinStatus winStatus = (!description.isEmpty() || !subtitle.isEmpty())
                         ? GameUtils.WinStatus.CUSTOM_COMPONENT
                         : GameUtils.WinStatus.CUSTOM;
-                roundEnd.setRoundEndData(world.players(), winStatus);
-                roundEnd.sync();
-                GameUtils.stopGame(world);
+                GameUtils.requestEnd(world, new RoundOutcome(winStatus, winnerIdPath, winnerColor, List.of(), false,
+                        description.isEmpty() ? null : net.minecraft.network.chat.Component.literal(description),
+                        subtitle.isEmpty() ? null : net.minecraft.network.chat.Component.literal(subtitle)));
             }
             case BLOCK_COOLDOWN -> {
                 int cooldownSeconds = (int) action.value;

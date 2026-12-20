@@ -9,35 +9,45 @@ import io.wifi.starrailexpress.cca.SREAbilityPlayerComponent;
 import io.wifi.starrailexpress.cca.SREArmorPlayerComponent;
 import io.wifi.starrailexpress.cca.SREGameWorldComponent;
 import io.wifi.starrailexpress.cca.SREGameWorldComponent.GameStatus;
+import io.wifi.starrailexpress.cca.SREPlayerPoisonComponent;
 import io.wifi.starrailexpress.cca.SREPlayerPsychoComponent;
 import io.wifi.starrailexpress.cca.SREPlayerShopComponent;
 import io.wifi.starrailexpress.cca.SREWeakArmorPlayerComponent;
 import io.wifi.starrailexpress.event.OnPlayerDeathWithKiller;
+import io.wifi.starrailexpress.event.OnRevolverUsed;
 import io.wifi.starrailexpress.event.OnRoleSkillUse;
 import io.wifi.starrailexpress.game.LifecycleGameTest.TestPlayer;
 import io.wifi.starrailexpress.game.roles.SpecialGameModeRoles;
 import io.wifi.starrailexpress.index.TMMEntities;
 import io.wifi.starrailexpress.index.TMMItems;
+import io.wifi.starrailexpress.index.TMMSounds;
 import io.wifi.starrailexpress.network.original.GunShootPayload;
 import io.wifi.starrailexpress.util.SREItemUtils;
 import net.fabricmc.fabric.api.gametest.v1.FabricGameTest;
 import net.fabricmc.fabric.api.networking.v1.PacketSender;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
 import net.fabricmc.fabric.impl.networking.server.ServerNetworkingImpl;
+import net.minecraft.core.BlockPos;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.network.protocol.common.ClientboundCustomPayloadPacket;
+import net.minecraft.network.protocol.game.ClientboundSoundPacket;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionHand;
+import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.item.UseAnim;
 import net.minecraft.world.level.GameType;
+import net.minecraft.world.level.block.Blocks;
 import org.agmas.harpymodloader.component.WorldModifierComponent;
 import org.agmas.noellesroles.component.InfectedPlayerComponent;
 import org.agmas.noellesroles.component.ModComponents;
 import org.agmas.noellesroles.game.roles.innocence.alchemist.AlchemistPlayerComponent;
 import org.agmas.noellesroles.game.roles.innocence.fortuneteller.FortunetellerPlayerComponent;
+import org.agmas.noellesroles.game.roles.innocence.builder.BuilderWallPositions;
 import org.agmas.noellesroles.game.roles.innocence.fool.FoolExecutionerGunShootC2SPacket;
 import org.agmas.noellesroles.game.roles.innocence.fool.TarotAssemblyManager;
 import org.agmas.noellesroles.game.roles.killer.bandit.BanditPlayerComponent;
@@ -45,8 +55,11 @@ import org.agmas.noellesroles.game.roles.killer.executioner.ExecutionerPlayerCom
 import org.agmas.noellesroles.game.roles.killer.executioner.ShootingFrenzyPlayerComponent;
 import org.agmas.noellesroles.game.roles.killer.bomber.BomberPlayerComponent;
 import org.agmas.noellesroles.game.roles.killer.insane_killer.InsaneKillerPlayerComponent;
+import org.agmas.noellesroles.game.roles.neutral.candlebearer.CandleBearerPlayerComponent;
 import org.agmas.noellesroles.game.roles.neutral.thief.ThiefPlayerComponent;
 import org.agmas.noellesroles.game.roles.special.super_loose_end.SuperLooseEndPlayerComponent;
+import org.agmas.noellesroles.gunfx.GunTracerS2CPacket;
+import org.agmas.noellesroles.init.ModEffects;
 import org.agmas.noellesroles.init.ModItems;
 import org.agmas.noellesroles.packet.InsaneKillerAbilityC2SPacket;
 import org.agmas.noellesroles.role.ModRoles;
@@ -189,8 +202,8 @@ public final class BuiltinSkillGameTest implements FabricGameTest {
         });
     }
 
-    @GameTest(template = EMPTY_STRUCTURE, batch = "role_dart")
-    public void fakeKnifeCannotHitAndDartFliesBeyondMelee(GameTestHelper helper) {
+    @GameTest(template = EMPTY_STRUCTURE, batch = "role_needle")
+    public void fakeKnifeCannotHitAndNeedleStopsAtFifteenBlocks(GameTestHelper helper) {
         withTarget(helper, "dart_actor", (skills, target) -> {
             var shooter = skills.player;
             skills.as(ModRoles.POISONER);
@@ -209,15 +222,110 @@ public final class BuiltinSkillGameTest implements FabricGameTest {
             var weapon = new ItemStack(ModItems.TOXIN);
             org.agmas.noellesroles.content.item.ToxinDurability.applyFreshDurability(weapon);
             shooter.setItemInHand(InteractionHand.MAIN_HAND, weapon);
-            ModItems.TOXIN.releaseUsing(weapon, shooter.level(), shooter, weapon.getUseDuration(shooter) - 10);
-            var darts = shooter.level().getEntitiesOfClass(net.minecraft.world.entity.projectile.Snowball.class,
-                    shooter.getBoundingBox().inflate(2), dart -> dart.getOwner() == shooter);
-            helper.assertTrue(darts.size() == 1 && weapon.getDamageValue() == 0, "dart did not launch");
-            var dart = darts.getFirst();
-            for (int i = 0; i < 10 && !dart.isRemoved(); i++) dart.tick();
-            helper.assertTrue(dart.isRemoved() && weapon.getDamageValue() == 1
-                    && io.wifi.starrailexpress.cca.SREPlayerPoisonComponent.KEY.get(target).getPoisonTicks() > 0,
-                    "dart failed to poison a target eight blocks away");
+            helper.assertTrue(weapon.getUseAnimation() == UseAnim.SPEAR, "Needle must be raised like a knife");
+            var poison = SREPlayerPoisonComponent.KEY.get(target);
+            Runnable stab = () -> ModItems.TOXIN.releaseUsing(weapon, shooter.level(), shooter,
+                    weapon.getUseDuration(shooter) - 10);
+            var obstacle = BlockPos.containing(shooter.getEyePosition().add(0, 0, 3));
+            var original = shooter.level().getBlockState(obstacle);
+            try {
+                shooter.level().setBlockAndUpdate(obstacle, Blocks.STONE.defaultBlockState());
+                stab.run();
+                helper.assertTrue(poison.getPoisonTicks() <= 0, "Needle pierced stone");
+            } finally {
+                shooter.level().setBlockAndUpdate(obstacle, original);
+            }
+            var walls = java.util.Set.of(obstacle);
+            BuilderWallPositions.addWall(shooter.level(), walls);
+            try {
+                stab.run();
+                helper.assertTrue(poison.getPoisonTicks() <= 0, "Needle pierced a builder wall");
+            } finally {
+                BuilderWallPositions.removeWall(shooter.level(), walls);
+            }
+            double halfWidth = target.getBbWidth() * 0.5D;
+            target.setPos(origin.add(0, 0, 15.1D + halfWidth));
+            stab.run();
+            helper.assertTrue(weapon.getDamageValue() == 0 && !shooter.getCooldowns().isOnCooldown(ModItems.TOXIN)
+                    && poison.getPoisonTicks() <= 0, "Miss spent durability, started cooldown or poisoned beyond range");
+            target.setPos(origin.add(0, 0, 14.9D + halfWidth));
+            helper.assertTrue(io.wifi.starrailexpress.util.WeaponRaycastUtils.tracePlayers(shooter, 15.0D)
+                    instanceof net.minecraft.world.phys.EntityHitResult hit && hit.getEntity() == target,
+                    "Needle missed just inside maximum range");
+            target.setPos(origin.add(0, 0, 15.0D + halfWidth));
+            stab.run();
+            stab.run(); // Cooldown rejects duplicate release packets.
+            helper.assertTrue(weapon.getDamageValue() == 1 && poison.getPoisonTicks() > 0
+                    && shooter.getCooldowns().isOnCooldown(ModItems.TOXIN), "Needle did not hit immediately at 15 blocks");
+            helper.assertTrue(shooter.level().getEntitiesOfClass(net.minecraft.world.entity.projectile.Snowball.class,
+                    shooter.getBoundingBox().inflate(2), dart -> dart.getOwner() == shooter).isEmpty(),
+                    "Needle created a projectile");
+        });
+    }
+
+    private static void assertShotFeedback(GameTestHelper helper, TestPlayer player, long expectedSounds, long expectedTracers) {
+        player.channel.runPendingTasks();
+        player.channel.flushOutbound();
+        var packets = player.channel.outboundMessages();
+        long sounds = packets.stream().filter(packet -> packet instanceof ClientboundSoundPacket sound
+                && sound.getSound().value() == TMMSounds.ITEM_REVOLVER_SHOOT).count();
+        long tracers = packets.stream().filter(packet -> packet instanceof ClientboundCustomPayloadPacket custom
+                && custom.payload() instanceof GunTracerS2CPacket tracer && tracer.shooterId() == player.getId()).count();
+        helper.assertTrue(sounds == expectedSounds && tracers == expectedTracers,
+                "Unexpected shot feedback: " + sounds + " sounds and " + tracers + " tracers");
+    }
+
+    @GameTest(template = EMPTY_STRUCTURE, batch = "role_visual_shots")
+    public void fakeRevolverShowsTracerButCannotHurt(GameTestHelper helper) {
+        withTarget(helper, "fake_revolver", (skills, target) -> {
+            skills.as(TMMRoles.KILLER);
+            var shooter = skills.player;
+            var origin = helper.absolutePos(new BlockPos(1, 10, 1)).getCenter();
+            shooter.setPos(origin);
+            shooter.setYRot(0);
+            shooter.setXRot(0);
+            target.setPos(origin.add(0, 0, 4));
+            var stack = new ItemStack(ModItems.FAKE_REVOLVER);
+            shooter.setItemInHand(InteractionHand.MAIN_HAND, stack);
+            var armor = SREArmorPlayerComponent.KEY.get(target);
+            armor.setArmor(1);
+            ModItems.FAKE_REVOLVER.use(shooter.level(), shooter, InteractionHand.MAIN_HAND);
+            new GunShootPayload.Receiver().receive(new GunShootPayload(target.getId()), new ShotContext(shooter));
+            assertShotFeedback(helper, shooter, 1, 1);
+            helper.assertTrue(!target.isSpectator() && armor.getArmor() == 1 && stack.getDamageValue() == 1,
+                    "Fake revolver damaged target or spent incorrect durability");
+        });
+    }
+
+    @GameTest(template = EMPTY_STRUCTURE, batch = "role_patroller")
+    public void patrollerCooldownOnlyStartsOnOwnShot(GameTestHelper helper) {
+        withTarget(helper, "patrol", (skills, other) -> {
+            skills.as(ModRoles.PATROLLER);
+            var patrol = skills.player;
+            patrol.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(ModItems.PATROLLER_REVOLVER));
+            other.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(TMMItems.REVOLVER));
+            OnRevolverUsed.EVENT.invoker().onPlayerShoot(other, null);
+            helper.assertFalse(patrol.getCooldowns().isOnCooldown(ModItems.PATROLLER_REVOLVER), "External shot added cooldown");
+            OnRevolverUsed.EVENT.invoker().onPlayerShoot(patrol, null);
+            helper.assertTrue(patrol.getCooldowns().isOnCooldown(ModItems.PATROLLER_REVOLVER), "Missing own cooldown");
+        });
+    }
+
+    @GameTest(template = EMPTY_STRUCTURE, batch = "role_candle")
+    public void candleBearerCanMarkLivingPlayersDuringSafeTime(GameTestHelper helper) {
+        withTarget(helper, "safe_candle", (skills, target) -> {
+            skills.as(ModRoles.CANDLE_BEARER);
+            var bearer = skills.player;
+            bearer.addEffect(new MobEffectInstance(ModEffects.SAFE_TIME, 100));
+            target.addEffect(new MobEffectInstance(ModEffects.SAFE_TIME, 100));
+            var component = CandleBearerPlayerComponent.KEY.get(bearer);
+            bearer.addEffect(new MobEffectInstance(ModEffects.SKILL_FREEZED, 20));
+            helper.assertFalse(component.candleLivingPlayer(target), "Frozen skill marked a player");
+            bearer.removeEffect(ModEffects.SKILL_FREEZED);
+            helper.assertFalse(component.candleLivingPlayer(bearer), "Candle marked its holder");
+            helper.assertTrue(component.candleLivingPlayer(target) && component.isCandleLit(target.getUUID()),
+                    "Safe time blocked marking a living player");
+            helper.assertFalse(component.candleLivingPlayer(target), "Repeated marking ignored cooldown");
         });
     }
 
@@ -252,15 +360,27 @@ public final class BuiltinSkillGameTest implements FabricGameTest {
         withTarget(helper, "tarot_probe", (skills, target) -> {
             skills.as(ModRoles.THE_FOOL);
             var fool = skills.player;
+            var origin = helper.absolutePos(new BlockPos(1, 10, 1)).getCenter();
+            fool.setPos(origin);
+            fool.setXRot(0);
+            fool.setYRot(0);
+            target.setPos(origin.add(0, 0, 3));
             fool.setItemInHand(InteractionHand.OFF_HAND, new ItemStack(ModItems.EXECUTIONER_GUN));
             fool.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(TMMItems.REVOLVER));
             var receiver = new FoolExecutionerGunShootC2SPacket.Receiver();
             var shot = new FoolExecutionerGunShootC2SPacket(target.getId());
             receiver.receive(shot, new ShotContext(fool));
             helper.assertFalse(target.isSpectator(), "Offhand execution before the vote");
+            assertShotFeedback(helper, fool, 1, 0);
+            receiver.receive(shot, new ShotContext(fool));
+            assertShotFeedback(helper, fool, 1, 0);
             fool.getCooldowns().removeCooldown(ModItems.EXECUTIONER_GUN);
             TarotAssemblyManager.processVoteResults(fool, java.util.Map.of(fool.getUUID(), target.getUUID()),
                     java.util.Set.of(fool.getUUID()));
+            receiver.receive(new FoolExecutionerGunShootC2SPacket(-1), new ShotContext(fool));
+            assertShotFeedback(helper, fool, 2, 1);
+            helper.assertFalse(target.isSpectator(), "An intentional miss killed the marked player");
+            fool.getCooldowns().removeCooldown(ModItems.EXECUTIONER_GUN);
             var armor = SREArmorPlayerComponent.KEY.get(target);
             armor.setArmor(1);
             GameUtils.killPlayer(target, false, fool, GameConstants.DeathReasons.REVOLVER);
@@ -268,6 +388,7 @@ public final class BuiltinSkillGameTest implements FabricGameTest {
             giveAllShields(target);
             receiver.receive(shot, new ShotContext(fool));
             helper.assertTrue(target.isSpectator(), "Heretic survived the executioner pistol");
+            assertShotFeedback(helper, fool, 3, 2);
         });
     }
 

@@ -2,10 +2,12 @@
 package io.wifi.starrailexpress.client.gui.screen.ingame;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Objects;
 import org.agmas.noellesroles.client.hud.CommonClientHudRenderer;
 import org.jetbrains.annotations.NotNull;
 import io.wifi.starrailexpress.SREClientConfig;
 import io.wifi.starrailexpress.api.SRERole;
+import io.wifi.starrailexpress.api.registry.RolePacks;
 import io.wifi.starrailexpress.cca.DynamicShopComponent;
 import io.wifi.starrailexpress.cca.ParticipationComponent;
 import io.wifi.starrailexpress.cca.SREPlayerShopComponent;
@@ -13,7 +15,8 @@ import io.wifi.starrailexpress.client.SREClient;
 import io.wifi.starrailexpress.client.gui.StoreRenderer;
 import io.wifi.starrailexpress.client.util.ClientSkinCache;
 import io.wifi.starrailexpress.game.ShopContent;
-import io.wifi.starrailexpress.network.original.StoreBuyPayload;
+import io.wifi.starrailexpress.network.original.StoreOfferBuyPayload;
+import io.wifi.starrailexpress.shop.OfferKey;
 import io.wifi.starrailexpress.util.ShopEntry;
 import io.wifi.utils.client.betterrender.FakeGuiGraphics;
 import net.fabricmc.api.EnvType;
@@ -177,7 +180,8 @@ public class LimitedInventoryScreen extends LimitedHandledScreen<InventoryMenu>
     public static class ShopEntryDisplayItem extends ShopEntry {
         public ShopEntryDisplayItem(ItemStack stack, int price, Type type) { super(stack, price, type); }
         public ShopEntryDisplayItem(ShopEntry shopEntry, int index) {
-            this(shopEntry.stack(), shopEntry.price(), shopEntry.type());
+            super(shopEntry.offerId(), shopEntry.stack(), shopEntry.price(), shopEntry.type(),
+                    shopEntry.currency(), shopEntry.weight());
             this.index = index;
         }
         public static ArrayList<ShopEntryDisplayItem> transferArrayList(List<ShopEntry> shopEntries, Player player) {
@@ -191,12 +195,21 @@ public class LimitedInventoryScreen extends LimitedHandledScreen<InventoryMenu>
         }
         public int index = 0;
     }
+    private long shopRevision;
+    private ResourceLocation shopRole;
+    private ResourceLocation currentShopRole() {
+        var game = SREClient.gameComponent;
+        var role = game == null || player == null ? null : game.getRole(player);
+        return role == null ? null : role.identifier();
+    }
     @Override protected void init() {
         for (var panel : panels) panel.beforeInit();
         super.init();
         initMenuSelections();
         shopWidgets.clear();
         shopCurrentPage = 0;
+        shopRevision = RolePacks.revision();
+        shopRole = currentShopRole();
         List<ShopEntry> entries = getShopEntries();
         List<ShopEntryDisplayItem> displayAbleEntries = ShopEntryDisplayItem.transferArrayList(entries, player);
         if (!displayAbleEntries.isEmpty()) {
@@ -562,6 +575,9 @@ public class LimitedInventoryScreen extends LimitedHandledScreen<InventoryMenu>
         }
     }
     @Override public void tick() {
+        if (shopRevision != RolePacks.revision() || !Objects.equals(shopRole, currentShopRole())) {
+            rebuildWidgets();
+        }
         updateWaitingMenuVisibility();
         super.tick();
     }
@@ -569,12 +585,48 @@ public class LimitedInventoryScreen extends LimitedHandledScreen<InventoryMenu>
         public final LimitedInventoryScreen screen;
         public final ShopEntry entry;
         public final int index;
+        private final long revision;
+        private final ResourceLocation role;
+        private StoreOfferBuyPayload rendered;
         public StoreItemWidget(LimitedInventoryScreen screen, int x, int y, @NotNull ShopEntry entry, int index) {
             super(x, y, 16, 16, entry.stack().getHoverName(),
-                    (a) -> ClientPlayNetworking.send(new StoreBuyPayload(index)), DEFAULT_NARRATION);
+                    (button) -> ((StoreItemWidget) button).buyDisplayedOffer(), DEFAULT_NARRATION);
             this.screen = screen;
             this.entry = entry;
             this.index = index;
+            this.revision = screen.shopRevision;
+            this.role = screen.shopRole;
+        }
+        /** Both the classic and ticket renderers call this with the price that they draw. */
+        public final void rememberDisplayedOffer(ShopEntry live, int price) {
+            var player = Minecraft.getInstance().player;
+            var shop = player == null ? null : SREPlayerShopComponent.KEY.getNullable(player);
+            var token = shop == null ? null : shop.displayedToken();
+            if (token == null || role == null || revision != RolePacks.revision() || entry.offerId() == null
+                    || !entry.offerId().equals(live.offerId()) || !ItemStack.matches(entry.stack(), live.stack())) {
+                rendered = null;
+                return;
+            }
+            if (rendered == null || !token.equals(rendered.token()) || price != rendered.displayedPrice()) {
+                rendered = new StoreOfferBuyPayload(new OfferKey(role, entry.offerId()), price, token);
+            }
+        }
+        protected final StoreOfferBuyPayload displayedOrder(boolean supported) {
+            var player = Minecraft.getInstance().player;
+            if (player == null) return null;
+            if (!supported) {
+                player.displayClientMessage(Component.translatable("message.tip.shop_version"), true);
+                return null;
+            }
+            if (rendered == null || revision != RolePacks.revision() || !role.equals(screen.currentShopRole())) {
+                player.displayClientMessage(Component.translatable("message.tip.shop_quote_changed"), true);
+                return null;
+            }
+            return rendered;
+        }
+        private void buyDisplayedOffer() {
+            var order = displayedOrder(ClientPlayNetworking.canSend(StoreOfferBuyPayload.ID));
+            if (order != null) ClientPlayNetworking.send(order);
         }
         @Override protected void renderWidget(GuiGraphics context, int mouseX, int mouseY, float delta) {
             super.renderWidget(context, mouseX, mouseY, delta);
@@ -617,6 +669,7 @@ public class LimitedInventoryScreen extends LimitedHandledScreen<InventoryMenu>
             if (clientPlayer != null) {
                 effectivePrice = effectivePrice(clientPlayer, liveEntry, basePrice);
             }
+            rememberDisplayedOffer(liveEntry, effectivePrice);
             MutableComponent price = Component.literal(effectivePrice + "\uE781");
             int displayX = this.getX() - 4 - this.screen.font.width(price) / 2;
             int displayY = this.getY() - 9;
