@@ -172,8 +172,10 @@ public abstract class GameMode {
     }
     public void showReplay(ServerLevel world, SREGameRoundEndComponent roundEnd, SREGameWorldComponent gameComponent) {
         if (!revealFinalRoles()) return;
-        Component text = SRE.REPLAY_MANAGER.generateReplay();
-        for (ServerPlayer player : world.players()) { GameReplayManager.sendSystemMessage(player, text); }
+        if (SREConfig.instance().sendChatReplayOnGameEnd) {
+            Component text = SRE.REPLAY_MANAGER.generateReplay();
+            for (ServerPlayer player : world.players()) { GameReplayManager.sendSystemMessage(player, text); }
+        }
         ReplayBoardService.showDefault(world, SRE.REPLAY_MANAGER);
     }
     public void limitSpectatorPlayer(ServerPlayer player, SREGameWorldComponent gameWorldComponent, AreasWorldComponent areas) {

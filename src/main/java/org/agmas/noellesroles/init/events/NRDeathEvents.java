@@ -188,8 +188,6 @@ public class NRDeathEvents {
                 deathPenaltyComponent.setPenalty(45 * 20, true);
                 victim.displayClientMessage(
                         Component.translatable("message.noellesroles.doctor.penalty").withStyle(ChatFormatting.RED), true);
-                victim.sendSystemMessage(
-                        Component.translatable("message.noellesroles.doctor.penalty").withStyle(ChatFormatting.RED));
             } else { component.triggerDeath(30 * 20, null, victim.position()); }
             return true;
         }
@@ -294,35 +292,20 @@ public class NRDeathEvents {
                     deathPenaltyComponent.limitCameraUUID = refugeePlayer.getUUID();
                 if (deathPenaltyComponent.limitCameraUUID != null) {
                     deathPenaltyComponent.setPenalty(-1, true);
-                    victim.sendSystemMessage(Component.translatable("message.noellesroles.penalty.limit.loose_end")
-                                    .withStyle(ChatFormatting.RED));
                     victim.displayClientMessage(Component.translatable("message.noellesroles.penalty.limit.loose_end")
                                     .withStyle(ChatFormatting.RED), true);
-                    if (victim.hasPermissions(2)) {
-                        victim.sendSystemMessage(Component.translatable("message.noellesroles.admin.free_cam_hint")
-                                .withStyle(ChatFormatting.YELLOW));
-                    }
+                    DeathPenaltyComponent.sendAdminFreeCamHintOnce(victim);
                 }
             } else if (limitView) {
                 deathPenaltyComponent.setPenalty(-1, true);
-                victim.sendSystemMessage(Component.translatable("message.noellesroles.penalty.limit.god_job_couple")
-                                .withStyle(ChatFormatting.RED));
                 victim.displayClientMessage(Component.translatable("message.noellesroles.penalty.limit.god_job_couple")
                                 .withStyle(ChatFormatting.RED), true);
-                if (victim.hasPermissions(2)) {
-                    victim.sendSystemMessage(Component.translatable("message.noellesroles.admin.free_cam_hint")
-                            .withStyle(ChatFormatting.YELLOW));
-                }
+                DeathPenaltyComponent.sendAdminFreeCamHintOnce(victim);
             } else if (doctorAlive && !ignoreDoctor) {
                 deathPenaltyComponent.setPenalty(45 * 20, true);
                 victim.displayClientMessage(
                         Component.translatable("message.noellesroles.doctor.penalty").withStyle(ChatFormatting.RED), true);
-                victim.sendSystemMessage(
-                        Component.translatable("message.noellesroles.doctor.penalty").withStyle(ChatFormatting.RED));
-                if (victim.hasPermissions(2)) {
-                    victim.sendSystemMessage(Component.translatable("message.noellesroles.admin.free_cam_hint")
-                            .withStyle(ChatFormatting.YELLOW));
-                }
+                DeathPenaltyComponent.sendAdminFreeCamHintOnce(victim);
             }
         }
     }

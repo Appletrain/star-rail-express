@@ -371,6 +371,7 @@ public class RoundTextRenderer {
         return textWidthCache.computeIfAbsent(text, t -> renderer.width(t));
     }
     public static void clearCache() {
+        failCache.clear();
         textWidthCache.clear();
         cachedWelcomeText = null;
         cachedPremiseText = null;

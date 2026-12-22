@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package pro.fazeclan.river.stupid_express.modifier.refugee.cca;
 
-import io.wifi.starrailexpress.contract.economy.EconomyEvents.LedgerCategory;
 import io.wifi.starrailexpress.contract.combat.PlayerEliminationEvents;
+import io.wifi.starrailexpress.contract.match.MatchCheckpointApi;
 import io.wifi.starrailexpress.SRE;
 import io.wifi.starrailexpress.api.SRERole;
 import io.wifi.starrailexpress.cca.*;
@@ -48,6 +48,7 @@ public record PlayerStatsBeforeRefugee(Vec3 pos, int money, ListTag inventory, V
             return;
         PlayerEliminationEvents.BEFORE_REVIVE.invoker().revive(player);
         if (beforeLoadFunc != null) { beforeLoadFunc.accept(player); }
+        MatchCheckpointApi.clearPlayerTransientSlots(player);
         player.getInventory().clearContent();
         player.getInventory().load(playerStats.inventory());
         if (!SREGameWorldComponent.KEY.get(player.level()).isRole(player, BounsRoles.BASEBALL_PLAYER)) {
@@ -77,7 +78,9 @@ public record PlayerStatsBeforeRefugee(Vec3 pos, int money, ListTag inventory, V
         TrainVoicePlugin.resetPlayer(player.getUUID());
         var shopComponent = SREPlayerShopComponent.KEY.get(player);
         var moodComponent = SREPlayerMoodComponent.KEY.get(player);
-        shopComponent.replaceBalance(playerStats.money(), LedgerCategory.MODIFIER_EFFECT);
+        // Balance ledger is already rolled back by MatchCheckpointEvents.RESTORED; restore directly without a spurious delta.
+        shopComponent.balance = playerStats.money();
+        shopComponent.sync();
         moodComponent.setMood(playerStats.mood());
         moodComponent.sync();
         PlayerEliminationEvents.AFTER_REVIVE.invoker().revive(player);

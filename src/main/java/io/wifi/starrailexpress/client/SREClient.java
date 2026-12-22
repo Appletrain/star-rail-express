@@ -284,7 +284,15 @@ public class SREClient implements ClientModInitializer {
         ModWhitelistClient.onInitializeClient();
         checkCustomSkinLoader();
         handParticleManager = new HPManager();
-        particleMap = new HashMap<>();
+        particleMap = new java.util.WeakHashMap<>();
+        net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientEntityEvents.ENTITY_UNLOAD.register((entity, level) -> {
+            org.agmas.noellesroles.client.renderer.RenderPlayerCache.unload(entity);
+            if (entity instanceof Player player) particleMap.remove(player);
+            if (entity instanceof LocalPlayer) {
+                SansRenderer.instance.clearPlayer();
+                MyBackgroundAmbience.clearAll(Minecraft.getInstance().getSoundManager());
+            }
+        });
         ModelLoadingPlugin.register(new GeneralModelLoadingPlugin());
         TMMParticles.registerFactories();
         BuiltinItemRendererRegistry.INSTANCE.register(SREFumoBlocks.CUSTOM_PLAYER_PLUSH.asItem(),
@@ -666,6 +674,12 @@ public class SREClient implements ClientModInitializer {
             ClientSkincrawlerState.clearAll();
             net.exmo.sre.subtitle.client.SubtitleHUD.INSTANCE.clear();
             ClientPlayerStatsCache.clear();
+            MyBackgroundAmbience.clearAll(client.getSoundManager());
+            ClientPlayerDataCache.clear();
+            ClientScheduler.clear();
+            RoundTextRenderer.clearCache();
+            net.exmo.sre.record.client.ClientMatchRecordCache.clear();
+            net.exmo.sre.meeting.client.MeetingClientHandler.reset();
             org.agmas.noellesroles.voice.VoiceEffectsOpenALPlugin.cleanupAll();
             org.agmas.noellesroles.voice.VoiceExtraEffectsPlugin.cleanupAll();
         }));

@@ -27,5 +27,6 @@ public class ClientScheduler {
       }
       public void cancel() { this.cancelled = true; }
    }
+   public static void clear() { TASKS.clear(); }
    public static void init() { ClientTickEvents.END_WORLD_TICK.register((client) -> TASKS.removeIf(ScheduledTask::tick)); }
 }

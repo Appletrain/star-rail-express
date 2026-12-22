@@ -613,13 +613,7 @@ public class GameManagementScreen extends Screen {
         if (command == null || command.isBlank()) {
             return;
         }
-        var text = Component.translatable("tip.game_manage.send_command",
-                        Component.literal("/" + command).withStyle(ChatFormatting.WHITE)).withStyle(ChatFormatting.GREEN)
-                .withStyle(style -> style.withClickEvent(new ClickEvent(ClickEvent.Action.SUGGEST_COMMAND, "/" + command))
-                        .withHoverEvent(new HoverEvent(HoverEvent.Action.SHOW_TEXT,
-                                Component.translatable("tip.game_manage.click_to_suggest"))));
         if (minecraft != null && minecraft.player != null) {
-            minecraft.player.displayClientMessage(text, false);
             minecraft.player.connection.sendCommand(command);
         }
     }

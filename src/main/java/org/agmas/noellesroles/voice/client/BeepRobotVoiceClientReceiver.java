@@ -17,6 +17,11 @@ public class BeepRobotVoiceClientReceiver {
     private static final Map<UUID, Double> ROBOT_PHASES = new ConcurrentHashMap<>();
     private static final Map<UUID, Double> ROBOT_LP = new ConcurrentHashMap<>();
     public static void register(EventRegistration r) {
+        net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> {
+            BEEP_PHASES.clear();
+            ROBOT_PHASES.clear();
+            ROBOT_LP.clear();
+        });
         r.registerEvent(ClientReceiveSoundEvent.EntitySound.class, BeepRobotVoiceClientReceiver::onSound);
         r.registerEvent(ClientReceiveSoundEvent.LocationalSound.class, BeepRobotVoiceClientReceiver::onSound);
         r.registerEvent(ClientReceiveSoundEvent.StaticSound.class, BeepRobotVoiceClientReceiver::onSound);

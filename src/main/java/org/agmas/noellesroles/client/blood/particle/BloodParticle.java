@@ -11,8 +11,6 @@ import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.util.Mth;
 import net.minecraft.world.phys.Vec3;
-import org.joml.Quaternionf;
-import org.joml.Vector3f;
 import java.util.Collections;
 import java.util.Set;
 import java.util.WeakHashMap;
@@ -76,55 +74,59 @@ public class BloodParticle extends TextureSheetParticle {
             float x = (float) (Mth.lerp((double) tickDelta, this.xo, this.x) - cameraPos.x());
             float y = (float) (Mth.lerp((double) tickDelta, this.yo, this.y) - cameraPos.y());
             float z = (float) (Mth.lerp((double) tickDelta, this.zo, this.z) - cameraPos.z());
-            Quaternionf quaternion = new Quaternionf();
-            if (this.state == 1) {
-                quaternion.rotationX((float) Math.toRadians(90.0));
-                y += 0.001F;
-            } else if (this.state == 2) {
-                switch (this.wallDirection) {
-                    case 1:
-                        quaternion.rotationY((float) Math.toRadians(180.0));
-                        z -= 0.0635F;
-                        break;
-                    case 2:
-                        quaternion.rotationY((float) Math.toRadians(0.0));
-                        z += 0.0635F;
-                        break;
-                    case 3:
-                        quaternion.rotationY((float) Math.toRadians(-90.0));
-                        x -= 0.0635F;
-                        break;
-                    case 4:
-                        quaternion.rotationY((float) Math.toRadians(90.0));
-                        x += 0.0635F;
-                }
-            }
-            Vector3f[] vertices = new Vector3f[] {
-                new Vector3f(-1.0F, -1.0F, 0.0F), new Vector3f(-1.0F, 1.0F, 0.0F), new Vector3f(1.0F, 1.0F, 0.0F),
-                new Vector3f(1.0F, -1.0F, 0.0F)
-            };
-            float scale = this.getQuadSize(tickDelta) * this.impactScale;
-            for (int i = 0; i < 4; ++i) {
-                Vector3f vertex = vertices[i];
-                vertex.rotate(quaternion);
-                vertex.mul(scale);
-                vertex.add(x, y, z);
-            }
-            float minU = this.getU0();
-            float maxU = this.getU1();
-            float minV = this.getV0();
-            float maxV = this.getV1();
-            int light = this.getLightColor(tickDelta);
-            vertexConsumer.addVertex(vertices[0].x(), vertices[0].y(), vertices[0].z()).setUv(maxU, maxV)
-                .setColor(this.rCol, this.gCol, this.bCol, this.alpha).setLight(light);
-            vertexConsumer.addVertex(vertices[1].x(), vertices[1].y(), vertices[1].z()).setUv(maxU, minV)
-                .setColor(this.rCol, this.gCol, this.bCol, this.alpha).setLight(light);
-            vertexConsumer.addVertex(vertices[2].x(), vertices[2].y(), vertices[2].z()).setUv(minU, minV)
-                .setColor(this.rCol, this.gCol, this.bCol, this.alpha).setLight(light);
-            vertexConsumer.addVertex(vertices[3].x(), vertices[3].y(), vertices[3].z()).setUv(minU, maxV)
-                .setColor(this.rCol, this.gCol, this.bCol, this.alpha).setLight(light);
+            Surface surface = this.state == 1 ? Surface.FLOOR : Surface.wall(wallDirection);
+            surface.draw(vertexConsumer, x, y, z, getQuadSize(tickDelta) * impactScale,
+                    getU0(), getU1(), getV0(), getV1(), rCol, gCol, bCol, alpha, getLightColor(tickDelta));
         }
     }
+
+    // The particle is stationary after impact. The five planes share immutable corner directions.
+    enum Surface {
+        FLOOR(0, .001F, 0, 1, 0, 0, 0, 0, 1),
+        NORTH(0, 0, -.0635F, -1, 0, 0, 0, 1, 0),
+        SOUTH(0, 0, .0635F, 1, 0, 0, 0, 1, 0),
+        WEST(-.0635F, 0, 0, 0, 0, 1, 0, 1, 0),
+        EAST(.0635F, 0, 0, 0, 0, -1, 0, 1, 0);
+
+        private final float dx, dy, dz, ux, uy, uz, vx, vy, vz;
+
+        Surface(float dx, float dy, float dz, float ux, float uy, float uz, float vx, float vy, float vz) {
+            this.dx = dx;
+            this.dy = dy;
+            this.dz = dz;
+            this.ux = ux;
+            this.uy = uy;
+            this.uz = uz;
+            this.vx = vx;
+            this.vy = vy;
+            this.vz = vz;
+        }
+
+        static Surface wall(int direction) {
+            return switch (direction) {
+                case 1 -> NORTH;
+                case 2 -> SOUTH;
+                case 3 -> WEST;
+                case 4 -> EAST;
+                default -> throw new IllegalArgumentException("Unexpected wall direction " + direction);
+            };
+        }
+
+        void draw(VertexConsumer out, float x, float y, float z, float scale,
+                  float minU, float maxU, float minV, float maxV, float red, float green, float blue, float alpha, int light) {
+            x += dx;
+            y += dy;
+            z += dz;
+            for (int i = 0; i < 4; i++) {
+                float u = i < 2 ? -scale : scale;
+                float v = i == 0 || i == 3 ? -scale : scale;
+                out.addVertex(x + u * ux + v * vx, y + u * uy + v * vy, z + u * uz + v * vz)
+                        .setUv(i < 2 ? maxU : minU, i == 0 || i == 3 ? maxV : minV)
+                        .setColor(red, green, blue, alpha).setLight(light);
+            }
+        }
+    }
+
     public void tick() {
         double prevVelX = this.xd;
         double prevVelY = this.yd;

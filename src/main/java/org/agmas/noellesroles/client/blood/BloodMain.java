@@ -49,15 +49,13 @@ public class BloodMain {
             }
         });
         ClientTickEvents.END_CLIENT_TICK.register((client) -> {
-            if (client.level == null) {
+            if (!this.enabled || client.level == null) {
                 if (this.entityIndex.isBound()) {
                     this.resetSession();
                 }
                 return;
             }
-            if (this.enabled) {
-                this.detectBloodSpawn(client.level);
-            }
+            this.detectBloodSpawn(client.level);
         });
     }
     public void onDisconnect() {

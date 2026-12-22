@@ -58,7 +58,6 @@ public final class BackpackManager {
         RoleCardProviderSpi.EVENT.invoker().changed(player, type.name(), -1);
         Component message = Component.translatable("message.sre.progression.faction_card_activated",
                 Component.translatable(type.displayName));
-        player.sendSystemMessage(message);
         player.displayClientMessage(message, true);
         return true;
     }

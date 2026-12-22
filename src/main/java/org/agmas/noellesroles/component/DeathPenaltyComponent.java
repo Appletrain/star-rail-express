@@ -22,11 +22,32 @@ import io.wifi.starrailexpress.api.SparseRoleSlotKey;
 import org.ladysnake.cca.api.v3.component.tick.ClientTickingComponent;
 import org.ladysnake.cca.api.v3.component.tick.ServerTickingComponent;
 import java.util.List;
+import java.util.Set;
 import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.function.Predicate;
 public class DeathPenaltyComponent implements RoleComponent, ServerTickingComponent, ClientTickingComponent {
     private static final List<Predicate<Level>> SUSTAIN_RULES = new CopyOnWriteArrayList<>();
+    private static final Set<UUID> ADMIN_FREE_CAM_HINTED = ConcurrentHashMap.newKeySet();
+
+    /** Notify OP2+ players about {@code /nr_free_cam} at most once per connection. */
+    public static void sendAdminFreeCamHintOnce(Player player) {
+        if (player != null && player.hasPermissions(2) && ADMIN_FREE_CAM_HINTED.add(player.getUUID())) {
+            player.sendSystemMessage(Component.translatable("message.noellesroles.admin.free_cam_hint")
+                    .withStyle(ChatFormatting.YELLOW));
+        }
+    }
+
+    public static void clearAdminHint(UUID uuid) {
+        if (uuid != null) {
+            ADMIN_FREE_CAM_HINTED.remove(uuid);
+        }
+    }
+
+    public static void clearAllAdminHints() {
+        ADMIN_FREE_CAM_HINTED.clear();
+    }
     public static void registerSustainRule(Predicate<Level> rule) {
         if (rule != null) {
             SUSTAIN_RULES.add(rule);
@@ -88,15 +109,10 @@ public class DeathPenaltyComponent implements RoleComponent, ServerTickingCompon
                             this.penaltyExpiry = -1;
                             this.limitCameraUUID = null;
                             this.limitPos = null;
-                            player.sendSystemMessage(Component.translatable("message.noellesroles.penalty.limit.god_job_couple")
-                                            .withStyle(ChatFormatting.RED));
                             player.displayClientMessage(
                                     Component.translatable("message.noellesroles.penalty.limit.god_job_couple")
                                             .withStyle(ChatFormatting.RED), true);
-                            if (player.hasPermissions(2)) {
-                                player.sendSystemMessage(Component.translatable("message.noellesroles.admin.free_cam_hint")
-                                                .withStyle(ChatFormatting.YELLOW));
-                            }
+                            sendAdminFreeCamHintOnce(player);
                             sync();
                         }
                         return;
@@ -104,16 +120,12 @@ public class DeathPenaltyComponent implements RoleComponent, ServerTickingCompon
                 }
                 player.displayClientMessage(
                         Component.translatable("message.noellesroles.penalty.unlimit").withStyle(ChatFormatting.GREEN), true);
-                player.sendSystemMessage(
-                        Component.translatable("message.noellesroles.penalty.unlimit").withStyle(ChatFormatting.GREEN));
                 this.init();
                 return;
             } else {
                 if (player.level().getGameTime() >= this.penaltyExpiry) {
                     player.displayClientMessage(Component.translatable("message.noellesroles.penalty.unlimit")
                             .withStyle(ChatFormatting.GREEN), true);
-                    player.sendSystemMessage(Component.translatable("message.noellesroles.penalty.unlimit")
-                            .withStyle(ChatFormatting.GREEN));
                     this.init();
                     return;
                 }

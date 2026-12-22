@@ -214,6 +214,10 @@ public class SREConfig implements ConfigData {
     public boolean enableAutoTrainReset = false;
     public boolean verboseTrainResetLogs = true;
     public boolean logGameEvent = true;
+    @Tooltip
+    public boolean sendChatReplayOnGameEnd = false;
+    @Tooltip
+    public boolean sendSpectatorReplayEventsToChat = false;
     public boolean savePlayerBodyItems = true;
     @ConfigEntry.Category(value = "items")
     public boolean enableBrokenGunDropWhenKillerKillsGunHolder = false;

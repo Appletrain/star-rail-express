@@ -237,10 +237,11 @@ public class StupidExpressClient implements ClientModInitializer {
     }
     private static void applyWeavingPollution(Level level, BlockPos playerPos, int xzRadius,
             float wartChance, float netherrackChance) {
+        BlockPos.MutableBlockPos cursor = new BlockPos.MutableBlockPos();
         for (int x = -xzRadius; x <= xzRadius; x++) {
             for (int y = WEAVING_MIN_Y; y <= WEAVING_MAX_Y; y++) {
                 for (int z = -xzRadius; z <= xzRadius; z++) {
-                    BlockPos targetPos = playerPos.offset(x, y, z);
+                    BlockPos targetPos = cursor.setWithOffset(playerPos, x, y, z);
                     BlockState state = level.getBlockState(targetPos);
                     if (state.isAir() || !state.isSolidRender(level, targetPos)) { continue; }
                     float rand = WEAVING_RANDOM.nextFloat();
@@ -249,7 +250,8 @@ public class StupidExpressClient implements ClientModInitializer {
                         replacement = Blocks.NETHER_WART_BLOCK.defaultBlockState();
                     } else if (rand < netherrackChance) { replacement = Blocks.NETHERRACK.defaultBlockState(); }
                     if (replacement == null || state.is(replacement.getBlock())) { continue; }
-                    WEAVING_ORIGINAL_BLOCKS.putIfAbsent(targetPos.immutable(), state);
+                    targetPos = targetPos.immutable();
+                    WEAVING_ORIGINAL_BLOCKS.putIfAbsent(targetPos, state);
                     level.setBlock(targetPos, replacement, 3);
                 }
             }

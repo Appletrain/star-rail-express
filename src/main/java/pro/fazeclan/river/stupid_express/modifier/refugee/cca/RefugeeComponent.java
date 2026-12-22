@@ -3,6 +3,8 @@ package pro.fazeclan.river.stupid_express.modifier.refugee.cca;
 
 import io.wifi.starrailexpress.contract.economy.EconomyEvents.LedgerCategory;
 import io.wifi.starrailexpress.contract.match.GameLifecycleEvents;
+import io.wifi.starrailexpress.contract.match.MatchCheckpointApi;
+import io.wifi.starrailexpress.contract.match.MatchCheckpointEvents;
 import io.wifi.starrailexpress.SRE;
 import io.wifi.starrailexpress.SREConfig;
 import io.wifi.starrailexpress.api.TMMRoles;
@@ -34,6 +36,7 @@ import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.Level;
 import org.agmas.harpymodloader.component.WorldModifierComponent;
@@ -53,12 +56,18 @@ import pro.fazeclan.river.stupid_express.constants.SEModifiers;
 import pro.fazeclan.river.stupid_express.utils.StupidRoleUtils;
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
+import org.jetbrains.annotations.Nullable;
 public class RefugeeComponent implements AutoSyncedComponent, ServerTickingComponent, ClientTickingComponent {
     public static final ComponentKey<RefugeeComponent> KEY = ComponentRegistry.getOrCreate(StupidExpress.id("refugee"),
             RefugeeComponent.class);
     public HashMap<UUID, PlayerStatsBeforeRefugee> players_stats = new HashMap<>();
+    private final HashMap<UUID, Map<ResourceLocation, ItemStack>> playersExtraSlots = new HashMap<>();
+    private @Nullable UUID checkpointWindowId = null;
     private final Level level;
     @Override public boolean shouldSyncWith(ServerPlayer sp) { return true; }
     public void clear() {
@@ -68,6 +77,11 @@ public class RefugeeComponent implements AutoSyncedComponent, ServerTickingCompo
         this.pendingWho = null;
         this.isPendingRestore = false;
         this.players_stats.clear();
+        this.playersExtraSlots.clear();
+        if (this.checkpointWindowId != null) {
+            MatchCheckpointApi.discard(this.checkpointWindowId);
+            this.checkpointWindowId = null;
+        }
     }
     public List<RefugeeData> getPendingRevivals() { return pendingRevivals; }
     private final List<RefugeeData> pendingRevivals = new ArrayList<>();
@@ -204,9 +218,16 @@ public class RefugeeComponent implements AutoSyncedComponent, ServerTickingCompo
     }
     public void SavePlayersStats() {
         if (!(level instanceof ServerLevel serverLevel)) { return; }
+        if (this.checkpointWindowId != null) {
+            MatchCheckpointApi.discard(this.checkpointWindowId);
+            this.checkpointWindowId = null;
+        }
+        UUID windowId = UUID.randomUUID();
+        MatchCheckpointEvents.BEFORE_CAPTURE.invoker().beforeCheckpointCapture(serverLevel, windowId);
         GameLifecycleEvents.BEFORE_REFUGEE_SNAPSHOT.invoker().run(serverLevel);
         List<ServerPlayer> players = serverLevel.getServer().getPlayerList().getPlayers();
         players_stats.clear();
+        playersExtraSlots.clear();
         for (var player : players) {
             var ppc = SREPlayerPsychoComponent.KEY.get(player);
             if (ppc.psychoTicks > 0) {
@@ -217,14 +238,43 @@ public class RefugeeComponent implements AutoSyncedComponent, ServerTickingCompo
                 srePlayerShopComponent.sync();
             }
             boolean isAlive = GameUtils.isPlayerAliveAndSurvival(player);
-            if (isAlive) { players_stats.put(player.getUUID(), PlayerStatsBeforeRefugee.SaveFromPlayer(player, true)); }
+            if (isAlive) {
+                players_stats.put(player.getUUID(), PlayerStatsBeforeRefugee.SaveFromPlayer(player, true));
+                playersExtraSlots.put(player.getUUID(), MatchCheckpointApi.snapshotExtraSlots(player));
+            }
         }
+        this.checkpointWindowId = MatchCheckpointApi.capture(
+                serverLevel,
+                MatchCheckpointApi.CaptureOptions.defaults()
+                        .withWindowId(windowId)
+                        .withFireBeforeCaptureEvents(false));
         SREGameWorldComponent.KEY.get(level).sync();
     }
     public void LoadPlayersStats() {
         if (!(level instanceof ServerLevel serverLevel)) { return; }
         List<ServerPlayer> players = serverLevel.getServer().getPlayerList().getPlayers();
         var gameWorldComponent = SREGameWorldComponent.KEY.get(level);
+        Set<UUID> playersToRestore = new LinkedHashSet<>();
+        for (var player : players) {
+            var r = gameWorldComponent.getRole(player);
+            if (r != null && (r.identifier().getPath().equals(TMMRoles.LOOSE_END.identifier().getPath())
+                    || r.identifier().getPath().equals(ModRoles.MONOKUMA.identifier().getPath()))) {
+                continue;
+            }
+            var data = players_stats.get(player.getUUID());
+            if (data != null && data.isAlive()) {
+                playersToRestore.add(player.getUUID());
+            }
+        }
+        UUID windowId = this.checkpointWindowId;
+        this.checkpointWindowId = null;
+        if (windowId != null) {
+            MatchCheckpointApi.restore(
+                    windowId,
+                    serverLevel.getServer(),
+                    MatchCheckpointApi.RestoreOptions.defaults()
+                            .withRestoredPlayers(playersToRestore, true));
+        }
         var entities = serverLevel.getAllEntities();
         var bodies = new HashMap<UUID, PlayerBodyEntity>();
         for (var entity : entities) {
@@ -242,6 +292,9 @@ public class RefugeeComponent implements AutoSyncedComponent, ServerTickingCompo
             var data = players_stats.get(player.getUUID());
             if (data != null) {
                 PlayerStatsBeforeRefugee.LoadToPlayer(player, data, r, this, worldModifierComponent);
+                MatchCheckpointApi.restoreExtraSlots(player, playersExtraSlots.get(player.getUUID()));
+                player.getInventory().setChanged();
+                player.containerMenu.broadcastChanges();
                 var body = bodies.get(player.getUUID());
                 if (body != null)
                     body.remove(Entity.RemovalReason.DISCARDED);
@@ -267,13 +320,13 @@ public class RefugeeComponent implements AutoSyncedComponent, ServerTickingCompo
             gameTimeComponent.setTime(lastTime);
             lastTime = -1;
         }
-        if (GameConstants.DeathReasons.DISCONNECT.equals(deathReason)) {
-            afterLooseEndTryRestore(who);
-            return;
-        }
+        // Defer restoration until serverTick so GameMode.killPlayer finishes death drops
+        // (including on DISCONNECT) before MatchCheckpointApi clears moment drops and restores snapshots.
         isPendingRestore = true;
         pendingWho = who;
-        sp.setGameMode(GameType.SPECTATOR);
+        if (!GameConstants.DeathReasons.DISCONNECT.equals(deathReason)) {
+            sp.setGameMode(GameType.SPECTATOR);
+        }
     }
     public void afterLooseEndTryRestore(Player who) {
         if (!(who instanceof ServerPlayer sp)) { return; }
@@ -287,7 +340,9 @@ public class RefugeeComponent implements AutoSyncedComponent, ServerTickingCompo
             return false;
         });
         if (a) { return; }
-        sp.setGameMode(GameType.SPECTATOR);
+        if (!sp.hasDisconnected()) {
+            sp.setGameMode(GameType.SPECTATOR);
+        }
         isAnyRevivals = false;
         StupidExpress.LOGGER.info("Try to restore player's stat");
         for (var rev : this.pendingRevivals) {
@@ -311,6 +366,7 @@ public class RefugeeComponent implements AutoSyncedComponent, ServerTickingCompo
         });
         LoadPlayersStats();
         players_stats.clear();
+        playersExtraSlots.clear();
         ModEventsRegister.reJudgeSpectatorsPenalty(level);
         this.sync();
     }

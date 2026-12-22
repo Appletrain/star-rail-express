@@ -69,6 +69,20 @@ public class SRE extends StarRailExpressID implements ModInitializer {
     @Override public void onInitialize() {
         io.wifi.starrailexpress.contract.match.PlayerParticipation.install(
                 io.wifi.starrailexpress.game.GameUtils::isPlayerAliveAndSurvival);
+        io.wifi.starrailexpress.game.MatchCheckpointService.install(
+                new io.wifi.starrailexpress.game.MatchCheckpointService.BodyAdapter() {
+                    @Override
+                    public net.minecraft.world.entity.EntityType<? extends Entity> entityType() {
+                        return TMMEntities.PLAYER_BODY;
+                    }
+
+                    @Override
+                    public java.util.UUID ownerOf(Entity entity) {
+                        return entity instanceof io.wifi.starrailexpress.content.entity.PlayerBodyEntity body
+                                ? body.getPlayerUuid()
+                                : null;
+                    }
+                });
         io.wifi.starrailexpress.register.PlayerConnectionHooks.register();
         RoundCleanup.require(ResourceLocation.parse("noellesroles:singer"));
         RoundCleanup.require(ResourceLocation.parse("harpymodloader:modifiers"));

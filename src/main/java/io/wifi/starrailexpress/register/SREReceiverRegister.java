@@ -58,17 +58,18 @@ public class SREReceiverRegister {
         EffectGeneratorServerNetwork.register();
         DrawingBoardServerNetwork.register();
         ServerPlayNetworking.registerGlobalReceiver(SecurityCameraExitRequestPayload.ID, new SecurityCameraExitRequestPayload.ServerReceiver());
+        ServerPlayNetworking.registerGlobalReceiver(ToggleParticipationC2SPayload.ID, new ToggleParticipationC2SPayload.ServerReceiver());
         ServerPlayNetworking.registerGlobalReceiver(JoinSpecGroupPayload.ID, SREReceiverRegister::joinVoice);
         ServerPlayNetworking.registerGlobalReceiver(NunchuckHitPayload.ID, new NunchuckHitPayload.Receiver());
         ServerPlayNetworking.registerGlobalReceiver(RoleRosterUpdatePayload.ID, (payload, context) -> {
             ServerPlayer player = context.player();
             context.server().execute(() -> {
                 if (!player.hasPermissions(2)) {
-                    player.displayClientMessage(Component.translatable("sre.command.permission_denied").withStyle(ChatFormatting.RED), false);
+                    player.displayClientMessage(Component.translatable("sre.command.permission_denied").withStyle(ChatFormatting.RED), true);
                     return;
                 }
                 if (!SREConfig.instance().enableRoster) {
-                    player.displayClientMessage(Component.translatable("sre.command.not_enabled").withStyle(ChatFormatting.RED), false);
+                    player.displayClientMessage(Component.translatable("sre.command.not_enabled").withStyle(ChatFormatting.RED), true);
                     return;
                 }
                 switch (payload.action()) {
@@ -112,7 +113,7 @@ public class SREReceiverRegister {
             ServerPlayer player = context.player();
             context.server().execute(() -> {
                 if (!player.hasPermissions(2)) {
-                    player.displayClientMessage(Component.translatable("sre.command.permission_denied").withStyle(ChatFormatting.RED), false);
+                    player.displayClientMessage(Component.translatable("sre.command.permission_denied").withStyle(ChatFormatting.RED), true);
                     return;
                 }
                 var mapConfig = io.wifi.starrailexpress.game.data.ServerMapConfig.getInstance(player.server);

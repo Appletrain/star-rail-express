@@ -85,6 +85,7 @@ public class SREPayloadRegister {
         PayloadTypeRegistry.playC2S().register(NoteEditPayload.ID, NoteEditPayload.CODEC);
         PayloadTypeRegistry.playC2S().register(RequestOpenClueArchivePayload.ID, RequestOpenClueArchivePayload.CODEC);
         PayloadTypeRegistry.playC2S().register(SecurityCameraExitRequestPayload.ID, SecurityCameraExitRequestPayload.CODEC);
+        PayloadTypeRegistry.playC2S().register(ToggleParticipationC2SPayload.ID, ToggleParticipationC2SPayload.CODEC);
         PayloadTypeRegistry.playC2S().register(NunchuckHitPayload.ID, NunchuckHitPayload.CODEC);
         PayloadTypeRegistry.playS2C().register(net.exmo.sre.client.chat.OpenChatDialoguePayload.ID, net.exmo.sre.client.chat.OpenChatDialoguePayload.CODEC);
         PayloadTypeRegistry.playC2S().register(net.exmo.sre.client.chat.ChatDialogueAdvancePayload.ID, net.exmo.sre.client.chat.ChatDialogueAdvancePayload.CODEC);

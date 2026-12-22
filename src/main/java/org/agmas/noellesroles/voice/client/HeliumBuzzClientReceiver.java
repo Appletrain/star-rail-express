@@ -18,6 +18,8 @@ public class HeliumBuzzClientReceiver {
     private static final Map<UUID, HeliumPitchShifter> SHIFTERS = new ConcurrentHashMap<>();
     private static final float BASE_HELIUM_RATIO = 1.75F;
     public static void register(EventRegistration r) {
+        net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents.DISCONNECT.register(
+                (handler, client) -> SHIFTERS.clear());
         r.registerEvent(ClientReceiveSoundEvent.EntitySound.class, HeliumBuzzClientReceiver::onReceiveEntity);
     }
     private static void onReceiveEntity(ClientReceiveSoundEvent.EntitySound event) {

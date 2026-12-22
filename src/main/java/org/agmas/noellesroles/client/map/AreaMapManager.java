@@ -158,8 +158,8 @@ public final class AreaMapManager {
             int i = cursor % sizeX;
             int j = cursor / sizeX;
             if (scanColumn(level, i, j, pos, base, walls)) {
+                if (!anyColumnScanned) dirty = true;
                 anyColumnScanned = true;
-                dirty = true;
             }
             scanned++;
             cursor++;
@@ -190,9 +190,9 @@ public final class AreaMapManager {
                 else break;
             }
             height = Math.max(1, height);
-            base.setPixelRGBA(i, j, scaleABGR(baseColor, 0.45f));
+            updatePixel(base, i, j, scaleABGR(baseColor, 0.45f));
             for (int layer = 0; layer < WALL_LAYERS; layer++) {
-                walls[layer].setPixelRGBA(i, j, layer < height ? scaleABGR(baseColor, 0.62f + 0.13f * layer) : 0);
+                updatePixel(walls[layer], i, j, layer < height ? scaleABGR(baseColor, 0.62f + 0.13f * layer) : 0);
             }
         } else {
             int foundY = Integer.MIN_VALUE;
@@ -218,8 +218,8 @@ public final class AreaMapManager {
                 else brightness = MapColor.Brightness.LOWEST;
                 pixel = color.calculateRGBColor(brightness);
             }
-            base.setPixelRGBA(i, j, pixel);
-            for (int layer = 0; layer < WALL_LAYERS; layer++) { walls[layer].setPixelRGBA(i, j, 0); }
+            updatePixel(base, i, j, pixel);
+            for (int layer = 0; layer < WALL_LAYERS; layer++) { updatePixel(walls[layer], i, j, 0); }
         }
         return true;
     }
@@ -234,6 +234,12 @@ public final class AreaMapManager {
         int r = Math.min(255, (int) ((abgr & 0xFF) * factor));
         return (a << 24) | (b << 16) | (g << 8) | r;
     }
+    private static void updatePixel(NativeImage image, int x, int y, int abgr) {
+        if (image.getPixelRGBA(x, y) == abgr) return;
+        image.setPixelRGBA(x, y, abgr);
+        dirty = true;
+    }
+
     private static void uploadIfDirty() {
         if (!dirty || baseTexture == null) return;
         long now = System.currentTimeMillis();

@@ -1,13 +1,11 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package org.agmas.noellesroles.client.renderer;
-import com.mojang.authlib.GameProfile;
 import com.mojang.blaze3d.vertex.PoseStack;
 import io.wifi.starrailexpress.client.util.ClientSkinCache;
 import io.wifi.starrailexpress.index.TMMItems;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.PlayerInfo;
 import net.minecraft.client.player.AbstractClientPlayer;
-import net.minecraft.client.player.RemotePlayer;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.entity.EntityRenderer;
 import net.minecraft.client.renderer.entity.EntityRendererProvider;
@@ -25,8 +23,7 @@ public class MorphlingKnifeDummyRenderer extends EntityRenderer<MorphlingKnifeDu
         UUID skinUuid = entity.getSkinUuid();
         if (skinUuid != null && instance.level != null) {
             PlayerInfo entry = ClientSkinCache.getCachedPlayerInfo(skinUuid);
-            String name = entry != null ? entry.getProfile().getName() : "Dummy";
-            AbstractClientPlayer fakePlayer = new RemotePlayer(instance.level, new GameProfile(skinUuid, name));
+            AbstractClientPlayer fakePlayer = RenderPlayerCache.get(entity, instance.level, skinUuid, entry);
             fakePlayer.setYRot(entity.getYRot());
             fakePlayer.yRotO = entity.yRotO;
             fakePlayer.setYBodyRot(entity.yBodyRot);
@@ -38,8 +35,10 @@ public class MorphlingKnifeDummyRenderer extends EntityRenderer<MorphlingKnifeDu
             fakePlayer.walkAnimation.speed = entity.walkAnimation.speed;
             fakePlayer.walkAnimation.speedOld = entity.walkAnimation.speedOld;
             fakePlayer.walkAnimation.position = entity.walkAnimation.position;
-            fakePlayer.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(TMMItems.KNIFE));
-            fakePlayer.startUsingItem(InteractionHand.MAIN_HAND);
+            if (!fakePlayer.getMainHandItem().is(TMMItems.KNIFE)) {
+                fakePlayer.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(TMMItems.KNIFE));
+            }
+            if (!fakePlayer.isUsingItem()) fakePlayer.startUsingItem(InteractionHand.MAIN_HAND);
             instance.getEntityRenderDispatcher().render(fakePlayer, 0.0D, 0.0D, 0.0D, 0, tickDelta, matrices,
                     vertexConsumers, light);
             return;

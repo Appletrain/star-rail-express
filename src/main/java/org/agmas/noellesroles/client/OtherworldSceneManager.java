@@ -87,21 +87,24 @@ public class OtherworldSceneManager {
     }
     private void expandToRadius(ClientLevel level, BlockPos center, int fromRadius, int toRadius, int replaceBudget) {
         if (replaceBudget <= 0) return;
+        BlockPos.MutableBlockPos cursor = new BlockPos.MutableBlockPos();
         int replaced = 0;
         for (int r = fromRadius; r < toRadius; r++) {
             for (int x = -r; x <= r; x++) {
                 for (int y = -3; y <= 10; y++) {
-                    for (int z = -r; z <= r; z++) {
+                    // Interior X columns have just two points on the perimeter.
+                    int step = Math.abs(x) == r ? 1 : 2 * r;
+                    for (int z = -r; z <= r; z += step) {
                         if (replaced >= replaceBudget) return;
-                        if (Math.abs(x) != r && Math.abs(z) != r) continue;
-                        BlockPos pos = center.offset(x, y, z);
+                        BlockPos pos = cursor.setWithOffset(center, x, y, z);
                         if (originalBlocks.containsKey(pos)) continue;
                         BlockState state = level.getBlockState(pos);
                         if (state.isAir()) continue;
                         if (!state.getFluidState().isEmpty()) continue;
                         if (!state.isSolidRender(level, pos)) continue;
                         if (random.nextFloat() >= REPLACE_CHANCE) continue;
-                        originalBlocks.put(pos.immutable(), state);
+                        pos = pos.immutable();
+                        originalBlocks.put(pos, state);
                         BlockState replacement;
                         if (random.nextFloat() < 0.12f) {
                             replacement = RARE_OTHERWORLD_BLOCKS[random.nextInt(RARE_OTHERWORLD_BLOCKS.length)];

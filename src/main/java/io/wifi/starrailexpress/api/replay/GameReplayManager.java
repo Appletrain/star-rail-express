@@ -378,24 +378,26 @@ public class GameReplayManager implements IGameReplayRecorder {
           SRE.LOGGER.info("[GAME REPLAY] " + Component.translatable("%s", eventText)
               .withStyle(ChatFormatting.WHITE).getString());
         }
-        Component finalEventText = eventText;
-        SRE.SERVER.getPlayerList().getPlayers().forEach(player -> {
-              if (gameWorldComponent != null && gameWorldComponent.isRunning() && player.level() == SRE.SERVER.overworld()
-                      && gameWorldComponent.getModeRuntime().allowSpectatorRoles(player) && (!GameUtils.isPlayerAliveAndSurvival(player)
-                      || ReplayRules.matchesCanSendReplay(player))) {
-                try {
-                  {
-                    var cantSend = ReplayRules.matchesCantSendReplay(player);
-                    if (!cantSend) {
-                      sendSystemMessage(player, Component.translatable("%s %s",
-                              Component.translatable("sre.replay.event").withStyle(ChatFormatting.GOLD), finalEventText)
-                          .withStyle(ChatFormatting.WHITE));
+        if (SREConfig.instance().sendSpectatorReplayEventsToChat) {
+          Component finalEventText = eventText;
+          SRE.SERVER.getPlayerList().getPlayers().forEach(player -> {
+                if (gameWorldComponent != null && gameWorldComponent.isRunning() && player.level() == SRE.SERVER.overworld()
+                        && gameWorldComponent.getModeRuntime().allowSpectatorRoles(player) && (!GameUtils.isPlayerAliveAndSurvival(player)
+                        || ReplayRules.matchesCanSendReplay(player))) {
+                  try {
+                    {
+                      var cantSend = ReplayRules.matchesCantSendReplay(player);
+                      if (!cantSend) {
+                        sendSystemMessage(player, Component.translatable("%s %s",
+                                Component.translatable("sre.replay.event").withStyle(ChatFormatting.GOLD), finalEventText)
+                            .withStyle(ChatFormatting.WHITE));
+                      }
                     }
+                  } catch (Exception e) {
                   }
-                } catch (Exception e) {
                 }
-              }
-            });
+              });
+        }
       }
       return eventText;
     } catch (Exception ignored) {

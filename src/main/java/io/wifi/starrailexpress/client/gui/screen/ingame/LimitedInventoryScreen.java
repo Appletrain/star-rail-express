@@ -230,7 +230,11 @@ public class LimitedInventoryScreen extends LimitedHandledScreen<InventoryMenu>
                         .bounds(0, -8, 20, 20).build());
         participationButton = this.addRenderableWidget(Button.builder(participationButtonLabel(), b -> {
                     if (minecraft != null && minecraft.player != null) {
-                        minecraft.player.connection.sendCommand("tmm:participate");
+                        if (ClientPlayNetworking.canSend(io.wifi.starrailexpress.network.ToggleParticipationC2SPayload.ID)) {
+                            ClientPlayNetworking.send(io.wifi.starrailexpress.network.ToggleParticipationC2SPayload.INSTANCE);
+                        } else {
+                            minecraft.player.connection.sendCommand("tmm:participate");
+                        }
                     }
                 }).tooltip(Tooltip.create(Component.translatable("screen.limited_inventory.button.participate.hover_text")))
                         .bounds(0, 0, PARTICIPATION_BTN_W, PARTICIPATION_BTN_H).build());

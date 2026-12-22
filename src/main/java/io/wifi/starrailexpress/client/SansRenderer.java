@@ -124,6 +124,7 @@ public class SansRenderer {
         poseStack.popPose();
         RenderSystem.disableBlend();
     }
+    public void clearPlayer() { m_cap = null; }
     public SansRenderer() { m_mc = Minecraft.getInstance(); }
     static {
         HINTS0 = new MutableComponent[12];
@@ -203,6 +204,7 @@ public class SansRenderer {
     private void renderBloodTendrilsOverlay(Gui gui, PoseStack poseStack, float partialTicks, int scw, int sch) {
         if (m_mc.player == null || m_mc.player.isCreative() || m_mc.player.isSpectator())
             return;
+        if (m_cap == null) return;
         float moodAlpha = getBloodTendrilsMoodAlpha(m_cap.getMood());
         if (moodAlpha <= 0.001f) { return; }
         RenderSystem.enableBlend();

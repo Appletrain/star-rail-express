@@ -55,6 +55,19 @@ public final class MeetingClientHandler {
     private static boolean speakingToggled;
     private MeetingClientHandler() {
     }
+    public static void reset() {
+        stopOverride();
+        SPEAK_KEY_LATCH.reset();
+        phase = lastPhase = MeetingManager.PHASE_NONE;
+        center = Vec3.ZERO;
+        phaseEndGameTime = phaseChangeMillis = voteResultReceiveMillis = 0;
+        discussTotalTicks = 1;
+        reporterName = victimName = voteResultExpelledName = "";
+        participants = speakers = List.of();
+        voteResultEntries = List.of();
+        speakingToggled = showVoteResult = skipVoted = false;
+        skipCount = skipAliveCount = 0;
+    }
     public static void register() {
         ClientPlayNetworking.registerGlobalReceiver(MeetingStateS2CPayload.ID, (payload, context) -> {
             context.client().execute(() -> applyState(payload));

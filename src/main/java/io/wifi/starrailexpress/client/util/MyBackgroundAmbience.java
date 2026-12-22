@@ -12,6 +12,16 @@ public class MyBackgroundAmbience extends BackgroundAmbience {
    private final PlayPredicate predicate;
    private final SoundFactory factory;
    private SoundInstance soundInstance;
+   private static final java.util.Set<MyBackgroundAmbience> ACTIVE =
+         java.util.Collections.newSetFromMap(new java.util.WeakHashMap<>());
+
+   public static void clearAll(SoundManager soundManager) {
+      for (MyBackgroundAmbience ambience : ACTIVE) {
+         if (ambience.soundInstance != null) soundManager.stop(ambience.soundInstance);
+         ambience.soundInstance = null;
+      }
+      ACTIVE.clear();
+   }
    public MyBackgroundAmbience(SoundEvent soundEvent, SoundSource soundCategory, PlayPredicate predicate, float volume,
          int fadeIn, int fadeOut) {
       super(soundEvent, predicate, fadeIn);
@@ -29,8 +39,9 @@ public class MyBackgroundAmbience extends BackgroundAmbience {
       if (soundInstance != null && soundManager.isActive(soundInstance)) {
          return false;
       } else {
-         this.soundInstance = this.factory.create(player);
-         soundManager.play(this.soundInstance);
+         soundInstance = this.factory.create(player);
+         ACTIVE.add(this);
+         soundManager.play(soundInstance);
          return true;
       }
    }

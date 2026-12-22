@@ -36,6 +36,7 @@ public class SREEventRegister {
         PlayerMountainHandler.register();
         OnGameEnd.EVENT.register((serverLevel, __cca) -> {
             RefugeeComponent.KEY.get(serverLevel).clear();
+            io.wifi.starrailexpress.contract.match.MatchCheckpointApi.clearLevel(serverLevel);
             // During settlement the level's entity list may already be empty while the
             // player is still connected. Send once per online player in this dimension.
             for (ServerPlayer player : serverLevel.getServer().getPlayerList().getPlayers()) {
@@ -61,6 +62,7 @@ public class SREEventRegister {
         });
         OnGameStarted.EVENT.register(serverLevel -> {
             RefugeeComponent.KEY.get(serverLevel).clear();
+            io.wifi.starrailexpress.contract.match.MatchCheckpointApi.clearLevel(serverLevel);
             for (ServerPlayer player : serverLevel.players()) {
                 PacketTracker.sendToClient(player, new OnGameStartedPayload());
                 if (player.gameMode.getGameModeForPlayer() == GameType.ADVENTURE) {
@@ -110,6 +112,8 @@ public class SREEventRegister {
             io.wifi.starrailexpress.content.block_entity.EntityInteractionBlockEntity.clearTeleportRegistry();
             io.wifi.starrailexpress.content.block.SecurityMonitorBlock.clearServerSessions();
             org.agmas.noellesroles.content.item.ZeroOneFiveGunItem.clearRuntimeState();
+            org.agmas.noellesroles.component.DeathPenaltyComponent.clearAllAdminHints();
+            io.wifi.starrailexpress.contract.match.MatchCheckpointApi.clearAll();
             SREGameModes.GAME_MODES.values().forEach(mode -> mode.resetServerState());
         });
         VoteManager.registerEvents();
@@ -135,7 +139,11 @@ public class SREEventRegister {
             SyncMapConfigPayload.sendToAllPlayers();
             io.wifi.starrailexpress.sponsor.SponsorManager.fetchAsync(server);
         });
+        ServerTickEvents.START_SERVER_TICK.register(serv -> {
+            io.wifi.starrailexpress.game.MatchCheckpointService.tick(serv);
+        });
         ServerTickEvents.END_SERVER_TICK.register(serv -> {
+            io.wifi.starrailexpress.game.MatchCheckpointService.tick(serv);
             VoteManager.onServerTick();
             ReplayBoardService.tick(serv);
         });
@@ -163,6 +171,7 @@ public class SREEventRegister {
             ServerPacketPreconditions.clearPlayerSessions(player.getUUID());
             io.wifi.starrailexpress.content.block.SecurityMonitorBlock.clearServerSession(player.getUUID());
             org.agmas.noellesroles.scene.SceneTaskManager.clear(player.getUUID());
+            org.agmas.noellesroles.component.DeathPenaltyComponent.clearAdminHint(player.getUUID());
         });
         ServerDisconnect.round((handler, server) -> {
             var player = handler.player;

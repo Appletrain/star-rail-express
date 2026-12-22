@@ -103,6 +103,9 @@ public final class ClientSessionCleanup {
         OtherworldShader.instance.reset();
         ImmersiveFilterShader.instance.reset();
         SREClient.cachedHighLightMap.clear();
+        if (SREClient.particleMap != null) SREClient.particleMap.clear();
+        io.wifi.starrailexpress.client.SansRenderer.instance.clearPlayer();
+        org.agmas.noellesroles.client.renderer.RenderPlayerCache.clear();
 
         YouluFreeCamClient.reset();
 

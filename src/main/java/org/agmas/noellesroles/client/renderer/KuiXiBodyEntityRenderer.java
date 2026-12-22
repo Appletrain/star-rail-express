@@ -1,12 +1,10 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package org.agmas.noellesroles.client.renderer;
-import com.mojang.authlib.GameProfile;
 import com.mojang.blaze3d.vertex.PoseStack;
 import io.wifi.starrailexpress.client.util.ClientSkinCache;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.PlayerInfo;
 import net.minecraft.client.player.AbstractClientPlayer;
-import net.minecraft.client.player.RemotePlayer;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.entity.EntityRenderer;
 import net.minecraft.client.renderer.entity.EntityRendererProvider;
@@ -21,9 +19,8 @@ public class KuiXiBodyEntityRenderer extends EntityRenderer<KuiXiPuppetEntity> {
         final var instance = Minecraft.getInstance();
         UUID ownerUuid = entity.getOwnerUuid();
         PlayerInfo entry = ClientSkinCache.getCachedPlayerInfo(ownerUuid);
-        if (entry != null) {
-            AbstractClientPlayer fakePlayer = new RemotePlayer(instance.level,
-                    new GameProfile(ownerUuid, entry.getProfile().getName()));
+        if (entry != null && instance.level != null) {
+            AbstractClientPlayer fakePlayer = RenderPlayerCache.get(entity, instance.level, ownerUuid, entry);
             Minecraft.getInstance().getEntityRenderDispatcher().render(fakePlayer, 0.0D, 0.0D, 0, 0, 0, matrices,
                     vertexConsumers, light);
         } else { super.render(entity, tickDelta, light, matrices, vertexConsumers, light); }
