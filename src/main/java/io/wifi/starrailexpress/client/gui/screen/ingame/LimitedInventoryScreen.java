@@ -12,6 +12,7 @@ import io.wifi.starrailexpress.cca.DynamicShopComponent;
 import io.wifi.starrailexpress.cca.ParticipationComponent;
 import io.wifi.starrailexpress.cca.SREPlayerShopComponent;
 import io.wifi.starrailexpress.client.SREClient;
+import io.wifi.starrailexpress.client.gui.SleeperModalChrome;
 import io.wifi.starrailexpress.client.gui.StoreRenderer;
 import io.wifi.starrailexpress.client.util.ClientSkinCache;
 import io.wifi.starrailexpress.game.ShopContent;
@@ -64,6 +65,44 @@ public class LimitedInventoryScreen extends LimitedHandledScreen<InventoryMenu>
     private static final List<java.util.function.Function<LimitedInventoryScreen, PanelAdapter>> PANEL_FACTORIES =
             new ArrayList<>();
     private final List<PanelAdapter> panels = new ArrayList<>();
+    private final List<org.agmas.noellesroles.client.PlayerPaginationHelper<?>> activePaginationHelpers = new ArrayList<>();
+
+    public void registerPaginationHelper(org.agmas.noellesroles.client.PlayerPaginationHelper<?> helper) {
+        if (helper != null && !activePaginationHelpers.contains(helper)) {
+            activePaginationHelpers.add(helper);
+        }
+    }
+
+    public void unregisterPaginationHelper(org.agmas.noellesroles.client.PlayerPaginationHelper<?> helper) {
+        activePaginationHelpers.remove(helper);
+    }
+
+    public boolean hasFocusedPaginationSearch() {
+        for (var helper : activePaginationHelpers) {
+            if (helper.isSearchFocused()) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    protected void renderPaginationBackdrops(GuiGraphics context, int mouseX, int mouseY, float delta) {
+        if (!isGameActive() || activePaginationHelpers.isEmpty()) {
+            return;
+        }
+        for (var helper : List.copyOf(activePaginationHelpers)) {
+            helper.renderBackdrop(context, mouseX, mouseY, delta);
+        }
+    }
+
+    protected void renderPaginationForeground(GuiGraphics context, int mouseX, int mouseY, float delta) {
+        if (!isGameActive() || activePaginationHelpers.isEmpty()) {
+            return;
+        }
+        for (var helper : List.copyOf(activePaginationHelpers)) {
+            helper.renderForeground(context, mouseX, mouseY, delta);
+        }
+    }
 
     /** Register at client initialization. A new adapter is created for every screen and survives resizes. */
     public static void registerPanelAdapter(java.util.function.Function<LimitedInventoryScreen, PanelAdapter> factory) {
@@ -203,6 +242,7 @@ public class LimitedInventoryScreen extends LimitedHandledScreen<InventoryMenu>
         return role == null ? null : role.identifier();
     }
     @Override protected void init() {
+        activePaginationHelpers.clear();
         for (var panel : panels) panel.beforeInit();
         super.init();
         initMenuSelections();
@@ -426,6 +466,7 @@ public class LimitedInventoryScreen extends LimitedHandledScreen<InventoryMenu>
     @Override protected void drawBackground(@NotNull GuiGraphics context, float delta, int mouseX, int mouseY) {
         if (isGameActive()) {
             context.blit(BACKGROUND_TEXTURE, this.x, this.y, 0, 0, this.backgroundWidth, this.backgroundHeight);
+            renderPaginationBackdrops(context, mouseX, mouseY, delta);
         } else { renderWaitingPanel(context); }
     }
     private void renderWaitingPanel(GuiGraphics context) {
@@ -478,6 +519,7 @@ public class LimitedInventoryScreen extends LimitedHandledScreen<InventoryMenu>
     @Override public void render(GuiGraphics context, int mouseX, int mouseY, float delta) {
         for (var panel : panels) panel.beforeRender(context, mouseX, mouseY, delta);
         renderContainer(context, mouseX, mouseY, delta);
+        renderPaginationForeground(context, mouseX, mouseY, delta);
         renderOverlayMessageOnScreen(context, mouseX, mouseY, delta);
         if (shopTotalPages > 1 && showShopPageLabel()) {
             Component pageText = Component.literal((shopCurrentPage + 1) + " / " + shopTotalPages);
@@ -709,7 +751,77 @@ public class LimitedInventoryScreen extends LimitedHandledScreen<InventoryMenu>
         @Override public void renderString(GuiGraphics context, Font textRenderer, int color) {
         }
     }
+    @Override public boolean mouseClicked(double mouseX, double mouseY, int button) {
+        if (isGameActive() && !activePaginationHelpers.isEmpty()) {
+            for (var helper : List.copyOf(activePaginationHelpers)) {
+                if (helper.handleMouseClicked(mouseX, mouseY, button)) {
+                    for (var other : activePaginationHelpers) {
+                        if (other != helper) {
+                            other.blurSearch();
+                        }
+                    }
+                    return true;
+                }
+            }
+        }
+        return super.mouseClicked(mouseX, mouseY, button);
+    }
+
+    @Override public boolean keyPressed(int keyCode, int scanCode, int modifiers) {
+        if (SleeperModalChrome.handleGlobalHotkeys(keyCode)) {
+            return true;
+        }
+        if (isGameActive() && !activePaginationHelpers.isEmpty()) {
+            for (var helper : List.copyOf(activePaginationHelpers)) {
+                if (helper.isSearchFocused() && helper.handleKeyPressed(this, keyCode, scanCode, modifiers)) {
+                    return true;
+                }
+            }
+            if (!isMenuOpen) {
+                for (var helper : List.copyOf(activePaginationHelpers)) {
+                    if (helper.handleKeyPressed(this, keyCode, scanCode, modifiers)) {
+                        return true;
+                    }
+                }
+            }
+        }
+        return super.keyPressed(keyCode, scanCode, modifiers);
+    }
+
+    @Override public boolean charTyped(char codePoint, int modifiers) {
+        if (isGameActive() && !activePaginationHelpers.isEmpty()) {
+            for (var helper : List.copyOf(activePaginationHelpers)) {
+                if (helper.handleCharTyped(codePoint, modifiers)) {
+                    return true;
+                }
+            }
+        }
+        return super.charTyped(codePoint, modifiers);
+    }
+
+    @Override protected boolean isClickOutsideBounds(double mouseX, double mouseY, int left, int top, int button) {
+        if (isGameActive() && !activePaginationHelpers.isEmpty()) {
+            for (var helper : activePaginationHelpers) {
+                if (helper.containsPoint(mouseX, mouseY)) {
+                    return false;
+                }
+            }
+        }
+        return super.isClickOutsideBounds(mouseX, mouseY, left, top, button);
+    }
+
+    @Override public void removed() {
+        for (var helper : List.copyOf(activePaginationHelpers)) {
+            helper.onScreenRemoved();
+        }
+        activePaginationHelpers.clear();
+        super.removed();
+    }
+
     @Override public void addDrawableChild(Button button) { super.addRenderableWidget(button); }
     @Override public void removeDrawableChild(Button button) { super.removeWidget(button); }
-    @Override public void clearChildren() { super.clearWidgets(); }
+    @Override public void clearChildren() {
+        activePaginationHelpers.clear();
+        super.clearWidgets();
+    }
 }
