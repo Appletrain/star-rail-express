@@ -69,6 +69,8 @@ public class SRE extends StarRailExpressID implements ModInitializer {
     @Override public void onInitialize() {
         io.wifi.starrailexpress.contract.match.PlayerParticipation.install(
                 io.wifi.starrailexpress.game.GameUtils::isPlayerAliveAndSurvival);
+        io.wifi.starrailexpress.contract.match.PlayerParticipation.installExclusion(
+                io.wifi.starrailexpress.api.PlayerParticipationFilter::isExcluded);
         io.wifi.starrailexpress.game.MatchCheckpointService.install(
                 new io.wifi.starrailexpress.game.MatchCheckpointService.BodyAdapter() {
                     @Override

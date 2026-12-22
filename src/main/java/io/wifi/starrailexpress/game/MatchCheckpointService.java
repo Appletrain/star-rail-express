@@ -184,7 +184,8 @@ public final class MatchCheckpointService implements MatchCheckpointApi.Service 
         if (options.clearPlayerCursorAndCrafting()) {
             Set<UUID> excluded = options.excludedPlayersFromContainerClose();
             for (ServerPlayer player : level.players()) {
-                if (player == null || excluded.contains(player.getUUID())) {
+                if (player == null || excluded.contains(player.getUUID())
+                        || io.wifi.starrailexpress.api.PlayerParticipationFilter.isExcluded(player)) {
                     continue;
                 }
                 if (areaOverride != null && !areaOverride.contains(player.position())) {

@@ -173,6 +173,8 @@ public class LimitedInventoryScreen extends LimitedHandledScreen<InventoryMenu>
     private int panelLeft() { return (this.width - scaled(PANEL_W)) / 2; }
     private int panelTop() { return (this.height - scaled(PANEL_H)) / 2; }
     protected boolean isGameActive() { return SREClient.gameComponent != null && SREClient.gameComponent.isRunning(); }
+    public boolean isRoundInventoryActive() { return isGameActive(); }
+    public int getLowerContentBottomY() { return this.y + this.backgroundHeight; }
     private boolean isParticipating() {
         if (this.player == null) { return true; }
         return ParticipationComponent.KEY.get(this.player.level()).isParticipating(this.player);

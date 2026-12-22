@@ -78,31 +78,29 @@ public class ShitSplitHud {
         }
     }
     private static void renderChoiceStatus(SplitPersonalityComponent component) {
-        MutableComponent choiceText;
+        var choice = pro.fazeclan.river.stupid_express.client.gui.widget.SplitPersonalityChoiceWidget.getOwnChoice(component);
+        String key;
+        ChatFormatting style;
         int choiceColor;
-        if (component.isMainPersonality()) {
-            choiceText = component.getMainPersonalityChoice() == SplitPersonalityComponent.ChoiceType.SACRIFICE
-                            ? Component.translatable("hud.stupid_express.split_personality.choice_now", Component
-                                            .translatable("hud.stupid_express.split_personality.sacrifice")
-                                            .withStyle(ChatFormatting.DARK_GREEN)).withStyle(ChatFormatting.WHITE)
-                            : Component.translatable("hud.stupid_express.split_personality.choice_now", Component.translatable(
-                                            "hud.stupid_express.split_personality.betray").withStyle(ChatFormatting.DARK_RED))
-                                    .withStyle(ChatFormatting.WHITE);
-            choiceColor = component.getMainPersonalityChoice() == SplitPersonalityComponent.ChoiceType.SACRIFICE
-                            ? 0x00FF00
-                            : 0xFF0000;
-        } else {
-            choiceText = component.getSecondPersonalityChoice() == SplitPersonalityComponent.ChoiceType.SACRIFICE
-                            ? Component.translatable("hud.stupid_express.split_personality.choice_now", Component
-                                            .translatable("hud.stupid_express.split_personality.sacrifice")
-                                            .withStyle(ChatFormatting.DARK_GREEN)).withStyle(ChatFormatting.WHITE)
-                            : Component.translatable("hud.stupid_express.split_personality.choice_now", Component.translatable(
-                                            "hud.stupid_express.split_personality.betray").withStyle(ChatFormatting.DARK_RED))
-                                    .withStyle(ChatFormatting.WHITE);
-            choiceColor = component.getSecondPersonalityChoice() == SplitPersonalityComponent.ChoiceType.SACRIFICE
-                            ? 0x00FF00
-                            : 0xFF0000;
+        switch (choice) {
+            case SACRIFICE -> {
+                key = "hud.stupid_express.split_personality.sacrifice";
+                style = ChatFormatting.DARK_GREEN;
+                choiceColor = 0x00FF00;
+            }
+            case BETRAY -> {
+                key = "hud.stupid_express.split_personality.betray";
+                style = ChatFormatting.DARK_RED;
+                choiceColor = 0xFF0000;
+            }
+            default -> {
+                key = "hud.stupid_express.split_personality.choice_none";
+                style = ChatFormatting.GRAY;
+                choiceColor = 0xAAAAAA;
+            }
         }
+        MutableComponent choiceText = Component.translatable("hud.stupid_express.split_personality.choice_now",
+                Component.translatable(key).withStyle(style)).withStyle(ChatFormatting.WHITE);
         SKILLS.line(choiceText, choiceColor);
     }
 }
