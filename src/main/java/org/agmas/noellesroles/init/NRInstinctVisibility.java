@@ -91,6 +91,13 @@ public final class NRInstinctVisibility {
                 && RoleUtils.compareRole(targetRole, ModRoles.JOJO)) {
             return InstinctOverride.color(DIO_JOJO_CYAN);
         }
+        // Initiate holding a knife highlights other Initiates without disclosing role IDs
+        if (!viewer.equals(target)
+                && RoleUtils.compareRole(viewerRole, SERoles.INITIATE)
+                && RoleUtils.compareRole(targetRole, SERoles.INITIATE)
+                && io.wifi.starrailexpress.util.SREItemUtils.countItem(viewer, io.wifi.starrailexpress.index.TMMItems.KNIFE) > 0) {
+            return InstinctOverride.color(SERoles.INITIATE.color());
+        }
         if (viewerRole.isKillerTeam() && viewerRole.canIdentifyKillerTeammates() && viewerRole.canUseInstinct()) {
             if (RoleUtils.compareRole(targetRole, ModRoles.MEATBALL)
                     && viewer.distanceTo(target) <= 4.0F) {

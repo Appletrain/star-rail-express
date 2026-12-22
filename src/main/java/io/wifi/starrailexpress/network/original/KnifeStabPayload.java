@@ -32,6 +32,8 @@ public record KnifeStabPayload(int target) implements CustomPacketPayload {
     public static class Receiver implements ServerPlayNetworking.PlayPayloadHandler<KnifeStabPayload> {
         @Override public void receive(@NotNull KnifeStabPayload payload, ServerPlayNetworking.@NotNull Context context) {
             ServerPlayer player = context.player();
+            ItemStack knife = player.getMainHandItem();
+            if (knife.getItem() instanceof org.agmas.noellesroles.content.item.FakeKnifeItem) return;
             var candidate = player.serverLevel().getEntity(payload.target());
             if (candidate instanceof io.wifi.starrailexpress.contract.combat.WeaponCombatEvents.KnifeTarget target) {
                 if (!candidate.isRemoved() && candidate.distanceTo(player) <= 4.25 && player.hasLineOfSight(candidate)) target.stab(player);
@@ -40,8 +42,6 @@ public record KnifeStabPayload(int target) implements CustomPacketPayload {
             if (!GameUtils.isPlayerAliveAndSurvival(player)) return;
             if (player.hasEffect(org.agmas.noellesroles.init.ModEffects.SAFE_TIME)
                     || player.hasEffect(org.agmas.noellesroles.init.ModEffects.USED_BANED)) return;
-            ItemStack knife = player.getMainHandItem();
-            if (knife.getItem() instanceof org.agmas.noellesroles.content.item.FakeKnifeItem) return;
             if (knife.getItem() instanceof org.agmas.noellesroles.content.item.NinjaKnifeItem) return;
             if (!(knife.getItem() instanceof io.wifi.starrailexpress.content.item.KnifeItem)
                     && !knife.is(TMMItems.KNIFE)
@@ -80,7 +80,11 @@ public record KnifeStabPayload(int target) implements CustomPacketPayload {
                     && !SREGameWorldComponent.KEY.get(player.level()).isRole(player, SpecialGameModeRoles.SUPER_LOOSE_END)) {
                 BuiltinRoleModuleHooks.get().knifeCooldown(player, target, base);
                 var item = ItemCooldownModifierApi.KNIFE_COOLDOWN_TARGET.invoker().resolve(player, knife, TMMItems.KNIFE);
-                cooldowns.addCooldown(item, attack.resolvedCooldownTicks());
+                int resolvedCooldown = attack.resolvedCooldownTicks();
+                cooldowns.addCooldown(item, resolvedCooldown);
+                if (item == TMMItems.KNIFE && knife.is(org.agmas.noellesroles.init.ModItems.SP_KNIFE)) {
+                    cooldowns.addCooldown(org.agmas.noellesroles.init.ModItems.SP_KNIFE, resolvedCooldown);
+                }
                 io.wifi.starrailexpress.api.WorldInteractionRules.knifeUsed(player, knife);
             }
         }

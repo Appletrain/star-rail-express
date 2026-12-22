@@ -162,7 +162,7 @@ public class RefugeeComponent implements AutoSyncedComponent, ServerTickingCompo
         player.teleportTo(serverLevel, roomPosition.x, roomPosition.y, roomPosition.z, player.getYRot(), player.getXRot());
         SREArmorPlayerComponent bartenderPlayerComponent = SREArmorPlayerComponent.KEY.get(player);
         int size = serverLevel.getPlayers(GameUtils::isPlayerAliveAndSurvival).size();
-        bartenderPlayerComponent.removeArmor(-1 * (Math.clamp(size / 6, 1, 3)));
+        int looseEndArmor = Math.clamp(size / 6, 1, 3);
         player.setGameMode(GameType.ADVENTURE);
         SREWorldBlackoutComponent.KEY.get(player.level()).triggerBlackout();
         var bodies = serverLevel.getAllEntities();
@@ -178,6 +178,8 @@ public class RefugeeComponent implements AutoSyncedComponent, ServerTickingCompo
         bodiesToRemove.forEach(Entity::discard);
         player.getInventory().clearContent();
         StupidRoleUtils.changeRole(player, TMMRoles.LOOSE_END, false, false);
+        bartenderPlayerComponent.clear();
+        bartenderPlayerComponent.setArmor(looseEndArmor);
         SRE.REPLAY_MANAGER.recordPlayerRevival(player.getUUID(), TMMRoles.LOOSE_END);
         StupidRoleUtils.sendWelcomeAnnouncement(player);
         org.agmas.noellesroles.game.roles.neutral.pelican.PelicanManager.onLastStand(serverLevel);

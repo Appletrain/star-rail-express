@@ -353,6 +353,7 @@ public class ModItems {
         ChargeableItemRegistry.register(ModItems.STALKER_KNIFE_OFFHAND, new StalkerKnifeChargeItem());
         ChargeableItemRegistry.register(TOXIN, new ToxinChargeItem());
         ChargeableItemRegistry.register(ModItems.THROWING_KNIFE, new KnifeChargeableItem());
+        ChargeableItemRegistry.register(ModItems.SP_KNIFE, new KnifeChargeableItem());
         ChargeableItemRegistry.register(ANTIDOTE, new AntidoteChargeItem());
     }
     public static final Item TAOMUDING = register(new Item(new Item.Properties().stacksTo(1)), "taomuding", ROLE_ITEMS_GROUP);

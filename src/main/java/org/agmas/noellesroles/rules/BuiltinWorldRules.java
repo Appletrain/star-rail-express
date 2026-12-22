@@ -196,7 +196,9 @@ public final class BuiltinWorldRules implements RoleWorldRules {
         if (RoleInteractionHooks.of(attacker).serverAttack(attacker, target)) return true;
         if (!(target instanceof Player victim) || !GameUtils.isPlayerAliveAndSurvivalIgnoreShitSplit(victim)) return false;
         var role = SREGameWorldComponent.KEY.get(attacker.level()).getRole(attacker);
-        return role != null && role.cannotKnifeLeftClick() && attacker.getMainHandItem().is(TMMItems.KNIFE);
+        return role != null && role.cannotKnifeLeftClick()
+                && (attacker.getMainHandItem().is(TMMItems.KNIFE)
+                        || attacker.getMainHandItem().is(org.agmas.noellesroles.init.ModItems.SP_KNIFE));
     }
 
     @Override public boolean arrowHit(AbstractArrow arrow, EntityHitResult hit) {

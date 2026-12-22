@@ -34,6 +34,10 @@
         {
           "item": "trainmurdermystery:monitor_broken",
           "cost": 60
+        },
+        {
+          "item": "trainmurdermystery:grenade",
+          "cost": 500
         }
       ]
     }

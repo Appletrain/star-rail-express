@@ -57,12 +57,16 @@ public abstract class ServerPlayerEntityMixin {
     }
     @Inject(method = "attack", at = @At("HEAD"), cancellable = true)
     public void attack(Entity ctarget, CallbackInfo ci) {
-        if (io.wifi.starrailexpress.api.registry.RoleWorldRules.get().blockAttack((ServerPlayer) (Object) this, ctarget)) {
+        ServerPlayer self = (ServerPlayer) (Object) this;
+        if (self.getMainHandItem().getItem() instanceof org.agmas.noellesroles.content.item.FakeKnifeItem) {
+            ci.cancel();
+            return;
+        }
+        if (io.wifi.starrailexpress.api.registry.RoleWorldRules.get().blockAttack(self, ctarget)) {
             ci.cancel();
             return;
         }
         if (SRE.isLobby) { return; }
-        ServerPlayer self = (ServerPlayer) (Object) this;
         if (self.isSpectator()) { return; }
         Entity target = ctarget;
         if (!self.isCreative()) {

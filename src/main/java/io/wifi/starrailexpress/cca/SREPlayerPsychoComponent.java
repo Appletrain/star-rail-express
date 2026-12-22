@@ -186,6 +186,9 @@ public class SREPlayerPsychoComponent implements RoleComponent, ServerTickingCom
                 || ProductionBalance.assigned(player, Role.STALKER)
                 || (psychoItem == TMMItems.REVOLVER && ProductionBalance.assigned(player, Role.EXECUTIONER)))) {
             preset.clearFrenzyEquipment(player);
+        } else if (role == org.agmas.noellesroles.role.ModRoles.EXECUTIONER
+                || org.agmas.noellesroles.game.roles.killer.executioner.ShootingFrenzyPlayerComponent.isInFrenzy(player)) {
+            org.agmas.noellesroles.game.roles.killer.executioner.ShootingFrenzyPlayerComponent.KEY.get(player).stopFrenzy();
         } else {
             MCItemsUtils.clearItem(player, psychoItem);
         }

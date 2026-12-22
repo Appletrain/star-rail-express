@@ -31,6 +31,9 @@ public class KillerKnifeShopEntry extends ShopEntry {
             }
         } else { success = super.onBuy(player); }
         if (success && murder) { applyFirstPurchaseDiscount(player); }
+        if (success && player.level() instanceof net.minecraft.server.level.ServerLevel serverLevel) {
+            io.wifi.starrailexpress.api.RoleVisibilityService.get(serverLevel).markInstinctDirty();
+        }
         return success;
     }
     private void applyFirstPurchaseDiscount(@NotNull Player player) {

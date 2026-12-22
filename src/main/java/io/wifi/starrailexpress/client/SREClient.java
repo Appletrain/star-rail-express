@@ -1140,11 +1140,12 @@ public class SREClient implements ClientModInitializer {
     static Predicate<Player> isHoldSpecialItem = (player) -> {
         if (player == null)
             return false;
-        if (player.getMainHandItem().getItem() instanceof KnifeItem)
+        var mainItem = player.getMainHandItem().getItem();
+        if (mainItem instanceof KnifeItem && !(mainItem instanceof org.agmas.noellesroles.content.item.FakeKnifeItem))
             return true;
-        if (player.getMainHandItem().getItem() instanceof GrenadeItem)
+        if (mainItem instanceof GrenadeItem)
             return true;
-        if (player.getMainHandItem().getItem() instanceof YinYangSwordItem)
+        if (mainItem instanceof YinYangSwordItem)
             return true;
         return false;
     };

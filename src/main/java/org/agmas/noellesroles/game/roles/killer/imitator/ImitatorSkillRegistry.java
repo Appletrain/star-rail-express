@@ -224,7 +224,7 @@ public class ImitatorSkillRegistry {
             player.displayClientMessage(Component.translatable("message.hotbar.full").withStyle(ChatFormatting.RED), true);
             return SkillResult.FAIL;
         }
-        RoleUtils.insertStackInFreeSlot(player, TMMItems.KNIFE.getDefaultInstance());
+        RoleUtils.insertStackInFreeSlot(player, ModItems.SP_KNIFE.getDefaultInstance());
         player.displayClientMessage(Component.translatable("message.noellesroles.imitator.veteran_knife")
                 .withStyle(ChatFormatting.GREEN), true);
         return SkillResult.SUCCESS;

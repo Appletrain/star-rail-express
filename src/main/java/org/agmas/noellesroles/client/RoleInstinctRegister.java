@@ -170,7 +170,10 @@ public class RoleInstinctRegister {
                 (client, self, target, hasInstinct) -> {
                     if (SREItemUtils.countItem(self, TMMItems.KNIFE) <= 0)
                         return TrueFalseAndCustomResult.pass();
-                    if (target instanceof Player targetPlayer && SREClient.gameComponent.isRole(targetPlayer, SERoles.INITIATE))
+                    if (target instanceof Player targetPlayer && !targetPlayer.equals(self)
+                            && (SREClient.gameComponent.isRole(targetPlayer, SERoles.INITIATE)
+                                    || Integer.valueOf(SERoles.INITIATE.color()).equals(
+                                            SREClient.gameComponent.getInstinctColorOverride(targetPlayer.getUUID()))))
                         return TrueFalseAndCustomResult.custom(SERoles.INITIATE.color());
                     return TrueFalseAndCustomResult.pass();
                 });

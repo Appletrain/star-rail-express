@@ -177,4 +177,108 @@ class BugfixRegressionContractTest {
             assertTrue(spawn >= 0 && spawn < fail && fail < use.indexOf("shrink") && fail < use.indexOf("addCooldown"), type);
         }
     }
+
+    @Test
+    void fakeKnifeReleaseUsingDoesNotBroadcastStabSound() throws IOException {
+        var calls = collectCalls("org/agmas/noellesroles/content/item/FakeKnifeItem", "releaseUsing");
+        assertTrue(calls.isEmpty(), "FakeKnifeItem#releaseUsing must not emit stab/death sound or perform side effects");
+    }
+
+    @Test
+    void utsuhoUsesDefaultKillerInstinctWithoutTeammateOnlyLocks() throws IOException {
+        var ctor = collectCalls("org/agmas/noellesroles/role/touhou/roles/THUtsuhoRole", "<init>");
+        assertFalse(ctor.stream().anyMatch(c -> c.name().equals("setToggledOnInstinctType")),
+                "THUtsuhoRole must not restrict instinct to killer teammates only");
+        var touhouInstincts = collectCalls("org/agmas/noellesroles/client/TouhouInstincts", "registerEvents");
+        assertFalse(touhouInstincts.stream().anyMatch(c ->
+                        c.owner().equals("io/wifi/starrailexpress/event/client/CommonInstinctEvents")
+                                || c.name().equals("getDefaultKillerAliveInstinct")),
+                "TouhouInstincts must not register REIUJI_UTSUHO teammate-only instinct overrides");
+    }
+
+    @Test
+    void saltedFishRestraintsDoNotApplyTurnBan() throws IOException {
+        List<String> fields = new ArrayList<>();
+        try (var in = BugfixRegressionContractTest.class.getClassLoader()
+                .getResourceAsStream("org/agmas/noellesroles/game/roles/innocence/salted_fish/SaltedFishPlayerComponent.class")) {
+            assertNotNull(in);
+            new ClassReader(in).accept(new ClassVisitor(Opcodes.ASM9) {
+                @Override
+                public MethodVisitor visitMethod(int access, String name, String descriptor, String signature, String[] exceptions) {
+                    if (!"applyRestraints".equals(name) && !"clearRestraints".equals(name)) {
+                        return null;
+                    }
+                    return new MethodVisitor(Opcodes.ASM9) {
+                        @Override
+                        public void visitFieldInsn(int opcode, String owner, String fieldName, String fieldDesc) {
+                            fields.add(name + ":" + fieldName);
+                        }
+                    };
+                }
+            }, ClassReader.SKIP_DEBUG | ClassReader.SKIP_FRAMES);
+        }
+        assertFalse(fields.stream().anyMatch(f -> f.endsWith(":TURN_BANED")),
+                "SaltedFish must not apply or strip TURN_BANED so the player can rotate camera while lying down");
+    }
+
+    @Test
+    void veteranShopUsesSaberAndCleanerShopIncludesGrenade() throws IOException {
+        try (var vetIn = BugfixRegressionContractTest.class.getClassLoader()
+                .getResourceAsStream("data/noellesroles/sre_roles/veteran.json");
+             var cleanIn = BugfixRegressionContractTest.class.getClassLoader()
+                .getResourceAsStream("data/noellesroles/sre_roles/cleaner.json")) {
+            assertNotNull(vetIn, "Missing veteran.json");
+            assertNotNull(cleanIn, "Missing cleaner.json");
+            String vetJson = new String(vetIn.readAllBytes(), java.nio.charset.StandardCharsets.UTF_8);
+            String cleanJson = new String(cleanIn.readAllBytes(), java.nio.charset.StandardCharsets.UTF_8);
+            assertTrue(vetJson.contains("\"noellesroles:sp_knife\""), "Veteran shop catalog must sell noellesroles:sp_knife");
+            assertFalse(vetJson.contains("\"trainmurdermystery:knife\""), "Veteran shop catalog must not sell plain knife");
+            assertTrue(cleanJson.contains("\"trainmurdermystery:grenade\"") && cleanJson.contains("500"),
+                    "Cleaner shop catalog must include 500-coin grenade");
+        }
+    }
+
+    @Test
+    void grenadeCooldownConvertsSecondsToTicksAndTooltipsMatchActualDefaults() throws IOException {
+        boolean[] sawMul20 = {false};
+        try (var in = BugfixRegressionContractTest.class.getClassLoader()
+                .getResourceAsStream("io/wifi/starrailexpress/content/item/GrenadeItem.class")) {
+            assertNotNull(in, "Missing GrenadeItem.class");
+            new ClassReader(in).accept(new ClassVisitor(Opcodes.ASM9) {
+                @Override
+                public MethodVisitor visitMethod(int access, String name, String descriptor, String signature, String[] exceptions) {
+                    if (!"addGrenadeCooldown".equals(name)) {
+                        return null;
+                    }
+                    return new MethodVisitor(Opcodes.ASM9) {
+                        boolean saw20;
+
+                        @Override
+                        public void visitIntInsn(int opcode, int operand) {
+                            if (opcode == Opcodes.BIPUSH && operand == 20) {
+                                saw20 = true;
+                            }
+                        }
+
+                        @Override
+                        public void visitInsn(int opcode) {
+                            if (opcode == Opcodes.IMUL && saw20) {
+                                sawMul20[0] = true;
+                            }
+                        }
+                    };
+                }
+            }, ClassReader.SKIP_DEBUG | ClassReader.SKIP_FRAMES);
+        }
+        assertTrue(sawMul20[0], "GrenadeItem#addGrenadeCooldown must multiply grenadeCooldown seconds by 20 ticks");
+
+        try (var zhIn = BugfixRegressionContractTest.class.getClassLoader()
+                .getResourceAsStream("assets/starrailexpress/lang/zh_cn.json")) {
+            assertNotNull(zhIn, "Missing starrailexpress zh_cn.json");
+            String zh = new String(zhIn.readAllBytes(), java.nio.charset.StandardCharsets.UTF_8);
+            assertTrue(zh.contains("购买冷却30秒，投掷后有5分钟使用冷却"), "Grenade tooltip must match 30s shop / 5m use cooldown");
+            assertTrue(zh.contains("默认3分钟个人冷却（部分职业不同）"), "Blackout tooltip must match 3m default personal cooldown");
+            assertTrue(zh.contains("默认4分35秒冷却（部分职业不同，如仇杀客1分30秒）"), "Psycho tooltip must match 4m35s default / role overrides");
+        }
+    }
 }

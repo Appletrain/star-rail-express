@@ -195,7 +195,6 @@ public class SaltedFishPlayerComponent implements RoleComponent, ServerTickingCo
     }
     private void applyRestraints() {
         ensureRestraintEffect(ModEffects.MOVE_BANED);
-        ensureRestraintEffect(ModEffects.TURN_BANED);
         ensureRestraintEffect(ModEffects.USED_BANED);
         ensureRestraintEffect(ModEffects.INVENTORY_BANED);
         ensureRestraintEffect(MobEffects.INVISIBILITY);
@@ -209,7 +208,6 @@ public class SaltedFishPlayerComponent implements RoleComponent, ServerTickingCo
     private void clearRestraints() {
         if (player == null || player.level().isClientSide()) { return; }
         player.removeEffect(ModEffects.MOVE_BANED);
-        player.removeEffect(ModEffects.TURN_BANED);
         player.removeEffect(ModEffects.USED_BANED);
         player.removeEffect(ModEffects.INVENTORY_BANED);
         player.removeEffect(MobEffects.INVISIBILITY);

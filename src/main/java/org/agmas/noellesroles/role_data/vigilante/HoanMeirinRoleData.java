@@ -17,11 +17,15 @@ public class HoanMeirinRoleData extends SimpleRoleData {
     public HoanMeirinRoleData(RoleDataContext context) { super(context); }
     public int cooldown = 0;
     public int loneyTime = 0;
+    public boolean ownArmorGranted = false;
     @Override public void init() {
         this.cooldown = 0;
         this.loneyTime = 0;
+        this.ownArmorGranted = false;
         if (player != null && !player.level().isClientSide()) {
-            SREArmorPlayerComponent.KEY.get(player).setArmor(1);
+            SREArmorPlayerComponent armor = SREArmorPlayerComponent.KEY.get(player);
+            armor.addArmor(1);
+            this.ownArmorGranted = true;
             this.sync();
         }
     }
@@ -29,7 +33,13 @@ public class HoanMeirinRoleData extends SimpleRoleData {
         this.cooldown = 0;
         this.loneyTime = 0;
         if (player != null && !player.level().isClientSide()) {
-            SREArmorPlayerComponent.KEY.get(player).setArmor(0);
+            if (this.ownArmorGranted) {
+                SREArmorPlayerComponent armor = SREArmorPlayerComponent.KEY.get(player);
+                if (armor.getArmor() > 0) {
+                    armor.addArmor(-1);
+                }
+                this.ownArmorGranted = false;
+            }
             this.sync();
         }
     }
@@ -110,9 +120,11 @@ public class HoanMeirinRoleData extends SimpleRoleData {
     @Override public void writeToSyncNbt(@NotNull CompoundTag tag, HolderLookup.Provider registryLookup) {
         tag.putInt("cooldown", this.cooldown);
         tag.putInt("loneyTime", this.loneyTime);
+        tag.putBoolean("ownArmorGranted", this.ownArmorGranted);
     }
     @Override public void readFromSyncNbt(@NotNull CompoundTag tag, HolderLookup.Provider registryLookup) {
         this.cooldown = tag.contains("cooldown") ? tag.getInt("cooldown") : 0;
         this.loneyTime = tag.contains("loneyTime") ? tag.getInt("loneyTime") : 0;
+        this.ownArmorGranted = tag.getBoolean("ownArmorGranted");
     }
 }

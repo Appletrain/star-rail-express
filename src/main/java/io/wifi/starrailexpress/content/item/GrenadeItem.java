@@ -61,7 +61,7 @@ public class GrenadeItem extends SkinableItem {
 				|| player.getCooldowns().isOnCooldown(TMMItems.TIMED_GRENADE);
 	}
 	public static void addGrenadeCooldown(Player player) {
-		int cd = SREConfig.instance().grenadeCooldown;
+		int cd = Math.max(0, SREConfig.instance().grenadeCooldown) * 20;
 		player.getCooldowns().addCooldown(TMMItems.GRENADE, cd);
 		player.getCooldowns().addCooldown(TMMItems.STICKY_GRENADE, cd);
 		player.getCooldowns().addCooldown(TMMItems.TIMED_GRENADE, cd);

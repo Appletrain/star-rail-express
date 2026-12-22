@@ -1,15 +1,12 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package org.agmas.noellesroles.client;
-import org.agmas.noellesroles.client.utils.InstinctManager;
 import org.agmas.noellesroles.handler.TouhouHandlers;
-import org.agmas.noellesroles.role.ModRoles;
 import org.agmas.noellesroles.role.touhou.THMagicForestRoles;
 import org.agmas.noellesroles.role.touhou.THMiscRoles;
 import io.wifi.starrailexpress.api.SRERole;
 import io.wifi.starrailexpress.cca.SREAbilityPlayerComponent;
 import io.wifi.starrailexpress.client.SREClient;
 import io.wifi.starrailexpress.content.item.api.SREItemProperties.TrainWeapon;
-import io.wifi.starrailexpress.event.client.CommonInstinctEvents;
 import io.wifi.starrailexpress.event.client.RoleInstinctEvents;
 import io.wifi.starrailexpress.index.tag.TMMItemTags;
 import io.wifi.starrailexpress.util.Color;
@@ -20,45 +17,6 @@ import net.minecraft.world.entity.player.Player;
 @Environment(EnvType.CLIENT)
 public class TouhouInstincts {
     public static void registerEvents() {
-        CommonInstinctEvents.ALIVE_COMMON_BEFORE_EVENT.register((self, target, hasInstinct) -> {
-            if (self == null || SREClient.gameComponent == null || !SREClient.gameComponent.isRole(self, THMiscRoles.REIUJI_UTSUHO)) {
-                return TrueFalseAndCustomResult.pass();
-            }
-            if (!hasInstinct || !(target instanceof Player targetPlayer) || targetPlayer.equals(self)) {
-                return TrueFalseAndCustomResult.disallow();
-            }
-            SRERole targetRole = SREClient.gameComponent.getRole(targetPlayer);
-            if (targetRole == null || !ModRoles.isVisibleKillerTeammate(targetRole)) {
-                return TrueFalseAndCustomResult.disallow();
-            }
-            return TrueFalseAndCustomResult.pass();
-        });
-        CommonInstinctEvents.ALIVE_COMMON_MIDDLE_EVENT.register((self, target, hasInstinct) -> {
-            if (self == null || SREClient.gameComponent == null || !SREClient.gameComponent.isRole(self, THMiscRoles.REIUJI_UTSUHO)) {
-                return TrueFalseAndCustomResult.pass();
-            }
-            if (!hasInstinct || !(target instanceof Player targetPlayer) || targetPlayer.equals(self)) {
-                return TrueFalseAndCustomResult.disallow();
-            }
-            SRERole targetRole = SREClient.gameComponent.getRole(targetPlayer);
-            if (targetRole == null || !ModRoles.isVisibleKillerTeammate(targetRole)) {
-                return TrueFalseAndCustomResult.disallow();
-            }
-            return InstinctManager.getDefaultKillerAliveInstinct(self, targetPlayer,
-                    SREClient.gameComponent.getRole(self), targetRole);
-        });
-        RoleInstinctEvents.OBSERVER_HIGHLIGHT_EVENT.register(THMiscRoles.REIUJI_UTSUHO_ID,
-                (client, self, target, hasInstinct) -> {
-                    if (!hasInstinct || self == null || !(target instanceof Player targetPlayer) || targetPlayer.equals(self)
-                            || SREClient.gameComponent == null) {
-                        return TrueFalseAndCustomResult.disallow();
-                    }
-                    SRERole targetRole = SREClient.gameComponent.getRole(targetPlayer);
-                    if (targetRole != null && ModRoles.isVisibleKillerTeammate(targetRole)) {
-                        return TrueFalseAndCustomResult.pass();
-                    }
-                    return TrueFalseAndCustomResult.disallow();
-                });
         RoleInstinctEvents.OBSERVER_HIGHLIGHT_EVENT.register(THMagicForestRoles.KIRISAME_MARISA_ID,
                 (client, self, target, hasInstinct) ->
                 {

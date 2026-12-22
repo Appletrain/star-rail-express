@@ -228,7 +228,7 @@ public class RoleShopHandler {
                     boolean triggered = SREPlayerShopComponent.useBlackout(player);
                     if (triggered) {
                         player.getCooldowns().addCooldown(TMMItems.BLACKOUT,
-                                Math.max(60 * 20, GameConstants.getBlackoutCooldownGlobal()));
+                                Math.max(90 * 20, GameConstants.getBlackoutCooldownGlobal()));
                         return true;
                     }
                     return triggered;
@@ -1641,6 +1641,7 @@ public class RoleShopHandler {
                     return SREPlayerShopComponent.useMonitorBroken(player, SREConfig.instance().monitorBrokenDuration * 20);
                 }
             });
+            shopEntries.add(new ShopEntry(TMMItems.GRENADE.getDefaultInstance(), 500, ShopEntry.Type.WEAPON));
             ShopContent.customEntries.put(ModRoles.CLEANER_ID, shopEntries);
         }
         {
@@ -1685,7 +1686,7 @@ public class RoleShopHandler {
             ShopContent.customEntries.put(ModRoles.SINGER_ID, SINGER_SHOP);
         }
         {
-            VETERAN_SHOP.add(new ShopEntry(TMMItems.KNIFE.getDefaultInstance(), 250, ShopEntry.Type.WEAPON));
+            VETERAN_SHOP.add(new ShopEntry(ModItems.SP_KNIFE.getDefaultInstance(), 250, ShopEntry.Type.WEAPON));
             ShopContent.customEntries.put(ModRoles.VETERAN_ID, VETERAN_SHOP);
         }
         {

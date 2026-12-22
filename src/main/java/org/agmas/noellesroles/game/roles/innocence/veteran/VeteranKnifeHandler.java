@@ -65,7 +65,7 @@ public class VeteranKnifeHandler {
             return;
         }
         if (!hasNearbyKnifeHolder(player)) { return; }
-        ItemStack knife = TMMItems.KNIFE.getDefaultInstance().copy();
+        ItemStack knife = ModItems.SP_KNIFE.getDefaultInstance().copy();
         RoleUtils.giveOrDropItem(player, knife);
         grantedInitialKnife.add(player.getUUID());
     }

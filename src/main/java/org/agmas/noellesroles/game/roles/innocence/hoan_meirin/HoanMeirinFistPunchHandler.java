@@ -74,6 +74,11 @@ public class HoanMeirinFistPunchHandler {
             if (gw != null && gw.isRunning()
                     && gw.isRole(player, RedHouseRoles.HOAN_MEIRIN)
                     && GameUtils.isPlayerAliveAndSurvival(player)) {
+                var data = io.wifi.starrailexpress.api.data.RoleData.getNullable(
+                        org.agmas.noellesroles.role_data.vigilante.HoanMeirinRoleData.class, player);
+                if (data != null && data.ownArmorGranted) {
+                    data.ownArmorGranted = false;
+                }
                 HoanMeirinFistPunchHandler.applyShockwave(player);
             }
         });

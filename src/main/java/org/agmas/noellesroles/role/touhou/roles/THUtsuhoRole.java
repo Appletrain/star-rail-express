@@ -6,10 +6,8 @@ import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import org.agmas.noellesroles.init.ModEffects;
 import org.agmas.noellesroles.init.NRSounds;
-import org.agmas.noellesroles.role.ModRoles;
 import org.agmas.noellesroles.role.touhou.THMiscRoles;
 import org.agmas.noellesroles.utils.RoleUtils;
-import io.wifi.starrailexpress.api.InstinctType;
 import io.wifi.starrailexpress.api.RoleSkill.RoleSkillContext;
 import io.wifi.starrailexpress.cca.SREGameWorldComponent;
 import io.wifi.starrailexpress.game.GameConstants;
@@ -36,12 +34,6 @@ public class THUtsuhoRole extends TouhouRole {
     public THUtsuhoRole(ResourceLocation identifier, int color, boolean isInnocent, boolean canUseKiller,
             MoodType moodType, int maxSprintTime, boolean canSeeTime) {
         super(identifier, color, isInnocent, canUseKiller, moodType, maxSprintTime, canSeeTime);
-        this.setToggledOnInstinctType(InstinctType.customWithFunction((self, target, selfRole, targetRole) -> {
-            if (targetRole != null && ModRoles.isVisibleKillerTeammate(targetRole)) {
-                return InstinctType.KILLER_INSTINCT;
-            }
-            return InstinctType.NONE;
-        }));
     }
     @Override public void resetVariables() { NEED_DRINK_TIME.clear(); }
     public static void clearAllRadiation(MinecraftServer server) {

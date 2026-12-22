@@ -720,4 +720,155 @@ public final class BuiltinSkillGameTest implements FabricGameTest {
             }
         });
     }
+
+    @GameTest(template = EMPTY_STRUCTURE, batch = "role_bugfixes_dec22")
+    public void fakeKnifeReleaseSilentAndCandleOpeningSafeTimeWorks(GameTestHelper helper) {
+        withTarget(helper, "bugfix_pair", (skills, target) -> {
+            // 1) Fake knife releaseUsing must not emit stab/death sound
+            var fakeKnife = new ItemStack(ModItems.FAKE_KNIFE);
+            skills.as(ModRoles.JESTER);
+            skills.player.setItemInHand(InteractionHand.MAIN_HAND, fakeKnife);
+            skills.player.channel.runPendingTasks();
+            skills.player.channel.flushOutbound();
+            skills.player.channel.outboundMessages().clear();
+            ModItems.FAKE_KNIFE.releaseUsing(fakeKnife, skills.player.level(), skills.player,
+                    fakeKnife.getUseDuration(skills.player) - 20);
+            skills.player.channel.runPendingTasks();
+            skills.player.channel.flushOutbound();
+            long stabSounds = skills.player.channel.outboundMessages().stream()
+                    .filter(packet -> packet instanceof ClientboundSoundPacket sound
+                            && sound.getSound().value() == TMMSounds.ITEM_KNIFE_STAB)
+                    .count();
+            helper.assertTrue(stabSounds == 0, "Fake knife releaseUsing emitted ITEM_KNIFE_STAB sound");
+
+            // 2) CandleBearer during real opening safe time (SAFE_TIME + ambient SKILL_BANED) can mark living players,
+            //    while real silence (non-ambient SKILL_BANED) must still block marking.
+            skills.as(ModRoles.CANDLE_BEARER);
+            var bearer = skills.player;
+            var modeRuntime = skills.game.getModeRuntime();
+            long previousSafeStart = modeRuntime.safeTimeStarted;
+            try {
+                modeRuntime.safeTimeStarted = helper.getLevel().getGameTime();
+                bearer.removeAllEffects();
+                bearer.addEffect(new MobEffectInstance(ModEffects.SAFE_TIME, 200, 0, true, false, false));
+                bearer.addEffect(new MobEffectInstance(ModEffects.SKILL_BANED, 200, 0, true, false, false));
+                var candle = CandleBearerPlayerComponent.KEY.get(bearer);
+                helper.assertTrue(candle.candleLivingPlayer(target) && candle.isCandleLit(target.getUUID()),
+                        "Opening safe time (SAFE_TIME + ambient SKILL_BANED) blocked CandleBearer living mark");
+
+                bearer.removeAllEffects();
+                bearer.addEffect(new MobEffectInstance(ModEffects.SKILL_BANED, 200, 0, false, true, true));
+                candle.clear();
+                helper.assertFalse(candle.candleLivingPlayer(target),
+                        "Real silence SKILL_BANED failed to block CandleBearer living mark");
+            } finally {
+                modeRuntime.safeTimeStarted = previousSafeStart;
+                bearer.removeAllEffects();
+            }
+
+            // 3) Initiate holding a knife gets authoritative Role View v2 instinct highlight for another Initiate
+            skills.as(pro.fazeclan.river.stupid_express.constants.SERoles.INITIATE);
+            skills.game.addRole(target, pro.fazeclan.river.stupid_express.constants.SERoles.INITIATE, false);
+            skills.player.getInventory().clearContent();
+            var visibility = io.wifi.starrailexpress.api.RoleVisibilityService.get(helper.getLevel());
+            var beforeKnife = visibility.snapshot(skills.player);
+            helper.assertTrue(beforeKnife.instinctColors().get(target.getUUID()) == null,
+                    "Initiate without knife should not see instinct color for another Initiate");
+            skills.player.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(TMMItems.KNIFE));
+            visibility.markInstinctDirty();
+            var afterKnife = visibility.snapshot(skills.player);
+            helper.assertTrue(Integer.valueOf(pro.fazeclan.river.stupid_express.constants.SERoles.INITIATE.color())
+                            .equals(afterKnife.instinctColors().get(target.getUUID())),
+                    "Initiate holding knife did not receive instinct highlight for another Initiate");
+
+            // 4) Salted Fish lying down must not apply TURN_BANED
+            skills.as(ModRoles.SALTED_FISH);
+            skills.player.removeAllEffects();
+            var fish = org.agmas.noellesroles.game.roles.innocence.salted_fish.SaltedFishPlayerComponent.KEY.get(skills.player);
+            helper.assertTrue(fish.useSkill(skills.player), "Salted Fish failed to lay down");
+            helper.assertFalse(skills.player.hasEffect(ModEffects.TURN_BANED),
+                    "Salted Fish lying down applied TURN_BANED and locked camera rotation");
+            fish.clear();
+
+            // 5) Veteran passive grants ModItems.SP_KNIFE (not TMMItems.KNIFE)
+            skills.as(ModRoles.VETERAN);
+            skills.player.getInventory().clearContent();
+            target.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(TMMItems.KNIFE));
+            skills.player.setPos(helper.absolutePos(new BlockPos(2, 10, 2)).getCenter());
+            target.setPos(skills.player.position().add(2, 0, 0));
+            skills.player.tickCount = 10;
+            org.agmas.noellesroles.game.roles.innocence.veteran.VeteranKnifeHandler.tick(skills.player);
+            helper.assertTrue(SREItemUtils.countItem(skills.player, ModItems.SP_KNIFE) == 1
+                            && SREItemUtils.countItem(skills.player, TMMItems.KNIFE) == 0,
+                    "Veteran passive did not grant ModItems.SP_KNIFE");
+
+            // 6) GrenadeItem#addGrenadeCooldown converts grenadeCooldown seconds to ticks (* 20)
+            skills.player.getCooldowns().removeCooldown(TMMItems.GRENADE);
+            skills.player.getCooldowns().removeCooldown(TMMItems.STICKY_GRENADE);
+            skills.player.getCooldowns().removeCooldown(TMMItems.TIMED_GRENADE);
+            io.wifi.starrailexpress.content.item.GrenadeItem.addGrenadeCooldown(skills.player);
+            int expectedSec = io.wifi.starrailexpress.SREConfig.instance().grenadeCooldown;
+            if (expectedSec > 20) {
+                for (int t = 0; t < expectedSec + 5; t++) {
+                    skills.player.getCooldowns().tick();
+                }
+                helper.assertTrue(skills.player.getCooldowns().isOnCooldown(TMMItems.GRENADE)
+                                && skills.player.getCooldowns().isOnCooldown(TMMItems.STICKY_GRENADE)
+                                && skills.player.getCooldowns().isOnCooldown(TMMItems.TIMED_GRENADE),
+                        "GrenadeItem#addGrenadeCooldown did not convert seconds to ticks (* 20)");
+            }
+        });
+    }
+
+    @GameTest(template = EMPTY_STRUCTURE, batch = "role_bugfixes_dec22")
+    public void hoanMeirinRoleRemovalDoesNotWipeLooseEndShield(GameTestHelper helper) {
+        withPlayer(helper, "meirin_shield", skills -> {
+            var armor = SREArmorPlayerComponent.KEY.get(skills.player);
+            armor.clear();
+            // 1) Assign Hoan Meirin via real changeRole so ModdedRoleAssigned -> HoanMeirinRoleData.init() runs
+            pro.fazeclan.river.stupid_express.utils.StupidRoleUtils.changeRole(
+                    skills.player, org.agmas.noellesroles.role.touhou.RedHouseRoles.HOAN_MEIRIN, false, false);
+            helper.assertTrue(armor.getArmor() == 1, "Hoan Meirin did not start with 1 shield: " + armor.getArmor());
+
+            // External shield (e.g. Bartender) must survive role removal when HoanMeirinRoleData.clear() runs
+            armor.addArmor(1);
+            pro.fazeclan.river.stupid_express.utils.StupidRoleUtils.changeRole(
+                    skills.player, TMMRoles.CIVILIAN, false, false);
+            helper.assertTrue(armor.getArmor() == 1, "HoanMeirinRoleData.clear() wiped external armor: " + armor.getArmor());
+
+            // 2) Re-assign Hoan Meirin and run real RefugeeComponent.serverTick() -> reviveLooseEnd()
+            armor.clear();
+            pro.fazeclan.river.stupid_express.utils.StupidRoleUtils.changeRole(
+                    skills.player, org.agmas.noellesroles.role.touhou.RedHouseRoles.HOAN_MEIRIN, false, false);
+            helper.assertTrue(armor.getArmor() == 1, "Hoan Meirin did not re-init shield");
+
+            var areas = io.wifi.starrailexpress.cca.AreasWorldComponent.KEY.get(helper.getLevel());
+            var roomPos = helper.absolutePos(new BlockPos(2, 10, 2)).getCenter();
+            areas.setRoomPosition(1, roomPos);
+            GameUtils.roomToPlayer.put(skills.player.getUUID(), 1);
+            skills.player.setGameMode(GameType.SPECTATOR);
+
+            var refugee = pro.fazeclan.river.stupid_express.modifier.refugee.cca.RefugeeComponent.KEY.get(helper.getLevel());
+            refugee.clear();
+            try {
+                var tag = new net.minecraft.nbt.CompoundTag();
+                var list = new net.minecraft.nbt.ListTag();
+                var item = new net.minecraft.nbt.CompoundTag();
+                item.putUUID("uuid", skills.player.getUUID());
+                item.putLong("revival_time", helper.getLevel().getGameTime());
+                item.putBoolean("is_revive", false);
+                list.add(item);
+                tag.put("pending_revivals", list);
+                refugee.readFromSyncNbt(tag, helper.getLevel().registryAccess());
+                refugee.serverTick();
+                helper.assertTrue(skills.game.isRole(skills.player, TMMRoles.LOOSE_END),
+                        "Refugee revival did not convert Hoan Meirin into LOOSE_END");
+                helper.assertTrue(armor.getArmor() >= 1,
+                        "Hoan Meirin with Refugee lost Loose End shield after revive: armor=" + armor.getArmor());
+            } finally {
+                refugee.clear();
+                GameUtils.roomToPlayer.remove(skills.player.getUUID());
+            }
+        });
+    }
 }

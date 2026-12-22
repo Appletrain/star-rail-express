@@ -29,6 +29,7 @@ public class GameConstants {
     static void reloadItemCooldowns() {
         ITEM_COOLDOWNS.clear();
         ITEM_COOLDOWNS.put(TMMItems.KNIFE, SREConfig.instance().knifeCooldown * 20);
+        ITEM_COOLDOWNS.put(ModItems.SP_KNIFE, SREConfig.instance().knifeCooldown * 20);
         ITEM_COOLDOWNS.put(Items.TRIDENT, 5 * 20);
         ITEM_COOLDOWNS.put(TMMItems.REVOLVER, SREConfig.instance().revolverCooldown * 20);
         ITEM_COOLDOWNS.put(TMMItems.STANDARD_REVOLVER, SREConfig.instance().revolverCooldown * 20);

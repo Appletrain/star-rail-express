@@ -121,8 +121,8 @@ public class CandleBearerPlayerComponent implements RoleComponent, ServerTicking
                 || !GameUtils.isPlayerAliveAndSurvival(serverPlayer)) {
             return false;
         }
-        if (serverPlayer.hasEffect(ModEffects.SKILL_BANED)
-                || serverPlayer.hasEffect(ModEffects.SKILL_FREEZED)) {
+        if (serverPlayer.hasEffect(ModEffects.SKILL_FREEZED)
+                || isBlockedBySkillBanDuringLivingCandle(serverPlayer, gameWorld)) {
             return false;
         }
         if (livingCandleCooldownTicks > 0) {
@@ -153,6 +153,20 @@ public class CandleBearerPlayerComponent implements RoleComponent, ServerTicking
                         target.getDisplayName()).withStyle(ChatFormatting.GOLD), true);
         sync();
         return true;
+    }
+    private static boolean isBlockedBySkillBanDuringLivingCandle(ServerPlayer player, SREGameWorldComponent gameWorld) {
+        MobEffectInstance skillBan = player.getEffect(ModEffects.SKILL_BANED);
+        if (skillBan == null) { return false; }
+        var runtime = gameWorld.getModeRuntime();
+        boolean isOpeningSafeTimeSkillBan = runtime != null
+                && !runtime.isRoleSelectionPending()
+                && runtime.isInOpeningSafeTime(player.serverLevel())
+                && player.hasEffect(ModEffects.SAFE_TIME)
+                && !player.hasEffect(ModEffects.GHOST_CURSE)
+                && skillBan.isAmbient()
+                && !skillBan.isVisible()
+                && !skillBan.showIcon();
+        return !isOpeningSafeTimeSkillBan;
     }
     public boolean candleCorpse(PlayerBodyEntity body) {
         if (!(player instanceof ServerPlayer serverPlayer) || body == null || body.isRemoved()) { return false; }

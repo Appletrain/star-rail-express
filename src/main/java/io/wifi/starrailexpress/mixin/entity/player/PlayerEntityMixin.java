@@ -185,9 +185,9 @@ public abstract class PlayerEntityMixin extends LivingEntity implements PlayerSt
 
     @WrapMethod(method = "attack")
     public void attack(Entity ttarget, Operation<Void> original) {
-        if ((Object) this instanceof ServerPlayer actor && PlayerActionRules.attack(actor, ttarget)) return;
         // A prop must never reach melee damage, knockback or role hit hooks.
         if (this.getMainHandItem().getItem() instanceof org.agmas.noellesroles.content.item.FakeKnifeItem) return;
+        if ((Object) this instanceof ServerPlayer actor && PlayerActionRules.attack(actor, ttarget)) return;
         if (SRE.isLobby) {
             original.call(ttarget);
             return;
