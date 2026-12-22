@@ -287,6 +287,7 @@ class io/wifi/starrailexpress/api/SRERole public,abstract io/wifi/starrailexpres
   method isNeutralForKiller public ()Z - -
   method setCanSeeTeammateKillerRole public (Z)Lio/wifi/starrailexpress/api/SRERole; - -
   method setNeutralForKiller public (Z)Lio/wifi/starrailexpress/api/SRERole; - -
+  method setNeutralForInnocent public (Z)Lio/wifi/starrailexpress/api/SRERole; - -
   method setNeutrals public (Z)Lio/wifi/starrailexpress/api/SRERole; - -
   method setVigilanteTeam public (Z)Lio/wifi/starrailexpress/api/SRERole; - -
   method getComponentKey public ()Lorg/ladysnake/cca/api/v3/component/ComponentKey; ()Lorg/ladysnake/cca/api/v3/component/ComponentKey<+Lio/wifi/starrailexpress/api/RoleComponent;>; -
