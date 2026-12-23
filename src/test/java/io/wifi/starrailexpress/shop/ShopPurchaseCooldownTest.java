@@ -135,7 +135,7 @@ class ShopPurchaseCooldownTest {
         assertEquals(0, ShopPurchaseCooldownTracker.resolveDurationTicks(0, 600, 3600));
         assertEquals(2400, ShopPurchaseCooldownTracker.resolveDurationTicks(2400, 600, 3600));
 
-        // 2. Dedicated item config (e.g., grenadePurchaseCooldown = 30s) overrides table (grenadeCooldown = 300s)
+        // 2. A dedicated 30s purchase cooldown wins even on a server with a custom 300s use cooldown.
         assertEquals(600, ShopPurchaseCooldownTracker.resolveDurationTicks(-1, 600, 6000));
 
         // 3. Item cooldown table applies when no override/dedicated config

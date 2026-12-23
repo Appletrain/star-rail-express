@@ -51,7 +51,8 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 public abstract class LivingEntityMixin extends EntityMixin {
     @Inject(method = "releaseUsingItem", at = @At("HEAD"))
     private void sre$releaseItem(CallbackInfo ci) {
-        if ((Object) this instanceof ServerPlayer player && !player.getUseItem().isEmpty()) {
+        if ((Object) this instanceof ServerPlayer player && !player.getUseItem().isEmpty()
+                && !(player.getUseItem().getItem() instanceof org.agmas.noellesroles.content.item.FakeKnifeItem)) {
             PlayerActionRules.notify(player, observer -> observer.releaseCharged(player));
         }
     }

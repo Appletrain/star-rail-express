@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package org.agmas.noellesroles.content.item;
-import io.wifi.starrailexpress.content.item.KnifeItem;
+import io.wifi.starrailexpress.content.item.SkinableItem;
 import io.wifi.starrailexpress.contract.combat.WeaponUsePredicates;
 import io.wifi.starrailexpress.index.TMMSounds;
 import net.minecraft.sounds.SoundSource;
@@ -13,8 +13,10 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.UseAnim;
 import net.minecraft.world.level.Level;
 import org.jetbrains.annotations.NotNull;
-public class FakeKnifeItem extends KnifeItem {
+// A visual prop. Inheriting KnifeItem also grants TrainWeapon and activates weapon detectors.
+public class FakeKnifeItem extends SkinableItem {
     public FakeKnifeItem(Item.Properties settings) { super(settings); }
+    @Override public String getItemSkinType() { return "knife"; }
     @Override public InteractionResultHolder<ItemStack> use(Level world, @NotNull Player user, InteractionHand hand) {
         ItemStack itemStack = user.getItemInHand(hand);
         user.startUsingItem(hand);

@@ -28,6 +28,13 @@ public class ServerPlayNetworkHandlerMixin {
     @Inject(method = "handleAnimate", at = @At("RETURN"))
     private void sre$afterSwing(net.minecraft.network.protocol.game.ServerboundSwingPacket packet, CallbackInfo ci) {
         ServerPlayer actor = player;
+        if (actor.getItemInHand(packet.getHand()).getItem() instanceof org.agmas.noellesroles.content.item.FakeKnifeItem) {
+            if (!actor.isSpectator()) {
+                actor.level().playSound(null, actor.blockPosition(), net.minecraft.sounds.SoundEvents.PLAYER_ATTACK_SWEEP,
+                        net.minecraft.sounds.SoundSource.PLAYERS, 0.7F, 1.0F);
+            }
+            return;
+        }
         PlayerActionRules.notify(actor, observer -> observer.swing(actor, packet.getHand()));
     }
 
@@ -52,7 +59,9 @@ public class ServerPlayNetworkHandlerMixin {
         }
         if (packet.getAction() == ServerboundPlayerActionPacket.Action.RELEASE_USE_ITEM && player.getServer().isSameThread()) {
             ServerPlayer actor = player;
-            PlayerActionRules.notify(actor, observer -> observer.release(actor));
+            if (!(actor.getUseItem().getItem() instanceof org.agmas.noellesroles.content.item.FakeKnifeItem)) {
+                PlayerActionRules.notify(actor, observer -> observer.release(actor));
+            }
         }
         if (packet.getAction() == ServerboundPlayerActionPacket.Action.DROP_ITEM
                 || packet.getAction() == ServerboundPlayerActionPacket.Action.DROP_ALL_ITEMS) sre$checkInventoryLock(ci);

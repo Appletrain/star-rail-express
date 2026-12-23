@@ -276,9 +276,9 @@ class BugfixRegressionContractTest {
                 .getResourceAsStream("assets/starrailexpress/lang/zh_cn.json")) {
             assertNotNull(zhIn, "Missing starrailexpress zh_cn.json");
             String zh = new String(zhIn.readAllBytes(), java.nio.charset.StandardCharsets.UTF_8);
-            assertTrue(zh.contains("购买冷却30秒，投掷后有5分钟使用冷却"), "Grenade tooltip must match 30s shop / 5m use cooldown");
+            assertTrue(zh.contains("购买和投掷冷却均为30秒"), "Grenade tooltip must cover both cooldowns");
             assertTrue(zh.contains("默认3分钟个人冷却（部分职业不同）"), "Blackout tooltip must match 3m default personal cooldown");
-            assertTrue(zh.contains("默认4分35秒冷却（部分职业不同，如仇杀客1分30秒）"), "Psycho tooltip must match 4m35s default / role overrides");
+            assertTrue(zh.contains("默认冷却1分30秒"), "Psycho tooltip must match the 90s default");
         }
     }
 }

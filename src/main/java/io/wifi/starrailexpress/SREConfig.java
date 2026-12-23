@@ -157,7 +157,7 @@ public class SREConfig implements ConfigData {
     @ConfigEntry.Category(value = "cooldowns")
     public int derringerCooldown = 1;
     @ConfigEntry.Category(value = "cooldowns")
-    public int grenadeCooldown = 300;
+    public int grenadeCooldown = 30;
     @ConfigEntry.Category(value = "cooldowns")
     public int grenadePurchaseCooldown = 30;
     @ConfigEntry.Category(value = "cooldowns")
@@ -167,7 +167,9 @@ public class SREConfig implements ConfigData {
     @ConfigEntry.Category(value = "cooldowns")
     public int bodyBagCooldown = 300;
     @ConfigEntry.Category(value = "cooldowns")
-    public int psychoModeCooldown = 275;
+    public int psychoModeCooldown = 90;
+    @ConfigEntry.Gui.Excluded
+    private boolean migratedWeaponCooldowns;
     @ConfigEntry.Category(value = "cooldowns")
     public int bloodFeudistPsychoCooldown = 60;
     @ConfigEntry.Category(value = "cooldowns")
@@ -342,9 +344,18 @@ public class SREConfig implements ConfigData {
     public String teamKillViolationMcFunction = "starrailexpress:teamkill_violation";
     public boolean enableRoster = true;
     public static boolean isUltraPerfMode() { return SREClientConfig.instance().ultraPerfMode; }
-    public void reload() { HANDLER.load(); }
+    public void reload() {
+        HANDLER.load();
+        instance().init();
+    }
     public void reset() { HANDLER.reset(); }
     public void init() {
+        if (migratedWeaponCooldowns) return;
+        // AutoConfig keeps the values written by earlier releases. Migrate only their defaults, once.
+        if (grenadeCooldown == 300) grenadeCooldown = 30;
+        if (psychoModeCooldown == 275) psychoModeCooldown = 90;
+        migratedWeaponCooldowns = true;
+        HANDLER.save();
     }
     public static SREConfig instance() { return HANDLER.instance(); }
     public ArrayList<AutoPresetInfo> getDefaultAutoPresetInfos() {

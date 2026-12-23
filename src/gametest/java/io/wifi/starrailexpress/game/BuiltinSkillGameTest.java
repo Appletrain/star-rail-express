@@ -216,6 +216,13 @@ public final class BuiltinSkillGameTest implements FabricGameTest {
             shooter.attack(target);
             helper.assertTrue(target.getHealth() == health && motion.equals(target.getDeltaMovement()),
                     "fake knife hit the target");
+            var callback = net.fabricmc.fabric.api.event.player.AttackEntityCallback.EVENT.invoker();
+            helper.assertTrue(callback.interact(shooter, shooter.level(), InteractionHand.MAIN_HAND, target, null)
+                    == net.minecraft.world.InteractionResult.SUCCESS, "fake knife reached attack listeners");
+            new io.wifi.starrailexpress.network.original.KnifeStabPayload.Receiver().receive(
+                    new io.wifi.starrailexpress.network.original.KnifeStabPayload(target.getId()), new ShotContext(shooter));
+            helper.assertTrue(!target.isSpectator() && !shooter.getCooldowns().isOnCooldown(TMMItems.KNIFE),
+                    "fake stab packet caused death or cooldown");
             target.setPos(origin.add(0, 0, 8));
             shooter.setXRot(0);
             shooter.setYRot(0);
@@ -793,10 +800,16 @@ public final class BuiltinSkillGameTest implements FabricGameTest {
             // 5) Veteran passive grants ModItems.SP_KNIFE (not TMMItems.KNIFE)
             skills.as(ModRoles.VETERAN);
             skills.player.getInventory().clearContent();
-            target.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(TMMItems.KNIFE));
+            target.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(ModItems.FAKE_KNIFE));
+            target.setItemInHand(InteractionHand.OFF_HAND, new ItemStack(ModItems.FAKE_KNIFE));
             skills.player.setPos(helper.absolutePos(new BlockPos(2, 10, 2)).getCenter());
             target.setPos(skills.player.position().add(2, 0, 0));
             skills.player.tickCount = 10;
+            org.agmas.noellesroles.game.roles.innocence.veteran.VeteranKnifeHandler.tick(skills.player);
+            helper.assertTrue(SREItemUtils.countItem(skills.player, ModItems.SP_KNIFE) == 0,
+                    "a fake knife in either hand triggered the Veteran passive");
+            target.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(TMMItems.KNIFE));
+            skills.player.tickCount = 20;
             org.agmas.noellesroles.game.roles.innocence.veteran.VeteranKnifeHandler.tick(skills.player);
             helper.assertTrue(SREItemUtils.countItem(skills.player, ModItems.SP_KNIFE) == 1
                             && SREItemUtils.countItem(skills.player, TMMItems.KNIFE) == 0,
@@ -807,16 +820,18 @@ public final class BuiltinSkillGameTest implements FabricGameTest {
             skills.player.getCooldowns().removeCooldown(TMMItems.STICKY_GRENADE);
             skills.player.getCooldowns().removeCooldown(TMMItems.TIMED_GRENADE);
             io.wifi.starrailexpress.content.item.GrenadeItem.addGrenadeCooldown(skills.player);
-            int expectedSec = io.wifi.starrailexpress.SREConfig.instance().grenadeCooldown;
-            if (expectedSec > 20) {
-                for (int t = 0; t < expectedSec + 5; t++) {
-                    skills.player.getCooldowns().tick();
-                }
-                helper.assertTrue(skills.player.getCooldowns().isOnCooldown(TMMItems.GRENADE)
-                                && skills.player.getCooldowns().isOnCooldown(TMMItems.STICKY_GRENADE)
-                                && skills.player.getCooldowns().isOnCooldown(TMMItems.TIMED_GRENADE),
-                        "GrenadeItem#addGrenadeCooldown did not convert seconds to ticks (* 20)");
-            }
+            var grenades = java.util.List.of(TMMItems.GRENADE, TMMItems.STICKY_GRENADE, TMMItems.TIMED_GRENADE);
+            var tracker = skills.player.getCooldowns();
+            for (int t = 0; t < 599; t++) tracker.tick();
+            helper.assertTrue(grenades.stream().allMatch(tracker::isOnCooldown), "grenade cooldown ended early");
+            tracker.tick();
+            helper.assertTrue(grenades.stream().noneMatch(tracker::isOnCooldown), "grenades still blocked after 30s");
+            var grenade = ShopContent.getShopEntries(ModRoles.CLEANER_ID).stream()
+                    .filter(e -> e.stack().is(TMMItems.GRENADE)).findFirst().orElseThrow();
+            helper.assertTrue(SREPlayerShopComponent.resolvePurchaseCooldownTicks(grenade) == 600,
+                    "grenade shop cooldown must be 30s");
+            helper.assertTrue(GameConstants.ITEM_COOLDOWNS.get(TMMItems.PSYCHO_MODE) == 1800,
+                    "shared psycho cooldown must be 90s");
         });
     }
 

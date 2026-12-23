@@ -132,7 +132,7 @@ public class SRE extends StarRailExpressID implements ModInitializer {
     }
     private void initConfig() {
         ConfigEvents.register();
-        SREConfig.HANDLER.nothing();
+        SREConfig.instance().init();
         HarpyModLoaderConfig.HANDLER.nothing();
         NoellesRolesConfig.HANDLER.nothing();
         SpawnInfoConfig.HANDLER.nothing();

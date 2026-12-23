@@ -1141,7 +1141,7 @@ public class SREClient implements ClientModInitializer {
         if (player == null)
             return false;
         var mainItem = player.getMainHandItem().getItem();
-        if (mainItem instanceof KnifeItem && !(mainItem instanceof org.agmas.noellesroles.content.item.FakeKnifeItem))
+        if (mainItem instanceof KnifeItem)
             return true;
         if (mainItem instanceof GrenadeItem)
             return true;

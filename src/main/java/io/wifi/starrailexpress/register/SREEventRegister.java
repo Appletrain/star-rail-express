@@ -19,6 +19,8 @@ import io.wifi.starrailexpress.game.modes.SREMurderGameMode;
 import io.wifi.starrailexpress.network.*;
 import net.fabricmc.fabric.api.entity.event.v1.EntitySleepEvents;
 import net.fabricmc.fabric.api.entity.event.v1.ServerPlayerEvents;
+import net.fabricmc.fabric.api.event.Event;
+import net.fabricmc.fabric.api.event.player.AttackEntityCallback;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents;
@@ -30,6 +32,12 @@ import pro.fazeclan.river.stupid_express.StupidExpressConfig;
 import pro.fazeclan.river.stupid_express.modifier.refugee.cca.RefugeeComponent;
 public class SREEventRegister {
     public static void registerEventHandlers() {
+        // Fabric dispatches attack callbacks before ServerPlayer.attack, including role-specific hit effects.
+        var propGuard = SRE.id("prop_guard");
+        AttackEntityCallback.EVENT.addPhaseOrdering(propGuard, Event.DEFAULT_PHASE);
+        AttackEntityCallback.EVENT.register(propGuard, (player, world, hand, target, hit) ->
+                player.getItemInHand(hand).getItem() instanceof org.agmas.noellesroles.content.item.FakeKnifeItem
+                        ? InteractionResult.SUCCESS : InteractionResult.PASS);
         PlayerInteractionHandler.register();
         EntityInteractionHandler.register();
         AFKEventHandler.register();

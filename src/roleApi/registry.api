@@ -276,7 +276,7 @@ class org/agmas/noellesroles/content/item/CourierMailData public,final java/lang
 
 class org/agmas/noellesroles/content/item/CourierMailItem public net/minecraft/world/item/Item - -
 
-class org/agmas/noellesroles/content/item/FakeKnifeItem public io/wifi/starrailexpress/content/item/KnifeItem - -
+class org/agmas/noellesroles/content/item/FakeKnifeItem public io/wifi/starrailexpress/content/item/SkinableItem - -
 
 class org/agmas/noellesroles/content/item/HandCuffsItem public net/minecraft/world/item/Item - -
   field MAX_DAMAGE public,static,final I - 10
