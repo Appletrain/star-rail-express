@@ -7,6 +7,7 @@ import io.wifi.starrailexpress.api.registry.RoleComponents;
 import io.wifi.starrailexpress.client.gui.SleeperModalChrome;
 import net.minecraft.resources.ResourceLocation;
 import io.wifi.starrailexpress.api.ChargeableItemRegistry;
+import io.wifi.starrailexpress.client.stats.ClientPlayerStatsCache;
 import io.wifi.starrailexpress.contract.client.ClientCosmetics;
 import io.wifi.starrailexpress.hat.HatEquipmentApi;
 import java.util.UUID;
@@ -38,5 +39,9 @@ final class BuiltinCosmetics implements ClientCosmetics.Provider {
 
     @Override public boolean disableScreenShake() {
         return SREClientConfig.instance().disableScreenShake;
+    }
+
+    @Override public int totalGamesPlayed(@Nullable UUID playerId) {
+        return ClientPlayerStatsCache.getTotalGamesPlayed(playerId);
     }
 }

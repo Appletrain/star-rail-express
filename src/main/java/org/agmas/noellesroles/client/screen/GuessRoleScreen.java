@@ -3,13 +3,14 @@ package org.agmas.noellesroles.client.screen;
 
 import io.wifi.starrailexpress.api.SRERole;
 import io.wifi.starrailexpress.api.TargetSelectionFilter;
+import io.wifi.starrailexpress.client.gui.CrewTitleHelper;
 import io.wifi.starrailexpress.client.gui.NocturnalUiMotion;
 import io.wifi.starrailexpress.client.gui.NocturnalUiMotion.ModalTransition;
 import io.wifi.starrailexpress.client.gui.SleeperModalChrome;
-import io.wifi.starrailexpress.client.gui.SleeperModalChrome.PlayerModalLayout;
 import io.wifi.starrailexpress.client.gui.SleeperModalChrome.RoleFactionFilter;
 import io.wifi.starrailexpress.client.gui.SleeperModalChrome.RoleModalLayout;
 import io.wifi.starrailexpress.client.gui.SleeperModalChrome.ScrollController;
+import io.wifi.starrailexpress.client.gui.SleeperModalChrome.TitledPlayerModalLayout;
 import io.wifi.starrailexpress.client.util.PinYinUtils;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
@@ -73,7 +74,7 @@ public class GuessRoleScreen extends Screen {
     private final ModalTransition modalTransition = new ModalTransition();
     private final ScrollController playerScroll = new ScrollController();
     private final ScrollController roleScroll = new ScrollController();
-    private @Nullable PlayerModalLayout playerLayout;
+    private @Nullable TitledPlayerModalLayout playerLayout;
     private @Nullable RoleModalLayout roleLayout;
 
     public GuessRoleScreen() {
@@ -180,8 +181,10 @@ public class GuessRoleScreen extends Screen {
         if (searchText != null && !searchText.trim().isEmpty()) {
             for (PlayerInfo p : players) {
                 String pName = p.getProfile().getName();
+                String titlePlain = CrewTitleHelper.extractPlainText(
+                        CrewTitleHelper.resolveTeamTitle(p, p.getProfile().getId(), pName));
                 String note = guessedRoles.get(p.getProfile().getId());
-                if (PinYinUtils.matches(searchText, pName, note)) {
+                if (PinYinUtils.matches(searchText, pName, titlePlain, note)) {
                     filtered.add(p);
                 }
             }
@@ -196,19 +199,14 @@ public class GuessRoleScreen extends Screen {
 
         searchNoMatch = filtered.isEmpty() && !players.isEmpty() && searchText != null && !searchText.trim().isEmpty();
         int anchorCount = Math.max(1, Math.max(players.size(), filtered.size()));
-        playerLayout = SleeperModalChrome.solvePlayerModalLayout(width, height, anchorCount, true, false, false);
+        playerLayout = SleeperModalChrome.solveTitledPlayerModalLayout(width, height, anchorCount, true, false, false);
         if (!filtered.isEmpty() && filtered.size() <= 8) {
-            PlayerModalLayout sub = SleeperModalChrome.solvePlayerModalLayout(width, height, filtered.size(), true, false, false);
-            if (sub.modal().w() <= playerLayout.modal().w()) {
-                int centeredStart = playerLayout.viewport().x()
-                        + Math.max(0, (playerLayout.viewport().w() - sub.contentWidth()) / 2);
-                playerLayout = new PlayerModalLayout(
-                        playerLayout.modal(), playerLayout.header(), playerLayout.closeBtn(),
-                        playerLayout.breadcrumb(), playerLayout.stepOneHit(), playerLayout.subtitle(),
-                        playerLayout.searchWell(), playerLayout.searchEditBox(), playerLayout.searchClearHit(),
-                        playerLayout.tray(), playerLayout.viewport(), playerLayout.progressRail(), playerLayout.footer(),
-                        sub.rows(), sub.visibleWholeCols(), false, sub.contentWidth(), centeredStart, playerLayout.viewport().y()
-                );
+            TitledPlayerModalLayout sub = SleeperModalChrome.solveTitledPlayerModalLayout(
+                    width, height, filtered.size(), true, false, false);
+            if (!sub.horizontalScroll()
+                    && sub.modal().w() <= playerLayout.modal().w()
+                    && sub.rows() <= playerLayout.rows()) {
+                playerLayout = playerLayout.withCenteredSubset(sub);
             }
         }
 
@@ -220,7 +218,7 @@ public class GuessRoleScreen extends Screen {
             PlayerInfo p = filtered.get(i);
             String note = guessedRoles.get(p.getProfile().getId());
             GuessPlayerWidget widget = new GuessPlayerWidget(
-                    this, x, y, SleeperModalChrome.PLAYER_CARD_W, SleeperModalChrome.PLAYER_CARD_H, p, note);
+                    this, x, y, playerLayout.cardW(), playerLayout.cardH(), p, note);
             widget.setClipBounds(playerLayout.viewport());
             playerWidgets.add(widget);
             addWidget(widget);
@@ -377,7 +375,7 @@ public class GuessRoleScreen extends Screen {
         try {
             if (phase == 0 && playerLayout != null) {
                 playerScroll.update(now, playerLayout.maxScrollX(), SleeperModalChrome.isLowMotion(),
-                        SleeperModalChrome.PLAYER_CARD_W + SleeperModalChrome.PLAYER_GAP_X);
+                        playerLayout.cardW() + SleeperModalChrome.PLAYER_GAP_X);
                 Component titleComp = Component.translatable("screen.noellesroles.guess_role.title");
                 SleeperModalChrome.drawModalFrame(g, font, playerLayout.modal(), playerLayout.closeBtn(),
                         titleComp, false, mouseX, mouseY);
@@ -395,6 +393,7 @@ public class GuessRoleScreen extends Screen {
                 SleeperModalChrome.drawRecessedTray(g, playerLayout.tray());
 
                 SleeperModalChrome.Rect vp = playerLayout.viewport();
+                GuessPlayerWidget previewWidget = null;
                 SleeperModalChrome.enableModalScissor(g, vp.x(), vp.y() - 3, vp.right(), vp.bottom() + 2);
                 if (playerWidgets.isEmpty()) {
                     String empty = Component.translatable("screen.noellesroles.search.empty").getString();
@@ -411,20 +410,38 @@ public class GuessRoleScreen extends Screen {
                         if (w.getX() + w.getWidth() >= vp.x() && w.getX() <= vp.right()) {
                             SleeperModalChrome.renderStaggeredCard(g, modalTransition, visOrder++,
                                     () -> w.render(g, mouseX, mouseY, delta));
+                            if (!modalTransition.isClosing()
+                                    && w.isInsideClip(mouseX, mouseY) && w.isMouseOver(mouseX, mouseY)) {
+                                previewWidget = w;
+                            }
                         }
                     }
                 }
                 g.disableScissor();
 
+                if (previewWidget == null && focusedIndex >= 0 && focusedIndex < playerWidgets.size()) {
+                    previewWidget = playerWidgets.get(focusedIndex);
+                }
                 if (playerLayout.horizontalScroll()) {
                     SleeperModalChrome.drawHorizontalScrollChrome(g, font, vp, playerLayout.progressRail(),
                             playerScroll.offset(), playerLayout.maxScrollX(), playerLayout.contentWidth(), mouseX, mouseY);
                 }
-                SleeperModalChrome.drawFooterPreviewBar(g, font, playerLayout.footer(), null, null,
+                Component previewComp = previewWidget != null ? previewWidget.buildFooterPreview() : null;
+                int previewAccent = (previewWidget != null && previewWidget.rawGuessedRole() != null)
+                        ? SleeperModalChrome.BRASS_HI
+                        : SleeperModalChrome.BRASS_DIM;
+                SleeperModalChrome.drawFooterComponentPreviewBar(g, font, playerLayout.footer(),
+                        previewComp, previewAccent,
                         Component.translatable("screen.noellesroles.modal.hint.player"));
             } else if (phase == 1 && roleLayout != null) {
                 roleScroll.update(now, roleLayout.maxScrollY(), SleeperModalChrome.isLowMotion(), 0.0f);
-                Component titleComp = Component.translatable("screen.noellesroles.conspirator.select_role", selectedPlayerName);
+                String lockedTitlePlain = CrewTitleHelper.extractPlainText(
+                        CrewTitleHelper.resolveTeamTitle(null, selectedPlayer, selectedPlayerName));
+                String headerTarget = CrewTitleHelper.joinPlainTitleAndName(lockedTitlePlain, selectedPlayerName);
+                Component titleComp = Component.translatable("screen.noellesroles.conspirator.select_role", headerTarget);
+                if (!lockedTitlePlain.isEmpty() && font.width(titleComp) > roleLayout.modal().w() - 68) {
+                    titleComp = Component.translatable("screen.noellesroles.conspirator.select_role", selectedPlayerName);
+                }
                 SleeperModalChrome.drawModalFrame(g, font, roleLayout.modal(), roleLayout.closeBtn(),
                         titleComp, true, mouseX, mouseY);
                 if (roleLayout.breadcrumb() != null) {
@@ -504,7 +521,7 @@ public class GuessRoleScreen extends Screen {
         long now = Util.getMillis();
         if (phase == 0 && playerLayout != null && playerLayout.horizontalScroll()) {
             double delta = Math.abs(scrollX) > Math.abs(scrollY) ? scrollX : scrollY;
-            float step = (SleeperModalChrome.PLAYER_CARD_W + SleeperModalChrome.PLAYER_GAP_X) * 1.8f;
+            float step = (playerLayout.cardW() + SleeperModalChrome.PLAYER_GAP_X) * 1.8f;
             if (playerScroll.scrollBy(delta, step, playerLayout.maxScrollX(), now)) {
                 return true;
             }
@@ -541,7 +558,7 @@ public class GuessRoleScreen extends Screen {
                 }
                 if (playerLayout.horizontalScroll()) {
                     SleeperModalChrome.Rect vp = playerLayout.viewport();
-                    float step = (SleeperModalChrome.PLAYER_CARD_W + SleeperModalChrome.PLAYER_GAP_X) * 2.0f;
+                    float step = (playerLayout.cardW() + SleeperModalChrome.PLAYER_GAP_X) * 2.0f;
                     if (playerScroll.offset() > 1.0f && mx >= vp.x() && mx <= vp.x() + 12
                             && my >= vp.y() && my <= vp.bottom()) {
                         playerScroll.scrollBy(1.0, step, playerLayout.maxScrollX(), Util.getMillis());
@@ -681,8 +698,8 @@ public class GuessRoleScreen extends Screen {
                     focusedIndex = next;
                     if (playerLayout.horizontalScroll()) {
                         int col = focusedIndex / playerLayout.rows();
-                        float x0 = col * (SleeperModalChrome.PLAYER_CARD_W + SleeperModalChrome.PLAYER_GAP_X);
-                        playerScroll.ensureVisible(x0, x0 + SleeperModalChrome.PLAYER_CARD_W,
+                        float x0 = col * (playerLayout.cardW() + SleeperModalChrome.PLAYER_GAP_X);
+                        playerScroll.ensureVisible(x0, x0 + playerLayout.cardW(),
                                 playerLayout.viewport().w(), playerLayout.maxScrollX());
                     }
                     return true;

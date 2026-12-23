@@ -80,7 +80,6 @@ public class SRECommandRegister {
             StaminaCommand.register(dispatcher);
             SceneTaskCommand.register(dispatcher);
             MinigameTaskCommand.register(dispatcher);
-            net.exmo.sre.nametag.NameTagCommand.register(dispatcher, registryAccess);
             net.exmo.sre.subtitle.SubtitleCommand.register(dispatcher, registryAccess);
             net.exmo.sre.camera.AdvancedCameraCommand.register(dispatcher);
             StartCommand.register(dispatcher);

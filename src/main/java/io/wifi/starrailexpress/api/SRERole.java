@@ -458,6 +458,9 @@ public abstract class SRERole extends SREAbstractInfoClass
     }
     public SRERole setCanUseKiller(boolean canUseKiller) {
         this.canUseKiller = canUseKiller;
+        if (this.passiveIncomeOverride == null) {
+            this.canAutoAddMoney = this.canUseKiller || this.isVigilanteTeam;
+        }
         return this;
     }
     public SRERole setMoodType(MoodType moodType) {
@@ -538,6 +541,9 @@ public abstract class SRERole extends SREAbstractInfoClass
     }
     public SRERole setVigilanteTeam(boolean vigilanteTeam) {
         isVigilanteTeam = vigilanteTeam;
+        if (this.passiveIncomeOverride == null) {
+            this.canAutoAddMoney = this.canUseKiller || this.isVigilanteTeam;
+        }
         return this;
     }
     public boolean isCanSeeCoin() { return canSeeCoin; }
@@ -663,6 +669,7 @@ public abstract class SRERole extends SREAbstractInfoClass
     public Consumer<LimitedInventoryScreen> getAddChild() { return (Consumer<LimitedInventoryScreen>) addChild; }
     private transient Object addChild;
     protected boolean canAutoAddMoney = false;
+    private @Nullable Boolean passiveIncomeOverride = null;
     protected boolean bodyKillerVisibility = false;
     public ArrayList<String> defaultSpawnMaps = new ArrayList<>();
     protected boolean bodyNameVisibility = false;
@@ -693,15 +700,14 @@ public abstract class SRERole extends SREAbstractInfoClass
     }
     public SRERole setCanAutoAddMoney(boolean bl) {
         this.canAutoAddMoney = bl;
+        this.passiveIncomeOverride = bl;
         return this;
     }
     public SRERole setCanHavePassiveIncome(boolean bl) {
-        this.canAutoAddMoney = bl;
-        return this;
+        return setCanAutoAddMoney(bl);
     }
     public SRERole setPassiveIncome(boolean bl) {
-        this.canAutoAddMoney = bl;
-        return this;
+        return setCanAutoAddMoney(bl);
     }
     @Environment(EnvType.CLIENT)
     public SRERole addChild(Consumer<LimitedInventoryScreen> addChild) {
@@ -736,7 +742,13 @@ public abstract class SRERole extends SREAbstractInfoClass
         return this;
     }
     public boolean isGambler() { return false; }
-    public boolean canAutoAddMoney() { return this.canAutoAddMoney; }
+    public boolean canAutoAddMoney() {
+        if (this.passiveIncomeOverride != null) {
+            return this.passiveIncomeOverride;
+        }
+        return this.canUseKiller || this.isVigilanteTeam;
+    }
+    public boolean isPassiveIncomeDisabled() { return Boolean.FALSE.equals(this.passiveIncomeOverride); }
     public int getRoundMaxCount(ServerLevel serverLevel, SREGameWorldComponent gameWorldComponent,
             List<ServerPlayer> players, String mapName) {
         if (spawnInfo.maxSpawn == -1)
@@ -1059,6 +1071,7 @@ public abstract class SRERole extends SREAbstractInfoClass
         int configuredMax = spawnInfo.maxSpawn, configuredMin = spawnInfo.minEnabledPlayer;
         boolean innocent = isInnocent, killer = canUseKiller, vigilante = isVigilanteTeam;
         boolean neutral = isNeutrals, forKiller = isNeutralForKiller, forInnocent = isNeutralForInnocent;
+        boolean autoMoney = canAutoAddMoney;
         return () -> {
             defaultMaxCount = max;
             defaultEnableNeedPlayerCount = minimum;
@@ -1071,6 +1084,7 @@ public abstract class SRERole extends SREAbstractInfoClass
             isNeutrals = neutral;
             isNeutralForKiller = forKiller;
             isNeutralForInnocent = forInnocent;
+            canAutoAddMoney = autoMoney;
         };
     }
     public enum MoodType {

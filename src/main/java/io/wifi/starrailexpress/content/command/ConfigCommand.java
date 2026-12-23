@@ -291,6 +291,10 @@ public class ConfigCommand {
                 SREConfig.instance().passiveMoneyAmount), false);
         source.sendSuccess(() -> Component.translatable("commands.sre.config.show.game_settings.passive_money_interval",
                 SREConfig.instance().passiveMoneyInterval), false);
+        source.sendSuccess(() -> Component.translatable("commands.sre.config.show.game_settings.civilian_passive_money_amount",
+                SREConfig.instance().civilianPassiveMoneyAmount), false);
+        source.sendSuccess(() -> Component.translatable("commands.sre.config.show.game_settings.civilian_passive_money_interval",
+                SREConfig.instance().civilianPassiveMoneyInterval), false);
         source.sendSuccess(() -> Component.translatable("commands.sre.config.show.game_settings.money_per_kill",
                 SREConfig.instance().moneyPerKill), false);
         source.sendSuccess(() -> Component.translatable("commands.sre.config.show.game_settings.psycho_mode_armor",

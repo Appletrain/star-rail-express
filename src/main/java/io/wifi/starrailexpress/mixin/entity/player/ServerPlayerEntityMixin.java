@@ -38,14 +38,6 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 @Mixin(ServerPlayer.class)
 public abstract class ServerPlayerEntityMixin {
-    @Inject(method = "getTabListDisplayName", at = @At("HEAD"), cancellable = true)
-    private void sre$tabTitle(CallbackInfoReturnable<Component> cir) {
-        if (!io.wifi.starrailexpress.contract.record.TitleProviderSpi.EVENT.invoker().publicTitle()) return;
-        var self = (ServerPlayer) (Object) this;
-        var tags = net.exmo.sre.nametag.NameTagInventoryComponent.KEY.maybeGet(self).orElse(null);
-        var prefix = tags == null ? null : tags.generate();
-        if (prefix != null) cir.setReturnValue(prefix.append(self.getName().copy()));
-    }
     @WrapOperation(method = "startSleepInBed", at = @At(value = "INVOKE", target = "Lnet/minecraft/server/level/ServerPlayer;displayClientMessage(Lnet/minecraft/network/chat/Component;Z)V"))
     public void tmm$disableSleepMessage(ServerPlayer instance, Component message, boolean overlay, Operation<Void> original) {
         if (SRE.isLobby) { original.call(instance, message, overlay); }

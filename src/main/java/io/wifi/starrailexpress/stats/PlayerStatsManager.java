@@ -75,6 +75,13 @@ public final class PlayerStatsManager {
         return STATS.computeIfAbsent(playerUuid, PlayerStatsManager::newEntry).stats;
     }
 
+    /** Non-allocating read-only lookup of a loaded player's total matches played. */
+    public static int getTotalGamesPlayed(@org.jetbrains.annotations.Nullable UUID playerUuid) {
+        if (playerUuid == null) { return 0; }
+        Entry entry = STATS.get(playerUuid);
+        return entry == null ? 0 : Math.max(0, entry.stats.getTotalGamesPlayed());
+    }
+
     public static void syncTo(ServerPlayer viewer, UUID targetUuid) {
         Entry entry = STATS.get(targetUuid);
         if (entry == null) { return; }

@@ -1416,6 +1416,7 @@
   "screen.noellesroles.modal.badge.pending": "Pending",
   "screen.noellesroles.modal.badge.contract": "Target",
   "screen.noellesroles.modal.badge.recipient": "Mail",
+  "screen.noellesroles.modal.tooltip.title": "Title: %s",
   "screen.noellesroles.modal.tooltip.noted": "Noted Role: %s",
   "screen.noellesroles.modal.tooltip.unnoted": "Click to note a role guess for this passenger",
   "screen.noellesroles.modal.hint.player": "Scroll wheel · Search name/pinyin · Arrows & Enter confirm · ESC close",

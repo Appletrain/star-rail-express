@@ -32,7 +32,6 @@ public class SREReceiverRegister {
                 (payload, context) -> context.server().execute(() -> net.exmo.sre.meeting.MeetingManager.setManualSpeaking(context.player(), payload.speaking())));
         ServerPlayNetworking.registerGlobalReceiver(net.exmo.sre.meeting.network.MeetingSkipC2SPayload.ID,
                 (payload, context) -> context.server().execute(() -> net.exmo.sre.meeting.MeetingManager.setSkipVote(context.player(), payload.skip())));
-        UpdateNameTagSelectedPayload.registerReceiver();
         ServerPlayNetworking.registerGlobalReceiver(VoteCastC2SPacket.TYPE,
                 (packet, context) -> VoteManager.handleVoteCast(context.player(), packet.optionIndices()));
         ServerPlayNetworking.registerGlobalReceiver(io.wifi.starrailexpress.network.packet.WaypointDeleteC2SPayload.ID,

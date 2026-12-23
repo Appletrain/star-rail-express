@@ -3,9 +3,11 @@ package io.wifi.starrailexpress.api.registry;
 import com.google.gson.*;
 import com.mojang.serialization.JsonOps;
 import net.fabricmc.fabric.api.resource.SimpleSynchronousResourceReloadListener;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.packs.resources.ResourceManager;
 import java.util.*;
+import java.util.function.Predicate;
 import org.slf4j.LoggerFactory;
 
 public final class RoleDataPackReloadListener implements SimpleSynchronousResourceReloadListener {
@@ -36,6 +38,7 @@ public final class RoleDataPackReloadListener implements SimpleSynchronousResour
                         data = merge(data, layer);
                     }
                 }
+                if (data != null) resolveOptionalItems(data, BuiltInRegistries.ITEM::containsKey);
                 result.put(id, parse(id, data, lineage));
             } catch (Exception failure) {
                 result.put(id, invalid(id, lineage, failure));
@@ -88,6 +91,27 @@ public final class RoleDataPackReloadListener implements SimpleSynchronousResour
             } else out.add(key, e.getValue().deepCopy());
         });
         return out;
+    }
+
+    // Resolve the merged server data once so validation, purchase limits and the client snapshot share row indices.
+    static void resolveOptionalItems(JsonObject data, Predicate<ResourceLocation> registered) {
+        var components = data.getAsJsonObject("components");
+        if (components == null) return;
+        var shop = components.getAsJsonObject("starrailexpress:shop_catalog");
+        if (shop == null || !shop.has("entries")) return;
+        var rows = shop.getAsJsonArray("entries").iterator();
+        while (rows.hasNext()) {
+            var row = rows.next().getAsJsonObject();
+            var optional = row.remove("optional");
+            if (optional == null) continue;
+            if (!optional.isJsonPrimitive() || !optional.getAsJsonPrimitive().isBoolean()) {
+                throw new IllegalArgumentException("shop_catalog.entries.optional must be a boolean");
+            }
+            if (optional.getAsBoolean()) {
+                var entry = RoleComponents.Entry.CODEC.parse(JsonOps.INSTANCE, row).getOrThrow();
+                if (!registered.test(entry.item())) rows.remove();
+            }
+        }
     }
 
     static Entry parse(ResourceLocation id, JsonObject data, List<String> lineage) {

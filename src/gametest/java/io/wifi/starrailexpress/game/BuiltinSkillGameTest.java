@@ -55,6 +55,7 @@ import org.agmas.noellesroles.game.roles.killer.executioner.ExecutionerPlayerCom
 import org.agmas.noellesroles.game.roles.killer.executioner.ShootingFrenzyPlayerComponent;
 import org.agmas.noellesroles.game.roles.killer.bomber.BomberPlayerComponent;
 import org.agmas.noellesroles.game.roles.killer.insane_killer.InsaneKillerPlayerComponent;
+import org.agmas.noellesroles.game.roles.killer.ma_chen_xu.MaChenXuPlayerComponent;
 import org.agmas.noellesroles.game.roles.neutral.candlebearer.CandleBearerPlayerComponent;
 import org.agmas.noellesroles.game.roles.neutral.thief.ThiefPlayerComponent;
 import org.agmas.noellesroles.game.roles.special.super_loose_end.SuperLooseEndPlayerComponent;
@@ -333,6 +334,33 @@ public final class BuiltinSkillGameTest implements FabricGameTest {
             helper.assertTrue(component.candleLivingPlayer(target) && component.isCandleLit(target.getUUID()),
                     "Safe time blocked marking a living player");
             helper.assertFalse(component.candleLivingPlayer(target), "Repeated marking ignored cooldown");
+        });
+    }
+
+    @GameTest(template = EMPTY_STRUCTURE, batch = "otherworld_shields")
+    public void otherworldProtectsBeforeArmorAndExpires(GameTestHelper helper) {
+        withTarget(helper, "otherworld", (skills, attacker) -> {
+            skills.as(ModRoles.MA_CHEN_XU);
+            var ghost = skills.player;
+            var state = MaChenXuPlayerComponent.KEY.get(ghost);
+            state.stage = 4;
+            helper.assertTrue(state.usePrayerRain() && ghost.isInvulnerable(), "Missing vanilla protection");
+            var armor = SREArmorPlayerComponent.KEY.get(ghost);
+            armor.setArmor(1);
+            state.permanentShield = true;
+            GameUtils.killPlayer(ghost, false, attacker, GameConstants.DeathReasons.REVOLVER);
+            helper.assertTrue(armor.getArmor() == 1, "Otherworld spent armor");
+            armor.setArmor(0);
+            GameUtils.killPlayer(ghost, false, attacker, GameConstants.DeathReasons.KNIFE);
+            helper.assertTrue(!ghost.isSpectator() && state.permanentShield, "Otherworld spent the permanent shield");
+            state.otherworldDuration = 1; // The guest ends the skill on the next tick.
+            state.serverTick();
+            helper.assertTrue(!state.otherworldActive && !ghost.isInvulnerable(), "Protection survived expiry");
+            GameUtils.killPlayer(ghost, false, attacker, GameConstants.DeathReasons.KNIFE);
+            helper.assertTrue(!ghost.isSpectator() && !state.permanentShield, "Shield did not resume after expiry");
+            state.activateOtherworld(100);
+            state.clear();
+            helper.assertTrue(!ghost.isInvulnerable() && !state.otherworldActive, "Role cleanup left protection active");
         });
     }
 

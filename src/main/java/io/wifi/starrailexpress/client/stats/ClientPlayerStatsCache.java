@@ -12,6 +12,12 @@ public final class ClientPlayerStatsCache {
     private ClientPlayerStatsCache() {
     }
     public static PlayerStats getOrEmpty(UUID playerUuid) { return STATS.computeIfAbsent(playerUuid, PlayerStats::new); }
+    /** Non-allocating read-only lookup of a synced player's total matches played. */
+    public static int getTotalGamesPlayed(@org.jetbrains.annotations.Nullable UUID playerUuid) {
+        if (playerUuid == null) { return 0; }
+        PlayerStats stats = STATS.get(playerUuid);
+        return stats == null ? 0 : Math.max(0, stats.getTotalGamesPlayed());
+    }
     public static void update(UUID playerUuid, String json) {
         try {
             PlayerStatsData data = PlayerStatsSerializer.fromJson(json);

@@ -91,13 +91,14 @@ public class SRESuperLooseEndGameMode extends GameMode {
             if (io.wifi.starrailexpress.api.PlayerParticipationFilter.isExcluded(player)) {
                 continue;
             }
-            if (gameWorldComponent.canAutoAddMoney(player)) {
-                Integer balanceToAdd = GameConstants.getPassiveMoneyTicker().apply(serverWorld.getGameTime());
-                if (balanceToAdd != null && balanceToAdd > 0) {
+            boolean alivePlayer = GameUtils.isPlayerAliveAndSurvivalIgnoreShitSplit(player);
+            if (alivePlayer && gameWorldComponent.canAutoAddMoney(player)) {
+                int balanceToAdd = GameConstants.getPassiveMoneyForTick(serverWorld.getGameTime());
+                if (balanceToAdd > 0) {
                     SREPlayerShopComponent.KEY.get(player).award(balanceToAdd, LedgerCategory.NATURAL_PASSIVE_INCOME);
                 }
             }
-            if (GameUtils.isPlayerAliveAndSurvivalIgnoreShitSplit(player)) {
+            if (alivePlayer) {
                 alive.add(player);
             }
         }

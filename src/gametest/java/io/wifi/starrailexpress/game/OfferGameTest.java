@@ -138,6 +138,37 @@ public class OfferGameTest implements FabricGameTest {
         });
     }
 
+    @GameTest(template = EMPTY_STRUCTURE, batch = "photographer_shop")
+    public void photographerOffersAndFrameLimit(GameTestHelper test) {
+        match(test, ModRoles.PHOTOGRAPHER, player -> {
+            var shop = SREPlayerShopComponent.KEY.get(player);
+            var offers = ShopContent.getShopEntries(ModRoles.PHOTOGRAPHER_ID);
+            var expected = List.of("exposure_polaroid:instant_camera", "exposure_polaroid:instant_color_slide",
+                    "exposure:photograph_frame").stream().map(ResourceLocation::parse)
+                    .filter(BuiltInRegistries.ITEM::containsKey).toList();
+            test.assertTrue(offers.stream().map(e -> BuiltInRegistries.ITEM.getKey(e.stack().getItem())).toList()
+                    .equals(expected), "Wrong photographer catalog");
+            int balance = shop.balance;
+            for (var id : expected) {
+                int price = switch (id.getPath()) {
+                    case "instant_camera" -> 75;
+                    case "instant_color_slide" -> 50;
+                    default -> 200;
+                };
+                buy(player, OfferKey.itemId(id), price);
+                balance -= price;
+                test.assertTrue(shop.balance == balance && player.getInventory().countItem(BuiltInRegistries.ITEM.get(id)) > 0,
+                        "Wrong item or charge for " + id);
+            }
+            var frame = ResourceLocation.parse("exposure:photograph_frame");
+            buy(player, OfferKey.itemId(frame), 200);
+            buy(player, OfferKey.itemId(frame), 200);
+            test.assertTrue(shop.balance == balance - 200 && player.getInventory().countItem(BuiltInRegistries.ITEM.get(frame)) == 2,
+                    "Frame callback did not enforce the two-frame limit");
+        });
+        test.succeed();
+    }
+
     @GameTest(template = EMPTY_STRUCTURE, batch = "offer_effects")
     public void reorderedPotionAndSoundOffers(GameTestHelper test) {
         catalog(test, packs -> {

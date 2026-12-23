@@ -404,8 +404,8 @@ public class SREEvilWarGameMode extends GameMode {
             }
 
             if (gameWorldComponent.canAutoAddMoney(player) || role.canUseKiller()) {
-                Integer balanceToAdd = GameConstants.getPassiveMoneyTicker().apply(serverWorld.getGameTime());
-                if (balanceToAdd != null && balanceToAdd > 0) {
+                int balanceToAdd = GameConstants.getPassiveMoneyForTick(serverWorld.getGameTime());
+                if (balanceToAdd > 0) {
                     SREPlayerShopComponent.KEY.get(player).award(balanceToAdd, LedgerCategory.NATURAL_PASSIVE_INCOME);
                 }
             }

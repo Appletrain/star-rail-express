@@ -170,6 +170,8 @@ public class SREConfig implements ConfigData {
     public int psychoModeCooldown = 90;
     @ConfigEntry.Gui.Excluded
     private boolean migratedWeaponCooldowns;
+    @ConfigEntry.Gui.Excluded
+    private boolean migratedPassiveMoneyInterval;
     @ConfigEntry.Category(value = "cooldowns")
     public int bloodFeudistPsychoCooldown = 60;
     @ConfigEntry.Category(value = "cooldowns")
@@ -194,7 +196,9 @@ public class SREConfig implements ConfigData {
     public int safeTimeCooldown = 30;
     public int startingMoney = 100;
     public int passiveMoneyAmount = 5;
-    public int passiveMoneyInterval = 15;
+    public int passiveMoneyInterval = 30;
+    public int civilianPassiveMoneyAmount = 5;
+    public int civilianPassiveMoneyInterval = 60;
     public int killerTaskIncome = 5;
     public int civilianTaskReward = 50;
     public int minigameBlockCooldownSeconds = 200;
@@ -349,13 +353,26 @@ public class SREConfig implements ConfigData {
         instance().init();
     }
     public void reset() { HANDLER.reset(); }
+    boolean applyMigrations() {
+        boolean changed = false;
+        if (!migratedWeaponCooldowns) {
+            // AutoConfig keeps the values written by earlier releases. Migrate only their defaults, once.
+            if (grenadeCooldown == 300) grenadeCooldown = 30;
+            if (psychoModeCooldown == 275) psychoModeCooldown = 90;
+            migratedWeaponCooldowns = true;
+            changed = true;
+        }
+        if (!migratedPassiveMoneyInterval) {
+            if (passiveMoneyInterval == 15) passiveMoneyInterval = 30;
+            migratedPassiveMoneyInterval = true;
+            changed = true;
+        }
+        return changed;
+    }
     public void init() {
-        if (migratedWeaponCooldowns) return;
-        // AutoConfig keeps the values written by earlier releases. Migrate only their defaults, once.
-        if (grenadeCooldown == 300) grenadeCooldown = 30;
-        if (psychoModeCooldown == 275) psychoModeCooldown = 90;
-        migratedWeaponCooldowns = true;
-        HANDLER.save();
+        if (applyMigrations()) {
+            HANDLER.save();
+        }
     }
     public static SREConfig instance() { return HANDLER.instance(); }
     public ArrayList<AutoPresetInfo> getDefaultAutoPresetInfos() {

@@ -1467,6 +1467,7 @@
   "screen.noellesroles.guess_role.title": "身份猜測筆記",
   "screen.noellesroles.guess_role.reset": "身份猜測筆記已重置！",
   "screen.noellesroles.search.placeholder": "搜索名稱 / 拼音 / 首字母...",
+  "screen.noellesroles.modal.tooltip.title": "稱號：%s",
   "message.noellesroles.attendant.room_show": "Ta的房間在 %s",
   "==================== 監察員角色 ====================": "",
   "announcement.star.role.monitor": "監察員",

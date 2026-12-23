@@ -53,11 +53,23 @@ import org.agmas.harpymodloader.modifiers.HMLModifiers;
 import org.agmas.harpymodloader.modifiers.SREModifier;
 import org.agmas.noellesroles.commands.BroadcastCommand;
 import org.agmas.noellesroles.role.ModRoles;
+import org.jetbrains.annotations.Nullable;
 import java.util.*;
 import java.util.stream.Collectors;
 public class SREMurderGameMode extends GameMode {
-    private static final int VIGILANTE_PASSIVE_MONEY_AMOUNT = 5;
-    private static final int VIGILANTE_PASSIVE_MONEY_INTERVAL_TICKS = 15 * 20;
+    public enum PassiveIncomeTier { NONE, STANDARD, CIVILIAN }
+    public static PassiveIncomeTier resolvePassiveIncomeTier(@Nullable SRERole role, boolean converted) {
+        if (role == null || role.isPassiveIncomeDisabled()) {
+            return PassiveIncomeTier.NONE;
+        }
+        if (role.canAutoAddMoney()) {
+            return PassiveIncomeTier.STANDARD;
+        }
+        if (!converted && role.isInnocent() && !role.isVigilanteTeam() && !role.isNeutrals()) {
+            return PassiveIncomeTier.CIVILIAN;
+        }
+        return PassiveIncomeTier.NONE;
+    }
     public SREMurderGameMode(ResourceLocation identifier) {
         super(identifier, SREConfig.instance().defaultStartTimeForMurder, 6);
     }
@@ -487,26 +499,30 @@ public class SREMurderGameMode extends GameMode {
         boolean killerAlive = false;
         boolean anyAlive = false;
         long gameTime = serverWorld.getGameTime();
-        Integer passiveIncome = GameConstants.getPassiveMoneyTicker().apply(gameTime);
-        int passiveBalanceToAdd = passiveIncome != null ? passiveIncome : 0;
-        boolean vigilantePayTick = gameTime % VIGILANTE_PASSIVE_MONEY_INTERVAL_TICKS == 0;
-        boolean payTick = passiveBalanceToAdd > 0 || vigilantePayTick;
+        int passiveBalanceToAdd = GameConstants.getPassiveMoneyForTick(gameTime);
+        int civilianPassiveBalanceToAdd = GameConstants.getCivilianPassiveMoneyForTick(gameTime);
+        boolean payTick = passiveBalanceToAdd > 0 || civilianPassiveBalanceToAdd > 0;
         var worldModifiers = org.agmas.harpymodloader.component.WorldModifierComponent.KEY.get(serverWorld);
         List<ServerPlayer> levelPlayers = serverWorld.players();
         for (int i = 0, n = levelPlayers.size(); i < n; i++) {
             ServerPlayer player = levelPlayers.get(i);
             SRERole role = gameWorldComponent.getRole(player);
-            if (passiveBalanceToAdd > 0 && role != null && role.canAutoAddMoney()) {
-                var shop = SREPlayerShopComponent.KEY.get(player);
-                shop.award(passiveBalanceToAdd, LedgerCategory.NATURAL_PASSIVE_INCOME);
-            }
+            PassiveIncomeTier tier = payTick
+                    ? resolvePassiveIncomeTier(role, gameWorldComponent.isConverted(player.getUUID()))
+                    : PassiveIncomeTier.NONE;
+            boolean payFast = passiveBalanceToAdd > 0 && tier == PassiveIncomeTier.STANDARD;
+            boolean payCivilian = civilianPassiveBalanceToAdd > 0 && tier == PassiveIncomeTier.CIVILIAN;
             // Core can keep eliminated players in adventure mode in the same dimension (/rest).
-            boolean payVigilante = vigilantePayTick && role == RoleCatalog.active().resolveOrOriginal(TMMRoles.VIGILANTE);
             boolean counts = PlayerRuleEvents.WIN_POPULATION.invoker().counts(player);
-            if (role != null && (!civilianAlive || !killerAlive || payVigilante) && !GameUtils.isPlayerEliminated(player)) {
-                if (payVigilante) {
+            if (role != null && (!civilianAlive || !killerAlive || payFast || payCivilian)
+                    && !GameUtils.isPlayerEliminated(player)) {
+                if ((payFast || payCivilian) && !io.wifi.starrailexpress.api.PlayerParticipationFilter.isExcluded(player)) {
                     var shop = SREPlayerShopComponent.KEY.get(player);
-                    shop.award(VIGILANTE_PASSIVE_MONEY_AMOUNT, LedgerCategory.ROLE_PASSIVE_INCOME);
+                    if (payFast) {
+                        shop.award(passiveBalanceToAdd, LedgerCategory.NATURAL_PASSIVE_INCOME);
+                    } else {
+                        shop.award(civilianPassiveBalanceToAdd, LedgerCategory.NATURAL_PASSIVE_INCOME);
+                    }
                 }
                 if (counts && !civilianAlive) civilianAlive = gameWorldComponent.canIncreaseSurvivingInnocents(player);
                 if (counts && !killerAlive) killerAlive = gameWorldComponent.canIncreaseSurvivingKillers(player);

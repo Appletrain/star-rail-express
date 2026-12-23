@@ -42,6 +42,7 @@ import java.util.ArrayList;
 import java.util.OptionalDouble;
 public class TaskBlockOverlayRenderer {
     public interface Overlay { void accept(WorldRenderContext context); }
+    /** Runs once per eligible task overlay pass, even when there are only custom task points. */
     public static final net.fabricmc.fabric.api.event.Event<Overlay> AFTER =
             net.fabricmc.fabric.api.event.EventFactory.createArrayBacked(Overlay.class,
                     listeners -> context -> { for (var listener : listeners) listener.accept(context); });
@@ -345,6 +346,7 @@ public class TaskBlockOverlayRenderer {
                     break;
             }
         }
+        AFTER.invoker().accept(renderContext);
     }
     private static boolean isActiveSabotageRepairBlock(BlockState state) {
         if (state.getBlock() instanceof ReactorBlock) {

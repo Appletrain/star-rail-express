@@ -28,6 +28,37 @@ class OfferBindingsTest {
         return entries.stream().map(e -> new Source(e.item(), e.cost(), e.offerId())).toList();
     }
 
+    @Test void photographerOnlyOffersRegisteredPolaroidItemsAndKeepsFrameCallback() throws IOException {
+        var camera = ResourceLocation.parse("exposure_polaroid:instant_camera");
+        var film = ResourceLocation.parse("exposure_polaroid:instant_color_slide");
+        var frame = ResourceLocation.parse("exposure:photograph_frame");
+        var packaged = rows("photographer");
+        assertEquals(List.of(camera, film, frame), packaged.stream().map(Entry::item).toList());
+        assertEquals(List.of(75, 50, 200), packaged.stream().map(Entry::cost).toList());
+        var file = Path.of("src/main/resources/data/noellesroles/sre_roles/photographer.json");
+        for (var present : List.of(Set.of(frame), Set.of(camera, frame), Set.of(film, frame), Set.of(camera, film, frame))) {
+            var data = JsonParser.parseString(Files.readString(file)).getAsJsonObject();
+            RoleDataPackReloadListener.resolveOptionalItems(data, present::contains);
+            var synced = data.getAsJsonObject("components").get("starrailexpress:shop_catalog");
+            var active = RoleComponents.Shop.CODEC.parse(JsonOps.INSTANCE, synced).getOrThrow().entries();
+            var expected = packaged.stream().filter(row -> present.contains(row.item())).toList();
+            assertEquals(expected, active);
+            var plan = OfferBindings.bind(active, packaged, callbacks(expected));
+            assertEquals(new OfferBindings.Binding(OfferKey.itemId(frame), expected.size() - 1), plan.getLast());
+        }
+    }
+
+    @Test void missingRequiredItemsStillReachValidation() {
+        var data = JsonParser.parseString("""
+                {"components":{"starrailexpress:shop_catalog":{"entries":[
+                  {"item":"missing:required","cost":5}, {"item":"missing:explicit","optional":false,"cost":1}
+                ]}}}
+                """).getAsJsonObject();
+        RoleDataPackReloadListener.resolveOptionalItems(data, id -> false);
+        assertEquals(2, data.getAsJsonObject("components").getAsJsonObject("starrailexpress:shop_catalog")
+                .getAsJsonArray("entries").size());
+    }
+
     @Test void deletingFirstDiscAndReorderingTheRestKeepsItsRealCallback() throws IOException {
         var base = rows("singer");
         var changed = List.of(base.get(4), base.get(3), base.get(1), base.get(2));

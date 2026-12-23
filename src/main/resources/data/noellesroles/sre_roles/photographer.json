@@ -7,6 +7,16 @@
     "starrailexpress:shop_catalog": {
       "entries": [
         {
+          "item": "exposure_polaroid:instant_camera",
+          "cost": 75,
+          "optional": true
+        },
+        {
+          "item": "exposure_polaroid:instant_color_slide",
+          "cost": 50,
+          "optional": true
+        },
+        {
           "item": "exposure:photograph_frame",
           "cost": 200
         }

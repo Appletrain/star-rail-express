@@ -276,10 +276,6 @@ class io/wifi/starrailexpress/network/ServerPacketPreconditions public,final jav
 class io/wifi/starrailexpress/network/TriggerStatusBarPayload public,final,record java/lang/Record net/minecraft/network/protocol/common/custom/CustomPacketPayload -
   method <init> public (Ljava/lang/String;)V - -
 
-class io/wifi/starrailexpress/network/UpdateNameTagSelectedPayload public,final,record java/lang/Record net/minecraft/network/protocol/common/custom/CustomPacketPayload -
-  field ID public,static,final Lnet/minecraft/network/protocol/common/custom/CustomPacketPayload$Type; Lnet/minecraft/network/protocol/common/custom/CustomPacketPayload$Type<Lio/wifi/starrailexpress/network/UpdateNameTagSelectedPayload;>;
-  method <init> public (Ljava/lang/String;)V - -
-
 class io/wifi/starrailexpress/network/original/GunShootPayload public,final,record java/lang/Record net/minecraft/network/protocol/common/custom/CustomPacketPayload -
   method <init> public (I)V - -
 
@@ -464,16 +460,6 @@ class io/wifi/starrailexpress/util/TrueFalseResult public,final,enum java/lang/E
 
 class net/exmo/sre/meeting/MeetingManager public,final java/lang/Object - -
   method isActive public,static ()Z - -
-
-class net/exmo/sre/nametag/NameTagInventoryComponent public java/lang/Object io/wifi/starrailexpress/api/RoleComponent -
-  field KEY public,static,final Lorg/ladysnake/cca/api/v3/component/ComponentKey; Lorg/ladysnake/cca/api/v3/component/ComponentKey<Lnet/exmo/sre/nametag/NameTagInventoryComponent;>;
-  field nameTags public Ljava/util/ArrayList; Ljava/util/ArrayList<Ljava/lang/String;>;
-  field CurrentNameTag public Ljava/lang/String; -
-  method clear public ()V - -
-  method sync public ()V - -
-  method addNameTag public (Ljava/lang/String;)V - -
-  method setCurrentNameTag public (Ljava/lang/String;)V - -
-  method getCurrentNameTag public ()Ljava/lang/String; - -
 
 class net/exmo/sre/record/MatchRecord public,final java/lang/Object - -
   inner net/exmo/sre/record/MatchRecord$Summary public,static,final net/exmo/sre/record/MatchRecord Summary

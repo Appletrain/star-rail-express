@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package io.wifi.starrailexpress.cca;
 import io.wifi.starrailexpress.content.entity.PlayerBodyEntity;
-import net.exmo.sre.nametag.NameTagInventoryComponent;
 import net.minecraft.world.entity.player.Player;
 import org.jetbrains.annotations.NotNull;
 import org.ladysnake.cca.api.v3.entity.EntityComponentFactoryRegistry;
@@ -39,7 +38,6 @@ public class SREComponents implements WorldComponentInitializer, EntityComponent
         registry.beginRegistration(Player.class, SREPlayerAFKComponent.KEY).respawnStrategy(RespawnCopyStrategy.NEVER_COPY).end(SREPlayerAFKComponent::new);
         registry.beginRegistration(PlayerBodyEntity.class, PlayerBodyEntityComponent.KEY).respawnStrategy(RespawnCopyStrategy.NEVER_COPY).end(PlayerBodyEntityComponent::new);
         registry.beginRegistration(Player.class, SREPlayerNunchuckComponent.KEY).respawnStrategy(RespawnCopyStrategy.NEVER_COPY).end(SREPlayerNunchuckComponent::new);
-        registry.beginRegistration(Player.class, NameTagInventoryComponent.KEY).respawnStrategy(RespawnCopyStrategy.ALWAYS_COPY).end(NameTagInventoryComponent::new);
         registry.beginRegistration(Player.class, SREPlayerDamageTrackerComponent.KEY).respawnStrategy(RespawnCopyStrategy.NEVER_COPY).end(SREPlayerDamageTrackerComponent::new);
     }
 }

@@ -7,6 +7,7 @@ import io.wifi.starrailexpress.client.gui.SleeperModalChrome.PlayerModalLayout;
 import io.wifi.starrailexpress.client.gui.SleeperModalChrome.RoleFactionFilter;
 import io.wifi.starrailexpress.client.gui.SleeperModalChrome.RoleModalLayout;
 import io.wifi.starrailexpress.client.gui.SleeperModalChrome.ScrollController;
+import io.wifi.starrailexpress.client.gui.SleeperModalChrome.TitledPlayerModalLayout;
 import io.wifi.starrailexpress.client.util.PinYinUtils;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
@@ -101,6 +102,57 @@ class SleeperModalChromeTest {
                 assertTrue(peekX < scrolled.viewport().right() && peekX + SleeperModalChrome.PLAYER_CARD_W > scrolled.viewport().right(),
                         "Next column card must partially peek at right viewport edge at " + sw + "x" + sh);
             }
+        }
+    }
+
+    @Test
+    void titledPlayerModalFitsAllResolutionsClearsHotbarAndCentersSubsets() {
+        int[][] resolutions = {{427, 240}, {480, 270}, {640, 336}, {683, 356}, {960, 540}};
+        for (int[] res : resolutions) {
+            int sw = res[0];
+            int sh = res[1];
+            int safeBottom = sh - 28;
+
+            for (int count : new int[]{1, 4, 5, 8, 9, 12, 24, 40}) {
+                TitledPlayerModalLayout layout = SleeperModalChrome.solveTitledPlayerModalLayout(
+                        sw, sh, count, true, false, false);
+                assertTrue(layout.modal().x() >= 0 && layout.modal().right() <= sw,
+                        "Titled modal width overflow for count=" + count + " at " + sw + "x" + sh);
+                assertTrue(layout.modal().y() >= 18,
+                        "Titled modal top < 18 (" + layout.modal().y() + ") for count=" + count + " at " + sw + "x" + sh);
+                assertTrue(layout.modal().bottom() <= safeBottom,
+                        "Titled modal bottom (" + layout.modal().bottom() + ") > " + safeBottom
+                                + " for count=" + count + " at " + sw + "x" + sh);
+
+                if (sh >= 245 && count <= 8) {
+                    assertFalse(layout.horizontalScroll(),
+                            "Count " + count + " should center without scroll at " + sw + "x" + sh);
+                    assertEquals(0, layout.maxScrollX());
+                }
+                if (count > 8) {
+                    assertTrue(layout.horizontalScroll(),
+                            "Count " + count + " must activate horizontal scroll at " + sw + "x" + sh);
+                    assertTrue(layout.maxScrollX() > 0);
+                    int peekIndex = layout.visibleWholeCols() * layout.rows();
+                    if (peekIndex < count) {
+                        int peekX = layout.cardX(peekIndex, 0.0f);
+                        assertTrue(peekX < layout.viewport().right()
+                                        && peekX + layout.cardW() > layout.viewport().right(),
+                                "Next titled column must half-peek at right edge for count=" + count + " at " + sw + "x" + sh);
+                    }
+                }
+            }
+
+            // Subset centering keeps outer modal anchored while centering filtered cards inside viewport
+            TitledPlayerModalLayout anchor = SleeperModalChrome.solveTitledPlayerModalLayout(sw, sh, 16, true, false, false);
+            TitledPlayerModalLayout sub = SleeperModalChrome.solveTitledPlayerModalLayout(sw, sh, 2, true, false, false);
+            TitledPlayerModalLayout centered = anchor.withCenteredSubset(sub);
+            assertEquals(anchor.modal(), centered.modal());
+            assertFalse(centered.horizontalScroll());
+            assertTrue(centered.cardX(0, 0.0f) >= anchor.viewport().x());
+            assertTrue(centered.cardX(1, 0.0f) + centered.cardW() <= anchor.viewport().right());
+            assertTrue(centered.cardY(0) >= anchor.viewport().y());
+            assertTrue(centered.cardY(0) + centered.cardH() <= anchor.viewport().bottom());
         }
     }
 

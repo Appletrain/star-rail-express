@@ -2,17 +2,26 @@
 package org.agmas.noellesroles.game.roles.killer.ma_chen_xu;
 import io.wifi.starrailexpress.SRE;
 import io.wifi.starrailexpress.api.TMMRoles;
+import io.wifi.starrailexpress.api.role.RoleRuntime;
 import io.wifi.starrailexpress.cca.SREGameWorldComponent;
 import io.wifi.starrailexpress.event.AfterShieldAllowPlayerDeath;
+import io.wifi.starrailexpress.event.AllowPlayerDeath;
 import io.wifi.starrailexpress.event.OnPlayerDeath;
 import net.minecraft.ChatFormatting;
 import net.minecraft.network.chat.Component;
+import net.minecraft.server.level.ServerPlayer;
 import org.agmas.noellesroles.role.ModRoles;
 import org.agmas.noellesroles.utils.RoleUtils;
 public class MaChenXuEventHandler {
     public static final int HIT_SELF_LOCK_TICKS = 30;
     public static final int GHOST_CURSE_DURATION = 45 * 20;
     public static void register() {
+        // SRE eliminations bypass vanilla damage. Veto them before either kind of shield is spent.
+        AllowPlayerDeath.EVENT.register((victim, deathReason) -> {
+            if (!(victim instanceof ServerPlayer player)) return true;
+            var game = SREGameWorldComponent.KEY.get(player.level());
+            return !game.isRunning() || !game.isRole(player, ModRoles.MA_CHEN_XU) || !RoleRuntime.inOtherworld(player);
+        });
         AfterShieldAllowPlayerDeath.EVENT.register((victim, deathReason) -> {
             if (victim == null || victim.level().isClientSide())
                 return true;

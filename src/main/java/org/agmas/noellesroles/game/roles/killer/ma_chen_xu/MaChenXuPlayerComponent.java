@@ -520,6 +520,7 @@ public class MaChenXuPlayerComponent implements RoleComponent, ServerTickingComp
         this.otherworldGlowTimer = 0;
         this.blackFogTimer = 0;
         this.markedPlayers.clear();
+        sp.setInvulnerable(true);
         sp.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SPEED, duration, 2, false, false, false));
         sp.addEffect(new MobEffectInstance(MobEffects.INVISIBILITY, duration, 0, false, false, false));
         sp.addEffect(new MobEffectInstance(ModEffects.BACKWORLD_OUTLINE, duration, 0, false, false, false));

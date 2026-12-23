@@ -31,9 +31,7 @@ import org.agmas.noellesroles.utils.RoleUtils;
 import org.jetbrains.annotations.NotNull;
 
 import java.util.ArrayList;
-import java.util.HashMap;
 import java.util.List;
-import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -42,7 +40,6 @@ public class RoleNameRenderer {
     private static TrainRole targetRoleType = TrainRole.BYSTANDER;
     private static SRERole targetRole;
     private static Component roleText1;
-    public static Map<UUID, String> displayTags = new HashMap<>();
 
     private record TagLine(Component text, int color) {
     }

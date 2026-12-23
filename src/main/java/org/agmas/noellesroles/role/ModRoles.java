@@ -377,7 +377,7 @@ public class ModRoles {
                 return false;
             };
         }
-    }.setCanSeeCoin(true).setCanPickUpRevolver(true).setCanAutoAddMoney(false).setVigilanteTeam(true).setDefaultMax(1)
+    }.setCanSeeCoin(true).setCanPickUpRevolver(true).setVigilanteTeam(true).setDefaultMax(1)
             .setCanSetSpawnInfoInConfig(false);
     public static SRERole SHERIFF = new NormalRole(SHERIFF_ID, 0x1B8AE5, true, false, SRERole.MoodType.REAL,
             TMMRoles.CIVILIAN.getMaxSprintTime(), false) {

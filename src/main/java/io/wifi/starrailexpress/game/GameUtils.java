@@ -34,7 +34,6 @@ import io.wifi.starrailexpress.stats.PlayerStats;
 import io.wifi.starrailexpress.stats.PlayerStatsManager;
 import io.wifi.starrailexpress.util.SREItemUtils;
 import io.wifi.starrailexpress.util.SRENetworkMessageUtils;
-import net.exmo.sre.nametag.NameTagInventoryComponent;
 import net.exmo.sre.subtitle.SubtitleS2CPayload;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerEntityEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
@@ -85,7 +84,6 @@ import org.agmas.noellesroles.game.roles.innocence.hoan_meirin.HoanMeirinFistPun
 import org.agmas.noellesroles.game.roles.neutral.mercenary.MercenaryPlayerComponent;
 import org.agmas.noellesroles.init.ModEffects;
 import org.agmas.noellesroles.init.ModItems;
-import org.agmas.noellesroles.packet.NameTagSyncPayload;
 import org.agmas.noellesroles.role.ModRoles;
 import org.agmas.noellesroles.utils.EntityClearUtils;
 import org.agmas.noellesroles.utils.LocalDateData;
@@ -917,21 +915,12 @@ public class GameUtils {
         if (serverWorld.getDifficulty() != Difficulty.PEACEFUL) {
             serverWorld.getServer().setDifficulty(Difficulty.PEACEFUL, true);
         }
-        Map<UUID, String> nameTagMap = new HashMap<>();
         java.util.Set<ServerPlayer> alreadyReset = java.util.Collections.newSetFromMap(new java.util.IdentityHashMap<>());
         for (ServerPlayer player : serverWorld.players()) {
             if (PlayerParticipationFilter.isExcluded(player)) continue;
-            NameTagInventoryComponent nameTagInventoryComponent = NameTagInventoryComponent.KEY.get(player);
-            if (!nameTagInventoryComponent.CurrentNameTag.isEmpty()) {
-                nameTagMap.put(player.getUUID(), nameTagInventoryComponent.CurrentNameTag);
-            }
             player.removeVehicle();
             resetPlayer(player);
             alreadyReset.add(player);
-        }
-        if (SREConfig.instance().isItemSkinEnabled) {
-            NameTagSyncPayload payload = new NameTagSyncPayload(nameTagMap);
-            for (ServerPlayer player : players) { ServerPlayNetworking.send(player, payload); }
         }
         java.util.Set<ServerPlayer> activeSet = new java.util.HashSet<>(players);
         for (ServerPlayer player : serverWorld.getServer().getPlayerList().getPlayers()) {

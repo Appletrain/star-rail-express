@@ -73,10 +73,7 @@ public class SREHelpCommand {
                 new Entry("/goods:list", "goods.list"), new Entry("/cy:repairshop", "repairshop"),
                 new Entry("/cy:repair start", "repair"), new Entry("/cy:repairrole", "repairrole"),
                 new Entry("/cy:repairmap", "repairmap"), new Entry("/cy:repairpreset", "repairpreset")));
-        CATEGORIES.put("misc", List.of(new Entry("/nametag:add", "nametag.add"), new Entry("/nametag:remove", "nametag.remove"),
-                new Entry("/nametag:set", "nametag.set"), new Entry("/nametag:get", "nametag.get"),
-                new Entry("/nametag:list", "nametag.list"), new Entry("/nametag:clear", "nametag.clear"),
-                new Entry("/nametag:sync", "nametag.sync"), new Entry("/mw:reload", "mw.reload"),
+        CATEGORIES.put("misc", List.of(new Entry("/mw:reload", "mw.reload"),
                 new Entry("/mw:maxplayers", "mw.maxplayers")));
         CATEGORIES.put("client", List.of(new Entry("/sre:client", "sre.client"),
                 new Entry("/sre:client scene", "sreclient.scene")));

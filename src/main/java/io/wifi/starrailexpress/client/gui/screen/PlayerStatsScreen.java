@@ -3,6 +3,7 @@ package io.wifi.starrailexpress.client.gui.screen;
 
 import com.mojang.blaze3d.systems.RenderSystem;
 import io.wifi.starrailexpress.client.SREClient;
+import io.wifi.starrailexpress.client.gui.CrewTitleHelper;
 import io.wifi.starrailexpress.client.gui.NocturnalUiMotion;
 import io.wifi.starrailexpress.client.gui.NocturnalUiMotion.ModalTransition;
 import io.wifi.starrailexpress.client.gui.NocturnalUiMotion.Spring1D;
@@ -17,7 +18,6 @@ import io.wifi.starrailexpress.client.util.ClientSkinCache;
 import io.wifi.starrailexpress.game.data.PlayerStatsData;
 import io.wifi.starrailexpress.stats.PlayerStats;
 import io.wifi.utils.client.betterrender.OptimizedTextRenderer;
-import net.exmo.sre.nametag.NameTagInventoryComponent;
 import net.exmo.sre.record.client.VoyageLedgerArt;
 import net.minecraft.Util;
 import net.minecraft.client.Minecraft;
@@ -630,12 +630,11 @@ public class PlayerStatsScreen extends Screen {
 
     private String resolveCrewNameTag() {
         try {
-            Minecraft mc = safeMinecraft();
-            if (mc != null && mc.player != null && mc.player.getUUID().equals(this.targetPlayerUuid)) {
-                String tag = NameTagInventoryComponent.KEY.get(mc.player).CurrentNameTag;
-                if (tag != null && !tag.isBlank()) {
-                    return TrainHudChrome.cleanPlainText(Component.translatable(tag));
-                }
+            PlayerInfo info = ClientSkinCache.getCachedPlayerInfo(this.targetPlayerUuid);
+            Component title = CrewTitleHelper.resolveTeamTitle(info, this.targetPlayerUuid, null);
+            String tag = CrewTitleHelper.extractPlainText(title);
+            if (!tag.isEmpty()) {
+                return tag;
             }
         } catch (Throwable ignored) {
         }

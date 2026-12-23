@@ -17,6 +17,8 @@ public final class ClientCosmetics {
         boolean disableScreenShake();
         default boolean lowMotion() { return false; }
         default @Nullable ResourceLocation cameraProfile(ResourceLocation role) { return null; }
+        /** Client-cached total matches played for the given player, or 0 if unavailable. */
+        default int totalGamesPlayed(@Nullable UUID playerId) { return 0; }
     }
 
     private static volatile Provider provider;

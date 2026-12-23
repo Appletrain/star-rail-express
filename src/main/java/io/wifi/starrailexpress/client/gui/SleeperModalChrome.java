@@ -93,6 +93,12 @@ public final class SleeperModalChrome {
     public static final int PLAYER_GAP_X = 6;
     public static final int PLAYER_GAP_Y = 6;
 
+    /** 带称号的乘员卷宗卡（TitledPlayerCard：72×62，紧凑屏 72×60，20×20 头像）。 */
+    public static final int TITLED_PLAYER_CARD_W = 72;
+    public static final int TITLED_PLAYER_CARD_H = 62;
+    public static final int TITLED_PLAYER_CARD_COMPACT_H = 60;
+    public static final int TITLED_PLAYER_FACE_SIZE = 20;
+
     /** 职业车票存根卡（RoleStubCard：96×28，右侧半圆缺口 + 左侧 3.5px 角色色带）。 */
     public static final int ROLE_STUB_W = 96;
     public static final int ROLE_STUB_H = 28;
@@ -606,6 +612,218 @@ public final class SleeperModalChrome {
                 modal, header, closeBtn, breadcrumb, stepOneHit, subtitle,
                 searchWell, searchEdit, searchClear, tray, viewport, progressRail, footer,
                 rows, visibleWholeCols, horizontalScroll, contentW, contentStartX, contentStartY
+        );
+    }
+
+    /**
+     * 带称号行的乘员卷宗弹窗几何布局（供 {@code GuessRoleScreen} 使用；与 {@link PlayerModalLayout} 视觉体系完全一致）。
+     */
+    public record TitledPlayerModalLayout(
+            Rect modal,
+            Rect header,
+            Rect closeBtn,
+            @Nullable Rect breadcrumb,
+            @Nullable Rect stepOneHit,
+            @Nullable Rect subtitle,
+            Rect searchWell,
+            Rect searchEditBox,
+            Rect searchClearHit,
+            Rect tray,
+            Rect viewport,
+            Rect progressRail,
+            Rect footer,
+            int cardW,
+            int cardH,
+            int cardGapY,
+            int rows,
+            int visibleWholeCols,
+            boolean horizontalScroll,
+            int contentWidth,
+            int contentStartX,
+            int contentStartY
+    ) {
+        public int cardX(int index, float scrollX) {
+            int col = horizontalScroll ? (index / rows) : (index % Math.max(1, visibleWholeCols));
+            return Math.round(contentStartX + col * (cardW + PLAYER_GAP_X) - (horizontalScroll ? scrollX : 0.0f));
+        }
+
+        public int cardY(int index) {
+            int row = horizontalScroll ? (index % rows) : (index / Math.max(1, visibleWholeCols));
+            return contentStartY + row * (cardH + cardGapY);
+        }
+
+        public int maxScrollX() {
+            return horizontalScroll ? Math.max(0, contentWidth - viewport.w()) : 0;
+        }
+
+        public TitledPlayerModalLayout withCenteredSubset(TitledPlayerModalLayout sub) {
+            int centeredX = viewport.x() + Math.max(0, (viewport.w() - sub.contentWidth()) / 2);
+            int subGridH = sub.rows() * sub.cardH() + Math.max(0, sub.rows() - 1) * sub.cardGapY();
+            int centeredY = viewport.y() + Math.max(0, (viewport.h() - subGridH) / 2);
+            return new TitledPlayerModalLayout(
+                    modal, header, closeBtn, breadcrumb, stepOneHit, subtitle,
+                    searchWell, searchEditBox, searchClearHit, tray, viewport, progressRail, footer,
+                    sub.cardW(), sub.cardH(), sub.cardGapY(),
+                    sub.rows(), sub.visibleWholeCols(), false, sub.contentWidth(), centeredX, centeredY
+            );
+        }
+    }
+
+    public static TitledPlayerModalLayout solveTitledPlayerModalLayout(
+            int screenW,
+            int screenH,
+            int candidateCount,
+            boolean hasBreadcrumb,
+            boolean hasSubtitle,
+            boolean hasActionButtons
+    ) {
+        int safeCount = Math.max(0, candidateCount);
+        boolean compactH = screenH <= 290;
+        boolean ultraShortH = screenH < 245;
+
+        int cardW = TITLED_PLAYER_CARD_W;
+        int cardH = compactH ? TITLED_PLAYER_CARD_COMPACT_H : TITLED_PLAYER_CARD_H;
+        int gapY = compactH ? 5 : PLAYER_GAP_Y;
+        int pitchX = cardW + PLAYER_GAP_X;
+        int maxInnerW = Math.max(188, screenW - 44);
+        int fitSingleRowCols = Math.max(1, (maxInnerW + PLAYER_GAP_X) / pitchX);
+
+        int rows;
+        int visibleWholeCols;
+        boolean horizontalScroll;
+        int viewportW;
+
+        if (ultraShortH) {
+            rows = 1;
+            horizontalScroll = safeCount > fitSingleRowCols;
+            if (!horizontalScroll) {
+                visibleWholeCols = Math.max(1, safeCount);
+                int minColsForModal = Math.min(Math.max(visibleWholeCols, 4), fitSingleRowCols);
+                viewportW = Math.max(228, minColsForModal * pitchX - PLAYER_GAP_X + 12);
+            } else {
+                int maxHalfFitCols = Math.max(2, (int) Math.floor((maxInnerW - cardW * 0.5f) / pitchX));
+                visibleWholeCols = Mth.clamp(maxHalfFitCols, 2, 5);
+                if (safeCount <= visibleWholeCols) {
+                    visibleWholeCols = Math.max(2, safeCount - 1);
+                }
+                viewportW = Math.round(visibleWholeCols * pitchX + cardW * 0.5f);
+            }
+        } else {
+            horizontalScroll = safeCount > 8;
+            if (!horizontalScroll) {
+                if (safeCount <= 1) {
+                    rows = 1;
+                    visibleWholeCols = 1;
+                } else if (safeCount <= Math.min(4, fitSingleRowCols)) {
+                    rows = 1;
+                    visibleWholeCols = safeCount;
+                } else {
+                    rows = 2;
+                    visibleWholeCols = (safeCount + 1) / 2;
+                }
+                int minColsForModal = Math.min(Math.max(visibleWholeCols, 4), fitSingleRowCols);
+                viewportW = Math.max(228, minColsForModal * pitchX - PLAYER_GAP_X + 12);
+            } else {
+                rows = 2;
+                int maxHalfFitCols = Math.max(2, (int) Math.floor((maxInnerW - cardW * 0.5f) / pitchX));
+                visibleWholeCols = Mth.clamp(maxHalfFitCols, 2, 5);
+                int totalCols = (safeCount + rows - 1) / rows;
+                if (totalCols <= visibleWholeCols) {
+                    if (visibleWholeCols > 3 && safeCount > 8) {
+                        visibleWholeCols = Math.max(3, totalCols - 1);
+                    } else {
+                        horizontalScroll = false;
+                    }
+                }
+                viewportW = horizontalScroll
+                        ? Math.round(visibleWholeCols * pitchX + cardW * 0.5f)
+                        : Math.max(228, totalCols * pitchX - PLAYER_GAP_X + 12);
+            }
+        }
+
+        int gridH = rows * cardH + Math.max(0, rows - 1) * gapY;
+        int padX = 14;
+        int modalW = Math.min(screenW - 16, viewportW + padX * 2 + 8);
+        viewportW = modalW - padX * 2 - 8;
+
+        boolean ultraDense = compactH && hasBreadcrumb && hasSubtitle && hasActionButtons;
+        int headerGap = ultraDense ? 2 : (compactH ? 3 : 6);
+        int cursorY = HEADER_HEIGHT + headerGap;
+        int breadcrumbH = hasBreadcrumb ? (ultraDense ? 13 : (compactH ? 14 : 16)) : 0;
+        int breadcrumbGap = ultraDense ? 2 : (compactH ? 3 : 4);
+        if (hasBreadcrumb) {
+            cursorY += breadcrumbH + breadcrumbGap;
+        }
+        int subtitleH = hasSubtitle ? (ultraDense ? 10 : (compactH ? 11 : 12)) : 0;
+        int subtitleGap = compactH ? 2 : 3;
+        if (hasSubtitle) {
+            cursorY += subtitleH + subtitleGap;
+        }
+        int searchYRel = cursorY;
+        cursorY += SEARCH_HEIGHT + (ultraDense ? 2 : (compactH ? 3 : 6));
+
+        int trayPadTop = ultraDense ? 3 : (compactH ? 4 : 6);
+        int trayPadBottom = horizontalScroll
+                ? (ultraDense ? 7 : (compactH ? 8 : 10))
+                : (ultraDense ? 3 : (compactH ? 4 : 6));
+        int trayH = trayPadTop + gridH + trayPadBottom;
+        int trayYRel = cursorY;
+        cursorY += trayH + (ultraDense ? 2 : (compactH ? 3 : 5));
+
+        int footerH = hasActionButtons
+                ? (compactH ? 18 : 22)
+                : (compactH ? 13 : 14);
+        int footerYRel = cursorY;
+        int bottomPad = ultraDense ? 3 : (compactH ? 4 : 6);
+        int modalH = cursorY + footerH + bottomPad;
+
+        int modalX = (screenW - modalW) / 2;
+        int modalY = resolveModalY(screenH, modalH);
+
+        Rect modal = new Rect(modalX, modalY, modalW, modalH);
+        Rect header = new Rect(modalX, modalY, modalW, HEADER_HEIGHT);
+        Rect closeBtn = new Rect(modalX + modalW - 22, modalY + 5, 16, 16);
+
+        int yTrack = modalY + HEADER_HEIGHT + headerGap;
+        Rect breadcrumb = null;
+        Rect stepOneHit = null;
+        if (hasBreadcrumb) {
+            breadcrumb = new Rect(modalX + padX, yTrack, modalW - padX * 2, breadcrumbH);
+            stepOneHit = new Rect(breadcrumb.x(), yTrack, breadcrumb.w() / 2, breadcrumbH);
+            yTrack += breadcrumbH + breadcrumbGap;
+        }
+        Rect subtitle = null;
+        if (hasSubtitle) {
+            subtitle = new Rect(modalX + padX, yTrack, modalW - padX * 2, subtitleH);
+        }
+
+        Rect searchWell = new Rect(modalX + padX, modalY + searchYRel, modalW - padX * 2, SEARCH_HEIGHT);
+        Rect searchEdit = new Rect(searchWell.x() + SEARCH_TEXT_LEFT_INSET, searchWell.y() + 5,
+                Math.max(40, searchWell.w() - (SEARCH_TEXT_LEFT_INSET + 18)), 10);
+        Rect searchClear = new Rect(searchWell.right() - 16, searchWell.y() + 2, 14, 14);
+
+        Rect tray = new Rect(modalX + padX, modalY + trayYRel, modalW - padX * 2, trayH);
+        Rect viewport = new Rect(tray.x() + 4, tray.y() + trayPadTop, tray.w() - 8, gridH);
+        Rect progressRail = new Rect(viewport.x() + 6, tray.bottom() - 4, Math.max(24, viewport.w() - 12), 2);
+        Rect footer = new Rect(modalX + padX, modalY + footerYRel, modalW - padX * 2, footerH);
+
+        int contentW;
+        int contentStartX;
+        if (!horizontalScroll) {
+            int actualCols = safeCount <= 0 ? 1 : Math.min(visibleWholeCols, safeCount);
+            contentW = actualCols * pitchX - PLAYER_GAP_X;
+            contentStartX = viewport.x() + Math.max(0, (viewport.w() - contentW) / 2);
+        } else {
+            int totalCols = (safeCount + rows - 1) / rows;
+            contentW = totalCols * pitchX - PLAYER_GAP_X + 6;
+            contentStartX = viewport.x() + 2;
+        }
+        int contentStartY = viewport.y();
+
+        return new TitledPlayerModalLayout(
+                modal, header, closeBtn, breadcrumb, stepOneHit, subtitle,
+                searchWell, searchEdit, searchClear, tray, viewport, progressRail, footer,
+                cardW, cardH, gapY, rows, visibleWholeCols, horizontalScroll, contentW, contentStartX, contentStartY
         );
     }
 
@@ -1582,6 +1800,123 @@ public final class SleeperModalChrome {
     }
 
     /**
+     * 绘制带称号行的 72×62（紧凑 72×60）切角深蓝黄铜乘员卷宗卡（TitledPlayerCard）：
+     * 与 {@link #drawPlayerCard} 共享午夜摩洛哥深蓝皮革、拉丝黄铜外框、凹槽头像框与底部注记条，
+     * 在头像与玩家名之间居中呈现彩色称号（无称号时玩家名自动居中对齐）。
+     */
+    public static void drawTitledPlayerCard(
+            GuiGraphics g,
+            Font font,
+            int x,
+            int y,
+            int w,
+            int h,
+            @Nullable ResourceLocation skinTexture,
+            @Nullable Component titleComponent,
+            String playerName,
+            @Nullable String badgeText,
+            int badgeAccentColor,
+            boolean hovered,
+            boolean selected,
+            boolean dimmed,
+            float liftPx
+    ) {
+        float fy = y - liftPx;
+        int topBg = selected ? 0xF4253B6B : (hovered ? 0xF21E3159 : 0xEA14203B);
+        int botBg = selected ? 0xF8162547 : (hovered ? 0xF6121E38 : 0xF00B1223);
+        int bdrTop = selected ? BRASS_HI : (hovered ? BRASS_HI : 0xAA8A6A35);
+        int bdrMid = selected ? BRASS_HI : (hovered ? BRASS : 0x998A6A35);
+        int bdrBot = selected ? BRASS : (hovered ? BRASS_DIM : 0x7747371F);
+        float c = 3.0f;
+        float bdrT = (hovered || selected) ? 1.05f : 0.85f;
+
+        int resolvedBadgeAccent = badgeAccentColor != 0
+                ? NocturnalUiMotion.liftColorHsl(badgeAccentColor, 0.54f, 0.22f, 0.88f)
+                : 0;
+
+        int faceSize = TITLED_PLAYER_FACE_SIZE;
+        int faceX = x + (w - faceSize) / 2;
+        int faceY = Math.round(fy) + (h >= TITLED_PLAYER_CARD_H ? 6 : 5);
+
+        VectorBatch geo = VectorBatch.begin(g);
+        if (hovered || selected) {
+            geo.fillChamferGradientOctagon(x - 1.0f, fy + 1.5f, w + 2.0f, h + 1.5f,
+                    NocturnalUiMotion.outerChamfer(c, 1.0f), 0x38000000, 0x18000000);
+        }
+        geo.fillChamferGradientOctagon(x, fy, w, h, c, topBg, botBg);
+
+        int crownColor = selected ? BRASS_HI : (resolvedBadgeAccent != 0 ? resolvedBadgeAccent : 0x66D0A658);
+        float crownXPad = bdrT + NocturnalUiMotion.innerChamfer(c, bdrT);
+        geo.rect(x + crownXPad, fy + bdrT, x + w - crownXPad, fy + bdrT + 1.3f, crownColor);
+        geo.strokeChamferOctagonRing(x, fy, w, h, c, bdrT, bdrTop, bdrMid, bdrBot);
+
+        // 20×20 头像内凹黄铜相框
+        geo.fillChamferOctagon(faceX - 1.5f, faceY - 1.5f, faceSize + 3.0f, faceSize + 3.0f, 1.2f, 0xCC060A14);
+        int frameTop = (hovered || selected) ? BRASS_HI : 0x888A6A35;
+        int frameBot = (hovered || selected) ? BRASS_DIM : 0x6647371F;
+        geo.strokeChamferOctagonRing(faceX - 1.5f, faceY - 1.5f, faceSize + 3.0f, faceSize + 3.0f, 1.2f, 0.78f,
+                frameTop, (hovered || selected) ? BRASS : frameTop, frameBot);
+
+        // 底部徽签暗色条带
+        if (badgeText != null && !badgeText.isEmpty()) {
+            int pillBg = resolvedBadgeAccent != 0
+                    ? TrainHudChrome.withFixedAlpha(resolvedBadgeAccent, 0x2C)
+                    : 0x44080D19;
+            float ic = NocturnalUiMotion.innerChamfer(c, 1.5f);
+            geo.bottomCrownOctagonV(x + 1.5f, fy + h - 11.5f, w - 3.0f, 10.0f, ic, pillBg, pillBg);
+            geo.rect(x + 4.0f, fy + h - 12.0f, x + w - 4.0f, fy + h - 11.3f, 0x388A6A35);
+        }
+        geo.end();
+
+        float uiAlpha = NocturnalUiMotion.currentUiAlpha();
+        if (skinTexture != null && (!dimmed || hovered || selected)) {
+            if (uiAlpha > 0.01f) {
+                g.flush();
+                RenderSystem.enableBlend();
+                RenderSystem.defaultBlendFunc();
+                RenderSystem.setShaderColor(1.0f, 1.0f, 1.0f, uiAlpha);
+                try {
+                    PlayerFaceRenderer.draw(g, skinTexture, faceX, faceY, faceSize);
+                    g.flush();
+                } finally {
+                    RenderSystem.setShaderColor(1.0f, 1.0f, 1.0f, 1.0f);
+                    RenderSystem.disableBlend();
+                }
+            }
+        } else if (uiAlpha > 0.01f) {
+            g.fill(faceX, faceY, faceX + faceSize, faceY + faceSize,
+                    NocturnalUiMotion.modulateArgb(0xFF2B3347));
+        }
+
+        boolean tall = h >= TITLED_PLAYER_CARD_H;
+        String cleanName = playerName == null ? "" : StringUtil.stripColor(playerName);
+        String shortName = truncatePlain(font, cleanName, w - 6);
+        int nameColor = (hovered || selected) ? BRASS_HI : TEXT_CHAMPAGNE;
+
+        if (titleComponent != null) {
+            Component fittedTitle = CrewTitleHelper.truncateStyled(font, titleComponent, w - 6);
+            int titleY = Math.round(fy) + (tall ? 29 : 28);
+            NocturnalUiMotion.drawSafeString(g, font, fittedTitle,
+                    x + (w - font.width(fittedTitle)) / 2, titleY, TEXT_SECONDARY, true);
+            int nameY = Math.round(fy) + (tall ? 39 : 38);
+            NocturnalUiMotion.drawSafeString(g, font, shortName,
+                    x + (w - font.width(shortName)) / 2, nameY, nameColor, false);
+        } else {
+            int nameY = Math.round(fy) + (tall ? 34 : 33);
+            NocturnalUiMotion.drawSafeString(g, font, shortName,
+                    x + (w - font.width(shortName)) / 2, nameY, nameColor, false);
+        }
+
+        if (badgeText != null && !badgeText.isEmpty()) {
+            String shortBadge = truncatePlain(font, badgeText, w - 6);
+            int badgeY = Math.round(fy) + h - 10;
+            int bColor = resolvedBadgeAccent != 0 ? resolvedBadgeAccent : TEXT_MUTED;
+            NocturnalUiMotion.drawSafeString(g, font, shortBadge,
+                    x + (w - font.width(shortBadge)) / 2, badgeY, bColor, false);
+        }
+    }
+
+    /**
      * 绘制 96×28 横版职业车票存根卡（RoleStubCard）：
      * 右侧半圆撕票缺口 + 撕票虚线 + 左侧 3.5px HSL 保色相提亮角色识别竖条 + 精确斜切铜边。
      */
@@ -1769,6 +2104,39 @@ public final class SleeperModalChrome {
             String desc = customPreviewText != null ? customPreviewText : summarizeRoleOneLine(previewRole);
             String combined = roleTitle.isEmpty() ? desc : (roleTitle + "  " + desc);
             String shown = truncatePlain(font, combined, footer.w() - 18);
+            NocturnalUiMotion.drawSafeString(g, font, shown, footer.x() + 13, ty, TEXT_CHAMPAGNE, false);
+        } else {
+            int maxHintW = Math.max(24, footer.w() - 16);
+            String hint = formatCompactFooterHint(font, TrainHudChrome.cleanPlainText(idleHint), maxHintW);
+            NocturnalUiMotion.drawSafeString(g, font, hint,
+                    footer.x() + (footer.w() - font.width(hint)) / 2, ty, TEXT_MUTED, false);
+        }
+    }
+
+    /**
+     * 绘制支持富文本 {@link Component} 的底部状态预览栏（如带彩色称号的乘员悬停摘要），
+     * 未选中/悬停时自动回退至居中快捷键提示。
+     */
+    public static void drawFooterComponentPreviewBar(
+            GuiGraphics g,
+            Font font,
+            Rect footer,
+            @Nullable Component previewComponent,
+            int accentColor,
+            Component idleHint
+    ) {
+        VectorBatch geo = VectorBatch.begin(g);
+        geo.fillChamferGradientOctagon(footer.x(), footer.y(), footer.w(), footer.h(), 2.0f, STATUS_BAR_BG, 0xCC04070E);
+        geo.strokeChamferOctagonRing(footer.x(), footer.y(), footer.w(), footer.h(), 2.0f, 0.72f,
+                0x3A8A6A35, 0x3A8A6A35, 0x4C8A6A35);
+        geo.end();
+
+        int ty = footer.y() + (footer.h() - 8) / 2;
+        if (previewComponent != null && !previewComponent.getString().isBlank()) {
+            int diamondColor = accentColor != 0 ? accentColor : BRASS;
+            TrainHudChrome.drawMicroDiamond(g, footer.x() + 7, footer.y() + footer.h() / 2,
+                    NocturnalUiMotion.modulateArgb(diamondColor));
+            Component shown = CrewTitleHelper.truncateStyled(font, previewComponent, Math.max(24, footer.w() - 18));
             NocturnalUiMotion.drawSafeString(g, font, shown, footer.x() + 13, ty, TEXT_CHAMPAGNE, false);
         } else {
             int maxHintW = Math.max(24, footer.w() - 16);

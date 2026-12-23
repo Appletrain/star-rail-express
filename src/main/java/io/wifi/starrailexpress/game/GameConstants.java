@@ -18,10 +18,22 @@ public class GameConstants {
     public static int FADE_TIME = 40;
     public static int FADE_PAUSE = 20;
     public static int MIN_PLAYER_COUNT = 6;
-    public static Function<Long, Integer> PASSIVE_MONEY_TICKER = time -> {
-        if (time % getInTicks(0, 10) == 0) { return 5; }
-        return 0;
-    };
+    public static int getPassiveMoneyAmount(long gameTime, int intervalSeconds, int amount) {
+        if (intervalSeconds <= 0 || amount <= 0) {
+            return 0;
+        }
+        long intervalTicks = (long) intervalSeconds * 20L;
+        return gameTime % intervalTicks == 0L ? amount : 0;
+    }
+    public static int getPassiveMoneyForTick(long gameTime) {
+        SREConfig config = SREConfig.instance();
+        return getPassiveMoneyAmount(gameTime, config.passiveMoneyInterval, config.passiveMoneyAmount);
+    }
+    public static int getCivilianPassiveMoneyForTick(long gameTime) {
+        SREConfig config = SREConfig.instance();
+        return getPassiveMoneyAmount(gameTime, config.civilianPassiveMoneyInterval, config.civilianPassiveMoneyAmount);
+    }
+    public static Function<Long, Integer> PASSIVE_MONEY_TICKER = GameConstants::getPassiveMoneyForTick;
     public static int getBlackoutCooldownGlobal() { return SREConfig.instance().blackoutCooldownGlobal * 20; }
     public static int DOOR_AUTOCLOSE_TIME = getInTicks(0, 5);
     public static Map<Item, Integer> ITEM_COOLDOWNS = new HashMap<>();
@@ -94,12 +106,10 @@ public class GameConstants {
     public static int ITEM_PSYCHOSIS_REROLL_TIME = 200;
     public static int getMoneyStart() { return SREConfig.instance().startingMoney; }
     public static Function<Long, Integer> getPassiveMoneyTicker() {
-        return time -> {
-            if (time % (SREConfig.instance().passiveMoneyInterval * 20) == 0) {
-                return SREConfig.instance().passiveMoneyAmount;
-            }
-            return 0;
-        };
+        return GameConstants::getPassiveMoneyForTick;
+    }
+    public static Function<Long, Integer> getCivilianPassiveMoneyTicker() {
+        return GameConstants::getCivilianPassiveMoneyForTick;
     }
     public static int getMoneyPerKill() { return SREConfig.instance().moneyPerKill; }
     public static int getPsychoModeArmour() { return SREConfig.instance().psychoModeArmor; }
