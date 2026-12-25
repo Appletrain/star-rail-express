@@ -134,53 +134,47 @@ public class SREPlayerTaskComponent implements RoleComponent, ServerTickingCompo
         SREGameWorldComponent gameWorldComponent = SREGameWorldComponent.KEY.get(this.player.level());
         if (!gameWorldComponent.isRunning() || !GameUtils.isPlayerAliveAndSurvivalIgnoreShitSplit(this.player))
             return;
+        if (gameWorldComponent.getModeRuntime().isRoleSelectionPending())
+            return;
         boolean shouldSync = false;
-        BuiltinRoleModuleHooks.get().refreshTask(this);
-        this.nextTaskTimer--;
-        if (this.nextTaskTimer <= 0) {
-            boolean minigameDispatched = false;
-            SREPlayerMinigameTaskComponent minigameComponent = null;
-            boolean rotationActive = false;
-            boolean parallelMinigame = SREConfig.instance().minigameTaskParallelMode;
-            if (this.player instanceof ServerPlayer sp && sp.level() instanceof net.minecraft.server.level.ServerLevel serverLevel
-                    && SREPlayerMinigameTaskComponent.isRotationModeActive(serverLevel)) {
-                rotationActive = true;
-                minigameComponent = SREPlayerMinigameTaskComponent.KEY.get(sp);
-                if (parallelMinigame || this.tasks.isEmpty()) {
-                    if (minigameComponent.shouldReplaceNormalTask(sp)) {
-                        minigameDispatched = minigameComponent.dispatchRotationTask(sp, serverLevel);
+        if (!isTaskRefreshPausedBySafeTime(gameWorldComponent)) {
+            BuiltinRoleModuleHooks.get().refreshTask(this);
+            this.nextTaskTimer--;
+            if (this.nextTaskTimer <= 0) {
+                boolean minigameDispatched = false;
+                SREPlayerMinigameTaskComponent minigameComponent = null;
+                boolean rotationActive = false;
+                boolean parallelMinigame = SREConfig.instance().minigameTaskParallelMode;
+                if (this.player instanceof ServerPlayer sp && sp.level() instanceof net.minecraft.server.level.ServerLevel serverLevel
+                        && SREPlayerMinigameTaskComponent.isRotationModeActive(serverLevel)) {
+                    rotationActive = true;
+                    minigameComponent = SREPlayerMinigameTaskComponent.KEY.get(sp);
+                    if (parallelMinigame || this.tasks.isEmpty()) {
+                        if (minigameComponent.shouldReplaceNormalTask(sp)) {
+                            minigameDispatched = minigameComponent.dispatchRotationTask(sp, serverLevel);
+                        }
                     }
                 }
-            }
-            if (!minigameDispatched || parallelMinigame) {
-                TrainTask task = this.generateTask();
-                if (task != null) {
-                    this.tasks.put(task.getType(), task);
-                    this.timesGotten.putIfAbsent(task.getType(), 1);
-                    this.timesGotten.put(task.getType(), this.timesGotten.get(task.getType()) + 1);
-                    this.moodWhenTaskAssigned = (playerMoodComponent != null) ? playerMoodComponent.getMood() : 1f;
-                    this.currentTaskAge = 0;
-                    this.parallelTaskGenerated = false;
-                    if (this.player instanceof ServerPlayer sp && minigameComponent != null) {
-                        minigameComponent.onNormalTaskGenerated(sp);
+                if (!minigameDispatched || parallelMinigame) {
+                    TrainTask task = this.generateTask();
+                    if (task != null) {
+                        this.tasks.put(task.getType(), task);
+                        this.timesGotten.putIfAbsent(task.getType(), 1);
+                        this.timesGotten.put(task.getType(), this.timesGotten.get(task.getType()) + 1);
+                        this.moodWhenTaskAssigned = (playerMoodComponent != null) ? playerMoodComponent.getMood() : 1f;
+                        this.currentTaskAge = 0;
+                        this.parallelTaskGenerated = false;
+                        if (this.player instanceof ServerPlayer sp && minigameComponent != null) {
+                            minigameComponent.onNormalTaskGenerated(sp);
+                        }
                     }
                 }
+                SREGameTimeComponent gameTimeComponent = SREGameTimeComponent.KEY.get(this.player.level());
+                long gameElapsedTicks = Math.max(0, gameTimeComponent.getResetTime() - gameTimeComponent.getTime());
+                this.nextTaskTimer = computeNextTaskCooldownTicks(
+                        gameElapsedTicks, this.player.getRandom().nextFloat(), rotationActive, parallelMinigame);
+                shouldSync = true;
             }
-            SREGameTimeComponent gameTimeComponent = SREGameTimeComponent.KEY.get(this.player.level());
-            long gameElapsedTicks = Math.max(0, gameTimeComponent.getResetTime() - gameTimeComponent.getTime());
-            int minCooldown = GameConstants.getDynamicMinTaskCooldown(gameElapsedTicks);
-            int maxCooldown = GameConstants.getDynamicMaxTaskCooldown(gameElapsedTicks);
-            this.nextTaskTimer = (int) (this.player.getRandom().nextFloat()
-                    * (maxCooldown - minCooldown)
-                    + minCooldown);
-            if (parallelMinigame || !AreasWorldComponent.KEY.get(this.player.level()).areasSettings.minigameQuestEnabled) {
-                this.nextTaskTimer = (int) (this.nextTaskTimer * 0.7f);
-            }
-            if (rotationActive && !parallelMinigame) {
-                this.nextTaskTimer = (int) (this.nextTaskTimer * GameConstants.MINIGAME_ROTATION_REFRESH_SLOWDOWN);
-            }
-            this.nextTaskTimer = Math.max(this.nextTaskTimer, 2);
-            shouldSync = true;
         }
         if (!this.tasks.isEmpty() && !this.parallelTaskGenerated) {
             this.currentTaskAge++;
@@ -265,6 +259,18 @@ public class SREPlayerTaskComponent implements RoleComponent, ServerTickingCompo
         if (playerMoodComponent != null && playerMoodComponent.isLowerThanDepressed()) { this.taskStreak = 0; }
         if (shouldSync)
             this.sync();
+    }
+    private boolean isTaskRefreshPausedBySafeTime(SREGameWorldComponent gameWorldComponent) {
+        if (BuiltinRoleModuleHooks.get().safeTime(this.player)) {
+            return true;
+        }
+        return this.player.level() instanceof net.minecraft.server.level.ServerLevel serverLevel
+                && gameWorldComponent.getModeRuntime().isInOpeningSafeTime(serverLevel);
+    }
+    static int computeNextTaskCooldownTicks(long gameElapsedTicks, float random01,
+            boolean rotationActive, boolean parallelMinigame) {
+        return io.wifi.starrailexpress.internal.TaskRefreshSchedule.computeNextCooldownTicks(
+                gameElapsedTicks, random01, rotationActive, parallelMinigame);
     }
     public boolean completeManicTask() {
         TrainTask task = this.tasks.get(Task.MANIC);

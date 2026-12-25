@@ -115,14 +115,17 @@ final class BuiltinEconomyHooks implements BuiltinRoleModuleHooks {
     }
 
     @Override public void refreshTask(SREPlayerTaskComponent task) {
-        if (!(task.getPlayer() instanceof ServerPlayer player) || task.nextTaskTimer <= 2) return;
+        if (!(task.getPlayer() instanceof ServerPlayer player) || task.nextTaskTimer <= 1) return;
         if (!WorldModifierComponent.KEY.get(player.level()).isModifier(player.getUUID(), TraitorAndModifiers.WORKAHOLIC)) return;
-        long now = player.serverLevel().getGameTime();
-        if (task.refreshStartTick < 0) task.refreshStartTick = now;
-        else if (now - task.refreshStartTick >= 20) {
-            task.refreshStartTick = -1;
-            task.nextTaskTimer = Math.max(1, task.nextTaskTimer / 2);
-        }
+        applyWorkaholicExtraTick(task);
+    }
+
+    static boolean applyWorkaholicExtraTick(SREPlayerTaskComponent task) {
+        var step = io.wifi.starrailexpress.internal.TaskRefreshSchedule.stepWorkaholic(
+                task.refreshStartTick, task.nextTaskTimer);
+        task.refreshStartTick = step.nextPhase();
+        task.nextTaskTimer = step.nextTimer();
+        return step.accelerated();
     }
 
     @Override public boolean combatBlocked(Player player) {

@@ -8,7 +8,9 @@ import io.wifi.starrailexpress.api.TMMRoles;
 import io.wifi.starrailexpress.cca.MurderTimeEventComponent;
 import io.wifi.starrailexpress.cca.SREGameTimeComponent;
 import io.wifi.starrailexpress.cca.SREGameWorldComponent;
+import io.wifi.starrailexpress.cca.SREPlayerMinigameTaskComponent;
 import io.wifi.starrailexpress.cca.SREPlayerShopComponent;
+import io.wifi.starrailexpress.cca.SREPlayerTaskComponent;
 import io.wifi.starrailexpress.game.GameConstants;
 import io.wifi.starrailexpress.game.GameLifecycleManager;
 import io.wifi.starrailexpress.game.GameLifecycleManager.Selection;
@@ -321,6 +323,10 @@ public class SRERoleRotationGameMode extends SREMurderGameMode {
 
         int safeCooldown = Math.max(20, SREConfig.instance().safeTimeCooldown * 20);
         this.safeTimeStarted = serverWorld.getGameTime();
+        for (ServerPlayer player : activePlayers) {
+            SREPlayerTaskComponent.KEY.get(player).init();
+            SREPlayerMinigameTaskComponent.KEY.get(player).init();
+        }
         GameUtils.addItemCooldowns(serverWorld, safeCooldown);
     }
 

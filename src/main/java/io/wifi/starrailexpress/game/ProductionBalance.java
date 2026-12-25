@@ -84,13 +84,18 @@ public final class ProductionBalance {
             case DEFAULT -> TrueFalseResult.PASS;
         };
     }
+    static int examFeeFor(boolean modified, @org.jetbrains.annotations.Nullable io.wifi.starrailexpress.api.SRERole role, boolean converted) {
+        if (!modified) return 100;
+        boolean killerSide = converted || (role != null && role.isKillerTeam());
+        return killerSide ? 50 : 200;
+    }
+
     public static boolean payExamFee(Player student, Player examiner, boolean allowClassic) {
         boolean modified = preset != null && preset.activeExampler(student, examiner);
         if (!modified && !allowClassic) return false;
         var shop = SREPlayerShopComponent.KEY.getNullable(student);
-        var role = SREGameWorldComponent.KEY.get(student.level()).getRole(student);
-        boolean killer = role != null && role.canUseKiller() && !role.isInnocent() && !role.isNeutralForKiller();
-        int fee = !modified ? 100 : killer ? 50 : 200;
+        var game = SREGameWorldComponent.KEY.get(student.level());
+        int fee = examFeeFor(modified, game.getRole(student), game.isConverted(student.getUUID()));
         if (shop == null || shop.balance < fee) return false;
         shop.award(-fee, LedgerCategory.MODIFIER_EFFECT);
         student.displayClientMessage(Component.translatable("message.exampler.xiaozai", fee)

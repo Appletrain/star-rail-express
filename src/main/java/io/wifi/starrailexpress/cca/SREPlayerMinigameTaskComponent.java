@@ -125,16 +125,24 @@ public class SREPlayerMinigameTaskComponent implements RoleComponent, ServerTick
     private void tickAssignments() {
         if (!QuestEvents.ALLOW_MINIGAME.invoker().allow(player)) return;
         if (!(this.player instanceof ServerPlayer sp) || !(sp.level() instanceof ServerLevel serverLevel)) { return; }
-        if (!SREGameWorldComponent.KEY.get(serverLevel).isRunning() || !GameUtils.isPlayerAliveAndSurvivalIgnoreShitSplit(sp)
+        var gameWorld = SREGameWorldComponent.KEY.get(serverLevel);
+        if (!gameWorld.isRunning() || !GameUtils.isPlayerAliveAndSurvivalIgnoreShitSplit(sp)
                 || !AreasWorldComponent.KEY.get(serverLevel).areasSettings.minigameQuestEnabled) {
             clearSabotageTaskIfPresent();
-            if (!SREGameWorldComponent.KEY.get(serverLevel).isRunning()
+            if (!gameWorld.isRunning()
                     || !GameUtils.isPlayerAliveAndSurvivalIgnoreShitSplit(sp)) { clearActiveSession(); }
+            return;
+        }
+        if (gameWorld.getModeRuntime().isRoleSelectionPending()) {
             return;
         }
         refreshSabotageTask(serverLevel, sp);
         if (isRotationModeActive(serverLevel)) {
             this.minigameTaskTimer = SREConfig.instance().minigameTaskIntervalSeconds * 20;
+            return;
+        }
+        if (io.wifi.starrailexpress.internal.BuiltinRoleModuleHooks.get().safeTime(sp)
+                || gameWorld.getModeRuntime().isInOpeningSafeTime(serverLevel)) {
             return;
         }
         this.minigameTaskTimer--;
