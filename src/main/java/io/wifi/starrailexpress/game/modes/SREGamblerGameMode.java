@@ -116,39 +116,16 @@ public class SREGamblerGameMode extends SREMurderGameMode {
         if (!current.getAsBoolean()) return;
         MurderTimeEventComponent.KEY.get(serverWorld).initializeDefaults();
 
-        float gamblerPercent = Mth.clamp(SREConfig.instance().gamblerModeGamblerPercent, 0.1f, 0.95f);
-        int gamblerCount = Math.min(players.size() - 1, Math.max(1, Math.round(players.size() * gamblerPercent)));
-        int killerCount = Math.max(1, players.size() - gamblerCount);
-
-        RoleAssignmentPool killerPool = RoleAssignmentPool.create("Killer",
-                role -> !Harpymodloader.VANNILA_ROLES.contains(role) && !role.isOtherModeRole()
-                        && !role.isNeutrals() && !role.isNeutralForKiller() && role.canUseKiller()
-                        && !role.isInnocent() && role != TMMRoles.CIVILIAN);
-        List<SRERole> killerRoles = new ArrayList<>(killerPool.selectRoles(killerCount));
-        while (killerRoles.size() < killerCount) {
-            killerRoles.add(TMMRoles.KILLER);
-        }
-
-        List<ServerPlayer> shuffled = new ArrayList<>(players);
-        Collections.shuffle(shuffled, new java.util.Random(serverWorld.random.nextLong()));
-
-        for (int i = 0; i < shuffled.size(); i++) {
-            ServerPlayer player = shuffled.get(i);
-            SRERole role = i < killerCount ? killerRoles.get(i) : ModRoles.GAMBLER;
-            gameWorldComponent.addRole(player, role, false);
-            if (role.canUseKiller()) {
-                SREPlayerShopComponent shop = SREPlayerShopComponent.KEY.get(player);
-                if (shop.balance < GameConstants.getMoneyStart()) {
-                    shop.initializeBalance(GameConstants.getMoneyStart());
-                }
-            }
+        SRERole gamblerRole = io.wifi.starrailexpress.api.RoleCatalog.active().resolveOrOriginal(ModRoles.GAMBLER);
+        for (ServerPlayer player : players) {
+            gameWorldComponent.addRole(player, gamblerRole, false);
         }
         gameWorldComponent.syncRoles();
 
         for (ServerPlayer player : players) {
             SRERole role = gameWorldComponent.getRole(player);
             ServerPlayNetworking.send(player, new AnnounceWelcomePayload(
-                    role.identifier().toString(), killerCount, players.size() - killerCount));
+                    role.identifier().toString(), 0, players.size()));
             ModdedRoleAssigned.EVENT.invoker().assignModdedRole(player, role);
             if (!current.getAsBoolean()) return;
         }
@@ -181,7 +158,8 @@ public class SREGamblerGameMode extends SREMurderGameMode {
     @Override
     public GameUtils.WinStatus allowGameEnd(ServerLevel serverWorld, GameUtils.WinStatus winStatus,
             boolean isLooseEndsMode, SREGameWorldComponent gameWorldComponent) {
-        if (winStatus == GameUtils.WinStatus.KILLERS && !deadlineEnforced) {
+        if ((winStatus == GameUtils.WinStatus.KILLERS || winStatus == GameUtils.WinStatus.PASSENGERS)
+                && !deadlineEnforced) {
             for (ServerPlayer p : serverWorld.players()) {
                 if (!GameUtils.isPlayerEliminated(p) && gameWorldComponent.isRole(p, ModRoles.GAMBLER)) {
                     return GameUtils.WinStatus.NONE;

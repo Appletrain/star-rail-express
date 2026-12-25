@@ -14,6 +14,8 @@ import org.agmas.noellesroles.role.ModRoles;
 import java.util.List;
 public class SignedPaperItem extends Item {
     private static final double RANGE = 16.0;
+    public static final double HIGHLIGHT_RANGE_SQR = RANGE * RANGE;
+    public static final int HIGHLIGHT_COLOR = 0xFFFFFFFF;
     private static final double FOV_COS_THRESHOLD = Math.cos(Math.toRadians(60));
     public SignedPaperItem(Properties properties) { super(properties); }
     @Override public void inventoryTick(ItemStack itemStack, Level level, Entity entity, int i, boolean bl) {
@@ -38,6 +40,34 @@ public class SignedPaperItem extends Item {
                 break;
             }
         }
+    }
+    public static boolean hasMatchingSignedPaper(Player viewer, Player target) {
+        if (viewer == null || target == null) {
+            return false;
+        }
+        String targetName = target.getScoreboardName();
+        if (targetName == null || targetName.isEmpty()) {
+            return false;
+        }
+        var inventory = viewer.getInventory();
+        for (ItemStack stack : inventory.items) {
+            if (matchesOwner(stack, targetName)) {
+                return true;
+            }
+        }
+        for (ItemStack stack : inventory.offhand) {
+            if (matchesOwner(stack, targetName)) {
+                return true;
+            }
+        }
+        return false;
+    }
+    private static boolean matchesOwner(ItemStack stack, String targetName) {
+        if (stack == null || stack.isEmpty() || !(stack.getItem() instanceof SignedPaperItem)) {
+            return false;
+        }
+        String owner = stack.getOrDefault(io.wifi.starrailexpress.index.SREDataComponentTypes.OWNER, "");
+        return targetName.equals(owner);
     }
     public static boolean isStarPlayer(Player player) {
         return SREGameWorldComponent.KEY.get(player.level()).isRole(player, ModRoles.SUPERSTAR);

@@ -497,13 +497,11 @@ public class RoleInstinctRegister {
                     return TrueFalseAndCustomResult.pass();
                 });
         RoleInstinctEvents.TARGET_HIGHLIGHT_EVENT.register(ModRoles.SUPERSTAR_ID, (client, self, target, hasInstinct) -> {
-                    if (!(target instanceof Player targetPlayer))
+                    if (!(target instanceof Player targetPlayer) || targetPlayer == self)
                         return TrueFalseAndCustomResult.pass();
-                    var stack = MCItemsUtils.getFirstMatchedItem(self, it -> it.getItem() instanceof SignedPaperItem);
-                    if (stack != null) {
-                        String owner = stack.getOrDefault(SREDataComponentTypes.OWNER, "NULL");
-                        if (targetPlayer.getScoreboardName().equals(owner))
-                            return TrueFalseAndCustomResult.custom(Color.WHITE.getRGB());
+                    if (self.distanceToSqr(targetPlayer) <= SignedPaperItem.HIGHLIGHT_RANGE_SQR
+                            && SignedPaperItem.hasMatchingSignedPaper(self, targetPlayer)) {
+                        return TrueFalseAndCustomResult.custom(SignedPaperItem.HIGHLIGHT_COLOR);
                     }
                     return TrueFalseAndCustomResult.pass();
                 });
@@ -550,6 +548,16 @@ public class RoleInstinctRegister {
             if (target instanceof Player targetPlayer && isTargetInvisibleToInstinct(targetPlayer))
                 return TrueFalseAndCustomResult.disallow();
             if (target instanceof Player targetPlayer && targetPlayer != self) {
+                if (SREClient.gameComponent != null
+                        && self.distanceToSqr(targetPlayer) <= SignedPaperItem.HIGHLIGHT_RANGE_SQR
+                        && SignedPaperItem.hasMatchingSignedPaper(self, targetPlayer)) {
+                    boolean matchesStar = SREClient.gameComponent.isRole(targetPlayer, ModRoles.SUPERSTAR)
+                            || Integer.valueOf(SignedPaperItem.HIGHLIGHT_COLOR)
+                                    .equals(SREClient.gameComponent.getInstinctColorOverride(targetPlayer.getUUID()));
+                    if (matchesStar) {
+                        return TrueFalseAndCustomResult.custom(SignedPaperItem.HIGHLIGHT_COLOR);
+                    }
+                }
                 if (SREClient.gameComponent.isRole(targetPlayer, ModRoles.WRAITH_ASSASSIN)) {
                     SRERole selfRole = SREClient.gameComponent != null ? SREClient.gameComponent.getRole(self) : null;
                     if (selfRole != null && !selfRole.isKiller()) {

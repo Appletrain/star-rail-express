@@ -65,8 +65,11 @@ public class GamblerRole extends SRERole {
         if (gamblerPlayerComponent.usedAbility || gamblerPlayerComponent.selectedRole == null) {
             return false;
         }
-        var role = RoleUtils.getRole(gamblerPlayerComponent.selectedRole);
-        if (role == null) { return false; }
+        var catalog = io.wifi.starrailexpress.api.RoleCatalog.active();
+        ResourceLocation canonicalId = catalog.canonicalizeRoleId(gamblerPlayerComponent.selectedRole);
+        var rawRole = RoleUtils.getRole(canonicalId != null ? canonicalId : gamblerPlayerComponent.selectedRole);
+        if (rawRole == null) { return false; }
+        var role = catalog.resolveOrOriginal(rawRole);
         gamblerPlayerComponent.usedAbility = true;
         gamblerPlayerComponent.sync();
         ConfigWorldComponent.onPlayerUsedSkill(sp);

@@ -222,7 +222,7 @@ public class TouhouHandlers {
     });
     OnPlayerDeathWithKiller.EVENT.register((player, killer, deathReason) -> {
       var gameWorldComponent = SREGameWorldComponent.KEY.getNullable(player.level());
-      if (gameWorldComponent == null || !gameWorldComponent.isRunning()) {
+      if (gameWorldComponent == null || !gameWorldComponent.isGameRunning(player)) {
         return;
       }
       boolean killerIsAliveKomachi = killer != null
@@ -262,13 +262,13 @@ public class TouhouHandlers {
         }
       }
       for (var p : player.level().players()) {
-        if (killer instanceof ServerPlayer && !killer.getUUID().equals(player.getUUID())
-            && !p.getUUID().equals(player.getUUID()) && !p.getUUID().equals(killer.getUUID())) {
+        if (!p.getUUID().equals(player.getUUID())
+            && (killer == null || !p.getUUID().equals(killer.getUUID()))) {
           if (gameWorldComponent.isRole(p, THMiscRoles.TENSHI)) {
             if (!GameUtils.isPlayerAliveAndSurvival(p)) {
               continue;
             }
-            if (!p.level().equals(player.level()) || p.distanceToSqr(player) > 20.0 * 20.0) {
+            if (!p.level().equals(player.level())) {
               continue;
             }
             if (p.getCooldowns().isOnCooldown(Items.BARRIER)) {
@@ -276,8 +276,16 @@ public class TouhouHandlers {
             } else {
               p.getCooldowns().addCooldown(Items.BARRIER, 30 * 20);
               if (p instanceof ServerPlayer sp) {
-                SRENetworkMessageUtils.sendCODSubtitleToPlayerTop(sp, Component.translatable("message.tenshi.killer_killed.title")
-                        .withStyle(ChatFormatting.RED), Component.translatable("message.tenshi.killer_killed.subtitle", 30), 100);
+                var title = Component.translatable("message.tenshi.killer_killed.title")
+                        .withStyle(ChatFormatting.RED, ChatFormatting.BOLD);
+                var subtitle = Component.translatable("message.tenshi.killer_killed.subtitle", 30);
+                SRENetworkMessageUtils.sendCODSubtitleToPlayer(sp, title, subtitle, 100,
+                        0xFFFF0000, false, net.exmo.sre.subtitle.SubtitleS2CPayload.POS_CENTER);
+                sp.displayClientMessage(title.copy()
+                        .append(Component.literal(" - ").withStyle(ChatFormatting.GRAY))
+                        .append(subtitle.copy().withStyle(ChatFormatting.YELLOW)), true);
+                sp.playNotifySound(net.minecraft.sounds.SoundEvents.NOTE_BLOCK_PLING.value(),
+                        net.minecraft.sounds.SoundSource.PLAYERS, 1.0F, 0.7F);
               }
             }
           }

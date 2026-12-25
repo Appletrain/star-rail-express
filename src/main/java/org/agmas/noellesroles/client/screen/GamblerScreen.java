@@ -83,17 +83,31 @@ public class GamblerScreen extends Screen {
         if (component == null) {
             return;
         }
+        var catalog = io.wifi.starrailexpress.api.RoleCatalog.active();
         for (ResourceLocation roleId : component.availableRoles) {
-            for (SRERole role : Noellesroles.getAllRoles()) {
-                if (role.identifier().equals(roleId)) {
-                    availableRoles.add(role);
-                    break;
+            ResourceLocation canonicalId = catalog.canonicalizeRoleId(roleId);
+            ResourceLocation lookupId = canonicalId != null ? canonicalId : roleId;
+            SRERole resolved = io.wifi.starrailexpress.api.TMMRoles.getRole(lookupId);
+            if (resolved == null) {
+                for (SRERole candidate : Noellesroles.getAllRoles()) {
+                    if (candidate.identifier().equals(lookupId)) {
+                        resolved = candidate;
+                        break;
+                    }
+                }
+            }
+            if (resolved != null) {
+                resolved = catalog.resolveOrOriginal(resolved);
+                if (!availableRoles.contains(resolved)) {
+                    availableRoles.add(resolved);
                 }
             }
         }
         if (component.selectedRole != null) {
+            ResourceLocation canonicalSelected = catalog.canonicalizeRoleId(component.selectedRole);
+            ResourceLocation targetSelected = canonicalSelected != null ? canonicalSelected : component.selectedRole;
             for (SRERole role : availableRoles) {
-                if (role.identifier().equals(component.selectedRole)) {
+                if (role.identifier().equals(targetSelected) || role.identifier().equals(component.selectedRole)) {
                     selectedRole = role;
                     break;
                 }

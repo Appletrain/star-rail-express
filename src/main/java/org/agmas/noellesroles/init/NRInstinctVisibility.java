@@ -121,6 +121,13 @@ public final class NRInstinctVisibility {
                 return InstinctOverride.color(SERoles.AMNESIAC.color());
             }
         }
+        // Signed paper / life-and-death paper holder highlights the matching Superstar within 16 blocks
+        if (!viewer.equals(target)
+                && RoleUtils.compareRole(targetRole, ModRoles.SUPERSTAR)
+                && viewer.distanceToSqr(target) <= org.agmas.noellesroles.content.item.SignedPaperItem.HIGHLIGHT_RANGE_SQR
+                && org.agmas.noellesroles.content.item.SignedPaperItem.hasMatchingSignedPaper(viewer, target)) {
+            return InstinctOverride.color(org.agmas.noellesroles.content.item.SignedPaperItem.HIGHLIGHT_COLOR);
+        }
         return InstinctOverride.pass();
     }
 }

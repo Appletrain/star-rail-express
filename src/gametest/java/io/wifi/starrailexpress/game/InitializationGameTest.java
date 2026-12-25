@@ -54,16 +54,21 @@ public final class InitializationGameTest implements FabricGameTest {
             GameUtils.setForcedReadyPlayers(roster);
             GameUtils.trueStartGame(world, mode, 100);
             GameUtils.initializeGame(world);
-            var gambler = game.isRole(first, ModRoles.GAMBLER) ? first : second;
+            helper.assertTrue(game.getGameStatus() == GameStatus.ACTIVE && assignments.get() == 2
+                            && game.isRole(first, ModRoles.GAMBLER) && game.isRole(second, ModRoles.GAMBLER),
+                    "Expected all players to start as gambler");
+            var gambler = first;
             var component = GamblerPlayerComponent.KEY.getNullable(gambler);
-            helper.assertTrue(game.getGameStatus() == GameStatus.ACTIVE && assignments.get() == 1 && component != null,
-                    "Expected one assigned gambler");
+            helper.assertTrue(component != null, "Expected gambler component");
             helper.assertTrue(component.roleDrawTimer == 17 && initialInterval.get() == 300 && component.drawInterval == 300,
                     "Gambler state reset after assignment or incorrect interval: " + component.roleDrawTimer + "/" + initialInterval);
             helper.assertTrue(component.availableRoles.size() == 1 && component.availableRoles.contains(component.selectedRole),
                     "Expected exactly one opening draw");
             component.serverTick();
             helper.assertTrue(component.roleDrawTimer == 18 && component.availableRoles.size() == 1, "Duplicate first draw");
+            game.addRole(first, TMMRoles.CIVILIAN, false);
+            helper.assertTrue(mode.allowGameEnd(world, GameUtils.WinStatus.PASSENGERS, false, game) == GameUtils.WinStatus.NONE,
+                    "Expected PASSENGERS win to be blocked while another gambler is still unawakened");
             GameUtils.finalizeGame(world);
             game.gameMode = previousMode;
             game.addRole(gambler, ModRoles.GAMBLER, false);

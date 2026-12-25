@@ -1451,7 +1451,8 @@ public class EntityInteractionBlockEntity extends BlockEntity {
                 for (var entity : world.getEntities(null, checkBox)) {
                     boolean matches = false;
                     if ("*".equals(entityId)) {
-                        matches = !(entity instanceof ServerPlayer);
+                        matches = !(entity instanceof ServerPlayer)
+                                && !entity.getTags().contains("sre.protected_role_entity");
                     } else if ("player".equalsIgnoreCase(entityId)) {
                         if (entity instanceof ServerPlayer serverPlayer) {
                             matches = action.targetTeamType == TeamType.ALL

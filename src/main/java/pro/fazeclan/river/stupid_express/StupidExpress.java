@@ -31,8 +31,8 @@ public class StupidExpress implements ModInitializer {
     public static final StupidExpressConfig CONFIG = StupidExpressConfig.getInstance();
     public static List<SRERole> getEnableRoles() { return getEnableRoles(true); }
     public static List<SRERole> getEnableRoles(boolean removeNonThisRoundRoles) {
-        ArrayList<SRERole> clone = new ArrayList<>(TMMRoles.ROLES.values());
-        clone.removeIf(r -> HarpyModLoaderConfig.HANDLER.instance().getDisabled().contains(r.getIdentifier().toString())
+        ArrayList<SRERole> clone = new ArrayList<>(io.wifi.starrailexpress.api.RoleCatalog.active().visible(TMMRoles.ROLES.values()));
+        clone.removeIf(r -> org.agmas.harpymodloader.SREDisableManager.isRoleDisabled(r)
                 || !r.canBeRandomed() || (removeNonThisRoundRoles && Harpymodloader.ROLE_MAX.getOrDefault(r.identifier(), 1) <= 0)
                 || r.getOccupiedRoleCount() > 1
         );
