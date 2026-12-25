@@ -135,7 +135,7 @@ public class NoellesrolesClient implements ClientModInitializer {
                     InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_UNKNOWN, "category.starrailexpress.keybinds"));
     public static KeyMapping nextAbilityBind = KeyBindingHelper
             .registerKeyBinding(new KeyMapping("key." + Noellesroles.MOD_ID + ".next_ability",
-                    InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_Y, "category.starrailexpress.keybinds"));
+                    InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_P, "category.starrailexpress.keybinds"));
     public static KeyMapping taskInstinctBind = KeyBindingHelper
             .registerKeyBinding(new KeyMapping("key.noellesroles.taskinstinct",
                     InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_B, "category.starrailexpress.keybinds"));

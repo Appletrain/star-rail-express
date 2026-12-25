@@ -87,7 +87,8 @@ public class ClientAbilityHandler {
         if (RoleSkill.hasUnifiedSkills(currentRole)) {
             var ability = io.wifi.starrailexpress.cca.SREAbilityPlayerComponent.KEY.getNullable(client.player);
             int slot = ability != null ? ability.getSelectedSkill() : 0;
-            boolean sneaking = client.player.isShiftKeyDown();
+            boolean sneaking = client.player.isShiftKeyDown()
+                    && !gameWorldComponent.isRole(client.player, ModRoles.THIEF);
             RoleSkill.Definition activeDef = resolveDefinition(currentRole, slot, sneaking);
             if (activeDef != null && activeDef.continuous()) {
                 heldSlot = slot;

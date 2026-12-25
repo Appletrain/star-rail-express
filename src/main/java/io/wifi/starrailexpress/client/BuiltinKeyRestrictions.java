@@ -70,7 +70,8 @@ public final class BuiltinKeyRestrictions {
                     return false;
                 return true;
             }
-            return key.same(options.keySwapOffhand) || key.same(options.keyAdvancements);
+            return key.same(options.keySwapOffhand) || key.same(options.keyAdvancements)
+                    || key == options.keySocialInteractions;
         }
         return false;
     }

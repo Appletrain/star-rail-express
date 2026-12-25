@@ -55,7 +55,7 @@ public class WheelchairItem extends Item {
          useOnContext.getPlayer().getCooldowns().addCooldown(ModItems.WHEELCHAIR, 40);
          if (we != null) {
             we.setYRot(useOnContext.getPlayer().getYRot());
-            we.durability = itemStack.getMaxDamage() - itemStack.getDamageValue();
+            we.setDurability(Math.max(1, itemStack.getMaxDamage() - itemStack.getDamageValue()));
             itemStack.consume(1, useOnContext.getPlayer());
             level.gameEvent(useOnContext.getPlayer(), GameEvent.ENTITY_PLACE, blockPos);
          }
@@ -82,7 +82,7 @@ public class WheelchairItem extends Item {
       } else {
          entity.setPos(player.getX(), player.getY(), player.getZ());
          entity.setYRot(player.getYRot());
-         entity.durability = itemStack.getMaxDamage() - itemStack.getDamageValue();
+         entity.setDurability(Math.max(1, itemStack.getMaxDamage() - itemStack.getDamageValue()));
          level.addFreshEntity(entity);
          itemStack.consume(1, player);
          player.awardStat(Stats.ITEM_USED.get(this));

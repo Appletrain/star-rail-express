@@ -694,7 +694,13 @@ public class ModPacketsReciever {
       }
     });
     ServerPlayNetworking.registerGlobalReceiver(ModPackets.ABILITY_PACKET, (payload, context) -> {
-      RoleSkill.beginUseShifted(context.player());
+      ServerPlayer player = context.player();
+      var gwc = SREGameWorldComponent.KEY.get(player.level());
+      if (gwc.isRole(player, ModRoles.THIEF)) {
+        RoleSkill.beginUse(player);
+      } else {
+        RoleSkill.beginUseShifted(player);
+      }
     });
     ServerPlayNetworking.registerGlobalReceiver(UnifiedSkillInputC2SPacket.ID, (payload, context) -> {
       RoleSkill.beginUse(context.player(), payload.target(), payload.slot(), payload.phase(), payload.forceShifted());
@@ -702,7 +708,13 @@ public class ModPacketsReciever {
     ServerPlayNetworking.registerGlobalReceiver(UnifiedSkillSelectC2SPacket.ID,
         (payload, context) -> RoleSkill.selectSkill(context.player(), payload.slot()));
     ServerPlayNetworking.registerGlobalReceiver(AbilityWithTargetC2SPacket.ID, (payload, context) -> {
-      RoleSkill.beginUseShiftedWithTarget(context.player(), payload.target());
+      ServerPlayer player = context.player();
+      var gwc = SREGameWorldComponent.KEY.get(player.level());
+      if (gwc.isRole(player, ModRoles.THIEF)) {
+        RoleSkill.beginUseWithTarget(player, payload.target());
+      } else {
+        RoleSkill.beginUseShiftedWithTarget(player, payload.target());
+      }
     });
     ServerPlayNetworking.registerGlobalReceiver(ModPackets.INSANE_KILLER_ABILITY_PACKET, (payload, context) -> {
       ServerPlayer player = context.player();

@@ -114,12 +114,22 @@ public abstract class SreKeybindAdapterMixin {
 
     @Unique
     private static void sre$reconcile() {
-        if (RoleClientAssets.controllers().isEmpty()) return;
-        for (var entry : ALL.values()) {
-            if (entry == null || entry.isUnbound() || sre$exclusive(entry)) continue;
-            var key = ((SreKeybindAdapterMixin) (Object) entry).key;
-            var current = MAP.get(key);
-            if (current == null || sre$exclusive(current)) MAP.put(key, entry);
+        if (!RoleClientAssets.controllers().isEmpty()) {
+            for (var entry : ALL.values()) {
+                if (entry == null || entry.isUnbound() || sre$exclusive(entry)) continue;
+                var key = ((SreKeybindAdapterMixin) (Object) entry).key;
+                var current = MAP.get(key);
+                if (current == null || sre$exclusive(current)) MAP.put(key, entry);
+            }
+        }
+        // 切换技能键默认绑定 P，避免因 HashMap 遍历顺序被原版社交互动键(P)覆盖
+        var nextAbility = ALL.get("key.noellesroles.next_ability");
+        if (nextAbility != null && !nextAbility.isUnbound()) {
+            var nextKey = ((SreKeybindAdapterMixin) (Object) nextAbility).key;
+            var current = MAP.get(nextKey);
+            if (current != null && "key.socialInteractions".equals(current.getName())) {
+                MAP.put(nextKey, nextAbility);
+            }
         }
     }
 

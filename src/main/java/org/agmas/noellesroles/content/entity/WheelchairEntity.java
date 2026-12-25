@@ -32,9 +32,12 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 public class WheelchairEntity extends Mob {
+    public static final int DEFAULT_DURABILITY = 90;
     private static final EntityDataAccessor<Integer> DATA_STUN_TIME = SynchedEntityData.defineId(WheelchairEntity.class,
             EntityDataSerializers.INT);
-    public int durability = 60;
+    private static final EntityDataAccessor<Integer> DATA_DURABILITY = SynchedEntityData.defineId(WheelchairEntity.class,
+            EntityDataSerializers.INT);
+    public int durability = DEFAULT_DURABILITY;
     private float deltaRotation = 0.0f;
     private boolean hasSpeedEffect = false;
     private int stunTime;
@@ -52,13 +55,23 @@ public class WheelchairEntity extends Mob {
     @Override protected void defineSynchedData(SynchedEntityData.Builder builder) {
         super.defineSynchedData(builder);
         builder.define(DATA_STUN_TIME, 0);
+        builder.define(DATA_DURABILITY, DEFAULT_DURABILITY);
     }
     @Override public void onSyncedDataUpdated(EntityDataAccessor<?> entityDataAccessor) {
         if (DATA_STUN_TIME.equals(entityDataAccessor) && this.level().isClientSide) {
             this.stunTime = this.entityData.get(DATA_STUN_TIME);
             this.stunned = this.stunTime > 0;
+        } else if (DATA_DURABILITY.equals(entityDataAccessor) && this.level().isClientSide) {
+            this.durability = this.entityData.get(DATA_DURABILITY);
         }
         super.onSyncedDataUpdated(entityDataAccessor);
+    }
+    public int getDurability() {
+        return this.level().isClientSide ? this.entityData.get(DATA_DURABILITY) : this.durability;
+    }
+    public void setDurability(int durability) {
+        this.durability = Math.max(0, durability);
+        this.entityData.set(DATA_DURABILITY, this.durability);
     }
     public boolean isBoosting() { return this.hasSpeedEffect; }
     public void stopBoost() {
@@ -77,12 +90,30 @@ public class WheelchairEntity extends Mob {
     }
     @Override public void readAdditionalSaveData(CompoundTag compoundTag) {
         super.readAdditionalSaveData(compoundTag);
-        if (compoundTag.contains("Durability")) { this.durability = compoundTag.getInt("Durability"); }
+        if (compoundTag.contains("Durability")) { setDurability(compoundTag.getInt("Durability")); }
     }
     public Entity getRider() {
         if (!this.getPassengers().isEmpty())
             return this.getPassengers().getFirst();
         return null;
+    }
+    private void breakAndDismountOnServer(Player rider) {
+        Vec3 safePos = this.position().add(0, 0.25, 0);
+        this.stopBoost();
+        if (rider != null) {
+            rider.stopRiding();
+            rider.setDeltaMovement(Vec3.ZERO);
+            rider.hurtMarked = true;
+            if (rider instanceof net.minecraft.server.level.ServerPlayer serverPlayer) {
+                serverPlayer.teleportTo(serverPlayer.serverLevel(), safePos.x, safePos.y, safePos.z,
+                        serverPlayer.getYRot(), serverPlayer.getXRot());
+            } else {
+                rider.teleportTo(safePos.x, safePos.y, safePos.z);
+            }
+            rider.displayClientMessage(Component.translatable("entity.noellesroles.wheelchair.damaged")
+                    .withStyle(ChatFormatting.RED), true);
+        }
+        this.discard();
     }
     @Override public void tick() {
         super.tick();
@@ -90,6 +121,19 @@ public class WheelchairEntity extends Mob {
             return;
         if (this.redstoneCooldown > 0) { this.redstoneCooldown--; }
         if (this.emeraldCooldown > 0) { this.emeraldCooldown--; }
+        if (this.getControllingPassenger() instanceof Player rider) {
+            if (!this.stunned && this.level().getGameTime() % 20 == 0) {
+                var gameC = SREGameWorldComponent.KEY.get(this.level());
+                if (gameC.isRunning()) { setDurability(this.durability - 1); }
+            }
+            if (this.durability <= 0) {
+                breakAndDismountOnServer(rider);
+                return;
+            }
+        } else if (this.durability <= 0) {
+            this.discard();
+            return;
+        }
         if (lastPos == null)
             lastPos = this.position();
         double speed = this.position().distanceTo(lastPos);
@@ -116,7 +160,9 @@ public class WheelchairEntity extends Mob {
         if (this.stunned) {
             if (this.stunTime-- <= 0) {
                 this.stunned = false;
-                this.entityData.set(DATA_STUN_TIME, 0);
+                if (!this.level().isClientSide) {
+                    this.entityData.set(DATA_STUN_TIME, 0);
+                }
             }
             return;
         }
@@ -127,21 +173,6 @@ public class WheelchairEntity extends Mob {
         this.setYRot(this.getYRot() + deltaRotation);
         this.yRotO = this.yBodyRot = this.yHeadRot = this.getYRot();
         deltaRotation *= 0.8f;
-        if (this.level().getGameTime() % 20 == 0) {
-            var gameC = SREGameWorldComponent.KEY.get(player.level());
-            if (gameC.isRunning()) { this.durability--; }
-        }
-        if (this.durability <= 0) {
-            Vec3 safePos = this.position().add(0, 0.25, 0);
-            player.stopRiding();
-            this.discard();
-            player.teleportTo(safePos.x, safePos.y, safePos.z);
-            player.displayClientMessage(Component.translatable("entity.noellesroles.wheelchair.damaged")
-                            .withStyle(ChatFormatting.RED), true);
-            return;
-        }
-        if (!this.level().isClientSide) {
-        }
         this.hasSpeedEffect = player.hasEffect(MobEffects.MOVEMENT_SPEED)
                 && player.getEffect(MobEffects.MOVEMENT_SPEED).getAmplifier() >= 2;
     }
@@ -243,7 +274,7 @@ public class WheelchairEntity extends Mob {
         if (this.getPassengers().isEmpty() && player.isShiftKeyDown()) {
             if (!this.level().isClientSide) {
                 ItemStack wheelchairItem = new ItemStack(ModItems.WHEELCHAIR);
-                wheelchairItem.setDamageValue(wheelchairItem.getMaxDamage() - this.durability);
+                wheelchairItem.setDamageValue(Math.max(0, wheelchairItem.getMaxDamage() - Math.max(1, this.getDurability())));
                 player.getCooldowns().addCooldown(ModItems.WHEELCHAIR, 40);
                 if (!player.getInventory().add(wheelchairItem)) { player.drop(wheelchairItem, false); }
                 this.discard();

@@ -333,12 +333,17 @@ public class AbilityHandler {
         if (gameWorldComponent.isRole(player, ModRoles.OLDMAN)) {
             if (player.getVehicle() != null && player.getVehicle() instanceof WheelchairEntity we) {
                 if (player.getCooldowns().isOnCooldown(ModItems.WHEELCHAIR)) { return Result.COOLDOWN; }
-                var chairDurability = we.durability;
+                var chairDurability = Math.max(1, we.getDurability());
+                var safePos = we.position().add(0, 0.25, 0);
+                we.stopBoost();
+                player.stopRiding();
+                player.setDeltaMovement(net.minecraft.world.phys.Vec3.ZERO);
+                player.hurtMarked = true;
+                player.teleportTo(player.serverLevel(), safePos.x, safePos.y, safePos.z, player.getYRot(), player.getXRot());
                 we.discard();
                 var it = ModItems.WHEELCHAIR.getDefaultInstance();
-                it.setDamageValue(it.getMaxDamage() - chairDurability);
+                it.setDamageValue(Math.max(0, it.getMaxDamage() - chairDurability));
                 RoleUtils.giveOrDropItem(player, it);
-                player.stopRiding();
                 player.getCooldowns().addCooldown(ModItems.WHEELCHAIR, 40);
                 player.displayClientMessage(
                         Component.translatable("message.oldman.get_back").withStyle(ChatFormatting.GOLD), true);

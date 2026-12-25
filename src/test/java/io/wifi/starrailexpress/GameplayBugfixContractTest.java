@@ -111,4 +111,74 @@ final class GameplayBugfixContractTest {
         assertEquals(" [%s號房]", zhTw.get("hud.noellesroles.attendant.room_suffix").getAsString());
         assertEquals(" [Room %s]", enUs.get("hud.noellesroles.attendant.room_suffix").getAsString());
     }
+
+    @Test
+    void wheelchairDurabilitySyncAndDismountContracts() throws IOException {
+        String entity = readSource("src/main/java/org/agmas/noellesroles/content/entity/WheelchairEntity.java");
+        String item = readSource("src/main/java/org/agmas/noellesroles/content/item/WheelchairItem.java");
+        String ability = readSource("src/main/java/org/agmas/noellesroles/AbilityHandler.java");
+
+        assertTrue(entity.contains("DEFAULT_DURABILITY = 90"),
+                "WheelchairEntity default durability must match WheelchairItem max damage (90)");
+        assertTrue(entity.contains("DATA_DURABILITY"),
+                "WheelchairEntity must sync durability via SynchedEntityData");
+        assertTrue(entity.contains("breakAndDismountOnServer"),
+                "WheelchairEntity must handle durability depletion and dismount authoritatively on server");
+        int tickRiddenIdx = entity.indexOf("protected void tickRidden(");
+        assertTrue(tickRiddenIdx > 0, "WheelchairEntity#tickRidden must exist");
+        String tickRiddenBody = entity.substring(tickRiddenIdx, entity.indexOf("protected Vec3 getRiddenInput(", tickRiddenIdx));
+        assertFalse(tickRiddenBody.contains("this.discard()"),
+                "WheelchairEntity#tickRidden must never discard entity on client side");
+        assertFalse(tickRiddenBody.contains("stopRiding()"),
+                "WheelchairEntity#tickRidden must never dismount rider on client side");
+        assertTrue(item.contains("setDurability("),
+                "WheelchairItem must apply initial durability via setDurability");
+        int oldmanIdx = ability.indexOf("ModRoles.OLDMAN");
+        assertTrue(oldmanIdx > 0, "AbilityHandler must handle OLDMAN wheelchair pickup");
+        String oldmanBody = ability.substring(oldmanIdx, ability.indexOf("ModRoles.NOSTALGIST", oldmanIdx));
+        assertTrue(oldmanBody.indexOf("player.stopRiding()") < oldmanBody.indexOf("we.discard()"),
+                "AbilityHandler must dismount OLDMAN before discarding WheelchairEntity");
+    }
+
+    @Test
+    void thiefModeSwitchUsesDefaultPKeyAndBlocksShiftG() throws IOException {
+        String client = readSource("src/main/java/org/agmas/noellesroles/client/NoellesrolesClient.java");
+        String abilityHandler = readSource("src/main/java/org/agmas/noellesroles/client/ClientAbilityHandler.java");
+        String keyMixin = readSource("src/main/java/io/wifi/starrailexpress/mixin/client/SreKeybindAdapterMixin.java");
+        String keyRestrictions = readSource("src/main/java/io/wifi/starrailexpress/client/BuiltinKeyRestrictions.java");
+        String packetReceiver = readSource("src/main/java/org/agmas/noellesroles/init/ModPacketsReciever.java");
+
+        assertTrue(client.contains("GLFW.GLFW_KEY_P"),
+                "NoellesrolesClient#nextAbilityBind must default to GLFW_KEY_P");
+        assertFalse(client.contains("GLFW.GLFW_KEY_Y"),
+                "NoellesrolesClient#nextAbilityBind must no longer default to GLFW_KEY_Y");
+        assertTrue(keyMixin.contains("key.noellesroles.next_ability") && keyMixin.contains("key.socialInteractions"),
+                "SreKeybindAdapterMixin must keep next_ability prioritized over vanilla socialInteractions on P");
+        assertTrue(keyRestrictions.contains("key == options.keySocialInteractions"),
+                "BuiltinKeyRestrictions must suppress vanilla socialInteractions by identity during gameplay");
+        assertTrue(abilityHandler.contains("!gameWorldComponent.isRole(client.player, ModRoles.THIEF)"),
+                "ClientAbilityHandler must prevent Shift+G from toggling Thief mode");
+        assertTrue(packetReceiver.contains("if (gwc.isRole(player, ModRoles.THIEF))"),
+                "ModPacketsReciever must keep legacy ability packets from toggling Thief mode via sneak");
+
+        JsonObject zhCnIntro = JsonParser.parseString(readSource(
+                "src/main/resources/assets/role_modifier_intro/lang/zh_cn.json")).getAsJsonObject();
+        JsonObject zhTwIntro = JsonParser.parseString(readSource(
+                "src/main/resources/assets/role_modifier_intro/lang/zh_tw.json")).getAsJsonObject();
+        JsonObject enUsIntro = JsonParser.parseString(readSource(
+                "src/main/resources/assets/role_modifier_intro/lang/en_us.json")).getAsJsonObject();
+
+        assertFalse(zhCnIntro.get("info.screen.roleid.thief").getAsString().contains("Shift+技能"),
+                "zh_cn thief intro must not instruct Shift+skill mode switching");
+        assertTrue(zhCnIntro.get("info.screen.roleid.thief").getAsString().contains("默认 P"),
+                "zh_cn thief intro must document default P switch key");
+        assertFalse(zhTwIntro.get("info.screen.roleid.thief").getAsString().contains("Shift+技能"),
+                "zh_tw thief intro must not instruct Shift+skill mode switching");
+        assertTrue(zhTwIntro.get("info.screen.roleid.thief").getAsString().contains("默認 P"),
+                "zh_tw thief intro must document default P switch key");
+        assertTrue(enUsIntro.get("info.screen.roleid.thief").getAsString().contains("(default: P)"),
+                "en_us thief intro must document default P switch key");
+        assertFalse(enUsIntro.toString().contains("(default: Y)"),
+                "en_us intros must not retain stale (default: Y) switch key references");
+    }
 }
