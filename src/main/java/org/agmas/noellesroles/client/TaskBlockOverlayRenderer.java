@@ -1,10 +1,13 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package org.agmas.noellesroles.client;
 import io.wifi.starrailexpress.client.gui.ClientPresentation;
+import com.mojang.blaze3d.systems.RenderSystem;
+import com.mojang.blaze3d.vertex.ByteBufferBuilder;
 import com.mojang.blaze3d.vertex.DefaultVertexFormat;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.mojang.blaze3d.vertex.VertexFormat;
+import com.mojang.blaze3d.vertex.VertexSorting;
 import io.wifi.starrailexpress.cca.AreasWorldComponent;
 import io.wifi.starrailexpress.cca.SREPlayerMoodComponent;
 import io.wifi.starrailexpress.client.SREClient;
@@ -37,8 +40,13 @@ import org.agmas.noellesroles.component.DeathPenaltyComponent;
 import org.agmas.noellesroles.content.block.scene.DebrisPileBlock;
 import org.agmas.noellesroles.content.block.scene.ReactorBlock;
 import org.agmas.noellesroles.content.block.scene.WaterValveBlock;
+import org.joml.Matrix4f;
+import org.joml.Matrix4fStack;
+import org.lwjgl.opengl.GL11;
+import org.lwjgl.opengl.GL14;
 import java.awt.*;
 import java.util.ArrayList;
+import java.util.List;
 import java.util.OptionalDouble;
 public class TaskBlockOverlayRenderer {
     public interface Overlay { void accept(WorldRenderContext context); }
@@ -47,6 +55,11 @@ public class TaskBlockOverlayRenderer {
             net.fabricmc.fabric.api.event.EventFactory.createArrayBacked(Overlay.class,
                     listeners -> context -> { for (var listener : listeners) listener.accept(context); });
     public static ArrayList<BlockPos> RoomDoorPositions = new ArrayList<>();
+    private record QueuedFallbackOverlay(BlockPos pos, float red, float green, float blue, float alpha) {}
+    private static final List<QueuedFallbackOverlay> FALLBACK_QUEUE = new ArrayList<>();
+    private static RenderType postFinalThroughWallLines;
+    private static ByteBufferBuilder fallbackBufferBuilder;
+    private static MultiBufferSource.BufferSource fallbackBufferSource;
     public static final RenderType ALWAYS_VISIBLE_THICK_LINES = RenderType.create("always_visible_thick_lines",
             DefaultVertexFormat.POSITION_COLOR_NORMAL, VertexFormat.Mode.LINES, 256, false, false,
             RenderType.CompositeState.builder().setShaderState(RenderStateShard.RENDERTYPE_LINES_SHADER)
@@ -56,26 +69,104 @@ public class TaskBlockOverlayRenderer {
                     .setOutputState(RenderStateShard.ITEM_ENTITY_TARGET).setWriteMaskState(RenderStateShard.COLOR_WRITE)
                     .setCullState(RenderStateShard.NO_CULL).setDepthTestState(RenderStateShard.NO_DEPTH_TEST)
                     .createCompositeState(false));
+    private static RenderType getPostFinalThroughWallLines() {
+        if (postFinalThroughWallLines == null) {
+            RenderStateShard.DepthTestStateShard explicitAlwaysDepth = new RenderStateShard.DepthTestStateShard(
+                    "sre_explicit_always", GL11.GL_ALWAYS) {
+                @Override public void setupRenderState() { RenderSystem.depthFunc(GL11.GL_ALWAYS); }
+                @Override public void clearRenderState() { RenderSystem.depthFunc(GL11.GL_LEQUAL); }
+            };
+            postFinalThroughWallLines = RenderType.create("sre_task_overlay_post_final_xray",
+                    DefaultVertexFormat.POSITION_COLOR_NORMAL, VertexFormat.Mode.LINES, 256, false, false,
+                    RenderType.CompositeState.builder().setShaderState(RenderStateShard.RENDERTYPE_LINES_SHADER)
+                            .setLineState(new RenderStateShard.LineStateShard(OptionalDouble.of(4.0)))
+                            .setOutputState(RenderStateShard.MAIN_TARGET)
+                            .setTransparencyState(RenderStateShard.TRANSLUCENT_TRANSPARENCY)
+                            .setWriteMaskState(RenderStateShard.COLOR_WRITE)
+                            .setCullState(RenderStateShard.NO_CULL)
+                            .setDepthTestState(explicitAlwaysDepth)
+                            .createCompositeState(false));
+        }
+        return postFinalThroughWallLines;
+    }
+    private static MultiBufferSource.BufferSource acquireFallbackBufferSource() {
+        if (fallbackBufferSource == null) {
+            fallbackBufferBuilder = new ByteBufferBuilder(16 * 1024);
+            fallbackBufferSource = MultiBufferSource.immediate(fallbackBufferBuilder);
+        }
+        return fallbackBufferSource;
+    }
+    public static void beginFrame() {
+        FALLBACK_QUEUE.clear();
+    }
     public static void renderBlockOverlay(WorldRenderContext context,
             BlockPos blockPos, Color color, float alpha, boolean colorize, float textScale) {
         if (ClientPresentation.active().drawTaskOverlay(context, blockPos, color.getRGB(), alpha)) return;
+        if (context == null || blockPos == null || color == null) return;
+        FALLBACK_QUEUE.add(new QueuedFallbackOverlay(blockPos.immutable(),
+                color.getRed() / 255f, color.getGreen() / 255f, color.getBlue() / 255f, alpha));
+    }
+    public static void flushFallbackOverlays(WorldRenderContext context) {
+        if (FALLBACK_QUEUE.isEmpty()) return;
+        List<QueuedFallbackOverlay> pending = new ArrayList<>(FALLBACK_QUEUE);
+        FALLBACK_QUEUE.clear();
+        if (context == null || context.camera() == null) return;
         Minecraft client = Minecraft.getInstance();
-        Level world = client.level;
-        if (world == null)
-            return;
-        BlockState state = world.getBlockState(blockPos);
-        AABB localAABB = getCombinedAABB(world, blockPos, state);
-        MultiBufferSource vertexConsumers = context.consumers();
-        VertexConsumer vertexConsumer = vertexConsumers.getBuffer(ALWAYS_VISIBLE_THICK_LINES);
-        PoseStack matrices = context.matrixStack();
-        matrices.pushPose();
-        Vec3 cameraPos = context.camera().getPosition();
-        matrices.translate(blockPos.getX() - cameraPos.x, blockPos.getY() - cameraPos.y, blockPos.getZ() - cameraPos.z);
-        float red = color.getRed() / 255f;
-        float green = color.getGreen() / 255f;
-        float blue = color.getBlue() / 255f;
-        LevelRenderer.renderLineBox(matrices, vertexConsumer, localAABB, red, green, blue, alpha);
-        matrices.popPose();
+        Level world = client != null ? client.level : null;
+        Matrix4f positionMatrix = context.positionMatrix();
+        Matrix4f projectionMatrix = context.projectionMatrix();
+        if (client == null || world == null || positionMatrix == null || projectionMatrix == null) return;
+        boolean depth = GL11.glIsEnabled(GL11.GL_DEPTH_TEST);
+        boolean blend = GL11.glIsEnabled(GL11.GL_BLEND);
+        boolean cull = GL11.glIsEnabled(GL11.GL_CULL_FACE);
+        boolean depthMask = GL11.glGetBoolean(GL11.GL_DEPTH_WRITEMASK);
+        int depthFunc = GL11.glGetInteger(GL11.GL_DEPTH_FUNC);
+        int srcRgb = GL11.glGetInteger(GL14.GL_BLEND_SRC_RGB);
+        int dstRgb = GL11.glGetInteger(GL14.GL_BLEND_DST_RGB);
+        int srcAlpha = GL11.glGetInteger(GL14.GL_BLEND_SRC_ALPHA);
+        int dstAlpha = GL11.glGetInteger(GL14.GL_BLEND_DST_ALPHA);
+        float[] shaderColor = RenderSystem.getShaderColor().clone();
+        client.getMainRenderTarget().bindWrite(true);
+        RenderSystem.backupProjectionMatrix();
+        Matrix4fStack modelViewStack = RenderSystem.getModelViewStack();
+        modelViewStack.pushMatrix();
+        try {
+            RenderSystem.setShaderColor(1.0F, 1.0F, 1.0F, 1.0F);
+            RenderSystem.setProjectionMatrix(new Matrix4f(projectionMatrix), VertexSorting.DISTANCE_TO_ORIGIN);
+            modelViewStack.set(positionMatrix);
+            RenderSystem.applyModelViewMatrix();
+            RenderType type = getPostFinalThroughWallLines();
+            MultiBufferSource.BufferSource source = acquireFallbackBufferSource();
+            VertexConsumer consumer = source.getBuffer(type);
+            PoseStack matrices = new PoseStack();
+            Vec3 cameraPos = context.camera().getPosition();
+            for (QueuedFallbackOverlay item : pending) {
+                BlockState state = world.getBlockState(item.pos());
+                AABB localAABB = getCombinedAABB(world, item.pos(), state);
+                matrices.pushPose();
+                try {
+                    matrices.translate(item.pos().getX() - cameraPos.x,
+                            item.pos().getY() - cameraPos.y, item.pos().getZ() - cameraPos.z);
+                    LevelRenderer.renderLineBox(matrices, consumer, localAABB,
+                            item.red(), item.green(), item.blue(), item.alpha());
+                } finally {
+                    matrices.popPose();
+                }
+            }
+            source.endBatch(type);
+        } finally {
+            modelViewStack.popMatrix();
+            RenderSystem.applyModelViewMatrix();
+            RenderSystem.restoreProjectionMatrix();
+            if (depth) RenderSystem.enableDepthTest(); else RenderSystem.disableDepthTest();
+            if (blend) RenderSystem.enableBlend(); else RenderSystem.disableBlend();
+            if (cull) RenderSystem.enableCull(); else RenderSystem.disableCull();
+            RenderSystem.depthMask(depthMask);
+            RenderSystem.depthFunc(depthFunc);
+            RenderSystem.blendFuncSeparate(srcRgb, dstRgb, srcAlpha, dstAlpha);
+            RenderSystem.setShaderColor(shaderColor[0], shaderColor[1], shaderColor[2], shaderColor[3]);
+            RenderSystem.lineWidth(1.0f);
+        }
     }
     private static AABB getCombinedAABB(Level world, BlockPos blockPos, BlockState state) {
         VoxelShape shape = state.getCollisionShape(world, blockPos);

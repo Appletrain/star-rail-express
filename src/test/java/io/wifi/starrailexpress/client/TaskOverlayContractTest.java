@@ -41,4 +41,25 @@ class TaskOverlayContractTest {
         }
         assertEquals(1, callbacks, "One extension pass per enabled frame");
     }
+
+    @Test void fallbackTaskOverlayFlushesAtWorldRenderEventsEndAfterShaders() throws IOException {
+        var node = new ClassNode();
+        try (var stream = getClass().getResourceAsStream("/" + CLIENT + "NoellesrolesClient.class")) {
+            assertNotNull(stream);
+            new ClassReader(stream).accept(node, ClassReader.SKIP_DEBUG | ClassReader.SKIP_FRAMES);
+        }
+        boolean registersStart = false;
+        boolean registersEnd = false;
+        for (var method : node.methods) {
+            for (var instruction : method.instructions) {
+                if (instruction instanceof FieldInsnNode field
+                        && field.owner.equals("net/fabricmc/fabric/api/client/rendering/v1/WorldRenderEvents")) {
+                    if (field.name.equals("START")) registersStart = true;
+                    if (field.name.equals("END")) registersEnd = true;
+                }
+            }
+        }
+        assertTrue(registersStart, "NoellesrolesClient must clear fallback task overlay queue on WorldRenderEvents.START");
+        assertTrue(registersEnd, "NoellesrolesClient must flush fallback task overlays on WorldRenderEvents.END after Iris final pass");
+    }
 }

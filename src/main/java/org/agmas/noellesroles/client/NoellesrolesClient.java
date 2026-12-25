@@ -447,12 +447,14 @@ public class NoellesrolesClient implements ClientModInitializer {
         HakoniwaVisionClientHandle.register();
         org.agmas.noellesroles.client.ClientAmonState.register();
         CommonClientHudRenderer.registerRenderersEvent();
+        WorldRenderEvents.START.register(renderContext -> TaskBlockOverlayRenderer.beginFrame());
         WorldRenderEvents.AFTER_TRANSLUCENT.register((renderContext) -> {
             TaskBlockOverlayRenderer.render(renderContext);
             TwoDimensionalTaskArrowRenderer.render(renderContext);
             PointerGuidanceRenderer.render(renderContext);
             org.agmas.noellesroles.gunfx.GunTracerRenderer.render(renderContext);
         });
+        WorldRenderEvents.END.register(TaskBlockOverlayRenderer::flushFallbackOverlays);
         RoleInstinctRegister.registerInstinctEvents();
         ClientPlayNetworking.registerGlobalReceiver(OpenScreenPayload.ID, (payload, context) -> {
             ClientOpenScreenManager.openScreen(payload, context);

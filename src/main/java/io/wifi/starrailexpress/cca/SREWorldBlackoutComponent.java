@@ -9,6 +9,7 @@ import io.wifi.starrailexpress.index.TMMProperties;
 import io.wifi.starrailexpress.index.TMMSounds;
 import net.fabricmc.api.EnvType;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Holder;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.nbt.CompoundTag;
@@ -19,12 +20,14 @@ import net.minecraft.network.protocol.game.ClientboundSoundPacket;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundSource;
+import net.minecraft.world.effect.MobEffect;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
+import org.agmas.noellesroles.game.roles.innocence.fool.TarotAssemblyManager;
 import org.jetbrains.annotations.NotNull;
 import org.ladysnake.cca.api.v3.component.ComponentKey;
 import org.ladysnake.cca.api.v3.component.ComponentRegistry;
@@ -39,12 +42,18 @@ public class SREWorldBlackoutComponent implements AutoSyncedComponent, ServerTic
     private final Level world;
     public final List<BlackoutDetails> blackouts = new ArrayList<>();
     public int blackOutRemainingTicks = 0;
+    private int blackoutEffectRemainingTicks = 0;
     public SREWorldBlackoutComponent(Level world) { this.world = world; }
+    public int getBlackoutEffectRemainingTicks() { return this.blackoutEffectRemainingTicks; }
+    static int stepBlackoutEffectRemaining(int currentEffectTicks, int remainingBlackoutTicks, boolean hasActiveBlackouts) {
+        return BlackoutEffectCountdown.stepRemaining(currentEffectTicks, remainingBlackoutTicks, hasActiveBlackouts);
+    }
     public void reset() {
         for (BlackoutDetails detail : this.blackouts)
             detail.end(this.world);
         this.blackouts.clear();
         this.blackOutRemainingTicks = 0;
+        this.blackoutEffectRemainingTicks = 0;
         sync();
     }
     @Override public void serverTick() {
@@ -64,8 +73,14 @@ public class SREWorldBlackoutComponent implements AutoSyncedComponent, ServerTic
             }
             if (this.blackouts.isEmpty()) {
                 this.blackOutRemainingTicks = 0;
+                this.blackoutEffectRemainingTicks = 0;
                 sync();
+            } else {
+                this.blackoutEffectRemainingTicks = stepBlackoutEffectRemaining(
+                        this.blackoutEffectRemainingTicks, this.blackOutRemainingTicks, true);
             }
+        } else {
+            this.blackoutEffectRemainingTicks = 0;
         }
     }
     public boolean isBlackoutActive() { return this.blackOutRemainingTicks > 0; }
@@ -111,22 +126,64 @@ public class SREWorldBlackoutComponent implements AutoSyncedComponent, ServerTic
         return true;
     }
     public void sync() { KEY.sync(this.world); }
+    public boolean shouldAffectPlayer(ServerPlayer player) {
+        if (player == null || !GameUtils.isPlayerAliveAndSurvival(player)) {
+            return false;
+        }
+        final var role = SREGameWorldComponent.KEY.get(this.world).getRole(player);
+        return role != null && !role.canUseKiller() && !role.isNeutralForKiller() && !role.canIgnoreBlackout(player);
+    }
+    private static boolean applyAtLeastDuration(ServerPlayer player, Holder<MobEffect> effect, int durationTicks) {
+        if (durationTicks <= 0) {
+            return false;
+        }
+        MobEffectInstance existing = player.getEffect(effect);
+        if (existing != null && (existing.isInfiniteDuration() || existing.getDuration() >= durationTicks)) {
+            return false;
+        }
+        return player.addEffect(new MobEffectInstance(effect, durationTicks, 0, false, false, false));
+    }
+    private static void sendBlackoutSound(ServerPlayer player) {
+        player.connection.send(new ClientboundSoundPacket(
+                BuiltInRegistries.SOUND_EVENT.wrapAsHolder(TMMSounds.AMBIENT_BLACKOUT), SoundSource.PLAYERS,
+                player.getX(), player.getY(), player.getZ(), 100f, 1f, player.getRandom().nextLong()));
+    }
+    public boolean applyActiveBlackoutToPlayer(ServerPlayer player, boolean playSoundIfApplied) {
+        if (this.world.isClientSide() || !isBlackoutActive() || player == null) {
+            return false;
+        }
+        int remainingEffectTicks = this.blackoutEffectRemainingTicks;
+        if (remainingEffectTicks <= 0 || !shouldAffectPlayer(player)) {
+            return false;
+        }
+        boolean hadBlindness = player.hasEffect(MobEffects.BLINDNESS);
+        boolean hadDarkness = player.hasEffect(MobEffects.DARKNESS);
+        boolean appliedBlindness = applyAtLeastDuration(player, MobEffects.BLINDNESS, remainingEffectTicks);
+        boolean appliedDarkness = applyAtLeastDuration(player, MobEffects.DARKNESS, remainingEffectTicks);
+        boolean applied = appliedBlindness || appliedDarkness;
+        if (playSoundIfApplied && applied && (!hadBlindness || !hadDarkness)) {
+            sendBlackoutSound(player);
+        }
+        return applied;
+    }
     public void playBlackoutSound() {
         int effectTicks = RoundRules.active().blackoutEffect(blackOutRemainingTicks, 200);
+        if (effectTicks > 0 && blackOutRemainingTicks > 0) {
+            this.blackoutEffectRemainingTicks = Math.max(this.blackoutEffectRemainingTicks, effectTicks);
+        }
         if (this.world instanceof ServerLevel serverWorld) {
             for (ServerPlayer player : serverWorld.players()) {
-                if (GameUtils.isPlayerAliveAndSurvival(player)) {
-                    final var role = SREGameWorldComponent.KEY.get(world).getRole(player);
-                    if (role != null) {
-                        if ((!role.canUseKiller() && !role.isNeutralForKiller() && !role.canIgnoreBlackout(player))) {
-                            player.addEffect(new MobEffectInstance(MobEffects.BLINDNESS, effectTicks, 0, false, false, false));
-                            player.addEffect(new MobEffectInstance(MobEffects.DARKNESS, effectTicks, 0, false, false, false));
-                        }
-                    }
-                    player.connection.send(new ClientboundSoundPacket(
-                            BuiltInRegistries.SOUND_EVENT.wrapAsHolder(TMMSounds.AMBIENT_BLACKOUT), SoundSource.PLAYERS,
-                            player.getX(), player.getY(), player.getZ(), 100f, 1f, player.getRandom().nextLong()));
+                if (!GameUtils.isPlayerAliveAndSurvival(player)) {
+                    continue;
                 }
+                if (TarotAssemblyManager.isInTarotMeeting(player)) {
+                    continue;
+                }
+                if (shouldAffectPlayer(player)) {
+                    applyAtLeastDuration(player, MobEffects.BLINDNESS, effectTicks);
+                    applyAtLeastDuration(player, MobEffects.DARKNESS, effectTicks);
+                }
+                sendBlackoutSound(player);
             }
         }
     }
@@ -145,6 +202,9 @@ public class SREWorldBlackoutComponent implements AutoSyncedComponent, ServerTic
         for (BlackoutDetails detail : this.blackouts)
             list.add(detail.writeToNbt());
         tag.put("blackouts", list);
+        if (this.blackoutEffectRemainingTicks > 0) {
+            tag.putInt("effectRemainingTicks", this.blackoutEffectRemainingTicks);
+        }
     }
     public void writeToSyncNbt(CompoundTag tag, HolderLookup.Provider registryLookup) {
         tag.putInt("bt", blackOutRemainingTicks);
@@ -175,6 +235,9 @@ public class SREWorldBlackoutComponent implements AutoSyncedComponent, ServerTic
             detail.init(this.world);
             this.blackouts.add(detail);
         }
+        this.blackoutEffectRemainingTicks = tag.contains("effectRemainingTicks")
+                ? Math.max(0, tag.getInt("effectRemainingTicks"))
+                : 0;
     }
     public static class BlackoutDetails {
         private final BlockPos pos;
@@ -249,6 +312,8 @@ public class SREWorldBlackoutComponent implements AutoSyncedComponent, ServerTic
             blackOutRemainingTicks = Math.max(blackOutRemainingTicks, details.time);
             count++;
         }
+        blackoutEffectRemainingTicks = BlackoutEffectCountdown.extendRemaining(
+                blackoutEffectRemainingTicks, blackOutRemainingTicks, ticks, count);
         return count;
     }
 
