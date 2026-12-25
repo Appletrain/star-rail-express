@@ -13,25 +13,87 @@ import io.wifi.starrailexpress.game.GameUtils;
 import io.wifi.starrailexpress.network.original.AnnounceWelcomePayload;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
 import net.minecraft.ChatFormatting;
+import net.minecraft.core.component.DataComponents;
+import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.util.Mth;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.component.CustomData;
+import net.minecraft.world.item.component.ItemLore;
 import org.agmas.harpymodloader.Harpymodloader;
 import org.agmas.harpymodloader.config.HarpyModLoaderConfig;
 import org.agmas.harpymodloader.events.ModdedRoleAssigned;
 import org.agmas.harpymodloader.modded_murder.RoleAssignmentPool;
 import org.agmas.noellesroles.game.roles.neutral.gambler.GamblerPlayerComponent;
+import org.agmas.noellesroles.init.ModItems;
 import org.agmas.noellesroles.role.ModRoles;
+import org.agmas.noellesroles.utils.RoleUtils;
+import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 
 public class SREGamblerGameMode extends SREMurderGameMode {
+    public static final String STARTER_REVOLVER_TAG = "sre_gambler_mode_starter_revolver";
     private long gamblerKillDeadlineTick = 0L;
     private boolean deadlineEnforced = false;
+
+    public static ItemStack createStarterRevolver() {
+        ItemStack stack = ModItems.ONCE_REVOLVER.getDefaultInstance();
+        CompoundTag tag = stack.getOrDefault(DataComponents.CUSTOM_DATA, CustomData.EMPTY).copyTag();
+        tag.putBoolean(STARTER_REVOLVER_TAG, true);
+        stack.set(DataComponents.CUSTOM_DATA, CustomData.of(tag));
+        stack.set(DataComponents.ITEM_NAME,
+                Component.translatable("item.noellesroles.gambler_mode_once_revolver").withStyle(ChatFormatting.GOLD));
+        stack.set(DataComponents.LORE, new ItemLore(List.of(
+                Component.translatable("item.lores.noellesroles.gambler_mode_once_revolver.line1")
+                        .withStyle(style -> style.withItalic(false).withColor(ChatFormatting.YELLOW)),
+                Component.translatable("item.lores.noellesroles.gambler_mode_once_revolver.line2")
+                        .withStyle(style -> style.withItalic(false).withColor(ChatFormatting.GRAY)))));
+        return stack;
+    }
+
+    public static boolean isStarterRevolver(@Nullable ItemStack stack) {
+        if (stack == null || stack.isEmpty() || !stack.is(ModItems.ONCE_REVOLVER)) {
+            return false;
+        }
+        CustomData data = stack.get(DataComponents.CUSTOM_DATA);
+        return data != null && data.copyTag().getBoolean(STARTER_REVOLVER_TAG);
+    }
+
+    public static boolean hasStarterRevolver(@Nullable Player player) {
+        if (player == null) {
+            return false;
+        }
+        var inventory = player.getInventory();
+        for (int i = 0; i < inventory.getContainerSize(); i++) {
+            if (isStarterRevolver(inventory.getItem(i))) {
+                return true;
+            }
+        }
+        return player.containerMenu != null && isStarterRevolver(player.containerMenu.getCarried());
+    }
+
+    public static int clearStarterRevolvers(@Nullable Player player) {
+        if (player == null) {
+            return 0;
+        }
+        int cleared = player.getInventory().clearOrCountMatchingItems(
+                SREGamblerGameMode::isStarterRevolver, -1, player.inventoryMenu.getCraftSlots());
+        if (player.containerMenu != null && isStarterRevolver(player.containerMenu.getCarried())) {
+            cleared += player.containerMenu.getCarried().getCount();
+            player.containerMenu.setCarried(ItemStack.EMPTY);
+        }
+        if (cleared > 0 && player.containerMenu != null) {
+            player.containerMenu.broadcastChanges();
+        }
+        return cleared;
+    }
 
     public SREGamblerGameMode(ResourceLocation identifier) {
         super(identifier, SREConfig.instance().defaultStartTimeForMurder, 2);
@@ -110,6 +172,9 @@ public class SREGamblerGameMode extends SREMurderGameMode {
             if (!game.isRole(player, ModRoles.GAMBLER)) continue;
             var component = GamblerPlayerComponent.KEY.getNullable(player);
             if (component != null && component.availableRoles.isEmpty()) component.drawNewRole();
+            if (!hasStarterRevolver(player)) {
+                RoleUtils.insertStackInFreeSlot(player, createStarterRevolver());
+            }
         }
     }
 
@@ -137,6 +202,7 @@ public class SREGamblerGameMode extends SREMurderGameMode {
                             && gameWorldComponent.isRole(player, ModRoles.GAMBLER)) {
                         GamblerPlayerComponent comp = GamblerPlayerComponent.KEY.getNullable(player);
                         if (comp == null || !comp.usedAbility) {
+                            clearStarterRevolvers(player);
                             GameUtils.forceKillPlayer(player, true, null, GameConstants.DeathReasons.GAMBLE_SELF_KILL);
                         }
                     }

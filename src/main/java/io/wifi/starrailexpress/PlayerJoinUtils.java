@@ -14,6 +14,7 @@ import io.wifi.starrailexpress.api.replay.GameReplayManager;
 import io.wifi.starrailexpress.cca.AreasWorldComponent;
 import io.wifi.starrailexpress.cca.SREGameWorldComponent;
 import io.wifi.starrailexpress.cca.SREGameWorldComponent.GameStatus;
+import io.wifi.starrailexpress.cca.SRERoleWorldComponent;
 import io.wifi.starrailexpress.event.OnGameInitialized;
 import io.wifi.starrailexpress.network.SyncMapConfigPayload;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
@@ -79,6 +80,9 @@ public class PlayerJoinUtils {
                         && !PlayerEliminationEvents.IS_RESTING.invoker().matches(player)
                         && (player.isSpectator() || SREGameWorldComponent.KEY.get(player.level()).getGameStatus() != GameStatus.ACTIVE)) {
                     adjustPlayerPosition(player);
+                    if (player.isSpectator() && SREGameWorldComponent.KEY.get(player.level()).isRunning()) {
+                        SRERoleWorldComponent.KEY.get(player.serverLevel()).syncWith(player);
+                    }
                 }
             }
         }

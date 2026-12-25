@@ -150,6 +150,12 @@ public class SEModifiers {
             if (!modifier.equals(SPLIT_PERSONALITY)) { return; }
             if (!(player instanceof ServerPlayer person)) { return; }
             var level = person.serverLevel();
+            var existingComp = SplitPersonalityComponent.KEY.getNullable(person);
+            if (existingComp != null && existingComp.getMainPersonality() != null
+                    && existingComp.getSecondPersonality() != null) {
+                return;
+            }
+            var worldModifierComponent = WorldModifierComponent.KEY.get(level);
             var gameComponent = SREGameWorldComponent.KEY.get(level);
             var fatherRole = gameComponent.getRole(player);
             int fatherRoleType = 0;
@@ -167,7 +173,7 @@ public class SEModifiers {
             Collections.shuffle(arrs);
             for (var candidate : arrs) {
                 if (GameUtils.isPlayerAliveAndSurvivalIgnoreShitSplit(candidate)) {
-                    if (!person.equals(candidate)) {
+                    if (!person.equals(candidate) && !worldModifierComponent.isModifier(candidate, SPLIT_PERSONALITY)) {
                         if (gameComponent != null) {
                             var role = gameComponent.getRole(candidate);
                             if (role != null) {
@@ -199,12 +205,11 @@ public class SEModifiers {
                 }
             }
             if (secondPersonality == null) {
-                WorldModifierComponent.KEY.get(player.level()).removeModifier(player.getUUID(), modifier);
+                worldModifierComponent.removeModifier(player.getUUID(), modifier);
                 StupidExpress.LOGGER.info("{} couldn't find it's split personality, remove it's modifier.",
                         player.getScoreboardName());
                 return;
             }
-            var worldModifierComponent = WorldModifierComponent.KEY.get(level);
             worldModifierComponent.addModifier(secondPersonality.getUUID(), SPLIT_PERSONALITY);
             var componentOne = SplitPersonalityComponent.KEY.get(person);
             componentOne.setMainPersonality(person.getUUID());

@@ -59,7 +59,8 @@ public record ZeroOneFiveShootPayload(int target, boolean isAutoSecondShot) impl
                     player.serverLevel().getEntity(payload.target()), 20, 0);
             if (shot == null) return;
             ServerPlayer validTarget = null;
-            if (shot.verdict().resolvedTarget() instanceof ServerPlayer target
+            var hitEntity = shot.verdict().resolvedTarget();
+            if (hitEntity instanceof ServerPlayer target
                     && target != player
                     && !target.isRemoved()
                     && GameUtils.isPlayerAliveAndSurvivalIgnoreShitSplit(target)
@@ -67,10 +68,16 @@ public record ZeroOneFiveShootPayload(int target, boolean isAutoSecondShot) impl
                     && WeaponRaycastUtils.hasWeaponLineOfSight(player.level(), player, target, 30.0D, false)) {
                 validTarget = target;
                 ZeroOneFiveGunItem.onHit(player, target);
+            } else if (hitEntity != null && !hitEntity.isRemoved()
+                    && WeaponRaycastUtils.hasWeaponLineOfSight(player.level(), player, hitEntity, 65.0D, false)) {
+                io.wifi.starrailexpress.event.OnGunHitEntity.EVENT.invoker().onGunHit(player, hitEntity, gunStack);
             }
-            if (!player.isCreative()) {
+            if (!player.isCreative() && shot.verdict().cooldownMultiplier() > 0.0f) {
                 int cooldownTicks = shot.verdict().consumeAmmoOrDurability() ? ZeroOneFiveGunItem.consumeShotSlot(player.getUUID()) : 0;
-                player.getCooldowns().addCooldown(ModItems.ZERO_ONE_FIVE_GUN, shot.cooldown(cooldownTicks));
+                int appliedCooldown = shot.cooldown(cooldownTicks);
+                if (appliedCooldown > 0) {
+                    player.getCooldowns().addCooldown(ModItems.ZERO_ONE_FIVE_GUN, appliedCooldown);
+                }
             }
             if (!shot.verdict().suppressSound()) player.level().playSound(null, player.getX(), player.getEyeY(), player.getZ(),
                     TMMSounds.ITEM_REVOLVER_CLICK, SoundSource.PLAYERS, 0.5f, 1f + player.getRandom().nextFloat() * .1f - .05f);

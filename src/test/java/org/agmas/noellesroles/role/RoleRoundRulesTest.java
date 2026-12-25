@@ -37,29 +37,49 @@ class RoleRoundRulesTest {
     }
 
     @Test
-    void wrongAttemptsSurviveSyncWithoutScoringAndOldCorrectGuessesStillCount() {
+    void wrongGuessesRemainRetryableAndOnlyCorrectGuessesLockTarget() {
         var wrong = UUID.randomUUID();
         var correct = UUID.randomUUID();
-        var attempts = new CompoundTag();
-        attempts.putUUID(wrong.toString(), wrong);
+        var legacyAttempts = new CompoundTag();
+        legacyAttempts.putUUID(wrong.toString(), wrong);
         var guesses = new CompoundTag();
         guesses.putString(correct.toString(), "starrailexpress:killer");
         var tag = new CompoundTag();
-        tag.put("attempted", attempts);
+        tag.put("attempted", legacyAttempts);
         tag.put("guesses", guesses);
         tag.putInt("wrongGuessCount", 1);
+
         var first = new RecorderPlayerComponent.GuessHistory();
         first.read(tag);
+        assertFalse(first.hasGuessed(wrong));
+        assertTrue(first.hasGuessed(correct));
+        assertEquals(1, first.getCorrectGuesses());
+
         var synced = new CompoundTag();
         first.write(synced);
         var restored = new RecorderPlayerComponent.GuessHistory();
         restored.read(synced);
-        assertTrue(restored.hasGuessed(wrong));
+        assertFalse(restored.hasGuessed(wrong));
         assertTrue(restored.hasGuessed(correct));
         assertEquals(1, restored.getCorrectGuesses());
         assertEquals(1, synced.getInt("wrongGuessCount"));
-        assertFalse(restored.record(wrong, net.minecraft.resources.ResourceLocation.parse("starrailexpress:killer"), true));
+
+        var killerId = net.minecraft.resources.ResourceLocation.parse("starrailexpress:killer");
+        assertTrue(restored.record(wrong, killerId, false));
+        assertFalse(restored.hasGuessed(wrong));
         assertEquals(1, restored.getCorrectGuesses());
+
+        assertTrue(restored.record(wrong, killerId, true));
+        assertTrue(restored.hasGuessed(wrong));
+        assertEquals(2, restored.getCorrectGuesses());
+        assertFalse(restored.record(wrong, killerId, true));
+        assertFalse(restored.record(correct, killerId, true));
+
+        var afterRetry = new CompoundTag();
+        restored.write(afterRetry);
+        assertEquals(2, afterRetry.getInt("wrongGuessCount"));
+        assertEquals(20, RecorderPlayerComponent.GUESS_COOLDOWN_TICKS);
+
         restored.clear();
         assertFalse(restored.hasGuessed(wrong));
         assertFalse(restored.hasGuessed(correct));

@@ -665,6 +665,7 @@ class org/agmas/noellesroles/game/roles/innocence/fool/TarotAssemblyManager publ
 
 class org/agmas/noellesroles/game/roles/innocence/voodoo/VoodooPlayerComponent public java/lang/Object io/wifi/starrailexpress/api/RoleComponent -
   field KEY public,static,final Lio/wifi/starrailexpress/api/SparseRoleSlotKey; Lio/wifi/starrailexpress/api/SparseRoleSlotKey<Lorg/agmas/noellesroles/game/roles/innocence/voodoo/VoodooPlayerComponent;>;
+  field target public Ljava/util/UUID; -
   method setTarget public (Ljava/util/UUID;)V - -
 
 class org/agmas/noellesroles/game/roles/killer/dream/DreamHealthComponent public java/lang/Object io/wifi/starrailexpress/api/RoleComponent -

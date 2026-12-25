@@ -290,6 +290,8 @@ public class ThiefPlayerComponent implements RoleComponent, ServerTickingCompone
     private boolean canStealItem(ItemStack stack, Player target, SREGameWorldComponent gameWorldComponent) {
         if (stack.isEmpty() || stack.is(Items.GOLD_INGOT) || !PlayerRuleEvents.ALLOW_THEFT.invoker().allow(stack))
             return false;
+        if (io.wifi.starrailexpress.game.modes.SREGamblerGameMode.isStarterRevolver(stack))
+            return false;
         if (stack.is(ModItems.BANDIT_REVOLVER) || stack.is(ModItems.ONCE_REVOLVER))
             return true;
         if (stack.is(TMMItemTags.GUNS))

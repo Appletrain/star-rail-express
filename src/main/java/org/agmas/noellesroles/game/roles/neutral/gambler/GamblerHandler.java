@@ -11,6 +11,7 @@ import io.wifi.starrailexpress.cca.SREPlayerShopComponent;
 import io.wifi.starrailexpress.event.AllowPlayerDeathWithKiller;
 import io.wifi.starrailexpress.game.GameConstants;
 import io.wifi.starrailexpress.game.GameUtils;
+import io.wifi.starrailexpress.game.modes.SREGamblerGameMode;
 import io.wifi.starrailexpress.index.tag.TMMItemTags;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
@@ -25,6 +26,7 @@ import net.minecraft.world.entity.LightningBolt;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.phys.Vec3;
 import org.agmas.harpymodloader.config.HarpyModLoaderConfig;
+import org.agmas.harpymodloader.events.ModdedRoleRemoved;
 import org.agmas.noellesroles.ConfigWorldComponent;
 import org.agmas.noellesroles.Noellesroles;
 import org.agmas.noellesroles.commands.BroadcastCommand;
@@ -50,6 +52,11 @@ public class GamblerHandler {
             }
             return true;
         });
+        ModdedRoleRemoved.EVENT.register((player, oldRole) -> {
+            if (oldRole != null && oldRole.equals(ModRoles.GAMBLER)) {
+                SREGamblerGameMode.clearStarterRevolvers(player);
+            }
+        });
     }
     private static boolean onGamblerDeath(Player victim, Player killer, ResourceLocation identifier) {
         if (identifier != null && (identifier.equals(GameConstants.DeathReasons.FELL_OUT_OF_TRAIN)
@@ -64,6 +71,7 @@ public class GamblerHandler {
         if (!SREGameWorldComponent.KEY.get(victim.level()).isSkillAvailable) { return true; }
         GamblerPlayerComponent gamblerPlayerComponent = GamblerPlayerComponent.KEY.get(serverPlayer);
         if (gamblerPlayerComponent.usedAbility) { return true; }
+        SREGamblerGameMode.clearStarterRevolvers(serverPlayer);
         RoleUtils.dropAndClearAllSatisfiedItems(serverPlayer, TMMItemTags.GUNS);
         int chance = serverPlayer.getRandom().nextInt(100);
         ConfigWorldComponent.onPlayerUsedSkill(serverPlayer);

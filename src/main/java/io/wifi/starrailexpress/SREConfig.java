@@ -167,23 +167,27 @@ public class SREConfig implements ConfigData {
     @ConfigEntry.Category(value = "cooldowns")
     public int bodyBagCooldown = 300;
     @ConfigEntry.Category(value = "cooldowns")
-    public int psychoModeCooldown = 90;
+    public int psychoModeCooldown = 230;
     @ConfigEntry.Gui.Excluded
     private boolean migratedWeaponCooldowns;
     @ConfigEntry.Gui.Excluded
+    private boolean migratedCooldownDefaultsV2;
+    @ConfigEntry.Gui.Excluded
     private boolean migratedPassiveMoneyInterval;
+    @ConfigEntry.Gui.Excluded
+    private boolean migratedChatReplayDefaults;
     @ConfigEntry.Category(value = "cooldowns")
     public int bloodFeudistPsychoCooldown = 60;
     @ConfigEntry.Category(value = "cooldowns")
     public int blackoutCooldown = 180;
     @ConfigEntry.Category(value = "cooldowns")
-    public int blackoutCooldownGlobal = 40;
+    public int blackoutCooldownGlobal = 70;
     @ConfigEntry.Category(value = "cooldowns")
     public int monitorBrokenCooldown = 180;
     @ConfigEntry.Category(value = "cooldowns")
     public int monitorBrokenCooldownGlobal = 40;
     @ConfigEntry.Category(value = "cooldowns")
-    public int psychoGlobalCooldown = 20;
+    public int psychoGlobalCooldown = 15;
     @ConfigEntry.Category(value = "cooldowns")
     public int sheriffRevolverReloadCooldown = 12;
     @ConfigEntry.Category(value = "modifiers")
@@ -221,9 +225,9 @@ public class SREConfig implements ConfigData {
     public boolean verboseTrainResetLogs = true;
     public boolean logGameEvent = true;
     @Tooltip
-    public boolean sendChatReplayOnGameEnd = false;
+    public boolean sendChatReplayOnGameEnd = true;
     @Tooltip
-    public boolean sendSpectatorReplayEventsToChat = false;
+    public boolean sendSpectatorReplayEventsToChat = true;
     public boolean savePlayerBodyItems = true;
     @ConfigEntry.Category(value = "items")
     public boolean enableBrokenGunDropWhenKillerKillsGunHolder = false;
@@ -358,13 +362,26 @@ public class SREConfig implements ConfigData {
         if (!migratedWeaponCooldowns) {
             // AutoConfig keeps the values written by earlier releases. Migrate only their defaults, once.
             if (grenadeCooldown == 300) grenadeCooldown = 30;
-            if (psychoModeCooldown == 275) psychoModeCooldown = 90;
+            if (psychoModeCooldown == 275) psychoModeCooldown = 230;
             migratedWeaponCooldowns = true;
+            changed = true;
+        }
+        if (!migratedCooldownDefaultsV2) {
+            if (psychoModeCooldown == 90 || psychoModeCooldown == 275) psychoModeCooldown = 230;
+            if (psychoGlobalCooldown == 20) psychoGlobalCooldown = 15;
+            if (blackoutCooldownGlobal == 40) blackoutCooldownGlobal = 70;
+            migratedCooldownDefaultsV2 = true;
             changed = true;
         }
         if (!migratedPassiveMoneyInterval) {
             if (passiveMoneyInterval == 15) passiveMoneyInterval = 30;
             migratedPassiveMoneyInterval = true;
+            changed = true;
+        }
+        if (!migratedChatReplayDefaults) {
+            sendChatReplayOnGameEnd = true;
+            sendSpectatorReplayEventsToChat = true;
+            migratedChatReplayDefaults = true;
             changed = true;
         }
         return changed;

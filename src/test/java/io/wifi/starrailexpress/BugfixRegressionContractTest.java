@@ -277,8 +277,307 @@ class BugfixRegressionContractTest {
             assertNotNull(zhIn, "Missing starrailexpress zh_cn.json");
             String zh = new String(zhIn.readAllBytes(), java.nio.charset.StandardCharsets.UTF_8);
             assertTrue(zh.contains("购买和投掷冷却均为30秒"), "Grenade tooltip must cover both cooldowns");
-            assertTrue(zh.contains("默认3分钟个人冷却（部分职业不同）"), "Blackout tooltip must match 3m default personal cooldown");
-            assertTrue(zh.contains("默认冷却1分30秒"), "Psycho tooltip must match the 90s default");
+            assertTrue(zh.contains("默认3分钟个人冷却，触发后其他杀手熄灯冷却变为70秒（部分职业不同）"),
+                    "Blackout tooltip must match 3m personal and 70s shared cooldown");
+            assertTrue(zh.contains("默认冷却3分50秒，未在冷却的其他杀手自动进入15秒冷却（部分职业不同）"),
+                    "Psycho tooltip must match 3m50s default and 15s shared cooldown");
         }
+    }
+
+    @Test
+    void defaultShopCooldownsAndMigrationsMatchCurrentBalance() throws IOException {
+        var configNode = new org.objectweb.asm.tree.ClassNode();
+        try (var in = BugfixRegressionContractTest.class.getClassLoader()
+                .getResourceAsStream("io/wifi/starrailexpress/SREConfig.class")) {
+            assertNotNull(in, "Missing SREConfig.class");
+            new ClassReader(in).accept(configNode, 0);
+        }
+        var ctor = configNode.methods.stream()
+                .filter(m -> "<init>".equals(m.name) && "()V".equals(m.desc))
+                .findFirst()
+                .orElseThrow();
+        var intDefaults = new java.util.HashMap<String, Integer>();
+        org.objectweb.asm.tree.AbstractInsnNode prev = null;
+        for (var insn : ctor.instructions) {
+            if (insn instanceof org.objectweb.asm.tree.FieldInsnNode field
+                    && field.getOpcode() == Opcodes.PUTFIELD
+                    && "io/wifi/starrailexpress/SREConfig".equals(field.owner)
+                    && "I".equals(field.desc)
+                    && prev instanceof org.objectweb.asm.tree.IntInsnNode intInsn
+                    && (intInsn.getOpcode() == Opcodes.BIPUSH || intInsn.getOpcode() == Opcodes.SIPUSH)) {
+                intDefaults.put(field.name, intInsn.operand);
+            }
+            if (insn.getOpcode() != -1) prev = insn;
+        }
+        assertEquals(230, intDefaults.get("psychoModeCooldown"), "psychoModeCooldown default must be 230s (3m50s)");
+        assertEquals(15, intDefaults.get("psychoGlobalCooldown"), "psychoGlobalCooldown default must be 15s");
+        assertEquals(180, intDefaults.get("blackoutCooldown"), "blackoutCooldown default must be 180s");
+        assertEquals(70, intDefaults.get("blackoutCooldownGlobal"), "blackoutCooldownGlobal default must be 70s");
+        assertEquals(30, intDefaults.get("grenadePurchaseCooldown"), "grenadePurchaseCooldown default must be 30s");
+        assertEquals(30, intDefaults.get("grenadeCooldown"), "grenadeCooldown default must be 30s");
+
+        assertTrue(configNode.fields.stream().anyMatch(f -> "migratedCooldownDefaultsV2".equals(f.name) && "Z".equals(f.desc)),
+                "SREConfig must declare migratedCooldownDefaultsV2");
+        var migrate = configNode.methods.stream()
+                .filter(m -> "applyMigrations".equals(m.name))
+                .findFirst()
+                .orElseThrow();
+        var migratedTargets = new java.util.HashMap<String, Integer>();
+        prev = null;
+        for (var insn : migrate.instructions) {
+            if (insn instanceof org.objectweb.asm.tree.FieldInsnNode field
+                    && field.getOpcode() == Opcodes.PUTFIELD
+                    && "io/wifi/starrailexpress/SREConfig".equals(field.owner)
+                    && "I".equals(field.desc)
+                    && prev instanceof org.objectweb.asm.tree.IntInsnNode intInsn
+                    && (intInsn.getOpcode() == Opcodes.BIPUSH || intInsn.getOpcode() == Opcodes.SIPUSH)) {
+                migratedTargets.put(field.name, intInsn.operand);
+            }
+            if (insn.getOpcode() != -1) prev = insn;
+        }
+        assertEquals(230, migratedTargets.get("psychoModeCooldown"));
+        assertEquals(15, migratedTargets.get("psychoGlobalCooldown"));
+        assertEquals(70, migratedTargets.get("blackoutCooldownGlobal"));
+        assertEquals(30, migratedTargets.get("grenadeCooldown"));
+
+        var psychoTimeCalls = collectCalls("io/wifi/starrailexpress/cca/SREPlayerShopComponent", "usePsychoMode_time");
+        assertTrue(psychoTimeCalls.stream().anyMatch(c -> "addGlobalPsychoCooldown".equals(c.name())),
+                "usePsychoMode_time must trigger addGlobalPsychoCooldown");
+
+        var configSetCalls = collectCalls("io/wifi/starrailexpress/content/command/ConfigCommand", "changeConfigEntry");
+        assertTrue(configSetCalls.stream().anyMatch(c -> "initConstants".equals(c.name())),
+                "ConfigCommand#changeConfigEntry must refresh GameConstants.ITEM_COOLDOWNS");
+    }
+
+    @Test
+    void chatReplayDefaultsAndMigrationEnableBothChatFeeds() throws IOException {
+        var configNode = new org.objectweb.asm.tree.ClassNode();
+        try (var in = BugfixRegressionContractTest.class.getClassLoader()
+                .getResourceAsStream("io/wifi/starrailexpress/SREConfig.class")) {
+            assertNotNull(in, "Missing SREConfig.class");
+            new ClassReader(in).accept(configNode, 0);
+        }
+        assertTrue(configNode.fields.stream().anyMatch(f -> "migratedChatReplayDefaults".equals(f.name) && "Z".equals(f.desc)),
+                "SREConfig must declare migratedChatReplayDefaults");
+
+        var ctor = configNode.methods.stream()
+                .filter(m -> "<init>".equals(m.name) && "()V".equals(m.desc))
+                .findFirst()
+                .orElseThrow();
+        var boolDefaults = new java.util.HashMap<String, Integer>();
+        org.objectweb.asm.tree.AbstractInsnNode prev = null;
+        for (var insn : ctor.instructions) {
+            if (insn instanceof org.objectweb.asm.tree.FieldInsnNode field
+                    && field.getOpcode() == Opcodes.PUTFIELD
+                    && "io/wifi/starrailexpress/SREConfig".equals(field.owner)
+                    && "Z".equals(field.desc)
+                    && prev != null
+                    && (prev.getOpcode() == Opcodes.ICONST_0 || prev.getOpcode() == Opcodes.ICONST_1)) {
+                boolDefaults.put(field.name, prev.getOpcode() == Opcodes.ICONST_1 ? 1 : 0);
+            }
+            if (insn.getOpcode() != -1) prev = insn;
+        }
+        assertEquals(1, boolDefaults.get("sendChatReplayOnGameEnd"), "sendChatReplayOnGameEnd must default to true");
+        assertEquals(1, boolDefaults.get("sendSpectatorReplayEventsToChat"),
+                "sendSpectatorReplayEventsToChat must default to true");
+
+        var migrate = configNode.methods.stream()
+                .filter(m -> "applyMigrations".equals(m.name))
+                .findFirst()
+                .orElseThrow();
+        var migratedBoolTargets = new java.util.HashMap<String, Integer>();
+        boolean readsMigrationFlag = false;
+        prev = null;
+        for (var insn : migrate.instructions) {
+            if (insn instanceof org.objectweb.asm.tree.FieldInsnNode field
+                    && "io/wifi/starrailexpress/SREConfig".equals(field.owner)
+                    && "Z".equals(field.desc)) {
+                if (field.getOpcode() == Opcodes.GETFIELD && "migratedChatReplayDefaults".equals(field.name)) {
+                    readsMigrationFlag = true;
+                } else if (field.getOpcode() == Opcodes.PUTFIELD
+                        && prev != null
+                        && (prev.getOpcode() == Opcodes.ICONST_0 || prev.getOpcode() == Opcodes.ICONST_1)) {
+                    migratedBoolTargets.put(field.name, prev.getOpcode() == Opcodes.ICONST_1 ? 1 : 0);
+                }
+            }
+            if (insn.getOpcode() != -1) prev = insn;
+        }
+        assertTrue(readsMigrationFlag, "applyMigrations must guard chat replay migration with migratedChatReplayDefaults");
+        assertEquals(1, migratedBoolTargets.get("sendChatReplayOnGameEnd"));
+        assertEquals(1, migratedBoolTargets.get("sendSpectatorReplayEventsToChat"));
+        assertEquals(1, migratedBoolTargets.get("migratedChatReplayDefaults"));
+    }
+
+    @Test
+    void recorderUsesOneSecondCooldownAndNoAttemptedLock() throws IOException {
+        assertEquals(20, org.agmas.noellesroles.game.roles.neutral.recorder.RecorderPlayerComponent.GUESS_COOLDOWN_TICKS);
+        var addGuessCalls = collectCalls(
+                "org/agmas/noellesroles/game/roles/neutral/recorder/RecorderPlayerComponent", "addGuess");
+        assertFalse(addGuessCalls.stream().anyMatch(c -> "getPlayerCount".equals(c.name())),
+                "RecorderPlayerComponent#addGuess must use fixed 1s cooldown instead of player-count scaling");
+        var historyNode = new org.objectweb.asm.tree.ClassNode();
+        try (var in = BugfixRegressionContractTest.class.getClassLoader()
+                .getResourceAsStream("org/agmas/noellesroles/game/roles/neutral/recorder/RecorderPlayerComponent$GuessHistory.class")) {
+            assertNotNull(in, "Missing GuessHistory.class");
+            new ClassReader(in).accept(historyNode, 0);
+        }
+        assertFalse(historyNode.fields.stream().anyMatch(f -> "attempted".equals(f.name)),
+                "GuessHistory must not lock wrongly-guessed targets in an attempted set");
+    }
+
+    @Test
+    void convertedTeammateInstinctGivesKillerVisionAndMutualRedOutline() throws IOException {
+        var civilian = new io.wifi.starrailexpress.api.NormalRole(
+                net.minecraft.resources.ResourceLocation.parse("starrailexpress:test_civ"),
+                0x00FF00, true, false, io.wifi.starrailexpress.api.SRERole.MoodType.REAL, 200, false);
+        assertFalse(org.agmas.noellesroles.client.utils.InstinctManager.shouldUseDefaultKillerInstinct(true, civilian));
+
+        var convertedDisplay = new io.wifi.starrailexpress.api.NormalRole(
+                net.minecraft.resources.ResourceLocation.parse("starrailexpress:test_civ"),
+                0x00FF00, false, false, io.wifi.starrailexpress.api.SRERole.MoodType.FAKE, Integer.MAX_VALUE, false);
+        convertedDisplay.setNeutralForKiller(true);
+        convertedDisplay.setCanUseInstinctAndNightVision(true);
+        assertTrue(org.agmas.noellesroles.client.utils.InstinctManager.shouldUseDefaultKillerInstinct(true, convertedDisplay));
+        assertFalse(org.agmas.noellesroles.client.utils.InstinctManager.shouldUseDefaultKillerInstinct(false, convertedDisplay));
+
+        var commonCalls = collectCalls(
+                "org/agmas/noellesroles/client/utils/InstinctManager", "getCommonAliveInstinct");
+        assertTrue(commonCalls.stream().anyMatch(c ->
+                        c.owner().equals("io/wifi/starrailexpress/cca/SREGameWorldComponent")
+                                && "getDisplayRole".equals(c.name())),
+                "InstinctManager#getCommonAliveInstinct must inspect getDisplayRole for converted players");
+        assertTrue(commonCalls.stream().anyMatch(c ->
+                        c.owner().equals("io/wifi/starrailexpress/cca/SREGameWorldComponent")
+                                && "isConverted".equals(c.name())),
+                "InstinctManager#getCommonAliveInstinct must check isConverted for converted players");
+
+        var killerCalls = collectCalls(
+                "org/agmas/noellesroles/client/utils/InstinctManager", "getDefaultKillerAliveInstinct");
+        assertTrue(killerCalls.stream().anyMatch(c ->
+                        c.owner().equals("io/wifi/starrailexpress/cca/SREGameWorldComponent")
+                                && "isConverted".equals(c.name())),
+                "InstinctManager#getDefaultKillerAliveInstinct must highlight converted teammates in red");
+
+        var registerNode = new org.objectweb.asm.tree.ClassNode();
+        try (var in = BugfixRegressionContractTest.class.getClassLoader()
+                .getResourceAsStream("org/agmas/noellesroles/client/RoleInstinctRegister.class")) {
+            assertNotNull(in, "Missing RoleInstinctRegister.class");
+            new ClassReader(in).accept(registerNode, 0);
+        }
+        assertFalse(registerNode.methods.stream().anyMatch(m -> "isKillerTeam".equals(m.name)),
+                "RoleInstinctRegister target-hide rules must use SREGameWorldComponent#isKillerTeam(Player) instead of role-only helper");
+    }
+
+    @Test
+    void looseEndPublicFixedSkinSyncsIndependentlyOfRoleVisibility() throws IOException {
+        var looseEnd = new io.wifi.starrailexpress.api.NormalRole(
+                net.minecraft.resources.ResourceLocation.parse("starrailexpress:loose_end"),
+                0x9F0000, false, false, io.wifi.starrailexpress.api.SRERole.MoodType.NONE, -1, false);
+        var superLooseEnd = new io.wifi.starrailexpress.api.NormalRole(
+                net.minecraft.resources.ResourceLocation.parse("xiao_hei_hand:super_loose_end"),
+                0xFF77AA, false, false, io.wifi.starrailexpress.api.SRERole.MoodType.NONE, -1, true);
+        var civilian = new io.wifi.starrailexpress.api.NormalRole(
+                net.minecraft.resources.ResourceLocation.parse("starrailexpress:test_civ"),
+                0x36E51B, true, false, io.wifi.starrailexpress.api.SRERole.MoodType.REAL, 200, false);
+        var customNormalSkinRole = new io.wifi.starrailexpress.api.NormalRole(
+                net.minecraft.resources.ResourceLocation.parse("starrailexpress:test_fixed_skin"),
+                0xFFFFFF, false, false, io.wifi.starrailexpress.api.SRERole.MoodType.NONE, -1, false) {
+            @Override
+            public net.minecraft.resources.ResourceLocation getNormalSkin(
+                    net.minecraft.world.entity.player.Player player, boolean isSlim) {
+                return net.minecraft.resources.ResourceLocation.parse("starrailexpress:textures/entity/test_fixed.png");
+            }
+        };
+
+        assertTrue(io.wifi.starrailexpress.api.RoleVisibilityService.isLooseEndRole(looseEnd));
+        assertTrue(io.wifi.starrailexpress.api.RoleVisibilityService.isLooseEndRole(superLooseEnd));
+        assertFalse(io.wifi.starrailexpress.api.RoleVisibilityService.isLooseEndRole(civilian));
+        assertTrue(io.wifi.starrailexpress.api.RoleVisibilityService.hasPublicFixedSkin(looseEnd, null));
+        assertTrue(io.wifi.starrailexpress.api.RoleVisibilityService.hasPublicFixedSkin(superLooseEnd, null));
+        assertTrue(io.wifi.starrailexpress.api.RoleVisibilityService.hasPublicFixedSkin(customNormalSkinRole, null));
+        assertFalse(io.wifi.starrailexpress.api.RoleVisibilityService.hasPublicFixedSkin(civilian, null));
+
+        var roleCompWrite = collectCalls("io/wifi/starrailexpress/cca/SRERoleWorldComponent", "writeSyncPacket");
+        assertTrue(roleCompWrite.stream().anyMatch(c -> "writePublicSkinRoles".equals(c.name())),
+                "SRERoleWorldComponent#writeSyncPacket must serialize publicSkinRoles");
+        var roleCompApply = collectCalls("io/wifi/starrailexpress/cca/SRERoleWorldComponent", "applyView");
+        assertTrue(roleCompApply.stream().anyMatch(c -> "readPublicSkinRoles".equals(c.name())),
+                "SRERoleWorldComponent#applyView must decode publicSkinRoles");
+
+        var stupidCalls = collectCalls("pro/fazeclan/river/stupid_express/client/StupidExpressClient", "isLooseEndVisual");
+        assertTrue(stupidCalls.stream().anyMatch(c -> "isPublicLooseEndVisual".equals(c.name())),
+                "StupidExpressClient#isLooseEndVisual must query isPublicLooseEndVisual");
+        var disguiseSyncCalls = collectCalls("org/agmas/noellesroles/client/ClientDisguiseSkinSync", "isLooseEndVisual");
+        assertTrue(disguiseSyncCalls.stream().anyMatch(c -> "isPublicLooseEndVisual".equals(c.name())),
+                "ClientDisguiseSkinSync#isLooseEndVisual must query isPublicLooseEndVisual");
+        var disguiseInputsCalls = collectCalls("org/agmas/noellesroles/client/ClientDisguiseSkinSync", "collectInputs");
+        assertTrue(disguiseInputsCalls.stream().anyMatch(c -> "getPublicSkinRole".equals(c.name())),
+                "ClientDisguiseSkinSync#collectInputs must fall back to getPublicSkinRole");
+        var appearanceCalls = collectCalls("org/agmas/noellesroles/client/rules/SrePlayerAppearanceService", "roleTexture");
+        assertTrue(appearanceCalls.stream().anyMatch(c -> "isLooseEndVisual".equals(c.name())),
+                "SrePlayerAppearanceService#roleTexture must apply loose-end skin via isLooseEndVisual");
+        assertTrue(appearanceCalls.stream().anyMatch(c -> "getPublicSkinRole".equals(c.name())),
+                "SrePlayerAppearanceService#roleTexture must fall back to getPublicSkinRole");
+        var hatCalls = collectCalls("io/wifi/starrailexpress/hat/HatEquipmentApi", "isConcealedByFixedSkin");
+        assertTrue(hatCalls.stream().anyMatch(c -> "isPublicLooseEndVisual".equals(c.name())),
+                "HatEquipmentApi#isConcealedByFixedSkin must check isPublicLooseEndVisual");
+        assertTrue(hatCalls.stream().anyMatch(c -> "getPublicSkinRole".equals(c.name())),
+                "HatEquipmentApi#isConcealedByFixedSkin must check getPublicSkinRole");
+    }
+
+    @Test
+    void elfPoisonArrowKillsInstantlyAndRestrictsNonSpecialRoles() throws IOException {
+        int poisonAllowedHandlers = 0;
+        int instantKillArrowHandlers = 0;
+        for (int idx = 1; idx <= 8; idx++) {
+            String inner = "org/agmas/noellesroles/rules/BuiltinProjectiles$" + idx;
+            try (var in = BugfixRegressionContractTest.class.getClassLoader().getResourceAsStream(inner + ".class")) {
+                if (in == null) break;
+                var node = new org.objectweb.asm.tree.ClassNode();
+                new ClassReader(in).accept(node, 0);
+                for (var method : node.methods) {
+                    if ("canUsePoisonArrow".equals(method.name) && "()Z".equals(method.desc)) {
+                        for (var insn : method.instructions) {
+                            if (insn.getOpcode() == Opcodes.ICONST_1) {
+                                poisonAllowedHandlers++;
+                                break;
+                            }
+                        }
+                    }
+                    if ("arrowHit".equals(method.name)) {
+                        var calls = collectCalls(inner, "arrowHit");
+                        assertFalse(calls.stream().anyMatch(c -> "setPoisonTicks".equals(c.name())),
+                                inner + "#arrowHit must NOT inflict delayed poison ticks instead of instant kill");
+                        if (calls.stream().anyMatch(c ->
+                                "io/wifi/starrailexpress/game/GameUtils".equals(c.owner())
+                                        && "killPlayer".equals(c.name()))) {
+                            instantKillArrowHandlers++;
+                        }
+                    }
+                }
+            }
+        }
+        assertEquals(2, poisonAllowedHandlers,
+                "Exactly two built-in projectile rules (ELF and HUNTER) must allow poison arrows");
+        assertEquals(2, instantKillArrowHandlers,
+                "Both ELF and HUNTER arrowHit handlers must kill directly via GameUtils#killPlayer");
+
+        var hitCalls = collectCalls("org/agmas/noellesroles/rules/BuiltinProjectiles", "hit");
+        assertTrue(hitCalls.stream().anyMatch(c -> "canUsePoisonArrow".equals(c.name())),
+                "BuiltinProjectiles#hit must gate poison arrows by canUsePoisonArrow");
+        assertTrue(hitCalls.stream().anyMatch(c -> "isPoisonArrow".equals(c.name())),
+                "BuiltinProjectiles#hit must intercept unhandled poison arrows before vanilla handling");
+
+        var playerAmmoCalls = collectCalls(
+                "io/wifi/starrailexpress/mixin/entity/player/PlayerEntityMixin", "sre$filterRestrictedAmmo");
+        assertTrue(playerAmmoCalls.stream().anyMatch(c -> "allowProjectileAmmo".equals(c.name())),
+                "PlayerEntityMixin#sre$filterRestrictedAmmo must check allowProjectileAmmo");
+        assertTrue(playerAmmoCalls.stream().anyMatch(c -> "findAllowedProjectileAmmo".equals(c.name())),
+                "PlayerEntityMixin#sre$filterRestrictedAmmo must fall back to findAllowedProjectileAmmo");
+
+        var useItemCalls = collectCalls(
+                "io/wifi/starrailexpress/mixin/role/AcceptedItemUseMixin", "sre$use");
+        assertTrue(useItemCalls.stream().anyMatch(c -> "blockRestrictedWeaponUse".equals(c.name())),
+                "AcceptedItemUseMixin#sre$use must guard restricted bow/crossbow usage");
     }
 }

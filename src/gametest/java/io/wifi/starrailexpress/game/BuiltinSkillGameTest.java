@@ -45,6 +45,7 @@ import net.minecraft.world.level.block.Blocks;
 import org.agmas.harpymodloader.component.WorldModifierComponent;
 import org.agmas.noellesroles.component.InfectedPlayerComponent;
 import org.agmas.noellesroles.component.ModComponents;
+import org.agmas.noellesroles.content.item.HandCuffsItem;
 import org.agmas.noellesroles.game.roles.innocence.alchemist.AlchemistPlayerComponent;
 import org.agmas.noellesroles.game.roles.innocence.fortuneteller.FortunetellerPlayerComponent;
 import org.agmas.noellesroles.game.roles.innocence.builder.BuilderWallPositions;
@@ -353,14 +354,36 @@ public final class BuiltinSkillGameTest implements FabricGameTest {
             armor.setArmor(0);
             GameUtils.killPlayer(ghost, false, attacker, GameConstants.DeathReasons.KNIFE);
             helper.assertTrue(!ghost.isSpectator() && state.permanentShield, "Otherworld spent the permanent shield");
+            ItemStack cuffs = new ItemStack(ModItems.HANDCUFFS);
+            attacker.setItemInHand(InteractionHand.MAIN_HAND, cuffs);
+            cuffs.getItem().interactLivingEntity(cuffs, attacker, ghost, InteractionHand.MAIN_HAND);
+            helper.assertTrue(HandCuffsItem.hasHandCuff(ghost), "Otherworld blocked handcuffs");
+            HandCuffsItem.putOffHandCuff(ghost);
             state.otherworldDuration = 1; // The guest ends the skill on the next tick.
             state.serverTick();
             helper.assertTrue(!state.otherworldActive && !ghost.isInvulnerable(), "Protection survived expiry");
             GameUtils.killPlayer(ghost, false, attacker, GameConstants.DeathReasons.KNIFE);
             helper.assertTrue(!ghost.isSpectator() && !state.permanentShield, "Shield did not resume after expiry");
-            state.activateOtherworld(100);
-            state.clear();
-            helper.assertTrue(!ghost.isInvulnerable() && !state.otherworldActive, "Role cleanup left protection active");
+            for (var lethalReason : java.util.List.of(
+                    GameConstants.DeathReasons.IGNITED,
+                    GameConstants.DeathReasons.VOODOO,
+                    GameConstants.DeathReasons.BROKEN_HEART)) {
+                ghost.setGameMode(GameType.ADVENTURE);
+                skills.as(ModRoles.MA_CHEN_XU);
+                var lethalState = MaChenXuPlayerComponent.KEY.get(ghost);
+                armor.setArmor(1);
+                lethalState.permanentShield = true;
+                lethalState.activateOtherworld(100);
+                GameUtils.killPlayer(ghost, false, attacker, lethalReason);
+                helper.assertTrue(ghost.isSpectator() && !lethalState.otherworldActive && !ghost.isInvulnerable(),
+                        "Otherworld blocked lethal bypass death reason: " + lethalReason);
+            }
+            ghost.setGameMode(GameType.ADVENTURE);
+            skills.as(ModRoles.MA_CHEN_XU);
+            var cleanupState = MaChenXuPlayerComponent.KEY.get(ghost);
+            cleanupState.activateOtherworld(100);
+            cleanupState.clear();
+            helper.assertTrue(!ghost.isInvulnerable() && !cleanupState.otherworldActive, "Role cleanup left protection active");
         });
     }
 
@@ -858,8 +881,12 @@ public final class BuiltinSkillGameTest implements FabricGameTest {
                     .filter(e -> e.stack().is(TMMItems.GRENADE)).findFirst().orElseThrow();
             helper.assertTrue(SREPlayerShopComponent.resolvePurchaseCooldownTicks(grenade) == 600,
                     "grenade shop cooldown must be 30s");
-            helper.assertTrue(GameConstants.ITEM_COOLDOWNS.get(TMMItems.PSYCHO_MODE) == 1800,
-                    "shared psycho cooldown must be 90s");
+            helper.assertTrue(GameConstants.ITEM_COOLDOWNS.get(TMMItems.PSYCHO_MODE) == 4600,
+                    "shared psycho cooldown must be 230s");
+            helper.assertTrue(io.wifi.starrailexpress.SREConfig.instance().psychoGlobalCooldown == 15,
+                    "shared psycho global cooldown must be 15s");
+            helper.assertTrue(GameConstants.getBlackoutCooldownGlobal() == 1400,
+                    "shared blackout global cooldown must be 70s");
         });
     }
 

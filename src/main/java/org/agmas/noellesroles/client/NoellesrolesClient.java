@@ -1084,7 +1084,9 @@ public class NoellesrolesClient implements ClientModInitializer {
         ItemTooltipCallback.EVENT.register(((itemStack, tooltipContext, tooltipType, list) -> {
             tooltipHelper(TMMItems.DEFENSE_VIAL, itemStack, list);
             tooltipHelper(ModItems.DELUSION_VIAL, itemStack, list);
-            tooltipHelper(ModItems.ONCE_REVOLVER, itemStack, list);
+            if (!io.wifi.starrailexpress.game.modes.SREGamblerGameMode.isStarterRevolver(itemStack)) {
+                tooltipHelper(ModItems.ONCE_REVOLVER, itemStack, list);
+            }
             tooltipHelper(FunnyItems.PROBLEM_SET, itemStack, list);
             tooltipHelper(FunnyItems.SHISIYE, itemStack, list);
             tooltipHelper(FunnyItems.BOWEN_BADGE, itemStack, list);

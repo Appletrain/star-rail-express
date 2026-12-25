@@ -113,14 +113,16 @@ public class ZeroOneFiveGunItem extends SkinableItem {
             if (role != null && !role.onUseGun(user)) { return false; }
         }
         HitResult collision = getGunTarget(user);
+        Entity target = null;
         if (collision instanceof EntityHitResult entityHitResult) {
-            Entity target = entityHitResult.getEntity();
+            target = entityHitResult.getEntity();
             ClientPlayNetworking.send(new ZeroOneFiveShootPayload(target.getId(), false));
             CrosshairaddonsCompat.arrowHit();
         } else { ClientPlayNetworking.send(new ZeroOneFiveShootPayload(-1, false)); }
         user.setXRot(user.getXRot() - 4.0F);
         spawnHandParticle();
-        if (!user.isCreative()) {
+        if (!user.isCreative() && !org.agmas.noellesroles.content.entity.UndeadEntity
+                .shouldWaiveGunCooldown(gameComponent, user, target)) {
             user.getCooldowns().addCooldown(ModItems.ZERO_ONE_FIVE_GUN, SHOT_INTERVAL_TICKS);
         }
         return true;
@@ -214,6 +216,11 @@ public class ZeroOneFiveGunItem extends SkinableItem {
             if (entity instanceof Player player) { return player != user && GameUtils.isPlayerAliveAndSurvival(player); }
             return false;
         }, RANGE);
+        if (!(hit instanceof EntityHitResult)) {
+            HitResult undead = ProjectileUtil.getHitResultOnViewVector(user,
+                    entity -> entity instanceof org.agmas.noellesroles.content.entity.UndeadEntity && !entity.isRemoved(), RANGE);
+            if (undead instanceof EntityHitResult) { hit = undead; }
+        }
         return WeaponRaycastUtils.includeExtraTargets(user, hit, 30, false);
     }
     @Environment(EnvType.CLIENT)

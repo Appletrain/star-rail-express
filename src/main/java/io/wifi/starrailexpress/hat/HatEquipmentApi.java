@@ -5,6 +5,7 @@ import io.wifi.starrailexpress.SREClientConfig;
 import io.wifi.starrailexpress.api.SRERole;
 import io.wifi.starrailexpress.api.TMMRoles;
 import io.wifi.starrailexpress.client.SREClient;
+import io.wifi.starrailexpress.client.mirror.MirrorPlayerCopy;
 import io.wifi.starrailexpress.event.OnResolveDisplayedSkinOwner;
 import io.wifi.starrailexpress.game.roles.SpecialGameModeRoles;
 import net.fabricmc.api.EnvType;
@@ -53,12 +54,16 @@ public final class HatEquipmentApi {
     @Environment(EnvType.CLIENT)
     public static boolean isConcealedByFixedSkin(AbstractClientPlayer player) {
         if (SRE.isLobby || SREClient.isInLobby) return false;
-        if (SREClient.PLAYER_PSYCHO_CACHE.getOrDefault(player.getUUID(), false)) return true;
+        UUID uuid = player instanceof MirrorPlayerCopy mirror ? mirror.getSourceId() : player.getUUID();
+        if (SREClient.PLAYER_PSYCHO_CACHE.getOrDefault(uuid, false)) return true;
         if (SREClient.getLooseEndPenalty()) return true;
+        if (SREClient.gameComponent != null
+                && (SREClient.gameComponent.isPublicLooseEndVisual(uuid)
+                || SREClient.gameComponent.getPublicSkinRole(uuid) != null)) return true;
         if (RoleUtils.isPlayerTheJob(player, TMMRoles.LOOSE_END)
                 || RoleUtils.isPlayerTheJob(player, SpecialGameModeRoles.SUPER_LOOSE_END)) return true;
         if (SREClient.gameComponent != null) {
-            SRERole role = SREClient.gameComponent.getRole(player.getUUID());
+            SRERole role = SREClient.gameComponent.getRole(uuid);
             if (role != null) {
                 boolean slim = player.getSkin().model() == PlayerSkin.Model.SLIM;
                 if (role.getNormalSkin(player, slim) != null) return true;

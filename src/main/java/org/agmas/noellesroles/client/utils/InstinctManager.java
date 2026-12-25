@@ -107,6 +107,8 @@ public class InstinctManager {
             } else if (result.isFalse()) { return TrueFalseAndCustomResult.disallow(); }
         }
         SRERole selfRole = SREClient.gameComponent.getRole(self);
+        boolean selfConverted = SREClient.gameComponent.isConverted(self.getUUID());
+        SRERole selfDisplayRole = SREClient.gameComponent.getDisplayRole(self);
         SRERole targetRole = null;
         if (target instanceof Player targetPlayer) {
             targetRole = SREClient.gameComponent.getRole(targetPlayer);
@@ -152,7 +154,10 @@ public class InstinctManager {
                 return TrueFalseAndCustomResult.custom(color);
             } else if (result.isFalse()) { return TrueFalseAndCustomResult.disallow(); }
         }
-        {
+        boolean skipCivilianObserverForConvertedPlayerTarget = selfConverted
+                && target instanceof Player
+                && shouldUseDefaultKillerInstinct(instinctEnabled, selfDisplayRole);
+        if (!skipCivilianObserverForConvertedPlayerTarget) {
             ArrayList<InnerRoleInstinctFunction> funcs = RoleInstinctEvents.OBSERVER_HIGHLIGHT_EVENT
                     .getFunctions(selfRole.getIdentifier());
             if (funcs != null)
@@ -193,10 +198,14 @@ public class InstinctManager {
                 return TrueFalseAndCustomResult.custom(color);
             } else if (result.isFalse()) { return TrueFalseAndCustomResult.disallow(); }
         }
-        if (instinctEnabled && !selfRole.isVigilanteTeam() && selfRole.isKillerTeam() && selfRole.canUseInstinct()) {
-            return getDefaultKillerAliveInstinct(self, target, selfRole, targetRole);
+        if (shouldUseDefaultKillerInstinct(instinctEnabled, selfDisplayRole)) {
+            return getDefaultKillerAliveInstinct(self, target, selfDisplayRole, targetRole);
         }
         return TrueFalseAndCustomResult.pass();
+    }
+    public static boolean shouldUseDefaultKillerInstinct(boolean instinctEnabled, SRERole displayRole) {
+        return instinctEnabled && displayRole != null
+                && !displayRole.isVigilanteTeam() && displayRole.isKillerTeam() && displayRole.canUseInstinct();
     }
     private static boolean isKillerTeam(SRERole role) {
         if (SREClient.gameComponent == null) { return false; }
@@ -218,8 +227,11 @@ public class InstinctManager {
             if (macComp != null && macComp.otherworldActive) { return TrueFalseAndCustomResult.disallow(); }
         }
         if (SREClient.gameComponent.isRole(self, ModRoles.BANDIT)) {
-            if (target_role != null && SREClient.gameComponent.isKillerTeamRole(target_role)) {
-                if (RoleUtils.compareRole(target_role, ModRoles.LOST_KILLER) && target_player.distanceTo(self) >= 10) {
+            boolean killerTeammate = SREClient.gameComponent.isConverted(target_player.getUUID())
+                    || SREClient.gameComponent.isVisibleTeammate(target_player.getUUID())
+                    || (target_role != null && SREClient.gameComponent.isKillerTeamRole(target_role));
+            if (killerTeammate) {
+                if (target_role != null && RoleUtils.compareRole(target_role, ModRoles.LOST_KILLER) && target_player.distanceTo(self) >= 10) {
                     return TrueFalseAndCustomResult.disallow();
                 }
             } else {
@@ -233,8 +245,12 @@ public class InstinctManager {
         if (serverColor != null) {
             return TrueFalseAndCustomResult.custom(serverColor);
         }
+        if (SREClient.gameComponent.isConverted(target_player.getUUID())) {
+            return TrueFalseAndCustomResult.custom(Color.RED.getRGB());
+        }
         if (SREClient.gameComponent.isRole(self, ModRoles.MA_CHEN_XU)
                 && !SREClient.gameComponent.isVisibleTeammate(target_player.getUUID())
+                && !SREClient.gameComponent.isConverted(target_player.getUUID())
                 && (target_role == null || (!target_role.canUseKiller() && !target_role.isNeutralForKiller()))) {
             if (SREPlayerMoodComponent.KEY.get(target_player).getMood() <= 0.1) {
                 return TrueFalseAndCustomResult.custom(Color.CYAN.getRGB());

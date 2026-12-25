@@ -19,6 +19,7 @@ import io.wifi.starrailexpress.network.original.StoreOfferBuyPayload;
 import io.wifi.starrailexpress.shop.OfferKey;
 import io.wifi.starrailexpress.shop.ShopPriceSyncServer;
 import io.wifi.starrailexpress.shop.ShopPriceTable;
+import io.wifi.starrailexpress.shop.ShopPurchaseCooldownTracker;
 import io.wifi.starrailexpress.util.ShopEntry;
 import net.fabricmc.fabric.api.gametest.v1.FabricGameTest;
 import net.fabricmc.fabric.api.networking.v1.PacketSender;
@@ -108,6 +109,12 @@ public class OfferGameTest implements FabricGameTest {
         StoreOfferBuyPayload.receive(displayed(player, id, price), new Context(player));
     }
 
+    private static void advancePurchaseDebounce(SREPlayerShopComponent shop) {
+        for (int t = 0; t < ShopPurchaseCooldownTracker.ANTI_DOUBLE_CLICK_COOLDOWN_TICKS; t++) {
+            shop.serverTick();
+        }
+    }
+
     private static List<GameReplayData.ReplayEvent> purchases(ServerPlayer player) {
         return SRE.REPLAY_MANAGER.currentReplayData.getTimeline().stream()
                 .filter(e -> e.getType() == GameReplayData.EventType.STORE_BUY && player.getUUID().equals(e.getSourcePlayer()))
@@ -161,9 +168,18 @@ public class OfferGameTest implements FabricGameTest {
                         "Wrong item or charge for " + id);
             }
             var frame = ResourceLocation.parse("exposure:photograph_frame");
+            var frameItem = BuiltInRegistries.ITEM.get(frame);
+            test.assertTrue(shop.getPurchaseCooldownRemainingTicks(frameItem)
+                            == ShopPurchaseCooldownTracker.ANTI_DOUBLE_CLICK_COOLDOWN_TICKS,
+                    "Zero-CD shop item did not receive 0.5s anti-double-click cooldown");
             buy(player, OfferKey.itemId(frame), 200);
+            test.assertTrue(shop.balance == balance && player.getInventory().countItem(frameItem) == 1,
+                    "Immediate double-click was not blocked by 0.5s anti-double-click cooldown");
+            advancePurchaseDebounce(shop);
             buy(player, OfferKey.itemId(frame), 200);
-            test.assertTrue(shop.balance == balance - 200 && player.getInventory().countItem(BuiltInRegistries.ITEM.get(frame)) == 2,
+            advancePurchaseDebounce(shop);
+            buy(player, OfferKey.itemId(frame), 200);
+            test.assertTrue(shop.balance == balance - 200 && player.getInventory().countItem(frameItem) == 2,
                     "Frame callback did not enforce the two-frame limit");
         });
         test.succeed();
@@ -386,6 +402,7 @@ public class OfferGameTest implements FabricGameTest {
                 StoreOfferBuyPayload.receive(success, new Context(player));
                 test.assertTrue(attempts.get() == 2 && inventory.countItem(Items.STICK) == 1
                         && shop.balance == 1950 && purchases(player).size() == 1, "Duplicate charge or grant");
+                advancePurchaseDebounce(shop);
                 buy(player, first.offerId(), 50);
                 buy(player, first.offerId(), 50);
                 test.assertTrue(attempts.get() == 3 && inventory.countItem(Items.STICK) == 1

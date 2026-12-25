@@ -64,6 +64,10 @@ public record GunShootPayload(int target) implements CustomPacketPayload {
                 if (!hooks.loaded(mainHandStack)) { return; }
             }
             boolean isOnceRevolver = hooks.onceRevolver(mainHandStack);
+            boolean isGamblerModeStarter = hooks.gamblerModeStarter(mainHandStack);
+            if (isGamblerModeStarter && !hooks.allowGamblerModeStarterShot(player, mainHandStack)) {
+                return;
+            }
             if (isOnceRevolver && mainHandStack.isDamageableItem()
                     && mainHandStack.getDamageValue() >= mainHandStack.getMaxDamage()) {
                 return;
@@ -102,13 +106,16 @@ public record GunShootPayload(int target) implements CustomPacketPayload {
                 }
                 backfire = IsShootBackFire.EVENT.invoker().isShootBackFire(player, target);
                 boolean shouldDropRevolver = game.isInnocent(target) && !player.isCreative()
-                        && mainHandStack.is(TMMItemTags.GUNS) && !mainHandStack.is(TMMItems.DERRINGER);
+                        && mainHandStack.is(TMMItemTags.GUNS) && !mainHandStack.is(TMMItems.DERRINGER)
+                        && !isGamblerModeStarter;
                 var dropresult = AllowShootRevolverDrop.EVENT.invoker().allowDrop(player, target);
                 dropresult = io.wifi.starrailexpress.game.ProductionBalance.gunDrop(player, target, dropresult);
-                if (dropresult.equals(TrueFalseResult.FALSE)) {
+                if (isGamblerModeStarter) {
+                    shouldDropRevolver = false;
+                } else if (dropresult.equals(TrueFalseResult.FALSE)) {
                     shouldDropRevolver = false;
                 } else if (dropresult.equals(TrueFalseResult.TRUE)) { shouldDropRevolver = true; }
-                boolean shouldDropBrokenKillerGun = !dropresult.equals(TrueFalseResult.FALSE)
+                boolean shouldDropBrokenKillerGun = !isGamblerModeStarter && !dropresult.equals(TrueFalseResult.FALSE)
                         && BrokenGunDropUtils.shouldBreakKillerGunOnGunKill(game, player, target, mainHandStack);
                 if (backfire) {
                     GameUtils.killPlayer(player, true, null, GameConstants.DeathReasons.BACKFIRE);
@@ -157,9 +164,10 @@ public record GunShootPayload(int target) implements CustomPacketPayload {
                 PacketTracker.sendToClient(player, new ShootMuzzleS2CPayload(player.getId()));
             }
             if (!player.isCreative() && mainHandStack.is(TMMItemTags.COOLDOWN_GUNS)) {
+                int cooldownTicks = shot.cooldown(baseCooldown);
                 var cooldowns = player.getCooldowns();
-                if (!cooldowns.isOnCooldown(mainHandStack.getItem())) {
-                    cooldowns.addCooldown(mainHandStack.getItem(), shot.cooldown(baseCooldown));
+                if (cooldownTicks > 0 && !cooldowns.isOnCooldown(mainHandStack.getItem())) {
+                    cooldowns.addCooldown(mainHandStack.getItem(), cooldownTicks);
                 }
             }
             shot.finish();

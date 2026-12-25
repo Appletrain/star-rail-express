@@ -38,6 +38,8 @@ public interface BuiltinRoleModuleHooks {
     default boolean loaded(ItemStack stack) { return true; }
     default void consumeRound(ItemStack stack) {}
     default boolean onceRevolver(ItemStack stack) { return false; }
+    default boolean gamblerModeStarter(ItemStack stack) { return false; }
+    default boolean allowGamblerModeStarterShot(ServerPlayer player, ItemStack stack) { return true; }
     default boolean executioner(ItemStack stack) { return false; }
     default boolean clearBandit(Player player) { return false; }
     default boolean trainingTarget(ServerLevel level, BlockPos pos) { return false; }

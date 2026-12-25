@@ -40,18 +40,19 @@ public class VoodooPlayerWidget extends Button {
             return;
         VoodooPlayerComponent voodooPlayerComponent = (VoodooPlayerComponent) VoodooPlayerComponent.KEY.getNullable(player);
         final var abilityPlayerComponent = SREAbilityPlayerComponent.KEY.get(player);
-        if (voodooPlayerComponent == null || abilityPlayerComponent == null)
+        if (abilityPlayerComponent == null)
             return;
-        final var target = voodooPlayerComponent.target;
-        if (target == null)
-            return;
+        final var target = voodooPlayerComponent != null ? voodooPlayerComponent.target : null;
         var skinTextures = targetPlayerEntry.getSkin();
         if (skinTextures == null || skinTextures.texture() == null)
             return;
         final var textRenderer = Minecraft.getInstance().font;
         if (textRenderer == null)
             return;
-        if (abilityPlayerComponent.cooldown == 0 && !player.hasEffect(ModEffects.SAFE_TIME)) {
+        final boolean selected = target != null && target.equals(targetUUID);
+        final boolean onCooldown = abilityPlayerComponent.cooldown > 0;
+        final boolean inSafeTime = player.hasEffect(ModEffects.SAFE_TIME);
+        if (!onCooldown && !inSafeTime) {
             context.blitSprite(ShopEntry.Type.TOOL.getTexture(), this.getX() - 7, this.getY() - 7, 30, 30);
             PlayerFaceRenderer.draw(context, skinTextures.texture(), this.getX(), this.getY(), 16);
             if (this.isHovered()) {
@@ -62,25 +63,33 @@ public class VoodooPlayerWidget extends Button {
                             this.getY() - 9);
                 }
             }
-            if (target.equals(targetUUID)) {
+            if (selected) {
                 var text = Component.translatable("widget.general.select");
                 context.renderTooltip(textRenderer, text, this.getX() - 4 - textRenderer.width(text) / 2, this.getY() - 9);
                 this.drawShopSlotHighlight(context, this.getX(), this.getY(), 0);
             }
-        }
-        if (abilityPlayerComponent.cooldown > 0) {
+        } else {
             context.setColor(0.25f, 0.25f, 0.25f, 0.5f);
             context.blitSprite(ShopEntry.Type.TOOL.getTexture(), this.getX() - 7, this.getY() - 7, 30, 30);
             PlayerFaceRenderer.draw(context, skinTextures.texture(), this.getX(), this.getY(), 16);
             if (this.isHovered()) { this.drawShopSlotHighlight(context, this.getX(), this.getY(), 0); }
-            if (target.equals(targetUUID)) {
+            if (selected) { this.drawShopSlotHighlight(context, this.getX(), this.getY(), 0); }
+            context.setColor(1f, 1f, 1f, 1f);
+            if (this.isHovered()) {
+                final var displayName = targetPlayerEntry.getProfile().getName();
+                if (displayName != null) {
+                    context.renderTooltip(textRenderer, Component.nullToEmpty(displayName), this.getX() - 4 - 10,
+                            this.getY() - 9);
+                }
+            }
+            if (selected) {
                 var text = Component.translatable("widget.general.selected");
                 context.renderTooltip(textRenderer, text, this.getX() - 4 - textRenderer.width(text) / 2, this.getY() - 9);
-                this.drawShopSlotHighlight(context, this.getX(), this.getY(), 0);
             }
-            context.setColor(1f, 1f, 1f, 1f);
-            context.drawString(textRenderer, abilityPlayerComponent.cooldown / 20 + "", this.getX(), this.getY(),
-                    Color.RED.getRGB(), true);
+            if (onCooldown) {
+                context.drawString(textRenderer, abilityPlayerComponent.cooldown / 20 + "", this.getX(), this.getY(),
+                        Color.RED.getRGB(), true);
+            }
         }
     }
     private void drawShopSlotHighlight(GuiGraphics context, int x, int y, int z) {

@@ -500,14 +500,14 @@ public class RoleInstinctRegister {
                     return TrueFalseAndCustomResult.pass();
                 });
         RoleInstinctEvents.TARGET_HIGHLIGHT_EVENT.register(ModRoles.GHOST_ID, (client, viewer, target, isInstinctEnabled) -> {
-                    if (SREClient.gameComponent != null && isKillerTeam(SREClient.gameComponent.getRole(viewer))
+                    if (SREClient.gameComponent != null && SREClient.gameComponent.isKillerTeam(viewer)
                             && SREClient.isPlayerAliveAndInSurvival())
                         return TrueFalseAndCustomResult.disallow();
                     return TrueFalseAndCustomResult.pass();
                 });
         RoleInstinctEvents.TARGET_HIGHLIGHT_EVENT.register(ModRoles.CANDLE_BEARER_ID,
                 (client, viewer, target, isInstinctEnabled) -> {
-                    if (SREClient.gameComponent != null && isKillerTeam(SREClient.gameComponent.getRole(viewer))
+                    if (SREClient.gameComponent != null && SREClient.gameComponent.isKillerTeam(viewer)
                             && SREClient.isPlayerAliveAndInSurvival())
                         return TrueFalseAndCustomResult.disallow();
                     return TrueFalseAndCustomResult.pass();
@@ -515,7 +515,7 @@ public class RoleInstinctRegister {
         RoleInstinctEvents.TARGET_HIGHLIGHT_EVENT.register(ModRoles.NOSTALGIST_ID,
                 (client, viewer, target, isInstinctEnabled) -> {
                     if (target instanceof Player targetPlayer && targetPlayer.hasEffect(ModEffects.NOSTALGIST_BACKWORLD)
-                            && SREClient.gameComponent != null && isKillerTeam(SREClient.gameComponent.getRole(viewer))
+                            && SREClient.gameComponent != null && SREClient.gameComponent.isKillerTeam(viewer)
                             && SREClient.isPlayerAliveAndInSurvival())
                         return TrueFalseAndCustomResult.disallow();
                     return TrueFalseAndCustomResult.pass();
@@ -596,9 +596,6 @@ public class RoleInstinctRegister {
                 return TrueFalseAndCustomResult.custom(SEModifiers.LOVERS.color());
             return TrueFalseAndCustomResult.pass();
         });
-    }
-    private static boolean isKillerTeam(SRERole role) {
-        return SREClient.gameComponent != null && SREClient.gameComponent.isKillerTeamRole(role);
     }
     private static boolean isGhostEyeRole(Player self) {
         if (self == null || SREClient.gameComponent == null)

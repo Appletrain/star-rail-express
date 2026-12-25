@@ -35,8 +35,8 @@ public class VoodooDeathHandler {
                 VoodooPlayerComponent voodooPlayerComponent = VoodooPlayerComponent.KEY.getNullable(victim);
                 if (voodooPlayerComponent == null || voodooPlayerComponent.target == null) { return; }
                 UUID targetUuid = voodooPlayerComponent.target;
-                voodooPlayerComponent.setTarget(null);
                 if (targetUuid.equals(victim.getUUID())) { return; }
+                voodooPlayerComponent.setTarget(victim.getUUID());
                 Player voodooed = victim.level().getPlayerByUUID(targetUuid);
                 if (voodooed != null && GameUtils.isPlayerAliveAndSurvival(voodooed) && voodooed != victim) {
                     if (victim instanceof ServerPlayer serverVictim) {

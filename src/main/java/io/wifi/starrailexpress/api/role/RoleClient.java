@@ -69,6 +69,15 @@ public final class RoleClient {
     public static boolean isPlayerSpectatingOrCreative() { return SREClient.isPlayerSpectatingOrCreative(); }
     public static boolean isPlayerSpectator() { return SREClient.isPlayerSpectator(); }
     public static boolean getLooseEndPenalty() { return SREClient.getLooseEndPenalty(); }
+    public static @Nullable SRERole publicSkinRole(@Nullable UUID player) {
+        return SREClient.gameComponent == null || player == null ? null : SREClient.gameComponent.getPublicSkinRole(player);
+    }
+    public static boolean hasPublicFixedSkin(@Nullable UUID player) {
+        return publicSkinRole(player) != null;
+    }
+    public static boolean isPublicLooseEndVisual(@Nullable UUID player) {
+        return SREClient.gameComponent != null && player != null && SREClient.gameComponent.isPublicLooseEndVisual(player);
+    }
     public static boolean localPsychoActive() { return SREClient.localPlayerPsychoActive; }
     public static boolean psychoActive(UUID player) {
         return Boolean.TRUE.equals(SREClient.PLAYER_PSYCHO_CACHE.get(player));

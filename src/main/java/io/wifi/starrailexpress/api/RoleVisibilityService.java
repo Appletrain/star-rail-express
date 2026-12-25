@@ -10,6 +10,8 @@ import net.fabricmc.fabric.api.networking.v1.PlayerLookup;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.entity.player.Player;
+import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -86,18 +88,46 @@ public final class RoleVisibilityService {
         return SRERoleWorldComponent.KEY.get(level).visibility();
     }
 
+    private static final ResourceLocation LOOSE_END_ID =
+            ResourceLocation.fromNamespaceAndPath("starrailexpress", "loose_end");
+    private static final ResourceLocation SUPER_LOOSE_END_ID =
+            ResourceLocation.fromNamespaceAndPath("xiao_hei_hand", "super_loose_end");
+
+    public static boolean isLooseEndRole(@Nullable SRERole role) {
+        if (role == null) return false;
+        ResourceLocation id = role.identifier();
+        return LOOSE_END_ID.equals(id) || SUPER_LOOSE_END_ID.equals(id);
+    }
+
+    public static boolean hasPublicFixedSkin(@Nullable SRERole role, @Nullable Player player) {
+        if (role == null) return false;
+        if (isLooseEndRole(role)) return true;
+        try {
+            return role.getNormalSkin(player, false) != null || role.getNormalSkin(player, true) != null;
+        } catch (RuntimeException | LinkageError ignored) {
+            return false;
+        }
+    }
+
     private enum Access { NONE, SELF, PLAYING, OBSERVER, FINAL }
     private record Grant(int viewerId, int targetId, SRERole viewerRole, SRERole targetRole, long until) {}
     public record View(Map<UUID, SRERole> roles, Set<UUID> teammates, Set<UUID> inspected,
                        Set<UUID> instinctHidden, Map<UUID, Integer> instinctColors,
                        Set<UUID> hiddenWhenEnabled,
+                       Map<UUID, ResourceLocation> publicSkinRoles,
                        boolean finalRoles, boolean active) {
         public View(Map<UUID, SRERole> roles, Set<UUID> teammates, Set<UUID> inspected,
+                    Set<UUID> instinctHidden, Map<UUID, Integer> instinctColors,
+                    Set<UUID> hiddenWhenEnabled,
+                    boolean finalRoles, boolean active) {
+            this(roles, teammates, inspected, instinctHidden, instinctColors, hiddenWhenEnabled, Map.of(), finalRoles, active);
+        }
+        public View(Map<UUID, SRERole> roles, Set<UUID> teammates, Set<UUID> inspected,
                     Set<UUID> instinctHidden, Map<UUID, Integer> instinctColors, boolean finalRoles, boolean active) {
-            this(roles, teammates, inspected, instinctHidden, instinctColors, Set.of(), finalRoles, active);
+            this(roles, teammates, inspected, instinctHidden, instinctColors, Set.of(), Map.of(), finalRoles, active);
         }
         public View(Map<UUID, SRERole> roles, Set<UUID> teammates, Set<UUID> inspected, boolean finalRoles, boolean active) {
-            this(roles, teammates, inspected, Set.of(), Map.of(), finalRoles, active);
+            this(roles, teammates, inspected, Set.of(), Map.of(), Set.of(), Map.of(), finalRoles, active);
         }
     }
 
@@ -160,10 +190,20 @@ public final class RoleVisibilityService {
         var instinctHidden = new HashSet<UUID>();
         var hiddenWhenEnabled = new HashSet<UUID>();
         var instinctColors = new HashMap<UUID, Integer>();
+        var publicSkinRoles = new HashMap<UUID, ResourceLocation>();
         var view = new View(visible, teammates, inspected, instinctHidden, instinctColors, hiddenWhenEnabled,
-                access == Access.FINAL, access != Access.NONE);
+                publicSkinRoles, access == Access.FINAL, access != Access.NONE);
         if (access == Access.NONE) return view;
         var roles = SRERoleWorldComponent.KEY.get(world).roleView();
+        for (var entry : roles.entrySet()) {
+            UUID target = entry.getKey();
+            SRERole role = entry.getValue();
+            if (target == null || role == null) continue;
+            Player targetPlayer = world.getPlayerByUUID(target);
+            if (hasPublicFixedSkin(role, targetPlayer)) {
+                publicSkinRoles.put(target, role.identifier());
+            }
+        }
         UUID self = viewer.getUUID();
         SRERole own = roles.get(self);
         if (own != null) visible.put(self, own);
@@ -271,9 +311,13 @@ public final class RoleVisibilityService {
     public void tick() {
         boolean checkInstinct = instinctDirty || (world.getGameTime() % 4L) == 0L;
         instinctDirty = false;
-        if (sentAccess.isEmpty() && grants.isEmpty() && !checkInstinct) return;
+        var players = world.players();
+        if (players.isEmpty()) return;
+        var game = SREGameWorldComponent.KEY.get(world);
+        if (game.getGameStatus() == SREGameWorldComponent.GameStatus.INACTIVE
+                && sentAccess.isEmpty() && grants.isEmpty() && bodyReaders.isEmpty()) return;
         Map<UUID, SRERole> roles = checkInstinct ? SRERoleWorldComponent.KEY.get(world).roleView() : Map.of();
-        for (ServerPlayer viewer : world.players()) {
+        for (ServerPlayer viewer : players) {
             UUID id = viewer.getUUID();
             Access access = access(viewer);
             boolean canRead = canInspectBodies(viewer, access);
@@ -282,15 +326,16 @@ public final class RoleVisibilityService {
                     PlayerBodyEntityComponent.KEY.syncWith(viewer, body.asComponentProvider());
                 }
             }
-            boolean changed = sentAccess.containsKey(id) && sentAccess.get(id) != access;
+            Access previous = sentAccess.get(id);
+            boolean changed = previous == null ? access != Access.NONE : previous != access;
             var authorized = grants.get(id);
             if (authorized != null) {
                 changed |= authorized.entrySet().removeIf(entry -> access != Access.PLAYING
                         || !valid(viewer, entry.getKey(), entry.getValue()));
                 if (authorized.isEmpty()) grants.remove(id);
             }
-            if (!changed && checkInstinct && sentAccess.containsKey(id)
-                    && (access == Access.PLAYING || (access == Access.SELF && SREGameWorldComponent.KEY.get(world).isRunning()))) {
+            if (!changed && checkInstinct && previous != null
+                    && (access == Access.PLAYING || (access == Access.SELF && game.isRunning()))) {
                 SRERole own = roles.get(id);
                 var hidden = new HashSet<UUID>();
                 var hiddenWhenEnabled = new HashSet<UUID>();

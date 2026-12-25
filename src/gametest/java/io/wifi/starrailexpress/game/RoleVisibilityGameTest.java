@@ -26,11 +26,13 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.network.CommonListenerCookie;
 import net.minecraft.world.level.GameType;
+import org.agmas.noellesroles.component.DeathPenaltyComponent;
 import org.agmas.noellesroles.game.roles.innocence.magician.MagicianPlayerComponent;
 import org.agmas.noellesroles.role.ModRoles;
 import org.agmas.noellesroles.role.touhou.RedHouseRoles;
 import org.ladysnake.cca.internal.base.ComponentUpdatePayload;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -134,6 +136,16 @@ public final class RoleVisibilityGameTest implements FabricGameTest {
                     "Hidden killer received team information");
             game.addRole(ally, TMMRoles.KILLER);
             helper.assertTrue(observerWire.view().getRoles().equals(game.getRoles()), "Spectator missing roles");
+            game.addRole(target, TMMRoles.LOOSE_END);
+            helper.assertTrue(normalWire.view().getRole(target) == null
+                    && normalWire.view().getPublicSkinRole(target.getUUID()) == TMMRoles.LOOSE_END
+                    && normalWire.view().isPublicLooseEndVisual(target.getUUID())
+                    && observerWire.view().getRole(target) == TMMRoles.LOOSE_END,
+                    "Loose end public fixed skin failed to sync without leaking role");
+            game.addRole(target, ModRoles.BOMBER);
+            helper.assertTrue(normalWire.view().getPublicSkinRole(target.getUUID()) == null
+                    && !normalWire.view().isPublicLooseEndVisual(target.getUUID()),
+                    "Stale loose end public fixed skin survived role change");
             helper.assertTrue(service.grant(scout, target, 100) && scoutWire.view().isInspected(target.getUUID())
                     && scoutWire.view().getRoles().keySet().equals(Set.of(scout.getUUID(), target.getUUID())), "Grant scope");
             service.revoke(scout, target.getUUID());
@@ -331,6 +343,106 @@ public final class RoleVisibilityGameTest implements FabricGameTest {
             legacy.putString("GameMode", "bad mode");
             restored.readFromNbt(legacy, world.registryAccess());
             helper.assertTrue(restored.getGameMode() == SREGameModes.MURDER && !restored.isRunning(), "Invalid mode fallback");
+        }
+        helper.succeed();
+    }
+
+    private static final class JoinRoleCapture extends ChannelOutboundHandlerAdapter {
+        private final net.minecraft.core.RegistryAccess registries;
+        final List<SRERoleWorldComponent> views = new ArrayList<>();
+
+        JoinRoleCapture(net.minecraft.core.RegistryAccess registries) {
+            this.registries = registries;
+        }
+
+        @Override public void write(ChannelHandlerContext context, Object packet, ChannelPromise promise) throws Exception {
+            if (packet instanceof ClientboundCustomPayloadPacket custom && custom.payload() instanceof ComponentUpdatePayload<?> update
+                    && update.componentKeyId().equals(SRERoleWorldComponent.KEY.getId())) {
+                var buffer = new RegistryFriendlyByteBuf(update.buf().duplicate(), registries);
+                var view = new SRERoleWorldComponent(null);
+                view.applySyncPacket(buffer);
+                views.add(view);
+            }
+            super.write(context, packet, promise);
+        }
+    }
+
+    @GameTest(template = EMPTY_STRUCTURE)
+    public void midGameJoinerSeesGhostWithoutConspiratorAndRespectsPenaltyWithConspirator(GameTestHelper helper) {
+        var world = helper.getLevel();
+        var game = SREGameWorldComponent.KEY.get(world);
+        var previous = game.gameMode;
+        var service = RoleVisibilityService.get(world);
+        try (var ghost = new TestPlayer(world, "mid_ghost");
+             var killer = new TestPlayer(world, "mid_killer")) {
+            ghost.setGameMode(GameType.ADVENTURE);
+            killer.setGameMode(GameType.ADVENTURE);
+            game.gameMode = SREGameModes.MURDER;
+            game.addRole(ghost, ModRoles.GHOST, false);
+            game.addRole(killer, TMMRoles.KILLER, false);
+            game.setGameStatus(GameStatus.ACTIVE);
+
+            // Case 1: Mid-game joiner without Conspirator becomes SPECTATOR with full observer view of Ghost.
+            var freeJoinCapture = new JoinRoleCapture(world.registryAccess());
+            try (var lateFree = new TestPlayer(world, "mid_join_free", channel -> channel.pipeline().addLast(freeJoinCapture))) {
+                lateFree.channel.runPendingTasks();
+                helper.assertTrue(lateFree.isSpectator(), "Mid-game joiner was not placed in SPECTATOR");
+                helper.assertTrue(!DeathPenaltyComponent.hasPenalty(lateFree), "Unexpected death penalty without Conspirator");
+                helper.assertTrue(!freeJoinCapture.views.isEmpty(), "Mid-game joiner missed initial SRERoleWorldComponent sync");
+                var initial = freeJoinCapture.views.getLast();
+                helper.assertTrue(initial.getRole(ghost) == ModRoles.GHOST
+                        && !initial.isInstinctHidden(ghost.getUUID(), true),
+                        "Mid-game spectator missed Ghost role or had Ghost instinct-hidden: " + initial.getRoles());
+
+                // Regression: RoleVisibilityService.tick() must self-heal a viewer missing from sentAccess (e.g. after reset()).
+                service.reset();
+                var healedWire = new Capture(lateFree);
+                service.tick();
+                helper.assertTrue(healedWire.view().getRole(ghost) == ModRoles.GHOST
+                        && !healedWire.view().isInstinctHidden(ghost.getUUID(), true),
+                        "RoleVisibilityService.tick() failed to resync viewer missing from sentAccess");
+            }
+
+            // Case 2: Mid-game joiner with living Conspirator receives DeathPenalty before initial role sync (zero leak).
+            game.addRole(killer, ModRoles.CONSPIRATOR);
+            var restrictedJoinCapture = new JoinRoleCapture(world.registryAccess());
+            try (var lateRestricted = new TestPlayer(world, "mid_join_consp", channel -> channel.pipeline().addLast(restrictedJoinCapture))) {
+                lateRestricted.channel.runPendingTasks();
+                helper.assertTrue(lateRestricted.isSpectator(), "Conspirator mid-game joiner was not SPECTATOR");
+                helper.assertTrue(DeathPenaltyComponent.hasPenalty(lateRestricted),
+                        "Mid-game joiner did not receive Conspirator death penalty");
+                helper.assertTrue(!restrictedJoinCapture.views.isEmpty(), "Conspirator mid-game joiner missed initial role view");
+                for (var view : restrictedJoinCapture.views) {
+                    helper.assertTrue(view.getRole(ghost) == null && view.getRole(killer) == null,
+                            "Conspirator mid-game joiner leaked roles during placeNewPlayer: " + view.getRoles());
+                    helper.assertTrue(!view.isInstinctHidden(ghost.getUUID(), true),
+                            "Spectator should not receive living-player instinctHidden for Ghost");
+                }
+
+                // Once Conspirator is eliminated, penalty clears and next visibility tick promotes joiner to OBSERVER.
+                var restoredWire = new Capture(lateRestricted);
+                killer.setGameMode(GameType.SPECTATOR);
+                DeathPenaltyComponent.KEY.get(lateRestricted).serverTick();
+                helper.assertTrue(!DeathPenaltyComponent.hasPenalty(lateRestricted),
+                        "Conspirator penalty failed to clear after Conspirator elimination");
+                service.tick();
+                helper.assertTrue(restoredWire.view().getRole(ghost) == ModRoles.GHOST
+                        && !restoredWire.view().isInstinctHidden(ghost.getUUID(), true),
+                        "Mid-game joiner did not regain Ghost observer view after penalty cleared");
+            }
+
+            // Case 3: Inactive game must never apply Conspirator death penalty on join.
+            game.setGameStatus(GameStatus.INACTIVE);
+            killer.setGameMode(GameType.ADVENTURE);
+            game.addRole(killer, ModRoles.CONSPIRATOR, false);
+            try (var inactiveJoin = new TestPlayer(world, "mid_join_idle")) {
+                helper.assertTrue(!DeathPenaltyComponent.hasPenalty(inactiveJoin),
+                        "Inactive world applied Conspirator death penalty on join");
+            }
+        } finally {
+            game.gameMode = previous;
+            game.clearRoleMap(false);
+            game.setGameStatus(GameStatus.INACTIVE);
         }
         helper.succeed();
     }

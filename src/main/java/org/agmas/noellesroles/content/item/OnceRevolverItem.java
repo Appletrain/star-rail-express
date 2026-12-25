@@ -13,6 +13,7 @@ import io.wifi.starrailexpress.client.render.TMMRenderLayers;
 import io.wifi.starrailexpress.compat.CrosshairaddonsCompat;
 import io.wifi.starrailexpress.content.item.SkinableItem;
 import io.wifi.starrailexpress.game.GameUtils;
+import io.wifi.starrailexpress.game.modes.SREGamblerGameMode;
 import io.wifi.starrailexpress.network.original.GunShootPayload;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.minecraft.world.InteractionHand;
@@ -28,6 +29,7 @@ import net.minecraft.world.phys.HitResult;
 import org.agmas.noellesroles.content.effects.TimeStopEffect;
 import org.agmas.noellesroles.init.ModEffects;
 import org.agmas.noellesroles.init.ModItems;
+import org.agmas.noellesroles.role.ModRoles;
 import org.jetbrains.annotations.NotNull;
 public class OnceRevolverItem extends SkinableItem {
     public OnceRevolverItem(Item.Properties settings) { super(settings); }
@@ -51,6 +53,10 @@ public class OnceRevolverItem extends SkinableItem {
                             && !TimeStopEffect.canMovePlayers.contains(user.getUUID()))) {
                 return InteractionResultHolder.fail(stack);
             }
+            if (SREGamblerGameMode.isStarterRevolver(stack) && !gameComponent.isRole(user, ModRoles.GAMBLER)) {
+                SREGamblerGameMode.clearStarterRevolvers(user);
+                return InteractionResultHolder.fail(stack);
+            }
         }
         if (gameComponent != null) {
             SRERole role = gameComponent.getRole(user);
@@ -69,20 +75,25 @@ public class OnceRevolverItem extends SkinableItem {
                             && !TimeStopEffect.canMovePlayers.contains(user.getUUID()))) {
                 return InteractionResultHolder.fail(stack);
             }
+            if (SREGamblerGameMode.isStarterRevolver(stack) && !gameComponent.isRole(user, ModRoles.GAMBLER)) {
+                return InteractionResultHolder.fail(stack);
+            }
         }
         if (gameComponent != null) {
             SRERole role = gameComponent.getRole(user);
             if (role != null && !role.onUseGun(user)) { return InteractionResultHolder.fail(stack); }
         }
         HitResult collision = getGunTarget(user);
+        Entity target = null;
         if (collision instanceof EntityHitResult entityHitResult) {
-            Entity target = entityHitResult.getEntity();
+            target = entityHitResult.getEntity();
             ClientPlayNetworking.send(new GunShootPayload(target.getId()));
             CrosshairaddonsCompat.arrowHit();
         } else { ClientPlayNetworking.send(new GunShootPayload(-1)); }
         user.setXRot(user.getXRot() - 4.0F);
         spawnHandParticle();
-        if (!user.isCreative()) {
+        if (!user.isCreative() && !org.agmas.noellesroles.content.entity.UndeadEntity
+                .shouldWaiveGunCooldown(gameComponent, user, target)) {
             user.getCooldowns().addCooldown(ModItems.ONCE_REVOLVER, SREConfig.instance().revolverCooldown * 20);
         }
         return InteractionResultHolder.consume(stack);
@@ -106,6 +117,11 @@ public class OnceRevolverItem extends SkinableItem {
             var10000 = false;
             return var10000;
         }, 15.0);
+        if (!(hit instanceof EntityHitResult)) {
+            HitResult undead = ProjectileUtil.getHitResultOnViewVector(user,
+                    entity -> entity instanceof org.agmas.noellesroles.content.entity.UndeadEntity && !entity.isRemoved(), 15.0);
+            if (undead instanceof EntityHitResult) { hit = undead; }
+        }
         return WeaponRaycastUtils.includeExtraTargets(user, hit, 15, false);
     }
     @Override public String getItemSkinType() { return "revolver"; }

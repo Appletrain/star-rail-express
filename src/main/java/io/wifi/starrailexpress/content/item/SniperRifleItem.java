@@ -97,8 +97,9 @@ public class SniperRifleItem extends Item implements HeldLikeRevolver {
     private static void shoot(Level world, Player user, ItemStack stack) {
         if (world.isClientSide) {
             HitResult collision = getGunTarget(user);
+            Entity target = null;
             if (collision instanceof EntityHitResult entityHitResult) {
-                Entity target = entityHitResult.getEntity();
+                target = entityHitResult.getEntity();
                 ClientPlayNetworking.send(new SniperShootPayload(SniperShootPayload.Action.SHOOT, target.getId()));
                 CrosshairaddonsCompat.arrowHit();
                 spawnSmokeTrail(world, user, collision.getLocation());
@@ -111,7 +112,10 @@ public class SniperRifleItem extends Item implements HeldLikeRevolver {
             }
             user.setXRot(user.getXRot() - 4);
             spawnHandParticle();
-            if (!user.isCreative()) { user.getCooldowns().addCooldown(stack.getItem(), 80); }
+            if (!user.isCreative() && !org.agmas.noellesroles.content.entity.UndeadEntity
+                    .shouldWaiveGunCooldown(SREClient.gameComponent, user, target)) {
+                user.getCooldowns().addCooldown(stack.getItem(), 80);
+            }
         }
     }
     @Environment(EnvType.CLIENT)
@@ -145,6 +149,11 @@ public class SniperRifleItem extends Item implements HeldLikeRevolver {
                 entity -> entity instanceof Player player && GameUtils.isPlayerAliveAndSurvival(player)
                         || entity instanceof RainbowHorseEntity || entity instanceof CanyuesaHorseEntity
                         || entity instanceof SuperPigHorseEntity, 200F);
+        if (!(hit instanceof EntityHitResult)) {
+            HitResult undead = SniperProjectileUtil.getSniperHitResult(user,
+                    entity -> entity instanceof org.agmas.noellesroles.content.entity.UndeadEntity && !entity.isRemoved(), 200F);
+            if (undead instanceof EntityHitResult) { hit = undead; }
+        }
         return WeaponRaycastUtils.includeExtraTargets(user, hit, 200, true);
     }
     public static boolean hasScopeAttached(ItemStack stack) {

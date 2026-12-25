@@ -139,6 +139,8 @@ class io/wifi/starrailexpress/cca/SREGameWorldComponent public java/lang/Object 
   method isVisibleTeammate public (Ljava/util/UUID;)Z - -
   method isInstinctHidden public (Ljava/util/UUID;)Z - -
   method getInstinctColorOverride public (Ljava/util/UUID;)Ljava/lang/Integer; - -
+  method getPublicSkinRole public (Ljava/util/UUID;)Lio/wifi/starrailexpress/api/SRERole; - -
+  method isPublicLooseEndVisual public (Ljava/util/UUID;)Z - -
   method getAllWithRole public (Lio/wifi/starrailexpress/api/SRERole;)Ljava/util/List; (Lio/wifi/starrailexpress/api/SRERole;)Ljava/util/List<Ljava/util/UUID;>; -
   method isRole public (Lnet/minecraft/world/entity/player/Player;Lio/wifi/starrailexpress/api/SRERole;)Z - -
   method isRole public (Ljava/util/UUID;Lio/wifi/starrailexpress/api/SRERole;)Z - -
@@ -319,6 +321,8 @@ class io/wifi/starrailexpress/cca/SRERoleWorldComponent public java/lang/Object 
   field KEY public,static,final Lorg/ladysnake/cca/api/v3/component/ComponentKey; Lorg/ladysnake/cca/api/v3/component/ComponentKey<Lio/wifi/starrailexpress/cca/SRERoleWorldComponent;>;
   method sync public ()V - -
   method getRole public (Lnet/minecraft/world/entity/player/Player;)Lio/wifi/starrailexpress/api/SRERole; - -
+  method getPublicSkinRole public (Ljava/util/UUID;)Lio/wifi/starrailexpress/api/SRERole; - -
+  method isPublicLooseEndVisual public (Ljava/util/UUID;)Z - -
   method isKillerTeamRoleStatic public,static (Lio/wifi/starrailexpress/api/SRERole;)Z - -
 
 class io/wifi/starrailexpress/cca/SRETrainWorldComponent public java/lang/Object org/ladysnake/cca/api/v3/component/sync/AutoSyncedComponent,org/ladysnake/cca/api/v3/component/tick/ServerTickingComponent,org/ladysnake/cca/api/v3/component/tick/ClientTickingComponent -

@@ -195,7 +195,11 @@ public abstract class LivingEntityMixin extends EntityMixin {
 
     @Inject(method = "setSprinting", at = @At("HEAD"), cancellable = true)
     private void sre$restrictSprint(boolean sprinting, CallbackInfo ci) {
-        if (sprinting && (Object) this instanceof Player p && (!RoleEquipment.allowSprint(p) || PlayerRuleEvents.BLOCK_SPRINT.invoker().test(p))) ci.cancel();
+        if (sprinting && (Object) this instanceof Player p && (!RoleEquipment.allowSprint(p)
+                || PlayerRuleEvents.BLOCK_SPRINT.invoker().test(p)
+                || io.wifi.starrailexpress.util.StaminaExhaustionRules.isSprintBlockedByExhaustion(p))) {
+            ci.cancel();
+        }
     }
 
     @Inject(method = "updateFallFlying", at = @At("HEAD"), cancellable = true)

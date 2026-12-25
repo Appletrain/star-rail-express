@@ -69,6 +69,11 @@ public class BanditRevolverItem extends SkinableItem {
             var10000 = false;
             return var10000;
         }, (double) 20.0F);
+        if (!(hit instanceof EntityHitResult)) {
+            HitResult undead = ProjectileUtil.getHitResultOnViewVector(user,
+                    entity -> entity instanceof org.agmas.noellesroles.content.entity.UndeadEntity && !entity.isRemoved(), 20.0D);
+            if (undead instanceof EntityHitResult) { hit = undead; }
+        }
         return WeaponRaycastUtils.includeExtraTargets(user, hit, 20, false);
     }
     @Override public String getItemSkinType() { return "revolver"; }

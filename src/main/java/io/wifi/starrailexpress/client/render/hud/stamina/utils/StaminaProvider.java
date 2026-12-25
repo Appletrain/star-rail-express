@@ -6,6 +6,7 @@ import io.wifi.starrailexpress.cca.SREGameWorldComponent;
 import io.wifi.starrailexpress.client.SREClient;
 import io.wifi.starrailexpress.game.GameUtils;
 import io.wifi.starrailexpress.util.PlayerStaminaGetter;
+import io.wifi.starrailexpress.util.StaminaExhaustionRules;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.player.Player;
 public class StaminaProvider {
@@ -34,5 +35,8 @@ public class StaminaProvider {
         float max = getMaxStamina(clientPlayerEntity);
         if (max <= 0 || max == Integer.MAX_VALUE) { return 1f; }
         return Mth.clamp(getCurrentStamina(clientPlayerEntity) / max, 0f, 1f);
+    }
+    public boolean isStaminaExhausted(Player clientPlayerEntity) {
+        return StaminaExhaustionRules.isSprintBlockedByExhaustion(clientPlayerEntity);
     }
 }

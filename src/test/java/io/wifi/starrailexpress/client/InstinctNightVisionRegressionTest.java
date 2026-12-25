@@ -15,6 +15,7 @@ import org.junit.jupiter.api.Test;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -204,5 +205,30 @@ class InstinctNightVisionRegressionTest {
         assertTrue(clientSource.contains("instanceof KnifeItem"));
         assertTrue(clientSource.contains("context.client().execute(SREClient::resetInstinctState)"),
                 "Game start/finish payloads must reset instinct state on the client render thread");
+        assertTrue(clientSource.contains("InstinctPolicy.stepSpectatorHintDelay("),
+                "Spectator instinct ActionBar hint must be driven by InstinctPolicy.stepSpectatorHintDelay");
+    }
+
+    @Test
+    void spectatorInstinctHintDelaysOnceAndCancelsWhenEnabledOrRestricted() throws IOException {
+        assertEquals(-1, InstinctPolicy.stepSpectatorHintDelay(-1, false, false),
+                "Ineligible viewer must not arm spectator instinct hint");
+        int delay = InstinctPolicy.stepSpectatorHintDelay(-1, true, false);
+        assertEquals(InstinctPolicy.SPECTATOR_HINT_DELAY_TICKS, delay,
+                "First eligible tick should arm the deferred spectator hint countdown");
+        for (int i = InstinctPolicy.SPECTATOR_HINT_DELAY_TICKS - 1; i >= 0; i--) {
+            delay = InstinctPolicy.stepSpectatorHintDelay(delay, true, false);
+            assertEquals(i, delay);
+        }
+        assertEquals(-1, InstinctPolicy.stepSpectatorHintDelay(delay, true, true),
+                "Once shown in a match, the hint must not re-arm");
+        assertEquals(-1, InstinctPolicy.stepSpectatorHintDelay(10, false, false),
+                "Turning on instinct or receiving a death penalty must immediately cancel a pending hint");
+
+        for (String locale : List.of("zh_cn.json", "zh_tw.json", "en_us.json")) {
+            String lang = Files.readString(Path.of("src/main/resources/assets/starrailexpress/lang").resolve(locale));
+            assertTrue(lang.contains("\"message.starrailexpress.spectator.instinct_hint\""),
+                    "Missing spectator instinct hint key in " + locale);
+        }
     }
 }

@@ -5,11 +5,12 @@ import io.wifi.starrailexpress.SRE;
 import io.wifi.starrailexpress.api.registry.RoleInteractionHooks;
 import io.wifi.starrailexpress.api.registry.RoleInteractionHooks.ProjectileRule;
 import io.wifi.starrailexpress.cca.SREGameWorldComponent;
-import io.wifi.starrailexpress.cca.SREPlayerPoisonComponent;
 import io.wifi.starrailexpress.content.entity.PlayerBodyEntity;
+import io.wifi.starrailexpress.contract.combat.WeaponCombatEvents;
 import io.wifi.starrailexpress.game.GameUtils;
 import java.util.List;
 import java.util.Map;
+import java.util.function.Predicate;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.component.DataComponents;
@@ -18,6 +19,7 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.InteractionHand;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.EquipmentSlot;
@@ -27,8 +29,10 @@ import net.minecraft.world.entity.projectile.Arrow;
 import net.minecraft.world.entity.projectile.SpectralArrow;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.item.ProjectileWeaponItem;
 import net.minecraft.world.item.alchemy.PotionContents;
 import net.minecraft.world.item.alchemy.Potions;
+import net.minecraft.world.item.component.ChargedProjectiles;
 import net.minecraft.world.item.enchantment.EnchantmentHelper;
 import net.minecraft.world.item.enchantment.Enchantments;
 import net.minecraft.world.phys.AABB;
@@ -36,10 +40,10 @@ import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.EntityHitResult;
 import org.agmas.noellesroles.component.ModComponents;
 import org.agmas.noellesroles.game.roles.neutral.cupid.CupidPlayerComponent;
-import org.agmas.noellesroles.init.HSRConstants;
 import org.agmas.noellesroles.init.ModEffects;
 import org.agmas.noellesroles.init.ModItems;
 import org.agmas.noellesroles.role.ModRoles;
+import org.jetbrains.annotations.Nullable;
 
 final class BuiltinProjectiles {
     private BuiltinProjectiles() {}
@@ -53,18 +57,11 @@ final class BuiltinProjectiles {
                 },
                 ModRoles.ELF.identifier(), new ProjectileRule() {
                     @Override public boolean arrowHit(ServerPlayer shooter, ServerPlayer victim, Arrow arrow) {
-                        var contents = arrow.getPickupItemStackOrigin().get(DataComponents.POTION_CONTENTS);
-                        if (contents != null && contents.potion().filter(Potions.POISON::equals).isPresent()) {
-                            var poison = SREPlayerPoisonComponent.KEY.get(victim);
-                            if (poison.poisonTicks <= 0 || poison.fakePoison) {
-                                poison.setPoisonTicks(HSRConstants.toxinPoisonTime, shooter.getUUID());
-                            }
-                        } else {
-                            GameUtils.killPlayer(victim, true, shooter, SRE.id("arrow"));
-                        }
+                        GameUtils.killPlayer(victim, true, shooter, SRE.id("arrow"));
                         arrow.discard();
                         return true;
                     }
+                    @Override public boolean canUsePoisonArrow() { return true; }
                     @Override public void spectralImpact(ServerPlayer shooter, SpectralArrow arrow, BlockPos pos) {
                         var nearby = shooter.serverLevel().getEntitiesOfClass(ServerPlayer.class,
                                 new AABB(pos).inflate(8), GameUtils::isPlayerAliveAndSurvival);
@@ -81,6 +78,7 @@ final class BuiltinProjectiles {
                         arrow.discard();
                         return true;
                     }
+                    @Override public boolean canUsePoisonArrow() { return true; }
                     @Override public void prepareEquipment(ServerPlayer player) { ensurePower(player); }
                 },
                 ModRoles.SEA_KING.identifier(), new ProjectileRule() {
@@ -89,6 +87,118 @@ final class BuiltinProjectiles {
                 ModRoles.WATER_GHOST.identifier(), new ProjectileRule() {
                     @Override public boolean grantRiptide() { return true; }
                 });
+    }
+
+    static boolean isPoisonArrow(@Nullable ItemStack stack) {
+        if (stack == null || stack.isEmpty() || !stack.is(Items.TIPPED_ARROW)) {
+            return false;
+        }
+        PotionContents contents = stack.get(DataComponents.POTION_CONTENTS);
+        if (contents == null) {
+            return false;
+        }
+        if (contents.potion().filter(Potions.POISON::equals).isPresent()) {
+            return true;
+        }
+        for (MobEffectInstance effect : contents.getAllEffects()) {
+            if (effect.is(MobEffects.POISON)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    static boolean canUsePoisonArrow(@Nullable Player shooter, @Nullable ItemStack arrowStack) {
+        if (shooter == null || !isPoisonArrow(arrowStack)) {
+            return true;
+        }
+        if (SRE.isLobby || shooter.isCreative()) {
+            return true;
+        }
+        SREGameWorldComponent game = SREGameWorldComponent.KEY.getNullable(shooter.level());
+        if (game == null || !game.isRunning()) {
+            return true;
+        }
+        if (RoleInteractionHooks.projectile(shooter).canUsePoisonArrow()
+                || game.isRole(shooter, ModRoles.ELF)
+                || game.isRole(shooter, ModRoles.HUNTER)) {
+            return true;
+        }
+        return WeaponCombatEvents.ALLOW_POISON_ARROW.invoker().allow(shooter, arrowStack);
+    }
+
+    static ItemStack findAllowedProjectileAmmo(Player player, ItemStack weaponStack) {
+        if (player == null || weaponStack == null || !(weaponStack.getItem() instanceof ProjectileWeaponItem weapon)) {
+            return ItemStack.EMPTY;
+        }
+        Predicate<ItemStack> heldPredicate = weapon.getSupportedHeldProjectiles();
+        ItemStack offhand = player.getItemInHand(InteractionHand.OFF_HAND);
+        if (heldPredicate.test(offhand) && canUsePoisonArrow(player, offhand)) {
+            return offhand;
+        }
+        ItemStack mainhand = player.getItemInHand(InteractionHand.MAIN_HAND);
+        if (heldPredicate.test(mainhand) && canUsePoisonArrow(player, mainhand)) {
+            return mainhand;
+        }
+        Predicate<ItemStack> allPredicate = weapon.getAllSupportedProjectiles();
+        var inventory = player.getInventory();
+        for (int i = 0; i < inventory.getContainerSize(); i++) {
+            ItemStack candidate = inventory.getItem(i);
+            if (allPredicate.test(candidate) && canUsePoisonArrow(player, candidate)) {
+                return candidate;
+            }
+        }
+        return player.getAbilities().instabuild ? new ItemStack(Items.ARROW) : ItemStack.EMPTY;
+    }
+
+    static boolean blockRestrictedWeaponUse(ServerPlayer player, ItemStack weaponStack) {
+        if (player == null || weaponStack == null || weaponStack.isEmpty()) {
+            return false;
+        }
+        ChargedProjectiles charged = weaponStack.get(DataComponents.CHARGED_PROJECTILES);
+        if (charged != null && !charged.isEmpty()) {
+            for (ItemStack projectile : charged.getItems()) {
+                if (!canUsePoisonArrow(player, projectile)) {
+                    notifyPoisonArrowRestricted(player);
+                    return true;
+                }
+            }
+            return false;
+        }
+        if (weaponStack.getItem() instanceof ProjectileWeaponItem weapon
+                && findAllowedProjectileAmmo(player, weaponStack).isEmpty()
+                && hasRestrictedPoisonArrow(player, weapon)) {
+            notifyPoisonArrowRestricted(player);
+            return true;
+        }
+        return false;
+    }
+
+    private static boolean hasRestrictedPoisonArrow(Player player, ProjectileWeaponItem weapon) {
+        Predicate<ItemStack> heldPredicate = weapon.getSupportedHeldProjectiles();
+        ItemStack offhand = player.getItemInHand(InteractionHand.OFF_HAND);
+        if (heldPredicate.test(offhand) && !canUsePoisonArrow(player, offhand)) {
+            return true;
+        }
+        ItemStack mainhand = player.getItemInHand(InteractionHand.MAIN_HAND);
+        if (heldPredicate.test(mainhand) && !canUsePoisonArrow(player, mainhand)) {
+            return true;
+        }
+        Predicate<ItemStack> allPredicate = weapon.getAllSupportedProjectiles();
+        var inventory = player.getInventory();
+        for (int i = 0; i < inventory.getContainerSize(); i++) {
+            ItemStack candidate = inventory.getItem(i);
+            if (allPredicate.test(candidate) && !canUsePoisonArrow(player, candidate)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private static void notifyPoisonArrowRestricted(ServerPlayer player) {
+        player.displayClientMessage(
+                Component.translatable("message.starrailexpress.poison_arrow.role_only").withStyle(ChatFormatting.RED),
+                true);
     }
 
     static boolean hit(AbstractArrow arrow, EntityHitResult entityHitResult) {
@@ -121,6 +231,7 @@ final class BuiltinProjectiles {
             }
             if (arrow instanceof Arrow) {
                 ItemStack pickupItem = arrow.getPickupItemStackOrigin();
+                boolean poisonArrow = isPoisonArrow(pickupItem);
                 PotionContents potionContents = pickupItem.get(DataComponents.POTION_CONTENTS);
                 if (potionContents != null) {
                     for (MobEffectInstance instance : potionContents.getAllEffects()) {
@@ -143,14 +254,22 @@ final class BuiltinProjectiles {
                         arrow.discard();
                         return true;
                     }
+                    if (poisonArrow && !canUsePoisonArrow(serverPlayer, pickupItem)) {
+                        arrow.discard();
+                        return true;
+                    }
                     if (RoleInteractionHooks.projectile(serverPlayer).arrowHit(serverPlayer, player, (Arrow) arrow)) {
                         return true;
                     }
-                    if (io.wifi.starrailexpress.contract.combat.WeaponCombatEvents.ARROW_HIT.invoker()
+                    if (WeaponCombatEvents.ARROW_HIT.invoker()
                             .handle(serverPlayer, player, (Arrow) arrow)) {
                         arrow.discard();
                         return true;
                     }
+                }
+                if (poisonArrow) {
+                    arrow.discard();
+                    return true;
                 }
             }
         }

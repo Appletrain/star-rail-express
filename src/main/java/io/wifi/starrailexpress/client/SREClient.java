@@ -114,6 +114,7 @@ import io.wifi.starrailexpress.network.RemoveStatusBarPayload;
 import io.wifi.starrailexpress.network.SecurityCameraModePayload;
 import io.wifi.starrailexpress.network.ShowSelectedMapUIPayload;
 import io.wifi.starrailexpress.network.ShowStatsPayload;
+import io.wifi.starrailexpress.network.StaminaSyncS2CPayload;
 import io.wifi.starrailexpress.network.SyncMapConfigPayload;
 import io.wifi.starrailexpress.network.TriggerScreenEdgeEffectPayload;
 import io.wifi.starrailexpress.network.TriggerStatusBarPayload;
@@ -131,6 +132,7 @@ import io.wifi.starrailexpress.network.packet.SyncWaypointsPacket;
 import io.wifi.starrailexpress.rules.ChatHudRules;
 import io.wifi.starrailexpress.util.HPManager;
 import io.wifi.starrailexpress.util.MatrixParticleManager;
+import io.wifi.starrailexpress.util.PlayerStaminaGetter;
 import io.wifi.starrailexpress.util.PoisonComponentUtils;
 import it.unimi.dsi.fastutil.objects.Object2ObjectOpenHashMap;
 import net.exmo.sre.EXSREClient;
@@ -209,7 +211,28 @@ public class SREClient implements ClientModInitializer {
     public static boolean hideLocalMainHandItemInLayer = false;
     public static boolean hideLocalOffHandItemInLayer = false;
     public static final Map<UUID, Boolean> PLAYER_PSYCHO_CACHE = new ConcurrentHashMap<>();
+    private static final Map<UUID, Integer> CLIENT_ROOM_TO_PLAYER = new ConcurrentHashMap<>();
     public static boolean localPlayerPsychoActive = false;
+
+    public static @org.jetbrains.annotations.Nullable Integer getClientRoomNumber(
+            @org.jetbrains.annotations.Nullable UUID playerUuid) {
+        return playerUuid == null ? null : CLIENT_ROOM_TO_PLAYER.get(playerUuid);
+    }
+
+    public static Map<UUID, Integer> getClientRoomMap() {
+        return java.util.Collections.unmodifiableMap(CLIENT_ROOM_TO_PLAYER);
+    }
+
+    public static void updateClientRoomMap(@org.jetbrains.annotations.Nullable Map<UUID, Integer> data) {
+        CLIENT_ROOM_TO_PLAYER.clear();
+        if (data != null && !data.isEmpty()) {
+            CLIENT_ROOM_TO_PLAYER.putAll(data);
+        }
+    }
+
+    public static void clearClientRoomMap() {
+        CLIENT_ROOM_TO_PLAYER.clear();
+    }
     private static ItemStack prevMainHandSnapshot = ItemStack.EMPTY;
     private static ItemStack prevOffHandSnapshot = ItemStack.EMPTY;
     private static int prevSelectedHotbarSlot = -1;
@@ -229,6 +252,8 @@ public class SREClient implements ClientModInitializer {
     private static boolean temporaryInstinct;
     private static ResourceLocation lastInstinctRoleId = null;
     private static int lastInstinctModeBucket = -1;
+    private static boolean spectatorInstinctHintShown = false;
+    private static int spectatorInstinctHintDelay = -1;
     public static float prevInstinctLightLevel = InstinctPolicy.TRUE_DARKNESS_LIGHT_LEVEL;
     public static float instinctLightLevel = InstinctPolicy.TRUE_DARKNESS_LIGHT_LEVEL;
     public static boolean canSeeBarrier() {
@@ -440,6 +465,7 @@ public class SREClient implements ClientModInitializer {
             if (particleMap != null) particleMap.clear();
             cachedHighLightMap.clear();
             PLAYER_PSYCHO_CACHE.clear();
+            clearClientRoomMap();
             resetInstinctState();
             SecurityMonitorBlock.resetClientState();
             io.wifi.starrailexpress.client.gui.NocturnalBlackoutLighting.reset();
@@ -466,6 +492,9 @@ public class SREClient implements ClientModInitializer {
         ClientPlayNetworking.registerGlobalReceiver(IsLobbyConfigPayload.ID, (payload, context) -> {
             SREClient.isInLobby = payload.isLobby();
             SRE.isLobby = payload.isLobby();
+            if (payload.isLobby()) {
+                context.client().execute(SREClient::clearClientRoomMap);
+            }
             LoggerFactory.getLogger(this.getClass()).info("Is Lobby status: " + (SREClient.isInLobby ? "Yes" : "No"));
         });
         TMMItemTooltips.addTooltips();
@@ -548,6 +577,28 @@ public class SREClient implements ClientModInitializer {
                 updateInstinctCache(client);
             }
             prevInstinctEnabled = instinctEnabledNow;
+            if (!gameRunningNow) {
+                resetSpectatorInstinctHint();
+            } else {
+                boolean hintEligible = !SRE.isLobby
+                        && currentModeBucket == 1
+                        && !instinctEnabledNow
+                        && instinctKeybind != null
+                        && getDeathPenaltyType(player) == 0
+                        && !HudVisibilityGate.suppressed(HudVisibilityGate.Layer.INSTINCT)
+                        && BuiltinRoleVisuals.instinctOverride(player) == null;
+                spectatorInstinctHintDelay = InstinctPolicy.stepSpectatorHintDelay(
+                        spectatorInstinctHintDelay, hintEligible, spectatorInstinctHintShown);
+                if (spectatorInstinctHintDelay == 0) {
+                    spectatorInstinctHintShown = true;
+                    spectatorInstinctHintDelay = -1;
+                    player.displayClientMessage(
+                            Component.translatable("message.starrailexpress.spectator.instinct_hint",
+                                    instinctKeybind.getTranslatedKeyMessage().copy().withStyle(ChatFormatting.YELLOW))
+                                    .withStyle(ChatFormatting.GRAY),
+                            true);
+                }
+            }
             instinctLightLevel = InstinctPolicy.stepLightLevel(
                     instinctLightLevel,
                     instinctEnabledNow && SREClient.hasInstinctNightVision(),
@@ -668,6 +719,7 @@ public class SREClient implements ClientModInitializer {
             }
         });
         ClientPlayConnectionEvents.JOIN.register((handler, sender, client) -> {
+            clearClientRoomMap();
         });
         ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> client.execute(() -> {
             net.exmo.sre.camera.client.AdvancedCameraDirector.clear();
@@ -754,24 +806,49 @@ public class SREClient implements ClientModInitializer {
                 }
             });
         });
+        ClientPlayNetworking.registerGlobalReceiver(StaminaSyncS2CPayload.ID, (payload, context) -> {
+            var connection = context.client().getConnection();
+            context.client().execute(() -> {
+                if (connection == null || context.client().getConnection() != connection || !connection.getConnection().isConnected()) {
+                    return;
+                }
+                if (context.client().player instanceof PlayerStaminaGetter staminaGetter) {
+                    staminaGetter.starrailexpress$applySyncedStamina(payload.stamina(), payload.exhausted());
+                }
+            });
+        });
         ClientPlayNetworking.registerGlobalReceiver(OnGameFinishedPayload.TYPE, (payload, context) -> {
-            context.client().execute(SREClient::resetInstinctState);
+            context.client().execute(() -> {
+                resetInstinctState();
+                clearClientRoomMap();
+                if (context.client().player instanceof PlayerStaminaGetter staminaGetter) {
+                    staminaGetter.starrailexpress$applySyncedStamina(-1f, false);
+                }
+            });
             MapStatusBarClientState.set(MapStatusBarType.NONE, 20, 20);
             OnGameFinishedClient.EVENT.invoker().gameFinished();
         });
         ClientPlayNetworking.registerGlobalReceiver(OnGameStartedPayload.TYPE, (payload, context) -> {
             context.client().execute(SREClient::resetInstinctState);
+            context.client().execute(() -> {
+                if (context.client().player instanceof PlayerStaminaGetter staminaGetter) {
+                    staminaGetter.starrailexpress$setStaminaExhausted(false);
+                }
+            });
             MapStatusBarClientState.set(MapStatusBarType.NONE, 20, 20);
             OnGameStartedClient.EVENT.invoker().gameStarted();
         });
         ClientPlayNetworking.registerGlobalReceiver(SyncRoomToPlayerPayload.ID, (payload, context) -> {
             Map<UUID, Integer> data = payload.data();
-            if (Minecraft.getInstance().isSingleplayer()) {
-                SRE.LOGGER.info("Singleplayer. No need to sync info.");
-                return;
-            } else { SRE.LOGGER.info("Sync RoomToPlayer info from server."); }
-            GameUtils.roomToPlayer.clear();
-            GameUtils.roomToPlayer.putAll(data);
+            Map<UUID, Integer> snapshot = (data == null || data.isEmpty()) ? Map.of() : Map.copyOf(data);
+            context.client().execute(() -> {
+                updateClientRoomMap(snapshot);
+                if (!Minecraft.getInstance().isSingleplayer()) {
+                    SRE.LOGGER.info("Sync RoomToPlayer info from server.");
+                    GameUtils.roomToPlayer.clear();
+                    GameUtils.roomToPlayer.putAll(snapshot);
+                }
+            });
         });
         ClientPlayNetworking.registerGlobalReceiver(ModWhitelistConfigPayload.ID, (payload, context) -> {
             ModWhitelistClientNetworkHandler.handleModWhitelistConfigPayload(payload, context);
@@ -808,6 +885,9 @@ public class SREClient implements ClientModInitializer {
             context.client().execute(() -> {
                 NoellesrolesClient.isTaskInstinctEnabled = false;
                 resetInstinctState();
+                if (context.client().player instanceof PlayerStaminaGetter staminaGetter) {
+                    staminaGetter.starrailexpress$applySyncedStamina(-1f, false);
+                }
             });
         });
         io.wifi.starrailexpress.client.network.EntityInteractionBlockClientNetwork.register();
@@ -931,9 +1011,14 @@ public class SREClient implements ClientModInitializer {
     public static void suppressStatsKeyUntilRelease() {
         STATS_KEY_LATCH.suppressUntilRelease(statsKeybind);
     }
+    private static void resetSpectatorInstinctHint() {
+        spectatorInstinctHintShown = false;
+        spectatorInstinctHintDelay = -1;
+    }
     private static void resetInstinctState() {
         Minecraft client = Minecraft.getInstance();
         resetInstinctState(client != null ? client.player : null);
+        resetSpectatorInstinctHint();
         lastInstinctRoleId = null;
         lastInstinctModeBucket = -1;
     }

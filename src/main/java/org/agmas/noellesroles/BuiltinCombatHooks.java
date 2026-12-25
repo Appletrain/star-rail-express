@@ -14,6 +14,7 @@ import io.wifi.starrailexpress.index.TMMItems;
 import io.wifi.starrailexpress.index.TMMSounds;
 import io.wifi.starrailexpress.index.tag.TMMItemTags;
 import io.wifi.starrailexpress.internal.BuiltinRoleModuleHooks;
+import io.wifi.starrailexpress.util.WeaponRaycastUtils;
 import net.minecraft.ChatFormatting;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
@@ -45,6 +46,7 @@ final class BuiltinCombatHooks {
                         player.inventoryMenu.getCraftSlots());
             }
         });
+        WeaponCombatEvents.BEFORE_GUN_FIRE.register(WeaponCombatEvents.PHASE_ROLE_MECHANIC, BuiltinCombatHooks::gunFire);
         WeaponCombatEvents.AFTER_GUN_FIRED.register(WeaponCombatEvents.PHASE_ROLE_MECHANIC, (ctx, result, killed) -> {
             if (result.suppressTracer()) return;
             if (ctx.kind() == GunKind.SNIPER) GunTracers.broadcast(ctx.shooter(), result.resolvedTarget(), 200);
@@ -56,18 +58,34 @@ final class BuiltinCombatHooks {
         WeaponCombatEvents.BEFORE_MELEE_COMBAT.register(WeaponCombatEvents.PHASE_ROLE_MECHANIC, BuiltinCombatHooks::knife);
     }
 
+    private static FireVerdict gunFire(GunFireContext ctx, FireVerdict.Proceed current) {
+        if (!(current.resolvedTarget() instanceof UndeadEntity undead) || undead.isRemoved()) {
+            return current;
+        }
+        var shooter = ctx.shooter();
+        var game = SREGameWorldComponent.KEY.getNullable(shooter.serverLevel());
+        if (UndeadEntity.shouldWaiveGunCooldown(game, shooter, undead)) {
+            return current.withCooldownMultiplier(0.0f);
+        }
+        return current;
+    }
+
     private static boolean hitEntity(ServerPlayer player, Entity target, net.minecraft.world.item.ItemStack stack) {
         if (!io.wifi.starrailexpress.game.GameUtils.isPlayerAliveAndSurvivalOrCreative(player)) return false;
-        if (!stack.is(TMMItemTags.GUNS) || target.isRemoved()) return false;
+        if ((!stack.is(TMMItemTags.GUNS) && !stack.is(TMMItems.SNIPER_RIFLE)) || target.isRemoved()) return false;
         if (target instanceof TripwireTrapEntity wire) {
             if (player.hasLineOfSight(wire) || player.level().clip(new ClipContext(
                     player.getEyePosition(), wire.getBoundingBox().getCenter(),
                     ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, player)).getType() == HitResult.Type.MISS) {
                 wire.shotDown(player);
             }
+        } else if (target instanceof UndeadEntity undead) {
+            boolean sniper = stack.is(TMMItems.SNIPER_RIFLE);
+            if (WeaponRaycastUtils.hasWeaponLineOfSight(player.level(), player, undead, sniper ? 200.0D : 65.0D, sniper)) {
+                undead.shotByGun(player);
+            }
         } else if (player.hasLineOfSight(target)) {
             if (target instanceof PuppeteerBodyEntity body) body.playerHurt(player, GameConstants.DeathReasons.PUPPETEER_GUN);
-            else if (target instanceof UndeadEntity undead) undead.shotByGun(player);
             else if (target instanceof PigeonEntity || target instanceof MorphlingKnifeDummyEntity) {
                 target.hurt(player.damageSources().playerAttack(player), 20.0F);
             }

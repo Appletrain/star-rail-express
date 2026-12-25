@@ -327,8 +327,15 @@ public class SREPlayerShopComponent implements RoleComponent, ServerTickingCompo
                 account.commit(key);
                 this.total_cost += price;
                 if (entry.stack().is(TMMItems.GRENADE)) { this.grenadeLastPurchaseTime = player.level().getGameTime(); }
-                if (verdict.postPurchaseCooldownTicks() < 0) applyPurchaseCooldownOnBuy(entry);
-                else this.purchaseCooldowns.addCooldown(key.cooldown(itemId), verdict.postPurchaseCooldownTicks());
+                if (verdict.postPurchaseCooldownTicks() < 0) {
+                    applyPurchaseCooldownOnBuy(entry);
+                } else {
+                    int effectiveCd = ShopPurchaseCooldownTracker.resolveEffectivePurchaseCooldownTicks(
+                            verdict.postPurchaseCooldownTicks(), this.isShopOnCooldown(entry));
+                    if (effectiveCd > 0) {
+                        this.purchaseCooldowns.addCooldown(key.cooldown(itemId), effectiveCd);
+                    }
+                }
                 // Record the offer first. The committed balance delta is authoritative for accounting.
                 scope.expectStoreReplay(buyer.getUUID(), key);
                 SRE.REPLAY_MANAGER.recordStoreBuy(buyer.getUUID(), itemId, entry.stack().getCount(), price);
@@ -346,10 +353,11 @@ public class SREPlayerShopComponent implements RoleComponent, ServerTickingCompo
                 Component reason = null;
                 boolean customMessageShown = false;
                 if (isOnCooldown) {
-                    int remainingSec = this.getShopCooldownRemainingSeconds(entry);
-                    if (remainingSec > 0 && !usesItemCooldownAsShopCooldown(entry)) {
+                    int remainingTicks = this.getShopCooldownRemainingTicks(entry);
+                    if (remainingTicks > 0 && !usesItemCooldownAsShopCooldown(entry)) {
                         this.player.displayClientMessage(Component.translatable("message.tip.purchase_cooldown",
-                                        remainingSec).withStyle(ChatFormatting.DARK_RED), true);
+                                        ShopPurchaseCooldownTracker.formatRemainingSecondsValue(remainingTicks))
+                                .withStyle(ChatFormatting.DARK_RED), true);
                         customMessageShown = true;
                     } else {
                         reason = Component.translatable("message.tip.purchase_failed.cooldown");
@@ -478,13 +486,15 @@ public class SREPlayerShopComponent implements RoleComponent, ServerTickingCompo
     }
     private void applyPurchaseCooldownOnBuy(@NotNull ShopEntry entry) {
         if (entry.stack().isEmpty()) { return; }
+        int designedTicks = 0;
         // Instant skills set their exact personal/role/global skill cooldown in onBuy unless explicitly overridden.
-        if (usesItemCooldownAsShopCooldown(entry) && entry.getPurchaseCooldownTicks() < 0) {
-            return;
+        if (!usesItemCooldownAsShopCooldown(entry) || entry.getPurchaseCooldownTicks() >= 0) {
+            designedTicks = resolvePurchaseCooldownTicks(entry);
         }
-        int cdTicks = resolvePurchaseCooldownTicks(entry);
-        if (cdTicks > 0) {
-            this.purchaseCooldowns.addCooldown(cooldownKey(entry), cdTicks);
+        int effectiveTicks = ShopPurchaseCooldownTracker.resolveEffectivePurchaseCooldownTicks(
+                designedTicks, this.isShopOnCooldown(entry));
+        if (effectiveTicks > 0) {
+            this.purchaseCooldowns.addCooldown(cooldownKey(entry), effectiveTicks);
         }
     }
     private ResourceLocation cooldownKey(ShopEntry entry) {
@@ -556,6 +566,19 @@ public class SREPlayerShopComponent implements RoleComponent, ServerTickingCompo
         }
         return pct;
     }
+    public int getShopCooldownRemainingTicks(@Nullable ShopEntry entry) {
+        if (entry == null || entry.stack().isEmpty()) { return 0; }
+        Item item = entry.stack().getItem();
+        int ticks = this.purchaseCooldowns.getRemainingTicks(BuiltInRegistries.ITEM.getKey(item));
+        ticks = Math.max(ticks, this.purchaseCooldowns.getRemainingTicks(cooldownKey(entry)));
+        if (usesItemCooldownAsShopCooldown(entry)) {
+            ticks = Math.max(ticks, resolveItemCooldownRemainingTicks(this.player.getCooldowns(), item));
+        }
+        return ticks;
+    }
+    public String getShopCooldownRemainingText(@Nullable ShopEntry entry) {
+        return ShopPurchaseCooldownTracker.formatRemainingSecondsValue(getShopCooldownRemainingTicks(entry));
+    }
     public int getShopCooldownRemainingSeconds(@Nullable ShopEntry entry) {
         if (entry == null || entry.stack().isEmpty()) { return 0; }
         Item item = entry.stack().getItem();
@@ -574,10 +597,13 @@ public class SREPlayerShopComponent implements RoleComponent, ServerTickingCompo
         }
         return sec;
     }
-    private static int resolveItemCooldownRemainingSeconds(@NotNull ItemCooldowns cooldowns, @NotNull Item item) {
+    private static int resolveItemCooldownRemainingTicks(@NotNull ItemCooldowns cooldowns, @NotNull Item item) {
         ItemCooldowns.CooldownInstance instance = cooldowns.cooldowns.get(item);
         if (instance == null) { return 0; }
-        int remainingTicks = instance.endTime - cooldowns.tickCount;
+        return Math.max(0, instance.endTime - cooldowns.tickCount);
+    }
+    private static int resolveItemCooldownRemainingSeconds(@NotNull ItemCooldowns cooldowns, @NotNull Item item) {
+        int remainingTicks = resolveItemCooldownRemainingTicks(cooldowns, item);
         return remainingTicks <= 0 ? 0 : (remainingTicks + 19) / 20;
     }
     private @NotNull List<ShopEntry> getShopEntries() {
@@ -689,11 +715,13 @@ public class SREPlayerShopComponent implements RoleComponent, ServerTickingCompo
         return useBlackout(player, SREWorldBlackoutComponent.getMaxDuration(player.level()));
     }
     public static void addGlobalPsychoCooldown(Player player) {
+        int globalTicks = Math.max(0, SREConfig.instance().psychoGlobalCooldown) * 20;
+        if (globalTicks <= 0) return;
         var gamecca = SREGameWorldComponent.getInstance(player);
         for (var p : player.level().players()) {
             if (GameUtils.isPlayerAliveAndSurvival(p) && gamecca.isKillerTeam(p)) {
                 if (!p.getCooldowns().isOnCooldown(TMMItems.PSYCHO_MODE) && !p.getUUID().equals(player.getUUID())) {
-                    p.getCooldowns().addCooldown(TMMItems.PSYCHO_MODE, SREConfig.instance().psychoGlobalCooldown * 20);
+                    p.getCooldowns().addCooldown(TMMItems.PSYCHO_MODE, globalTicks);
                 }
             }
         }
@@ -717,6 +745,7 @@ public class SREPlayerShopComponent implements RoleComponent, ServerTickingCompo
         if (started) {
             player.getCooldowns().addCooldown(TMMItems.PSYCHO_MODE,
                     GameConstants.ITEM_COOLDOWNS.getOrDefault(TMMItems.PSYCHO_MODE, 0));
+            addGlobalPsychoCooldown(player);
             SRE.REPLAY_MANAGER.recordSkillUsed(player.getUUID(), BuiltInRegistries.ITEM.getKey(TMMItems.PSYCHO_MODE));
         }
         return started;

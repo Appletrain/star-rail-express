@@ -134,12 +134,6 @@ public class UndeadLordPlayerComponent implements RoleComponent, ServerTickingCo
         infection.put(victim.getUUID(), next);
         victim.addEffect(new net.minecraft.world.effect.MobEffectInstance(
                 net.minecraft.world.effect.MobEffects.MOVEMENT_SLOWDOWN, 2 * 20, 0, false, false, false));
-        int reward = config().undeadLordInfectionCoinReward;
-        if (reward != 0 && player instanceof ServerPlayer lord) {
-            SREPlayerShopComponent shop = SREPlayerShopComponent.KEY.get(lord);
-            shop.award(reward, LedgerCategory.MODIFIER_EFFECT);
-            shop.sync();
-        }
     }
     private void addFogInfection(ServerPlayer victim, float amount) {
         float current = infection.getOrDefault(victim.getUUID(), 0f);
@@ -321,8 +315,20 @@ public class UndeadLordPlayerComponent implements RoleComponent, ServerTickingCo
         serverLevel.players().forEach(a -> a.playNotifySound(SoundEvents.WITHER_SPAWN, SoundSource.HOSTILE, 0.6f, 1.4f));
         if (canRaise) {
             GameUtils.forceKillPlayer(victim, false, player, INFECTION_DEATH_REASON);
-            spawnUndeadAt(serverLevel, pos, skin, UndeadEntity.DEFAULT_LIFETIME);
-        } else { GameUtils.forceKillPlayer(victim, true, player, INFECTION_DEATH_REASON); }
+            if (GameUtils.isPlayerEliminatedIgnoreShitSplit(victim)
+                    && spawnUndeadAt(serverLevel, pos, skin, UndeadEntity.DEFAULT_LIFETIME)) {
+                awardConversionReward();
+            }
+        } else {
+            GameUtils.forceKillPlayer(victim, true, player, INFECTION_DEATH_REASON);
+        }
+    }
+    private void awardConversionReward() {
+        if (!(player instanceof ServerPlayer lord)) { return; }
+        int reward = GameConstants.getMoneyPerKill();
+        if (reward <= 0) { return; }
+        SREPlayerShopComponent shop = SREPlayerShopComponent.KEY.get(lord);
+        shop.award(reward, LedgerCategory.KILL_BOUNTY);
     }
     private void updateBossBar(ServerPlayer victim, float value) {
         int displayPct = (int) value;

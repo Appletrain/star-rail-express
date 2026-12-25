@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package org.agmas.noellesroles.init.events;
+import io.wifi.starrailexpress.PlayerJoinUtils;
 import io.wifi.starrailexpress.SRE;
 import io.wifi.starrailexpress.api.SRERole;
 import io.wifi.starrailexpress.cca.AreasWorldComponent;
@@ -13,6 +14,7 @@ import io.wifi.starrailexpress.index.TMMItems;
 import io.wifi.starrailexpress.network.PacketTracker;
 import io.wifi.starrailexpress.network.RemoveStatusBarPayload;
 import io.wifi.starrailexpress.network.packet.SyncWaypointVisibilityPacket;
+import net.fabricmc.fabric.api.event.Event;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents;
@@ -20,6 +22,7 @@ import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.network.chat.Component;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
@@ -382,10 +385,17 @@ public class NRGameStateEvents {
             }
         });
     }
+    private static final ResourceLocation JOIN_PENALTY_PHASE = Noellesroles.id("join_death_penalty");
     private static void registerPlayerConnection() {
-        ServerPlayConnectionEvents.JOIN.register((handler, sender, server) -> {
+        ServerPlayConnectionEvents.JOIN.addPhaseOrdering(Event.DEFAULT_PHASE, JOIN_PENALTY_PHASE);
+        ServerPlayConnectionEvents.JOIN.register(JOIN_PENALTY_PHASE, (handler, sender, server) -> {
             final var player = handler.getPlayer();
-            NRDeathEvents.handleDeathPenalty(player, true, true);
+            if (!SRE.isLobby && !PlayerJoinUtils.shouldSkip(player)) {
+                var game = SREGameWorldComponent.KEY.get(player.level());
+                if (game.isRunning() && GameUtils.isPlayerSpectator(player)) {
+                    NRDeathEvents.handleDeathPenalty(player, true, true);
+                }
+            }
             var cfg = NoellesRolesConfig.HANDLER != null ? NoellesRolesConfig.HANDLER.instance() : null;
             sender.sendPacket(new BloodConfigS2CPacket(cfg == null || cfg.enableClientBlood));
         });

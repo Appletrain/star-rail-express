@@ -18,13 +18,20 @@ import net.minecraft.world.phys.Vec2;
 import net.minecraft.world.phys.Vec3;
 import org.agmas.harpymodloader.component.WorldModifierComponent;
 import org.agmas.noellesroles.content.entity.PuppeteerBodyEntity;
+import org.agmas.noellesroles.game.roles.innocence.voodoo.VoodooPlayerComponent;
 import org.agmas.noellesroles.init.ModEffects;
 import org.agmas.noellesroles.role.BounsRoles;
 import org.agmas.noellesroles.utils.RoleUtils;
+import org.jetbrains.annotations.Nullable;
 import pro.fazeclan.river.stupid_express.constants.SEModifiers;
+import java.util.UUID;
 import java.util.function.Consumer;
 public record PlayerStatsBeforeRefugee(Vec3 pos, int money, ListTag inventory, Vec2 rotation, boolean isAlive,
-        float mood, int shieldAmount) {
+        float mood, int shieldAmount, @Nullable UUID voodooTarget) {
+    public PlayerStatsBeforeRefugee(Vec3 pos, int money, ListTag inventory, Vec2 rotation, boolean isAlive,
+            float mood, int shieldAmount) {
+        this(pos, money, inventory, rotation, isAlive, mood, shieldAmount, null);
+    }
     public static Consumer<ServerPlayer> beforeLoadFunc = null;
     public static void RegisterDeathEvent() {
         (OnPlayerDeath.EVENT).register((victim, deathReason) -> {
@@ -83,6 +90,12 @@ public record PlayerStatsBeforeRefugee(Vec3 pos, int money, ListTag inventory, V
         shopComponent.sync();
         moodComponent.setMood(playerStats.mood());
         moodComponent.sync();
+        if (playerStats.voodooTarget() != null) {
+            VoodooPlayerComponent voodoo = VoodooPlayerComponent.KEY.getNullable(player);
+            if (voodoo != null) {
+                voodoo.setTarget(playerStats.voodooTarget());
+            }
+        }
         PlayerEliminationEvents.AFTER_REVIVE.invoker().revive(player);
     }
     public static PlayerStatsBeforeRefugee SaveFromPlayer(ServerPlayer player, boolean isAlive) {
@@ -102,8 +115,10 @@ public record PlayerStatsBeforeRefugee(Vec3 pos, int money, ListTag inventory, V
                 break;
             }
         }
+        VoodooPlayerComponent voodoo = VoodooPlayerComponent.KEY.getNullable(player);
+        UUID voodooTarget = voodoo == null ? null : (voodoo.target != null ? voodoo.target : player.getUUID());
         var playerStats = new PlayerStatsBeforeRefugee(pos, shopComponent.balance, listTag.copy(), player.getRotationVector(),
-                isAlive, moodComponent.getMood(), armorAmount);
+                isAlive, moodComponent.getMood(), armorAmount, voodooTarget);
         return playerStats;
     }
 }

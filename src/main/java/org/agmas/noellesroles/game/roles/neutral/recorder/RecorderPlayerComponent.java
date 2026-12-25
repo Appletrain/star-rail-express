@@ -23,6 +23,7 @@ import org.ladysnake.cca.api.v3.component.tick.ServerTickingComponent;
 import java.util.*;
 public class RecorderPlayerComponent implements RoleComponent, ServerTickingComponent {
     public static final io.wifi.starrailexpress.api.SparseRoleSlotKey<RecorderPlayerComponent> KEY = ModComponents.RECORDER;
+    public static final int GUESS_COOLDOWN_TICKS = 20;
     private final Player player;
     private List<ResourceLocation> availableRoles = new ArrayList<>();
     private final GuessHistory history = new GuessHistory();
@@ -87,18 +88,7 @@ public class RecorderPlayerComponent implements RoleComponent, ServerTickingComp
         }
         boolean isCorrect = actualRole != null && actualRole.identifier().equals(roleId);
         if (!history.record(targetUuid, roleId, isCorrect)) return;
-        int playerCount = gameWorld.getPlayerCount();
-        int cooldownSeconds;
-        if (playerCount < 10) {
-            cooldownSeconds = 5;
-        } else if (playerCount < 15) {
-            cooldownSeconds = 8;
-        } else if (playerCount < 20) {
-            cooldownSeconds = 10;
-        } else if (playerCount < 30) {
-            cooldownSeconds = 12;
-        } else { cooldownSeconds = 15; }
-        serverPlayer.getCooldowns().addCooldown(ModItems.WRITTEN_NOTE, cooldownSeconds * 20);
+        serverPlayer.getCooldowns().addCooldown(ModItems.WRITTEN_NOTE, GUESS_COOLDOWN_TICKS);
         if (isCorrect) {
             sync();
             serverPlayer.displayClientMessage(Component.translatable("message.noellesroles.recorder.correct_guess")
@@ -241,22 +231,20 @@ public class RecorderPlayerComponent implements RoleComponent, ServerTickingComp
 
     public static final class GuessHistory {
         private final Map<UUID, ResourceLocation> guesses = new HashMap<>();
-        private final Set<UUID> attempted = new HashSet<>();
         private int wrongGuessCount;
 
         public boolean record(UUID target, ResourceLocation role, boolean correct) {
-            if (!attempted.add(target)) return false;
+            if (target == null || guesses.containsKey(target)) return false;
             if (correct) guesses.put(target, role);
             else wrongGuessCount++;
             return true;
         }
 
-        public boolean hasGuessed(UUID id) { return attempted.contains(id); }
+        public boolean hasGuessed(UUID id) { return id != null && guesses.containsKey(id); }
         public int getCorrectGuesses() { return guesses.size(); }
 
         public void clear() {
             guesses.clear();
-            attempted.clear();
             wrongGuessCount = 0;
         }
 
@@ -274,12 +262,6 @@ public class RecorderPlayerComponent implements RoleComponent, ServerTickingComp
                     }
                 }
             }
-            attempted.clear();
-            attempted.addAll(guesses.keySet());
-            CompoundTag attempts = tag.getCompound("attempted");
-            for (String key : attempts.getAllKeys()) {
-                if (attempts.hasUUID(key)) attempted.add(attempts.getUUID(key));
-            }
             wrongGuessCount = tag.getInt("wrongGuessCount");
         }
 
@@ -289,9 +271,6 @@ public class RecorderPlayerComponent implements RoleComponent, ServerTickingComp
                 if (entry.getValue() != null) { guessesTag.putString(entry.getKey().toString(), entry.getValue().toString()); }
             }
             tag.put("guesses", guessesTag);
-            CompoundTag attempts = new CompoundTag();
-            for (UUID id : attempted) attempts.putUUID(id.toString(), id);
-            tag.put("attempted", attempts);
             tag.putInt("wrongGuessCount", wrongGuessCount);
         }
     }

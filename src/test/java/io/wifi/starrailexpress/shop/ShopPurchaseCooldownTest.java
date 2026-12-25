@@ -146,6 +146,64 @@ class ShopPurchaseCooldownTest {
     }
 
     @Test
+    void antiDoubleClickCooldownOnlyTriggersWhenShopCooldownIsZero() throws Exception {
+        assertEquals(10, ShopPurchaseCooldownTracker.ANTI_DOUBLE_CLICK_COOLDOWN_TICKS,
+                "Anti-double-click shop cooldown must be 0.5s (10 ticks)");
+
+        // 0 designed cooldown and not already on cooldown -> trigger 0.5s (10 ticks) anti-double-click cooldown
+        assertEquals(10, ShopPurchaseCooldownTracker.resolveEffectivePurchaseCooldownTicks(0, false));
+        assertEquals(10, ShopPurchaseCooldownTracker.resolveEffectivePurchaseCooldownTicks(-1, false));
+
+        // Already on shop cooldown (e.g., instant skill ItemCooldowns or onBuy custom purchase cooldown) -> never overwrite
+        assertEquals(0, ShopPurchaseCooldownTracker.resolveEffectivePurchaseCooldownTicks(0, true));
+
+        // Any positive designed cooldown (even shorter than 0.5s) is preserved untouched
+        assertEquals(5, ShopPurchaseCooldownTracker.resolveEffectivePurchaseCooldownTicks(5, false));
+        assertEquals(20, ShopPurchaseCooldownTracker.resolveEffectivePurchaseCooldownTicks(20, false));
+        assertEquals(600, ShopPurchaseCooldownTracker.resolveEffectivePurchaseCooldownTicks(600, false));
+        assertEquals(600, ShopPurchaseCooldownTracker.resolveEffectivePurchaseCooldownTicks(600, true));
+
+        // Sub-second formatting displays 0.5..0.1 and keeps whole ceiling seconds for >= 1s
+        assertEquals("", ShopPurchaseCooldownTracker.formatRemainingSecondsValue(0));
+        assertEquals("0.1", ShopPurchaseCooldownTracker.formatRemainingSecondsValue(1));
+        assertEquals("0.1", ShopPurchaseCooldownTracker.formatRemainingSecondsValue(2));
+        assertEquals("0.3", ShopPurchaseCooldownTracker.formatRemainingSecondsValue(5));
+        assertEquals("0.5", ShopPurchaseCooldownTracker.formatRemainingSecondsValue(9));
+        assertEquals("0.5", ShopPurchaseCooldownTracker.formatRemainingSecondsValue(10));
+        assertEquals("0.9", ShopPurchaseCooldownTracker.formatRemainingSecondsValue(18));
+        assertEquals("1", ShopPurchaseCooldownTracker.formatRemainingSecondsValue(19));
+        assertEquals("1", ShopPurchaseCooldownTracker.formatRemainingSecondsValue(20));
+        assertEquals("2", ShopPurchaseCooldownTracker.formatRemainingSecondsValue(21));
+        assertEquals("30", ShopPurchaseCooldownTracker.formatRemainingSecondsValue(600));
+
+        // Bytecode contract: applyPurchaseCooldownOnBuy checks isShopOnCooldown and delegates to resolveEffectivePurchaseCooldownTicks
+        List<String> applyCalls = new ArrayList<>();
+        try (InputStream in = getClass().getClassLoader().getResourceAsStream(
+                "io/wifi/starrailexpress/cca/SREPlayerShopComponent.class")) {
+            assertNotNull(in, "SREPlayerShopComponent.class must exist on test classpath");
+            new ClassReader(in).accept(new ClassVisitor(Opcodes.ASM9) {
+                @Override
+                public MethodVisitor visitMethod(int access, String name, String descriptor,
+                                                 String signature, String[] exceptions) {
+                    if (!"applyPurchaseCooldownOnBuy".equals(name)) {
+                        return null;
+                    }
+                    return new MethodVisitor(Opcodes.ASM9) {
+                        @Override
+                        public void visitMethodInsn(int opcode, String owner, String mName, String mDesc, boolean isItf) {
+                            applyCalls.add(owner + "." + mName);
+                        }
+                    };
+                }
+            }, 0);
+        }
+        assertTrue(applyCalls.contains("io/wifi/starrailexpress/cca/SREPlayerShopComponent.isShopOnCooldown"),
+                "applyPurchaseCooldownOnBuy must check existing shop cooldown before adding 0.5s debounce");
+        assertTrue(applyCalls.contains("io/wifi/starrailexpress/shop/ShopPurchaseCooldownTracker.resolveEffectivePurchaseCooldownTicks"),
+                "applyPurchaseCooldownOnBuy must delegate to resolveEffectivePurchaseCooldownTicks");
+    }
+
+    @Test
     void srePlayerShopComponentTryBuyDecouplesItemCooldownsAndPreservesMixinAnchors() throws Exception {
         List<String> tryBuyCalls = new ArrayList<>();
         List<String> tryBuyPutFields = new ArrayList<>();

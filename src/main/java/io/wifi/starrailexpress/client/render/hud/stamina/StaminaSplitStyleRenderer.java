@@ -8,6 +8,7 @@ import io.wifi.starrailexpress.client.gui.SleeperModalChrome;
 import io.wifi.starrailexpress.client.gui.TrainHudChrome;
 import io.wifi.starrailexpress.client.render.hud.stamina.utils.RedScreenRenderer;
 import io.wifi.starrailexpress.util.ProgressProvider;
+import io.wifi.starrailexpress.util.StaminaExhaustionRules;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.player.LocalPlayer;
@@ -51,13 +52,16 @@ public class StaminaSplitStyleRenderer {
         offsetDelta = Mth.lerp(delta / 16, offsetDelta, 0f);
         view.setTarget(staminaPercent);
 
-        int colour = staminaPercent < 0.2f
+        boolean staminaExhausted = StaminaExhaustionRules.isSprintBlockedByExhaustion(player);
+        int colour = staminaExhausted
                 ? TrainHudChrome.STATE_DANGER
-                : (staminaPercent < 0.6f ? TrainHudChrome.STATE_WARN : TrainHudChrome.activeBrass());
+                : (staminaPercent < StaminaExhaustionRules.EXHAUSTION_RECOVERY_RATIO
+                        ? TrainHudChrome.STATE_WARN
+                        : (staminaPercent < 0.6f ? TrainHudChrome.STATE_WARN : TrainHudChrome.activeBrass()));
         if (staminaPercent >= 0) {
             context.pose().pushPose();
             context.pose().translate(context.guiWidth() / 2f, context.guiHeight() - 35, 0);
-            view.renderStamina(context, colour, delta);
+            view.renderStamina(context, colour, delta, staminaExhausted);
             context.pose().popPose();
         }
         if (isChargingWeapon) {
@@ -94,7 +98,7 @@ public class StaminaSplitStyleRenderer {
             int iconY = barCenterY - ICON_SIZE / 2;
             TrainHudChrome.drawChamferPlaque(context, iconX - 1, iconY - 1, ICON_SIZE + 2, ICON_SIZE + 2,
                     TrainHudChrome.activeSurfaceSubTop(), TrainHudChrome.activeSurfaceSubBottom(),
-                    TrainHudChrome.activeBrassDark(), 0);
+                    staminaExhausted ? TrainHudChrome.STATE_DANGER : TrainHudChrome.activeBrassDark(), 0);
             context.blitSprite(STAMINA_ICON, iconX, iconY, ICON_SIZE, ICON_SIZE);
         }
     }
@@ -157,15 +161,27 @@ public class StaminaSplitStyleRenderer {
         }
 
         public void renderStamina(@NotNull GuiGraphics context, int colour, float delta) {
+            renderStamina(context, colour, delta, false);
+        }
+
+        public void renderStamina(@NotNull GuiGraphics context, int colour, float delta, boolean exhausted) {
             float value = SleeperModalChrome.isLowMotion()
                     ? this.target
                     : Mth.lerp(delta, this.lastValue, this.currentValue);
             int halfWidth = BAR_WIDTH / 2;
-            context.fill(-halfWidth - 1, -2, halfWidth + 1, 2, TrainHudChrome.activeBrassDim());
+            int borderCol = exhausted ? TrainHudChrome.STATE_DANGER : TrainHudChrome.activeBrassDim();
+            context.fill(-halfWidth - 1, -2, halfWidth + 1, 2, borderCol);
             context.fill(-halfWidth, -1, halfWidth, 1, TrainHudChrome.GROOVE_BG);
+            int tick20W = Math.round(BAR_WIDTH * StaminaExhaustionRules.EXHAUSTION_RECOVERY_RATIO);
+            if (exhausted) {
+                context.fill(-halfWidth, -1, -halfWidth + tick20W, 1, TrainHudChrome.withFixedAlpha(TrainHudChrome.STATE_DANGER_BG, 0xB0));
+            }
             int currentWidth = Math.round(BAR_WIDTH * Mth.clamp(value, 0f, 1f));
             if (currentWidth > 0) {
                 context.fill(-halfWidth, -1, -halfWidth + currentWidth, 1, colour);
+            }
+            if (exhausted && currentWidth < tick20W) {
+                context.fill(-halfWidth + tick20W, -2, -halfWidth + tick20W + 1, 2, TrainHudChrome.STATE_DANGER_TEXT);
             }
         }
 

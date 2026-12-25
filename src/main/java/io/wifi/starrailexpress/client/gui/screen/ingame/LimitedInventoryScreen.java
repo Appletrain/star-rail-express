@@ -636,6 +636,9 @@ public class LimitedInventoryScreen extends LimitedHandledScreen<InventoryMenu>
         private final long revision;
         private final ResourceLocation role;
         private StoreOfferBuyPayload rendered;
+        private java.util.UUID lastSubmittedToken;
+        private long lastSubmittedAtMs;
+        private static final long SAME_TOKEN_DEBOUNCE_MS = 500L;
         public StoreItemWidget(LimitedInventoryScreen screen, int x, int y, @NotNull ShopEntry entry, int index) {
             super(x, y, 16, 16, entry.stack().getHoverName(),
                     (button) -> ((StoreItemWidget) button).buyDisplayedOffer(), DEFAULT_NARRATION);
@@ -659,6 +662,13 @@ public class LimitedInventoryScreen extends LimitedHandledScreen<InventoryMenu>
                 rendered = new StoreOfferBuyPayload(new OfferKey(role, entry.offerId()), price, token);
             }
         }
+        protected final boolean isOrderSubmitPending() {
+            if (rendered == null || !rendered.token().equals(lastSubmittedToken)) {
+                return false;
+            }
+            long elapsed = net.minecraft.Util.getMillis() - lastSubmittedAtMs;
+            return elapsed >= 0L && elapsed < SAME_TOKEN_DEBOUNCE_MS;
+        }
         protected final StoreOfferBuyPayload displayedOrder(boolean supported) {
             var player = Minecraft.getInstance().player;
             if (player == null) return null;
@@ -670,6 +680,11 @@ public class LimitedInventoryScreen extends LimitedHandledScreen<InventoryMenu>
                 player.displayClientMessage(Component.translatable("message.tip.shop_quote_changed"), true);
                 return null;
             }
+            if (isOrderSubmitPending()) {
+                return null;
+            }
+            lastSubmittedToken = rendered.token();
+            lastSubmittedAtMs = net.minecraft.Util.getMillis();
             return rendered;
         }
         private void buyDisplayedOffer() {
@@ -695,9 +710,9 @@ public class LimitedInventoryScreen extends LimitedHandledScreen<InventoryMenu>
                         context.fill(RenderType.guiOverlay(), this.getX(), this.getY() + (16 - cdH),
                                 this.getX() + 16, this.getY() + 16, 0x99000000);
                         context.flush();
-                        int cdSec = shopComp.getShopCooldownRemainingSeconds(liveEntry);
-                        if (cdSec > 0) {
-                            String secText = cdSec + "s";
+                        String remainingText = shopComp.getShopCooldownRemainingText(liveEntry);
+                        if (!remainingText.isEmpty()) {
+                            String secText = remainingText + "s";
                             int tw = this.screen.font.width(secText);
                             context.drawString(this.screen.font, secText,
                                     this.getX() + (16 - tw) / 2, this.getY() + 4, 0xFFFFFFFF, true);

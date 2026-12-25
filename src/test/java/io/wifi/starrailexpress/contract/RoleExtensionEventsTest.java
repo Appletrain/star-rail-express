@@ -33,4 +33,15 @@ class RoleExtensionEventsTest {
         assertTrue(event.invoker().handle(null, null, null));
         assertEquals(1, calls.get());
     }
+
+    @Test
+    void poisonArrowPermissionShortCircuitsWhenAuthorized() {
+        var event = WeaponCombatEvents.ALLOW_POISON_ARROW;
+        var calls = new AtomicInteger();
+        assertFalse(event.invoker().allow(null, null));
+        event.register((shooter, arrow) -> arrow == null && calls.incrementAndGet() == 1);
+        event.register((shooter, arrow) -> arrow == null && calls.incrementAndGet() == 2);
+        assertTrue(event.invoker().allow(null, null));
+        assertEquals(1, calls.get());
+    }
 }

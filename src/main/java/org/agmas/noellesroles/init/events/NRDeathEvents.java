@@ -297,7 +297,12 @@ public class NRDeathEvents {
                     DeathPenaltyComponent.sendAdminFreeCamHintOnce(victim);
                 }
             } else if (limitView) {
+                boolean alreadyUnlimitedPenalty = deathPenaltyComponent.hasPenalty() && deathPenaltyComponent.penaltyExpiry < 0;
                 deathPenaltyComponent.setPenalty(-1, true);
+                if (!alreadyUnlimitedPenalty) {
+                    victim.sendSystemMessage(Component.translatable("message.noellesroles.penalty.limit.god_job_couple")
+                            .withStyle(ChatFormatting.RED));
+                }
                 victim.displayClientMessage(Component.translatable("message.noellesroles.penalty.limit.god_job_couple")
                                 .withStyle(ChatFormatting.RED), true);
                 DeathPenaltyComponent.sendAdminFreeCamHintOnce(victim);

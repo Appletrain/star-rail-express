@@ -5,11 +5,14 @@ import io.wifi.starrailexpress.cca.SREAbilityPlayerComponent;
 import io.wifi.starrailexpress.cca.SREGameWorldComponent;
 import io.wifi.starrailexpress.content.entity.PlayerBodyEntity;
 import io.wifi.starrailexpress.event.OnPlayerDeath;
+import io.wifi.starrailexpress.event.ShouldGiveKillerBalance;
 import io.wifi.starrailexpress.game.GameUtils;
+import io.wifi.starrailexpress.util.TrueFalseResult;
 import net.fabricmc.fabric.api.event.player.UseEntityCallback;
 import io.wifi.starrailexpress.game.ServerDisconnect;
 import net.minecraft.ChatFormatting;
 import net.minecraft.network.chat.Component;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvents;
@@ -23,10 +26,18 @@ import org.agmas.noellesroles.init.ModEffects;
 import org.agmas.noellesroles.role.ModRoles;
 import org.agmas.noellesroles.utils.RoleUtils;
 public class UndeadLordHandler {
+    private static final ResourceLocation UNDEAD_INFECTION_ID =
+            ResourceLocation.fromNamespaceAndPath("noellesroles", "undead_infection");
     private static boolean initialized = false;
     public static void init() {
         if (initialized) { return; }
         initialized = true;
+        ShouldGiveKillerBalance.EVENT.register((victim, killer, deathReason) -> {
+            if (UNDEAD_INFECTION_ID.equals(deathReason)) {
+                return TrueFalseResult.FALSE;
+            }
+            return TrueFalseResult.PASS;
+        });
         OnPlayerDeath.EVENT.register((victim, deathReason) -> {
             UndeadLordPlayerComponent comp = UndeadLordPlayerComponent.KEY.getNullable(victim);
             if (comp != null) { comp.cleanupOnExit(); }

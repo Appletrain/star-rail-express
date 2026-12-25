@@ -364,6 +364,12 @@ public class SREGameWorldComponent implements AutoSyncedComponent, ServerTicking
     public @Nullable Integer getInstinctColorOverride(UUID target) {
         return SRERoleWorldComponent.KEY.get(world).getInstinctColorOverride(target);
     }
+    public @Nullable SRERole getPublicSkinRole(@Nullable UUID target) {
+        return SRERoleWorldComponent.KEY.get(world).getPublicSkinRole(target);
+    }
+    public boolean isPublicLooseEndVisual(@Nullable UUID target) {
+        return SRERoleWorldComponent.KEY.get(world).isPublicLooseEndVisual(target);
+    }
     public List<UUID> getAllKillerPlayers() {
         if (roleWorldComponent == null) { roleWorldComponent = SRERoleWorldComponent.KEY.get(world); }
         return roleWorldComponent.getAllKillerPlayers();

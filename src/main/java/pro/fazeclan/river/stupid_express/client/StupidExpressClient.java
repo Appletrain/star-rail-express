@@ -6,6 +6,7 @@ import dev.doctor4t.ratatouille.util.TextUtils;
 import io.wifi.starrailexpress.SRE;
 import io.wifi.starrailexpress.api.TMMRoles;
 import io.wifi.starrailexpress.client.SREClient;
+import io.wifi.starrailexpress.client.mirror.MirrorPlayerCopy;
 import io.wifi.starrailexpress.client.StatusInit;
 import io.wifi.starrailexpress.client.StatusInit.StatusBar;
 import io.wifi.starrailexpress.client.util.ClientKeyEdgeGuard;
@@ -81,7 +82,13 @@ public class StupidExpressClient implements ClientModInitializer {
         registerClientNetworkReceivers();
         registerInventoryEvents();
         ClientPlayNetworking.registerGlobalReceiver(SplitBackCamera.TYPE, (payload, context) -> {
-            Minecraft.getInstance().setCameraEntity(Minecraft.getInstance().player);
+            context.client().execute(() -> {
+                isSplitPerson = false;
+                Minecraft client = context.client();
+                if (client.player != null) {
+                    client.setCameraEntity(client.player);
+                }
+            });
         });
         ClientTickEvents.START_CLIENT_TICK.register(client -> {
             LocalPlayer player = client.player;
@@ -89,15 +96,30 @@ public class StupidExpressClient implements ClientModInitializer {
                 return;
             if (player != null) {
                 var component = SplitPersonalityComponent.KEY.getNullable(player);
-                if (component != null && component.getMainPersonality() != null && !component.isCurrentlyActive()) {
-                    AbstractClientPlayer mainPlayer = (AbstractClientPlayer) player.level()
-                            .getPlayerByUUID(component.getMainPersonality());
-                    if (mainPlayer != null && mainPlayer != player) {
+                if (component != null && component.getMainPersonality() != null && !component.isDeath()
+                        && component.getTemporaryRevivalStartTick() <= 0 && !component.isCurrentlyActive()) {
+                    UUID activeUuid = component.getCurrentActivePerson();
+                    var activeCandidate = activeUuid == null ? null : player.level().getPlayerByUUID(activeUuid);
+                    if (activeCandidate instanceof AbstractClientPlayer activePlayer && activePlayer != player) {
                         isSplitPerson = true;
-                    } else
+                        if (client.getCameraEntity() != activePlayer) {
+                            client.setCameraEntity(activePlayer);
+                        }
+                    } else {
                         isSplitPerson = false;
-                } else
+                    }
+                } else {
                     isSplitPerson = false;
+                    if (component != null && component.getMainPersonality() != null
+                            && component.getSecondPersonality() != null && component.isCurrentlyActive()) {
+                        UUID otherUuid = component.isMainPersonality()
+                                ? component.getSecondPersonality()
+                                : component.getMainPersonality();
+                        if (client.getCameraEntity() != null && client.getCameraEntity().getUUID().equals(otherUuid)) {
+                            client.setCameraEntity(player);
+                        }
+                    }
+                }
                 boolean weavingActive = player.hasEffect(MobEffects.WEAVING);
                 if (weavingActive) {
                     isUsedRefugee = true;
@@ -123,9 +145,11 @@ public class StupidExpressClient implements ClientModInitializer {
         AllowOtherCameraType.EVENT.register((original, localPlayer) -> {
             final var splitPersonalityComponent = SplitPersonalityComponent.KEY.getNullable(Minecraft.getInstance().player);
             if (splitPersonalityComponent != null && splitPersonalityComponent.getMainPersonality() != null
-                    && splitPersonalityComponent.getSecondPersonality() != null) {
+                    && splitPersonalityComponent.getSecondPersonality() != null
+                    && !splitPersonalityComponent.isDeath()
+                    && splitPersonalityComponent.getTemporaryRevivalStartTick() <= 0) {
                 UUID currentActive = splitPersonalityComponent.getCurrentActivePerson();
-                if (!currentActive.equals(localPlayer.getUUID())) {
+                if (currentActive != null && !currentActive.equals(localPlayer.getUUID())) {
                     switch (original) {
                         case FIRST_PERSON:
                             return AllowOtherCameraType.ReturnCameraType.FIRST_PERSON;
@@ -180,8 +204,7 @@ public class StupidExpressClient implements ClientModInitializer {
             return null;
         });
         OnGettingPlayerSkin.EVENT.register((player, originalSkin) -> {
-            if (RoleUtils.isPlayerTheJob(player, TMMRoles.LOOSE_END)
-                    || RoleUtils.isPlayerTheJob(player, SpecialGameModeRoles.SUPER_LOOSE_END)) {
+            if (isLooseEndVisual(player)) {
                 return OnGettingPlayerSkin.PlayerSkinResult
                         .playerSkin(SRE.id("textures/entity/custom_psycho/th_sariel.png"), Model.SLIM);
             }
@@ -221,6 +244,15 @@ public class StupidExpressClient implements ClientModInitializer {
                 SplitPersonalityKeybinds.handleSwitchPersonalityKey(player);
             }
         });
+    }
+    private static boolean isLooseEndVisual(AbstractClientPlayer player) {
+        if (player == null) { return false; }
+        UUID effectiveUuid = player instanceof MirrorPlayerCopy mirror ? mirror.getSourceId() : player.getUUID();
+        if (SREClient.gameComponent != null && SREClient.gameComponent.isPublicLooseEndVisual(effectiveUuid)) {
+            return true;
+        }
+        return RoleUtils.isPlayerTheJob(player, TMMRoles.LOOSE_END)
+                || RoleUtils.isPlayerTheJob(player, SpecialGameModeRoles.SUPER_LOOSE_END);
     }
     private static void registerClientNetworkReceivers() {
         ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> {

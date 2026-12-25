@@ -30,6 +30,9 @@ public interface RoleWorldRules {
     default boolean frozen(ServerPlayer player) { return false; }
     default boolean arrowHit(AbstractArrow arrow, EntityHitResult hit) { return false; }
     default void arrowLanded(AbstractArrow arrow, BlockHitResult hit) {}
+    default boolean allowProjectileAmmo(Player player, ItemStack weaponStack, ItemStack ammoStack) { return true; }
+    default ItemStack findAllowedProjectileAmmo(Player player, ItemStack weaponStack) { return ItemStack.EMPTY; }
+    default boolean blockRestrictedWeaponUse(ServerPlayer player, ItemStack weaponStack) { return false; }
     default void checkBarriers(Projectile projectile) {}
     default void snowballHit(ServerPlayer player) {}
     default void saveFrame(Entity frame, CompoundTag tag) {}

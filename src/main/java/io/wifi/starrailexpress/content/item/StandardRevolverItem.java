@@ -85,11 +85,17 @@ public class StandardRevolverItem extends SkinableItem {
                             || entity instanceof SuperPigHorseEntity;
                 }, 20f);
         if (!(result instanceof net.minecraft.world.phys.EntityHitResult)) {
-            HitResult wireResult = ProjectileUtil.getHitResultOnViewVector(user,
-                    entity -> entity instanceof org.agmas.noellesroles.content.entity.TripwireTrapEntity, 20f);
-            if (wireResult instanceof net.minecraft.world.phys.EntityHitResult) { result = wireResult; }
+            HitResult undeadResult = ProjectileUtil.getHitResultOnViewVector(user,
+                    entity -> entity instanceof org.agmas.noellesroles.content.entity.UndeadEntity && !entity.isRemoved(), 20f);
+            if (undeadResult instanceof net.minecraft.world.phys.EntityHitResult) {
+                result = undeadResult;
+            } else {
+                HitResult wireResult = ProjectileUtil.getHitResultOnViewVector(user,
+                        entity -> entity instanceof org.agmas.noellesroles.content.entity.TripwireTrapEntity && !entity.isRemoved(), 20f);
+                if (wireResult instanceof net.minecraft.world.phys.EntityHitResult) { result = wireResult; }
+            }
         }
-        return result;
+        return io.wifi.starrailexpress.util.WeaponRaycastUtils.includeExtraTargets(user, result, 20, false);
     }
     @Override public String getItemSkinType() { return "revolver"; }
 }

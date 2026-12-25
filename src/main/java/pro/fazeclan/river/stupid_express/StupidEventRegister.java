@@ -22,7 +22,7 @@ import pro.fazeclan.river.stupid_express.modifier.lovers.LoversWinCheckEvent;
 import pro.fazeclan.river.stupid_express.modifier.lovers.cca.LoversComponent;
 import pro.fazeclan.river.stupid_express.modifier.refugee.cca.PlayerStatsBeforeRefugee;
 import pro.fazeclan.river.stupid_express.modifier.refugee.cca.RefugeeComponent;
-import pro.fazeclan.river.stupid_express.modifier.split_personality.cca.SplitPersonalityComponent;
+import pro.fazeclan.river.stupid_express.modifier.split_personality.SplitPersonalityHandler;
 import pro.fazeclan.river.stupid_express.role.arsonist.ArsonistWinChecker;
 import pro.fazeclan.river.stupid_express.role.initiate.SEInitiateEventHandler;
 import pro.fazeclan.river.stupid_express.role.necromancer.cca.NecromancerComponent;
@@ -67,10 +67,9 @@ public class StupidEventRegister {
                     }
                 }
             }
-            if (modifierComponent != null) {
-                if (modifierComponent.isModifier(victim, SEModifiers.SPLIT_PERSONALITY)) {
-                    var splc = SplitPersonalityComponent.KEY.get(victim);
-                    if (splc != null && !splc.isDeath()) { splc.setDeath(true); }
+            if (modifierComponent != null && victim instanceof net.minecraft.server.level.ServerPlayer serverVictim) {
+                if (modifierComponent.isModifier(serverVictim, SEModifiers.SPLIT_PERSONALITY)) {
+                    SplitPersonalityHandler.onPostDeathFallback(serverVictim, deathReason);
                 }
             }
         });

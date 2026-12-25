@@ -8,6 +8,7 @@ import io.wifi.starrailexpress.cca.SREGameWorldComponent;
 import io.wifi.starrailexpress.cca.SREPlayerMinigameTaskComponent;
 import io.wifi.starrailexpress.client.SREClient;
 import io.wifi.starrailexpress.game.GameUtils;
+import io.wifi.starrailexpress.util.StaminaExhaustionRules;
 import io.wifi.utils.client.betterrender.FakeGuiGraphics;
 import io.wifi.utils.client.betterrender.OptimizedTextRenderer;
 import net.fabricmc.api.EnvType;
@@ -2096,12 +2097,32 @@ public final class TrainHudChrome {
     // ==================== 8. 区域 C：底部「Art Deco 黄铜蒸汽压力刻度尺」（StaminaDefaultRenderer） ====================
 
     /**
-     * 在 {@code (centerX, centerY)} 绘制 124×5px 黄铜镶边蒸汽压力刻度槽及左侧状态徽记。
+     * 在 {@code (centerX, centerY)} 绘制 124×5px 黄铜镶边蒸汽压力刻度槽及左侧状态徽记（非力竭默认重载）。
      */
     public static void drawBrassStaminaGauge(GuiGraphics g, int centerX, int centerY,
                                              float progress, boolean isChargingWeapon,
                                              boolean fullChargePulse, float pulsePhase01,
                                              @Nullable ResourceLocation staminaSprite) {
+        drawBrassStaminaGauge(g, centerX, centerY, progress, isChargingWeapon,
+                fullChargePulse, pulsePhase01, staminaSprite, false);
+    }
+
+    /**
+     * 在 {@code (centerX, centerY)} 绘制 124×5px 黄铜镶边蒸汽压力刻度槽及左侧状态徽记。
+     *
+     * <p>视觉与 20% 力竭滞回机制严格对齐：
+     * <ul>
+     *   <li>武器蓄力态：完全不绘制体力刻度与区间底纹；</li>
+     *   <li>正常体力态：绝不用实心竖线贯穿填充条，仅在空槽底景与外框边缘点缀克制刻痕，低体力平滑过渡至琥珀预警色；</li>
+     *   <li>力竭锁定态（{@code staminaExhausted == true}）：最左侧 0–20% 解锁区间铺暗绯红底槽并点亮前方 20% 解锁门槛线，
+     *       提示需恢复跨过第一格才可重新起跑，恢复越线后立即解除。</li>
+     * </ul>
+     */
+    public static void drawBrassStaminaGauge(GuiGraphics g, int centerX, int centerY,
+                                             float progress, boolean isChargingWeapon,
+                                             boolean fullChargePulse, float pulsePhase01,
+                                             @Nullable ResourceLocation staminaSprite,
+                                             boolean staminaExhausted) {
         final int outerW = 124;
         final int outerH = 5;
         final int innerW = 122;
@@ -2110,11 +2131,22 @@ public final class TrainHudChrome {
         final int x1 = x + outerW;
         final int y1 = y + outerH;
         final float clamped = Mth.clamp(progress, 0.0f, 1.0f);
+        final boolean exhausted = !isChargingWeapon && staminaExhausted;
+        final float thresholdRatio = StaminaExhaustionRules.EXHAUSTION_RECOVERY_RATIO;
+        final int tick20Offset = Math.round(innerW * thresholdRatio);
+        final int tick20X = x + 1 + tick20Offset;
 
         int brassHi = activeBrassHi();
         int brass = activeBrass();
         int brassDim = activeBrassDim();
         int brassDark = activeBrassDark();
+
+        float exhaustPulse = 0.0f;
+        if (exhausted) {
+            exhaustPulse = SleeperModalChrome.isLowMotion()
+                    ? 0.55f
+                    : (0.45f + 0.55f * (0.5f - 0.5f * Mth.cos(((Util.getMillis() % 960L) / 960.0f) * Mth.TWO_PI)));
+        }
 
         // 计算边框色与双层填充色
         int borderCol;
@@ -2131,12 +2163,17 @@ public final class TrainHudChrome {
                 fillBodyCol = lerpColor(brass, STATE_WARN, clamped * 0.6f);
                 fillHiCol = brassHi;
             }
+        } else if (exhausted) {
+            borderCol = lerpColor(brassDim, STATE_DANGER, 0.45f + 0.35f * exhaustPulse);
+            float recoveryProgress = Mth.clamp(clamped / thresholdRatio, 0.0f, 1.0f);
+            fillBodyCol = lerpColor(STATE_DANGER, STATE_WARN, recoveryProgress * 0.25f);
+            fillHiCol = lerpColor(STATE_DANGER_TEXT, brassHi, recoveryProgress * 0.25f);
         } else {
             borderCol = brassDim;
-            if (clamped < 0.20f) {
-                float t = Mth.clamp(clamped / 0.20f, 0.0f, 1.0f);
-                fillBodyCol = lerpColor(STATE_DANGER, brass, t * 0.35f);
-                fillHiCol = lerpColor(STATE_DANGER_TEXT, brassHi, t * 0.35f);
+            if (clamped < thresholdRatio) {
+                float t = Mth.clamp(clamped / thresholdRatio, 0.0f, 1.0f);
+                fillBodyCol = lerpColor(STATE_WARN, brass, t);
+                fillHiCol = lerpColor(STATE_DANGER_TEXT, brassHi, t);
             } else {
                 fillBodyCol = brass;
                 fillHiCol = brassHi;
@@ -2152,9 +2189,9 @@ public final class TrainHudChrome {
         int cornerTick = activeEmergencyCornerAccent();
         boolean hasEmergencyRivet = (cornerTick >>> 24) >= 8;
 
-        // 左右两端 2×3px 阶梯黄铜封口端头 + 中心 1x1 嵌入式精密铆钉（停电态转为应急绯红/猎手青银）
-        int capCol = isChargingWeapon ? borderCol : brass;
-        int endCapRivetCol = hasEmergencyRivet ? cornerTick : brassHi;
+        // 左右两端 2×3px 阶梯黄铜封口端头 + 中心 1x1 嵌入式精密铆钉（停电态转为应急绯红/猎手青银，力竭态同步警示）
+        int capCol = (isChargingWeapon || exhausted) ? borderCol : brass;
+        int endCapRivetCol = hasEmergencyRivet ? cornerTick : (exhausted ? STATE_DANGER_TEXT : brassHi);
         g.fill(x - 2, y + 1, x, y1 - 1, capCol);
         g.fill(x - 1, y + 2, x, y + 3, endCapRivetCol);
         g.fill(x1, y + 1, x1 + 2, y1 - 1, capCol);
@@ -2167,6 +2204,23 @@ public final class TrainHudChrome {
         g.fill(x1 - 1, y + 1, x1, y1 - 1, borderCol);
         g.fill(x + 1, y + 1, x + 1 + innerW, y1 - 1, GROOVE_BG);
 
+        // 非蓄力态空槽背景层：绘制在填充条之前，绝不贯穿或切断已填充的亮金体力条
+        if (!isChargingWeapon) {
+            if (exhausted) {
+                int zoneBg = withFixedAlpha(STATE_DANGER_BG, Math.round(115 + 75 * exhaustPulse));
+                g.fill(x + 1, y + 1, tick20X, y1 - 1, zoneBg);
+                g.fill(x + 1, y + 1, tick20X, y + 2, withFixedAlpha(STATE_DANGER, Math.round(55 + 45 * exhaustPulse)));
+            } else {
+                g.fill(x + 1, y + 1, tick20X, y1 - 1, withFixedAlpha(STATE_DANGER_BG, 0x38));
+                g.fill(tick20X, y + 1, tick20X + 1, y1 - 1, withFixedAlpha(brassDim, 0x55));
+            }
+            int tick50X = x + 1 + innerW / 2;
+            int tick80X = x + 1 + Math.round(innerW * 0.80f);
+            int subTickCol = withFixedAlpha(brassDark, 0x55);
+            g.fill(tick50X, y + 1, tick50X + 1, y + 2, subTickCol);
+            g.fill(tick80X, y + 1, tick80X + 1, y + 2, subTickCol);
+        }
+
         // 填充进度条（上沿 1px 高光条 + 主体 2px 暖金/珊瑚绯红填充，右端亮边点缀）
         int fillW = Math.round(innerW * clamped);
         if (fillW > 0) {
@@ -2175,18 +2229,26 @@ public final class TrainHudChrome {
             g.fill(fx0, y + 1, fx1, y + 2, fillHiCol);
             g.fill(fx0, y + 2, fx1, y1 - 1, fillBodyCol);
             if (fillW >= 2 && !fullChargePulse) {
-                g.fill(fx1 - 1, y + 1, fx1, y1 - 1, brassHi);
+                g.fill(fx1 - 1, y + 1, fx1, y1 - 1, exhausted ? STATE_DANGER_TEXT : brassHi);
             }
         }
 
-        // 20% 警戒阈值暗铜竖向刻度线（外加 50% / 80% 顶边微刻痕增强精密表尺质感）
-        int tick20X = x + 1 + Math.round(innerW * 0.20f);
-        g.fill(tick20X, y, tick20X + 1, y1, isChargingWeapon ? withFixedAlpha(brassDark, 0xAA) : brassDim);
-        int tick50X = x + 1 + innerW / 2;
-        int tick80X = x + 1 + Math.round(innerW * 0.80f);
-        int subTickCol = withFixedAlpha(brassDark, 0x55);
-        g.fill(tick50X, y + 1, tick50X + 1, y + 2, subTickCol);
-        g.fill(tick80X, y + 1, tick80X + 1, y + 2, subTickCol);
+        // 20% 力竭解锁门槛标记：常态仅在外框上下 1px 留克制刻痕不贯穿内槽；力竭锁定态高亮解锁线（且仅绘于未填充前沿）
+        if (!isChargingWeapon) {
+            if (exhausted) {
+                int gateBorderCol = lerpColor(STATE_DANGER, STATE_DANGER_TEXT, exhaustPulse);
+                g.fill(tick20X, y, tick20X + 1, y + 1, gateBorderCol);
+                g.fill(tick20X, y1 - 1, tick20X + 1, y1, gateBorderCol);
+                if (fillW < tick20Offset) {
+                    int gateInnerCol = lerpColor(STATE_DANGER, 0xFFFFFFFF, 0.30f + 0.45f * exhaustPulse);
+                    g.fill(tick20X, y + 1, tick20X + 1, y1 - 1, gateInnerCol);
+                }
+            } else {
+                int bezelNotchCol = withFixedAlpha(brassDark, 0xAA);
+                g.fill(tick20X, y, tick20X + 1, y + 1, bezelNotchCol);
+                g.fill(tick20X, y1 - 1, tick20X + 1, y1, bezelNotchCol);
+            }
+        }
 
         // [R06-D4] 停电应急嵌入式平齐轨道铆钉（2x1 内收平齐贴合上下水平轨，绝不凸出端头外侧）
         if (hasEmergencyRivet) {
@@ -2202,7 +2264,7 @@ public final class TrainHudChrome {
             drawBorderReignitionSheenReal(g, x, x1, y, y1 - 1, x, x1 - 1, y + 1, y1 - 1);
         }
 
-        // 左侧徽记位：非蓄力时配暗金托盘渲染 STAMINA_ICON；蓄力时不留空缺，绘制程序化黄铜菱形蓄力准星
+        // 左侧徽记位：非蓄力时配暗金托盘渲染 STAMINA_ICON（力竭态边框切绯红警示）；蓄力时绘制程序化黄铜菱形蓄力准星
         int iconSize = 9;
         int iconX = x - 5 - iconSize;
         int iconY = centerY - iconSize / 2;
@@ -2210,8 +2272,11 @@ public final class TrainHudChrome {
         int icy = iconY + iconSize / 2;
 
         if (!isChargingWeapon) {
+            int plaqueBorder = exhausted
+                    ? lerpColor(brassDark, STATE_DANGER, 0.70f + 0.30f * exhaustPulse)
+                    : brassDark;
             drawChamferPlaque(g, iconX - 1, iconY - 1, iconSize + 2, iconSize + 2,
-                    activeSurfaceSubTop(), activeSurfaceSubBottom(), brassDark, 0);
+                    activeSurfaceSubTop(), activeSurfaceSubBottom(), plaqueBorder, 0);
             if (staminaSprite != null) {
                 g.blitSprite(staminaSprite, iconX, iconY, iconSize, iconSize);
             }

@@ -63,18 +63,17 @@ public class PatrollerRevolverItem extends SkinableItem {
         SREClient.handParticleManager.spawn(handParticle);
     }
     public static HitResult getGunTarget(Player user) {
-        return ProjectileUtil.getHitResultOnViewVector(user, (entity) -> {
+        HitResult hit = ProjectileUtil.getHitResultOnViewVector(user, (entity) -> {
             if (io.wifi.starrailexpress.contract.combat.WeaponUsePredicates.EXTRA_TARGET.invoker().accepts(entity)) return true;
-            boolean var10000;
-            if (entity instanceof Player player) {
-                if (GameUtils.isPlayerAliveAndSurvival(player)) {
-                    var10000 = true;
-                    return var10000;
-                }
-            }
-            var10000 = false;
-            return var10000;
+            if (entity instanceof Player player) { return GameUtils.isPlayerAliveAndSurvival(player); }
+            return false;
         }, 15.0);
+        if (!(hit instanceof EntityHitResult)) {
+            HitResult undead = ProjectileUtil.getHitResultOnViewVector(user,
+                    entity -> entity instanceof org.agmas.noellesroles.content.entity.UndeadEntity && !entity.isRemoved(), 15.0);
+            if (undead instanceof EntityHitResult) { hit = undead; }
+        }
+        return hit;
     }
     @Override public String getItemSkinType() { return "revolver"; }
 }

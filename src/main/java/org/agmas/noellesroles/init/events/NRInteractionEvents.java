@@ -217,7 +217,7 @@ public class NRInteractionEvents {
         });
         ArmorRules.canStickArmor.add((deathInfo -> {
             String path = deathInfo.deathReason().getPath();
-            return path.equals("ignited") || path.equals("hoan_meirin_lonely")
+            return path.equals("ignited") || path.equals("broken_heart") || path.equals("hoan_meirin_lonely")
                     || path.equals("voodoo") || path.equals("shot_innocent");
         }));
         ChatHudRules.cantUseChatHud.add((p) -> {

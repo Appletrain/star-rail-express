@@ -9,6 +9,7 @@ import io.wifi.starrailexpress.client.gui.TrainHudChrome;
 import io.wifi.starrailexpress.client.render.hud.stamina.utils.RedScreenRenderer;
 import io.wifi.starrailexpress.client.render.hud.stamina.utils.StaminaIconRenderer;
 import io.wifi.starrailexpress.util.ProgressProvider;
+import io.wifi.starrailexpress.util.StaminaExhaustionRules;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.player.LocalPlayer;
@@ -42,12 +43,13 @@ public class StaminaMCStyleRenderer {
             staminaPercent = staminaProvider.getPercent();
         }
         if (staminaPercent >= 0) {
+            boolean staminaExhausted = StaminaExhaustionRules.isSprintBlockedByExhaustion(player);
             StaminaIconRenderer.update(staminaPercent);
             int heartX = context.guiWidth() / 2 - 91;
             int heartY = context.guiHeight() - 36;
             context.pose().pushPose();
             context.pose().translate(heartX, heartY, 0);
-            StaminaIconRenderer.render(context, staminaPercent);
+            StaminaIconRenderer.render(context, staminaPercent, staminaExhausted);
             context.pose().popPose();
         }
         if (isChargingWeapon) {

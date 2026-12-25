@@ -66,7 +66,10 @@ public final class BuiltinWorldRules implements RoleWorldRules {
         RoleBehaviorEvents.INPUT_FROZEN.register(player -> {
             var split = SplitPersonalityComponent.KEY.getNullable(player);
             return split != null && split.getMainPersonality() != null
-                    && split.getCurrentActivePerson() != null && !split.isCurrentlyActive();
+                    && split.getCurrentActivePerson() != null
+                    && split.getTemporaryRevivalStartTick() <= 0
+                    && !split.isDeath()
+                    && !split.isCurrentlyActive();
         });
         PlayerDimensionsAndRenderApi.DIMENSIONS.register((player, pose, dimensions) -> {
             if (!LeatherPigPlayerComponent.isDisguised(player)) return dimensions;
@@ -194,7 +197,16 @@ public final class BuiltinWorldRules implements RoleWorldRules {
     @Override public boolean blockAttack(ServerPlayer attacker, Entity target) {
         if (!SRE.isLobby && ProductionBalance.stalkerAttack(attacker, target)) return true;
         if (RoleInteractionHooks.of(attacker).serverAttack(attacker, target)) return true;
-        if (!(target instanceof Player victim) || !GameUtils.isPlayerAliveAndSurvivalIgnoreShitSplit(victim)) return false;
+        if (!SRE.isLobby && !attacker.isCreative() && !attacker.isSpectator()
+                && attacker.getMainHandItem().is(org.agmas.noellesroles.init.ModItems.SP_KNIFE)) {
+            return true;
+        }
+        Entity resolvedTarget = target;
+        if (!attacker.isCreative() && target instanceof org.agmas.noellesroles.content.entity.WheelchairEntity wc
+                && wc.getRider() != null) {
+            resolvedTarget = wc.getRider();
+        }
+        if (!(resolvedTarget instanceof Player victim) || !GameUtils.isPlayerAliveAndSurvivalIgnoreShitSplit(victim)) return false;
         var role = SREGameWorldComponent.KEY.get(attacker.level()).getRole(attacker);
         return role != null && role.cannotKnifeLeftClick()
                 && (attacker.getMainHandItem().is(TMMItems.KNIFE)
@@ -207,6 +219,18 @@ public final class BuiltinWorldRules implements RoleWorldRules {
 
     @Override public void arrowLanded(AbstractArrow arrow, BlockHitResult hit) {
         BuiltinProjectiles.landed(arrow, hit);
+    }
+
+    @Override public boolean allowProjectileAmmo(Player player, ItemStack weaponStack, ItemStack ammoStack) {
+        return BuiltinProjectiles.canUsePoisonArrow(player, ammoStack);
+    }
+
+    @Override public ItemStack findAllowedProjectileAmmo(Player player, ItemStack weaponStack) {
+        return BuiltinProjectiles.findAllowedProjectileAmmo(player, weaponStack);
+    }
+
+    @Override public boolean blockRestrictedWeaponUse(ServerPlayer player, ItemStack weaponStack) {
+        return BuiltinProjectiles.blockRestrictedWeaponUse(player, weaponStack);
     }
 
     @Override public void snowballHit(ServerPlayer player) {

@@ -199,6 +199,15 @@ public class UndeadEntity extends PathfinderMob {
         }
         discard();
     }
+    public static boolean shouldWaiveGunCooldown(SREGameWorldComponent game, Player shooter,
+            net.minecraft.world.entity.Entity target) {
+        if (!(target instanceof UndeadEntity undead) || undead.isRemoved() || game == null || shooter == null) {
+            return false;
+        }
+        var role = game.getRole(shooter);
+        return role != null && (role.isInnocent() || role.isVigilanteTeam())
+                && !role.canUseKiller() && !role.isNeutrals();
+    }
     public void shotByGun(ServerPlayer shooter) {
         if (this.isRemoved()) { return; }
         if (level() instanceof ServerLevel serverLevel) {

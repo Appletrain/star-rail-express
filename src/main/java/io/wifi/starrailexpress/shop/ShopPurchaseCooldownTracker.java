@@ -18,6 +18,8 @@ import java.util.Map;
 public final class ShopPurchaseCooldownTracker {
     public static final int MAX_SYNC_ENTRIES = 128;
     public static final int MAX_COOLDOWN_TICKS = 20 * 3600;
+    /** 0.5s (10 ticks) anti-double-click shop cooldown applied only when the purchased offer has 0 shop cooldown. */
+    public static final int ANTI_DOUBLE_CLICK_COOLDOWN_TICKS = 10;
 
     private record Entry(long startTick, long endTick) {
     }
@@ -194,6 +196,37 @@ public final class ShopPurchaseCooldownTracker {
             return Math.min(itemCooldownTableTicks, MAX_COOLDOWN_TICKS);
         }
         return 0;
+    }
+
+    /**
+     * Resolves the post-purchase cooldown ticks after designed cooldown rules are evaluated.
+     * Any designed cooldown (&gt; 0) or already-active shop cooldown is preserved untouched;
+     * only when the shop cooldown would otherwise be 0 does the 0.5s ({@value #ANTI_DOUBLE_CLICK_COOLDOWN_TICKS} ticks)
+     * anti-double-click cooldown trigger.
+     */
+    public static int resolveEffectivePurchaseCooldownTicks(int designedCooldownTicks, boolean alreadyOnShopCooldown) {
+        if (designedCooldownTicks > 0) {
+            return Math.min(designedCooldownTicks, MAX_COOLDOWN_TICKS);
+        }
+        return alreadyOnShopCooldown ? 0 : ANTI_DOUBLE_CLICK_COOLDOWN_TICKS;
+    }
+
+    /**
+     * Formats remaining shop cooldown ticks for UI badges and chat tooltips:
+     * whole ceiling seconds for &ge; 1s (e.g. {@code "30"}, {@code "1"}) and tenths for sub-second
+     * cooldowns such as the 0.5s anti-double-click guard (e.g. {@code "0.5"} down to {@code "0.1"}).
+     */
+    public static String formatRemainingSecondsValue(int remainingTicks) {
+        if (remainingTicks <= 0) {
+            return "";
+        }
+        if (remainingTicks < 20) {
+            int tenths = Math.max(1, (remainingTicks + 1) / 2);
+            if (tenths < 10) {
+                return "0." + tenths;
+            }
+        }
+        return Integer.toString((remainingTicks + 19) / 20);
     }
 
     private void pruneExpired() {

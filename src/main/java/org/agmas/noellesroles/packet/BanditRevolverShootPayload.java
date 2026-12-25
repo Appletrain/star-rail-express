@@ -105,12 +105,16 @@ public record BanditRevolverShootPayload(int target) implements CustomPacketPayl
                         }
                         if (!backfire) { GameUtils.killPlayer(target, true, player, GameConstants.DeathReasons.REVOLVER); }
                     }
+                } else if (var6 != null && !var6.isRemoved()
+                        && WeaponRaycastUtils.hasWeaponLineOfSight(player.level(), player, var6, 65.0D, false)) {
+                    io.wifi.starrailexpress.event.OnGunHitEntity.EVENT.invoker().onGunHit(player, var6, mainHandStack);
                 }
                 if (!shot.verdict().suppressSound()) player.level().playSound((Player) null, player.getX(), player.getEyeY(), player.getZ(),
                         TMMSounds.ITEM_REVOLVER_SHOOT, SoundSource.PLAYERS, 2.2F,
                         1.0F + player.getRandom().nextFloat() * 0.1F - 0.05F);
-                if (!player.isCreative()) {
-                    player.getCooldowns().addCooldown(ModItems.BANDIT_REVOLVER, shot.cooldown(baseCooldown));
+                int cooldownTicks = shot.cooldown(baseCooldown);
+                if (!player.isCreative() && cooldownTicks > 0) {
+                    player.getCooldowns().addCooldown(ModItems.BANDIT_REVOLVER, cooldownTicks);
                 }
                 if (!shot.verdict().suppressMuzzleFlash()) {
                     for (ServerPlayer tracking : PlayerLookup.tracking(player)) {

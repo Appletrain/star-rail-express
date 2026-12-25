@@ -79,9 +79,12 @@ public final class ClientDisguiseSkinSync {
             if (player.hasEffect(ModEffects.DISGUISE)) {
                 return PlayerSkinResult.SKIP;
             }
+            UUID effectiveUuid = effectivePlayerUuid(player);
+            if (isLooseEndVisual(player, effectiveUuid)) {
+                return PlayerSkinResult.SKIP;
+            }
 
             OverrideInputs inputs = collectInputs(player, level, originalSkin);
-            UUID effectiveUuid = effectivePlayerUuid(player);
             PlayerSkin resolved = resolvePlayerSkin(inputs, originalSkin,
                     targetUuid -> lookupCachedPlayerSkin(client, targetUuid),
                     () -> JebBuiltInSkins.getOrAssign(effectiveUuid));
@@ -100,6 +103,14 @@ public final class ClientDisguiseSkinSync {
         return player instanceof MirrorPlayerCopy mirror ? mirror.getSourceId() : player.getUUID();
     }
 
+    private static boolean isLooseEndVisual(AbstractClientPlayer player, UUID playerUuid) {
+        if (SREClient.gameComponent != null && SREClient.gameComponent.isPublicLooseEndVisual(playerUuid)) {
+            return true;
+        }
+        return RoleUtils.isPlayerTheJob(player, TMMRoles.LOOSE_END)
+                || RoleUtils.isPlayerTheJob(player, SpecialGameModeRoles.SUPER_LOOSE_END);
+    }
+
     private static OverrideInputs collectInputs(AbstractClientPlayer player, Level level, PlayerSkin originalSkin) {
         UUID playerUuid = effectivePlayerUuid(player);
         boolean isSlim = originalSkin.model() == PlayerSkin.Model.SLIM;
@@ -108,8 +119,9 @@ public final class ClientDisguiseSkinSync {
         ResourceLocation psychoSkin = null;
         if (SREClient.gameComponent != null) {
             SRERole role = SREClient.gameComponent.getRole(playerUuid);
-            if (role != null) {
-                roleNormalSkin = role.getNormalSkin(player, isSlim);
+            SRERole skinRole = role != null ? role : SREClient.gameComponent.getPublicSkinRole(playerUuid);
+            if (skinRole != null) {
+                roleNormalSkin = skinRole.getNormalSkin(player, isSlim);
             }
             if (roleNormalSkin == null && SREClient.PLAYER_PSYCHO_CACHE.getOrDefault(playerUuid, false)) {
                 SRERole psychoRole = role;
@@ -129,8 +141,7 @@ public final class ClientDisguiseSkinSync {
         boolean hasJebModifier = false;
         UUID jebTarget = null;
         boolean concealedByLooseEnd = SREClient.getLooseEndPenalty()
-                || RoleUtils.isPlayerTheJob(player, TMMRoles.LOOSE_END)
-                || RoleUtils.isPlayerTheJob(player, SpecialGameModeRoles.SUPER_LOOSE_END);
+                || isLooseEndVisual(player, playerUuid);
         WorldModifierComponent worldModifiers = concealedByLooseEnd ? null : WorldModifierComponent.KEY.getNullable(level);
         if (worldModifiers != null && worldModifiers.isModifier(playerUuid, SEModifiers.JEB_)) {
             hasJebModifier = true;

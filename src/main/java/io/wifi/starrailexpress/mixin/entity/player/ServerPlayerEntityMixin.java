@@ -54,6 +54,11 @@ public abstract class ServerPlayerEntityMixin {
             ci.cancel();
             return;
         }
+        if (!SRE.isLobby && !self.isCreative() && !self.isSpectator()
+                && self.getMainHandItem().getItem() instanceof org.agmas.noellesroles.content.item.SPKnifeItem) {
+            ci.cancel();
+            return;
+        }
         if (io.wifi.starrailexpress.api.registry.RoleWorldRules.get().blockAttack(self, ctarget)) {
             ci.cancel();
             return;
@@ -127,13 +132,23 @@ public abstract class ServerPlayerEntityMixin {
     @Inject(method = "drop(Z)Z", at = @At("HEAD"), cancellable = true)
     private void sre$selectedDrop(boolean entire, CallbackInfoReturnable<Boolean> cir) {
         var player = (ServerPlayer) (Object) this;
-        if (RoleEquipment.blockDrop(player, player.getInventory().getSelected(), true, entire, false)) cir.setReturnValue(false);
+        var selected = player.getInventory().getSelected();
+        if (!player.isCreative() && io.wifi.starrailexpress.game.modes.SREGamblerGameMode.isStarterRevolver(selected)) {
+            cir.setReturnValue(false);
+            return;
+        }
+        if (RoleEquipment.blockDrop(player, selected, true, entire, false)) cir.setReturnValue(false);
     }
 
     @Inject(method = "drop(Lnet/minecraft/world/item/ItemStack;ZZ)Lnet/minecraft/world/entity/item/ItemEntity;",
             at = @At("HEAD"), cancellable = true)
     private void sre$drop(ItemStack stack, boolean random, boolean retain, CallbackInfoReturnable<ItemEntity> cir) {
-        if (RoleEquipment.blockDrop((ServerPlayer) (Object) this, stack, false, random, retain)) cir.setReturnValue(null);
+        var player = (ServerPlayer) (Object) this;
+        if (!player.isCreative() && io.wifi.starrailexpress.game.modes.SREGamblerGameMode.isStarterRevolver(stack)) {
+            cir.setReturnValue(null);
+            return;
+        }
+        if (RoleEquipment.blockDrop(player, stack, false, random, retain)) cir.setReturnValue(null);
     }
 
     @Inject(method = "stopSleepInBed", at = @At("HEAD"), cancellable = true)

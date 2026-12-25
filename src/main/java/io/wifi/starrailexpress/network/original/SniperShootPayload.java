@@ -86,8 +86,9 @@ public record SniperShootPayload(Action action, int targetOrShooterId, @Nullable
                     var shot = ServerWeaponPipeline.begin(player, mainHandStack, GunKind.SNIPER,
                             player.serverLevel().getEntity(payload.targetOrShooterId()), baseCooldown, 0);
                     if (shot == null) return;
-                    if (!player.isCreative()) {
-                        player.getCooldowns().addCooldown(mainHandStack.getItem(), shot.cooldown(baseCooldown));
+                    int cooldownTicks = shot.cooldown(baseCooldown);
+                    if (!player.isCreative() && cooldownTicks > 0) {
+                        player.getCooldowns().addCooldown(mainHandStack.getItem(), cooldownTicks);
                     }
                     if (shot.verdict().consumeAmmoOrDurability()) SniperRifleItem.consumeAmmo(mainHandStack);
                     player.inventoryMenu.broadcastChanges();
@@ -160,9 +161,10 @@ public record SniperShootPayload(Action action, int targetOrShooterId, @Nullable
                             }, 1);
                         }
                         if (!backfire) { GameUtils.killPlayer(target, true, player, GameConstants.DeathReasons.SNIPER_RIFLE); }
-                    } else if (hitEntity != null
+                    } else if (hitEntity != null && !hitEntity.isRemoved()
                             && WeaponRaycastUtils.hasWeaponLineOfSight(player.level(), player, hitEntity, 200.0D, true)) {
                         HorseDamageUtil.tryDamageHorse(hitEntity, player, 20.0F, 200.0);
+                        io.wifi.starrailexpress.event.OnGunHitEntity.EVENT.invoker().onGunHit(player, hitEntity, mainHandStack);
                     }
                     shot.finish();
                 }

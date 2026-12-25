@@ -6,6 +6,7 @@ import io.wifi.starrailexpress.api.ChargeableItemRegistry;
 import io.wifi.starrailexpress.client.gui.TrainHudChrome;
 import io.wifi.starrailexpress.client.render.hud.stamina.utils.RedScreenRenderer;
 import io.wifi.starrailexpress.util.ProgressProvider;
+import io.wifi.starrailexpress.util.StaminaExhaustionRules;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.player.LocalPlayer;
@@ -72,12 +73,18 @@ public class StaminaDefaultRenderer {
             float pulsePhase = hasSpecialPulse ? getSinePulsePhase() : 0.0f;
             TrainHudChrome.drawBrassStaminaGauge(
                     context, centerX, centerY, displayValue, true,
-                    hasSpecialPulse, pulsePhase, STAMINA_ICON);
+                    hasSpecialPulse, pulsePhase, STAMINA_ICON, false);
         } else {
-            float displayValue = view.getSmoothedValue(delta);
+            boolean staminaExhausted = StaminaExhaustionRules.isSprintBlockedByExhaustion(player);
+            if (staminaExhausted && staminaPercent <= 0f && view.getSmoothedValue(delta) > StaminaExhaustionRules.EXHAUSTION_RECOVERY_RATIO + 0.05f) {
+                view.snapTo(staminaPercent);
+            }
+            float displayValue = SREClientConfig.instance().disableStaminaBarSmoothing
+                    ? staminaPercent
+                    : view.getSmoothedValue(delta);
             TrainHudChrome.drawBrassStaminaGauge(
                     context, centerX, centerY, displayValue, false,
-                    false, 0.0f, STAMINA_ICON);
+                    false, 0.0f, STAMINA_ICON, staminaExhausted);
         }
     }
 
@@ -129,6 +136,13 @@ public class StaminaDefaultRenderer {
 
         public void setTarget(float target) {
             this.target = Mth.clamp(target, 0f, 1f);
+        }
+
+        public void snapTo(float value) {
+            float clamped = Mth.clamp(value, 0f, 1f);
+            this.target = clamped;
+            this.currentValue = clamped;
+            this.lastValue = clamped;
         }
 
         public void update() {

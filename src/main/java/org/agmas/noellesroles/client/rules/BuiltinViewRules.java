@@ -113,11 +113,13 @@ public final class BuiltinViewRules implements RoleViewRules {
         return true;
     }
 
-    @Override public boolean frozen() {
-        var player = Minecraft.getInstance().player;
-        return io.wifi.starrailexpress.api.registry.RoleEquipment.inputFrozen(player)
-                || player != null && player.hasEffect(ModEffects.TIME_STOP)
+    private static boolean isTimeStopped(LocalPlayer player) {
+        return player != null && player.hasEffect(ModEffects.TIME_STOP)
                 && !TimeStopEffect.canMovePlayers.contains(player.getUUID());
+    }
+
+    @Override public boolean frozen() {
+        return isTimeStopped(Minecraft.getInstance().player);
     }
 
     @Override public boolean blockMouse(boolean scrolling) {
@@ -154,7 +156,9 @@ public final class BuiltinViewRules implements RoleViewRules {
         if (hideModel(target)) return true;
         if (!(target instanceof AbstractClientPlayer player)) return false;
         var component = SplitPersonalityComponent.KEY.getNullable(player);
-        return component != null && component.getMainPersonality() != null && !component.isCurrentlyActive();
+        return component != null && component.getMainPersonality() != null
+                && component.getTemporaryRevivalStartTick() <= 0 && !component.isDeath()
+                && !component.isCurrentlyActive();
     }
 
     @Override public boolean blockSound(SoundInstance sound) {

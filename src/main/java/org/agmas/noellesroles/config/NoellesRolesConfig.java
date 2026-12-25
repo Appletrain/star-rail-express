@@ -136,7 +136,8 @@ public class NoellesRolesConfig implements ConfigData {
     public int undeadLordCharmCooldownSeconds = 90;
     public int undeadLordCharmPrice = 200;
     public int undeadLordAmpSeconds = 60;
-    public int undeadLordInfectionCoinReward = 25;
+    // Retained for config backwards-compatibility; conversion reward now uses moneyPerKill on successful undead raise.
+    public int undeadLordInfectionCoinReward = 0;
     public int undeadLordBoneStaffDurability = 5;
     public int undeadLordBoneStaffRechargeSeconds = 40;
     public double undeadLordBoneStaffInfection = 24.0;

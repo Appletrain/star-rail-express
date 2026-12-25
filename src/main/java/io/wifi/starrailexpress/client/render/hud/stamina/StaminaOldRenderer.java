@@ -7,6 +7,7 @@ import io.wifi.starrailexpress.client.gui.SleeperModalChrome;
 import io.wifi.starrailexpress.client.gui.TrainHudChrome;
 import io.wifi.starrailexpress.client.render.hud.stamina.utils.RedScreenRenderer;
 import io.wifi.starrailexpress.util.ProgressProvider;
+import io.wifi.starrailexpress.util.StaminaExhaustionRules;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.player.LocalPlayer;
@@ -46,7 +47,8 @@ public class StaminaOldRenderer {
         offsetDelta = Mth.lerp(delta / 16, offsetDelta, 0f);
         view.setTarget(staminaPercent);
 
-        int colour = resolveBarColor(staminaPercent, isChargingWeapon);
+        boolean staminaExhausted = !isChargingWeapon && StaminaExhaustionRules.isSprintBlockedByExhaustion(player);
+        int colour = resolveBarColor(staminaPercent, isChargingWeapon, staminaExhausted);
         context.pose().pushPose();
         context.pose().translate(context.guiWidth() / 2f, context.guiHeight() - 35, 0);
         if (isChargingWeapon) {
@@ -76,7 +78,7 @@ public class StaminaOldRenderer {
         context.pose().popPose();
     }
 
-    private static int resolveBarColor(float ratio, boolean isChargingWeapon) {
+    private static int resolveBarColor(float ratio, boolean isChargingWeapon, boolean staminaExhausted) {
         if (isChargingWeapon) {
             if (ratio < 0.2f) {
                 return TrainHudChrome.activeBrass();
@@ -86,7 +88,7 @@ public class StaminaOldRenderer {
             }
             return TrainHudChrome.STATE_DANGER;
         }
-        if (ratio < 0.2f) {
+        if (staminaExhausted) {
             return TrainHudChrome.STATE_DANGER;
         }
         if (ratio < 0.6f) {

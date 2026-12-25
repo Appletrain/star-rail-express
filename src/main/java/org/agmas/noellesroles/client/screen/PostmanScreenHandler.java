@@ -103,7 +103,7 @@ public class PostmanScreenHandler extends AbstractContainerMenu {
             if (stack.is(ModItems.PATROLLER_REVOLVER))
                 return true;
             if (stack.is(ModItems.ONCE_REVOLVER))
-                return true;
+                return !io.wifi.starrailexpress.game.modes.SREGamblerGameMode.isStarterRevolver(stack);
             if (stack.is(ModItems.FAKE_REVOLVER))
                 return true;
             if (stack.is(ModItems.FAKE_KNIFE))

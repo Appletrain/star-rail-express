@@ -123,16 +123,20 @@ public class RoleNameRenderer {
                 }
             }
 
+            boolean customName = false;
             {
                 var result = OnRenderRoleName.RENDER_PLAYER_NAME.invoker().allowRender(self, target, ctx, tickCounter, font);
                 if (result.isFalse()) {
                     nametag = Component.empty();
                 } else if (result.isCustom()) {
                     nametag = result.getContent().orElse(Component.empty());
+                    customName = true;
                 } else {
                     nametag = getDisplayName(target);
                 }
             }
+
+            Component attendantRoomSuffix = AttendantRoomDisplay.resolveRoomSuffix(self, target, nametag, customName);
 
             if (SREClient.modifierComponent != null) {
                 Component modifierText;
@@ -157,6 +161,9 @@ public class RoleNameRenderer {
                 if (shouldRender && !modifierText.getString().isEmpty()) {
                     nametag = nametag.copy().append(modifierText);
                 }
+            }
+            if (attendantRoomSuffix != null && !nametag.getString().isEmpty()) {
+                nametag = nametag.copy().append(attendantRoomSuffix);
             }
 
             if (component.isVisibleTeammate(target.getUUID()) || component.canUseKillerFeatures(target)) {

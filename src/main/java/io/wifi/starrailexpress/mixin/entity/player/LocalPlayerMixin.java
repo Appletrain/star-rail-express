@@ -33,13 +33,18 @@ public abstract class LocalPlayerMixin extends AbstractClientPlayer {
     private boolean sre$startSprint(boolean original) {
         var player = (LocalPlayer) (Object) this;
         return io.wifi.starrailexpress.api.registry.RoleEquipment.allowSprint(player)
+                && !io.wifi.starrailexpress.util.StaminaExhaustionRules.isSprintBlockedByExhaustion(player)
                 && RoleViewRules.get().sprint(player, true, original);
     }
 
     @ModifyExpressionValue(method = "aiStep", at = @At(value = "INVOKE",
             target = "Lnet/minecraft/client/player/Input;hasForwardImpulse()Z"))
     private boolean sre$keepSprint(boolean original) {
-        return RoleViewRules.get().sprint((LocalPlayer) (Object) this, false, original);
+        var player = (LocalPlayer) (Object) this;
+        if (io.wifi.starrailexpress.util.StaminaExhaustionRules.isSprintBlockedByExhaustion(player)) {
+            return false;
+        }
+        return RoleViewRules.get().sprint(player, false, original);
     }
 
     @Inject(method = "drop", at = @At("HEAD"), cancellable = true)

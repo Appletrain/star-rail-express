@@ -42,6 +42,8 @@ public class ShitSplitHud {
         SKILLS.line(statusText, color);
     }
     private static void renderSwitchTimer(SplitPersonalityComponent component) {
+        if (component.getTemporaryRevivalStartTick() > 0)
+            return;
         long remaining = component.canSwitch() ? 0 : (1200 - (component.getBaseTickCounter())) / 20;
         if (remaining < 0)
             remaining = 0;

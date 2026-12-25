@@ -45,6 +45,25 @@ public final class WeaponCombatEvents {
                 return false;
             });
 
+    /**
+     * Determines whether a player is permitted to load, shoot, or trigger a poison arrow
+     * ({@code minecraft:tipped_arrow} carrying {@code minecraft:poison}).
+     *
+     * <p>Evaluated on both client (draw/load ammo selection) and server (authoritative
+     * firing and impact guards). Built-in roles (Elf, Hunter) are granted by SRE; addon
+     * roles (e.g. Changhong Xian) register here.</p>
+     */
+    @FunctionalInterface
+    public interface PoisonArrowPermission {
+        boolean allow(net.minecraft.world.entity.player.Player shooter, ItemStack arrowStack);
+    }
+
+    public static final Event<PoisonArrowPermission> ALLOW_POISON_ARROW = EventFactory.createArrayBacked(
+            PoisonArrowPermission.class, listeners -> (shooter, arrowStack) -> {
+                for (var listener : listeners) if (listener.allow(shooter, arrowStack)) return true;
+                return false;
+            });
+
     // =========================================================================
     // 1. 远程枪械开火契约 (Revolver / Sniper / Bandit / 015 / Executioner / ShortShotgun)
     // =========================================================================

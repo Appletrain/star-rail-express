@@ -41,6 +41,7 @@ public class SRERoleWorldComponent implements AutoSyncedComponent {
     private volatile Set<UUID> instinctHidden = Set.of();
     private volatile Set<UUID> hiddenWhenEnabled = Set.of();
     private final Map<UUID, Integer> instinctColors = new HashMap<>();
+    private final Map<UUID, SRERole> publicSkinRoles = new HashMap<>();
     private boolean incompatibleView;
     private long viewRevision;
     private static java.util.function.Consumer<Map<UUID, SRERole>> clientResult = ignored -> {};
@@ -62,6 +63,20 @@ public class SRERoleWorldComponent implements AutoSyncedComponent {
         return isInstinctHidden(target) || (enabled && target != null && hiddenWhenEnabled.contains(target));
     }
     public @Nullable Integer getInstinctColorOverride(UUID target) { return target == null ? null : instinctColors.get(target); }
+    public @Nullable SRERole getPublicSkinRole(@Nullable UUID target) {
+        if (target == null) return null;
+        if (world instanceof ServerLevel serverLevel) {
+            SRERole role = roles.get(target);
+            if (role == null) return null;
+            return RoleVisibilityService.hasPublicFixedSkin(role, serverLevel.getPlayerByUUID(target)) ? role : null;
+        }
+        return publicSkinRoles.get(target);
+    }
+    public boolean isPublicLooseEndVisual(@Nullable UUID target) {
+        if (target == null) return false;
+        return RoleVisibilityService.isLooseEndRole(getPublicSkinRole(target))
+                || RoleVisibilityService.isLooseEndRole(roles.get(target));
+    }
     public boolean incompatibleView() { return incompatibleView; }
     public long viewRevision() { return viewRevision; }
     /** Server-local assignment generation, including silent role writes. Zero means unassigned. */
@@ -228,6 +243,7 @@ public class SRERoleWorldComponent implements AutoSyncedComponent {
         instinctHidden = Set.of();
         hiddenWhenEnabled = Set.of();
         instinctColors.clear();
+        publicSkinRoles.clear();
         if (visibility != null) visibility.reset();
         if (sync)
             this.sync();
@@ -247,6 +263,7 @@ public class SRERoleWorldComponent implements AutoSyncedComponent {
         writeIds(tag, "instinctHidden", view.instinctHidden());
         writeIds(tag, "instinctHiddenWhenEnabled", view.hiddenWhenEnabled());
         writeInstinctColors(tag, view.instinctColors());
+        writePublicSkinRoles(tag, view.publicSkinRoles());
         buf.writeNbt(tag);
         visibility.recordSync(recipient, view);
     }
@@ -274,6 +291,7 @@ public class SRERoleWorldComponent implements AutoSyncedComponent {
         readIds(tag, "instinctHiddenWhenEnabled", conditional);
         hiddenWhenEnabled = Set.copyOf(conditional);
         readInstinctColors(tag, instinctColors);
+        readPublicSkinRoles(tag, publicSkinRoles);
         inspected.retainAll(roles.keySet());
         if (tag.getBoolean("active")) {
             clientResult.accept(tag.getBoolean("finalRoles") ? Map.copyOf(roles) : Map.of());
@@ -308,6 +326,34 @@ public class SRERoleWorldComponent implements AutoSyncedComponent {
             }
         }
         if (!map.isEmpty()) tag.put("instinctColors", map);
+    }
+
+    private static void writePublicSkinRoles(CompoundTag tag, Map<UUID, net.minecraft.resources.ResourceLocation> skinRoles) {
+        if (skinRoles == null || skinRoles.isEmpty()) return;
+        CompoundTag map = new CompoundTag();
+        for (Entry<UUID, net.minecraft.resources.ResourceLocation> entry : skinRoles.entrySet()) {
+            if (entry.getKey() != null && entry.getValue() != null) {
+                map.putString(entry.getKey().toString(), entry.getValue().toString());
+            }
+        }
+        if (!map.isEmpty()) tag.put("publicSkinRoles", map);
+    }
+
+    private static void readPublicSkinRoles(CompoundTag tag, Map<UUID, SRERole> out) {
+        if (!tag.contains("publicSkinRoles", Tag.TAG_COMPOUND)) return;
+        CompoundTag map = tag.getCompound("publicSkinRoles");
+        for (String key : map.getAllKeys()) {
+            if (!map.contains(key, Tag.TAG_STRING)) continue;
+            UUID playerUid;
+            try {
+                playerUid = UUID.fromString(key);
+            } catch (IllegalArgumentException ignored) {
+                continue;
+            }
+            net.minecraft.resources.ResourceLocation rl = net.minecraft.resources.ResourceLocation.tryParse(map.getString(key));
+            SRERole role = rl == null ? null : TMMRoles.ROLES.get(rl);
+            if (role != null) out.put(playerUid, role);
+        }
     }
 
     private static void readInstinctColors(CompoundTag tag, Map<UUID, Integer> out) {

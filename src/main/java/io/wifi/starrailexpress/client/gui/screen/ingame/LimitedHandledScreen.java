@@ -204,13 +204,13 @@ public abstract class LimitedHandledScreen<T extends AbstractContainerMenu> exte
         if (this.minecraft != null && this.minecraft.player != null) {
             SREPlayerShopComponent shopComp = SREPlayerShopComponent.KEY.getNullable(this.minecraft.player);
             if (shopComp != null) {
-                int remainingSec = shopComp.getShopCooldownRemainingSeconds(entry);
-                if (remainingSec > 0 && !hasCooldownTooltipLine(tooltips)) {
+                String remainingText = shopComp.getShopCooldownRemainingText(entry);
+                if (!remainingText.isEmpty() && !hasCooldownTooltipLine(tooltips)) {
                     if (!SREPlayerShopComponent.usesItemCooldownAsShopCooldown(entry)) {
-                        tooltips.add(Component.translatable("message.tip.purchase_cooldown", remainingSec)
+                        tooltips.add(Component.translatable("message.tip.purchase_cooldown", remainingText)
                                 .withStyle(ChatFormatting.GRAY));
                     } else {
-                        tooltips.add(Component.translatable("item.starrailexpress.limited_inventory.cooldown", remainingSec)
+                        tooltips.add(Component.translatable("item.starrailexpress.limited_inventory.cooldown", remainingText)
                                 .withStyle(ChatFormatting.GRAY));
                     }
                 }

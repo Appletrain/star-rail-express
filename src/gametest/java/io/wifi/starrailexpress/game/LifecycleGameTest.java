@@ -94,13 +94,22 @@ public class LifecycleGameTest implements FabricGameTest, ModInitializer {
         final EmbeddedChannel channel;
 
         TestPlayer(ServerLevel world, String name) {
-            this(world, CommonListenerCookie.createInitial(new GameProfile(UUID.randomUUID(), name), false));
+            this(world, CommonListenerCookie.createInitial(new GameProfile(UUID.randomUUID(), name), false), null);
         }
 
         TestPlayer(ServerLevel world, CommonListenerCookie cookie) {
+            this(world, cookie, null);
+        }
+
+        TestPlayer(ServerLevel world, String name, java.util.function.Consumer<EmbeddedChannel> beforeJoin) {
+            this(world, CommonListenerCookie.createInitial(new GameProfile(UUID.randomUUID(), name), false), beforeJoin);
+        }
+
+        TestPlayer(ServerLevel world, CommonListenerCookie cookie, java.util.function.Consumer<EmbeddedChannel> beforeJoin) {
             super(world.getServer(), world, cookie.gameProfile(), cookie.clientInformation());
             var connection = new Connection(PacketFlow.SERVERBOUND);
             channel = new EmbeddedChannel(connection);
+            if (beforeJoin != null) beforeJoin.accept(channel);
             world.getServer().getPlayerList().placeNewPlayer(connection, this, cookie);
         }
 

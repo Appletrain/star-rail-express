@@ -65,6 +65,9 @@ class io/wifi/starrailexpress/api/role/RoleClient public,final java/lang/Object 
   method isPlayerSpectatingOrCreative public,static ()Z - -
   method isPlayerSpectator public,static ()Z - -
   method getLooseEndPenalty public,static ()Z - -
+  method publicSkinRole public,static (Ljava/util/UUID;)Lio/wifi/starrailexpress/api/SRERole; - -
+  method hasPublicFixedSkin public,static (Ljava/util/UUID;)Z - -
+  method isPublicLooseEndVisual public,static (Ljava/util/UUID;)Z - -
   method localPsychoActive public,static ()Z - -
   method psychoActive public,static (Ljava/util/UUID;)Z - -
   method invalidateHighlight public,static (Ljava/util/UUID;)V - -

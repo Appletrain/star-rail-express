@@ -177,6 +177,10 @@ public class ConfigCommand {
             context.getSource().sendSuccess(() -> Component.translatable("Set value of '%s' to: %s\n(Desc: %s)", entryName, value,
                             getConfigDescription(configName, entryName)), true);
             handler.save();
+            if (configClazz == SREConfig.class) {
+                SRE.initConstants();
+                SREConfig.HANDLER.syncToClient(context.getSource().getServer());
+            }
         } catch (Exception e) {
             throw createSimpleSyntaxException("Cannot change config entry! " + e.getClass().getSimpleName()
                     + ": " + e.getMessage());
@@ -227,6 +231,8 @@ public class ConfigCommand {
         CommandSourceStack source = context.getSource();
         try {
             SREConfig.instance().reset();
+            SRE.initConstants();
+            SREConfig.HANDLER.syncToClient(source.getServer());
             source.sendSuccess(() -> Component.translatable("commands.sre.config.reset")
                             .withStyle(style -> style.withColor(0x00FF00)), true);
             SRE.LOGGER.info("配置文件已由 {} 重置为默认值", source.getTextName());

@@ -42,6 +42,7 @@ public final class RoleInteractionHooks {
 
     public interface ProjectileRule {
         default boolean arrowHit(ServerPlayer shooter, ServerPlayer victim, Arrow arrow) { return false; }
+        default boolean canUsePoisonArrow() { return false; }
         default void spectralImpact(ServerPlayer shooter, SpectralArrow arrow, BlockPos pos) {}
         default void prepareEquipment(ServerPlayer player) {}
         default boolean grantLoyalty() { return false; }

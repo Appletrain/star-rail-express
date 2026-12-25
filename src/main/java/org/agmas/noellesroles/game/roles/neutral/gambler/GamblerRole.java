@@ -8,6 +8,7 @@ import io.wifi.starrailexpress.cca.AreasWorldComponent;
 import io.wifi.starrailexpress.cca.SREGameWorldComponent;
 import io.wifi.starrailexpress.cca.SREPlayerShopComponent;
 import io.wifi.starrailexpress.game.GameUtils;
+import io.wifi.starrailexpress.game.modes.SREGamblerGameMode;
 import io.wifi.starrailexpress.util.Scheduler;
 import io.wifi.starrailexpress.util.ShopEntry;
 import net.minecraft.resources.ResourceLocation;
@@ -45,11 +46,15 @@ public class GamblerRole extends SRERole {
         return entries;
     }
     @Override public boolean onUseGun(Player player) {
+        ItemStack mainHand = player.getMainHandItem();
+        boolean isModeStarter = SREGamblerGameMode.isStarterRevolver(mainHand);
+        if (!player.isShiftKeyDown()) {
+            // Gambler Mode's starter one-shot revolver allows both direct shooting and sneak-transform.
+            return isModeStarter;
+        }
         if (player.level().isClientSide())
             return false;
         if (!(player instanceof ServerPlayer sp))
-            return false;
-        if (!player.isShiftKeyDown())
             return false;
         SREGameWorldComponent gameWorld = SREGameWorldComponent.KEY.get(sp.level());
         if (gameWorld == null || !gameWorld.isRunning() || !gameWorld.isRole(sp, ModRoles.GAMBLER)
@@ -65,6 +70,7 @@ public class GamblerRole extends SRERole {
         gamblerPlayerComponent.usedAbility = true;
         gamblerPlayerComponent.sync();
         ConfigWorldComponent.onPlayerUsedSkill(sp);
+        SREGamblerGameMode.clearStarterRevolvers(sp);
         if (sp.getMainHandItem().is(ModItems.ONCE_REVOLVER)) {
             sp.setItemInHand(InteractionHand.MAIN_HAND, ItemStack.EMPTY);
         }

@@ -7,6 +7,7 @@ final class InstinctPolicy {
     static final float DEFAULT_MAX_LIGHT_LEVEL = 0.75f;
     static final float CREATIVE_MAX_LIGHT_LEVEL = 1.0f;
     static final float LIGHT_STEP_PER_TICK = 0.2f;
+    static final int SPECTATOR_HINT_DELAY_TICKS = 20;
     private static final float ACTIVE_EPSILON = 1.0e-4f;
 
     private InstinctPolicy() {
@@ -34,6 +35,16 @@ final class InstinctPolicy {
             boolean aliveInSurvival, boolean spectatingOrCreative) {
         return (toggleEnabled && canToggle(canUseInstinct, aliveInSurvival, spectatingOrCreative))
                 || (canUseInstinct && aliveInSurvival && holdingSpecialItem);
+    }
+
+    static int stepSpectatorHintDelay(int currentDelay, boolean eligibleToHint, boolean alreadyShown) {
+        if (alreadyShown || !eligibleToHint) {
+            return -1;
+        }
+        if (currentDelay < 0) {
+            return SPECTATOR_HINT_DELAY_TICKS;
+        }
+        return currentDelay > 0 ? currentDelay - 1 : 0;
     }
 
     static float baseLightLevel(boolean isSpectator) {

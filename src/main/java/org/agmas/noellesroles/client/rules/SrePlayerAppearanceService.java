@@ -13,6 +13,7 @@ import io.wifi.starrailexpress.content.entity.PlayerBodyEntity;
 import io.wifi.starrailexpress.event.OnGettingPlayerSkin;
 import io.wifi.starrailexpress.event.OnGettingPlayerSkin.PlayerSkinResult;
 import io.wifi.starrailexpress.game.GameUtils;
+import io.wifi.starrailexpress.game.roles.SpecialGameModeRoles;
 import io.wifi.starrailexpress.index.TMMEntities;
 import java.util.UUID;
 import net.minecraft.client.Minecraft;
@@ -33,6 +34,7 @@ import org.agmas.noellesroles.game.roles.innocence.salted_fish.SaltedFishPlayerC
 import org.agmas.noellesroles.game.roles.killer.insane_killer.InsaneKillerPlayerComponent;
 import org.agmas.noellesroles.game.roles.killer.morphling.MorphlingPlayerComponent;
 import org.agmas.noellesroles.init.ModEffects;
+import org.agmas.noellesroles.utils.RoleUtils;
 import pro.fazeclan.river.stupid_express.client.StupidExpressClient;
 import pro.fazeclan.river.stupid_express.constants.SEModifiers;
 import pro.fazeclan.river.stupid_express.modifier.split_personality.cca.SkinSplitPersonalityComponent;
@@ -140,15 +142,31 @@ final class SrePlayerAppearanceService {
         }
     }
 
+    private static boolean isLooseEndVisual(AbstractClientPlayer player) {
+        if (player == null) return false;
+        UUID uuid = effectivePlayerUuid(player);
+        if (SREClient.gameComponent != null && SREClient.gameComponent.isPublicLooseEndVisual(uuid)) {
+            return true;
+        }
+        return RoleUtils.isPlayerTheJob(player, TMMRoles.LOOSE_END)
+                || RoleUtils.isPlayerTheJob(player, SpecialGameModeRoles.SUPER_LOOSE_END);
+    }
+
     static ResourceLocation roleTexture(AbstractClientPlayer player) {
+        if (player == null || SRE.isLobby || SREClient.isInLobby || player.hasEffect(ModEffects.DISGUISE)) return null;
         if (SREClient.gameComponent == null) return null;
-        var role = SREClient.gameComponent.getRole(player.getUUID());
+        if (isLooseEndVisual(player)) {
+            return SRE.id("textures/entity/custom_psycho/th_sariel.png");
+        }
+        UUID uuid = effectivePlayerUuid(player);
+        var role = SREClient.gameComponent.getRole(uuid);
+        var skinRole = role != null ? role : SREClient.gameComponent.getPublicSkinRole(uuid);
         boolean slim = player.getSkin().model() == PlayerSkin.Model.SLIM;
-        if (role != null) {
-            var normal = role.getNormalSkin(player, slim);
+        if (skinRole != null) {
+            var normal = skinRole.getNormalSkin(player, slim);
             if (normal != null) return normal;
         }
-        if (!SREClient.PLAYER_PSYCHO_CACHE.getOrDefault(player.getUUID(), false)) return null;
+        if (!SREClient.PLAYER_PSYCHO_CACHE.getOrDefault(uuid, false)) return null;
         var psycho = SREPlayerPsychoComponent.KEY.getNullable(player);
         if (psycho != null && psycho.psychoSkinRoleId != null) {
             role = TMMRoles.ROLES.getOrDefault(psycho.psychoSkinRoleId, role);
@@ -161,7 +179,7 @@ final class SrePlayerAppearanceService {
     }
 
     static ResourceLocation texture(AbstractClientPlayer player) {
-        if (player == null || RESOLVING.get()) return null;
+        if (player == null || RESOLVING.get() || player.hasEffect(ModEffects.DISGUISE)) return null;
         try {
             RESOLVING.set(true);
             var texture = roleTexture(player);
@@ -180,10 +198,12 @@ final class SrePlayerAppearanceService {
 
     static PlayerSkin handSkin(AbstractClientPlayer player) {
         if (player == null || player.level() == null) return null;
+        if (player.hasEffect(ModEffects.DISGUISE) || isLooseEndVisual(player)) return null;
         var jeb = jebSkin(player);
         if (jeb != null) return jeb;
         var split = SplitPersonalityComponent.KEY.getNullable(player);
-        if (split != null && !split.isCurrentlyActive() && split.getMainPersonality() != null) {
+        if (split != null && split.getTemporaryRevivalStartTick() <= 0 && !split.isDeath()
+                && !split.isCurrentlyActive() && split.getMainPersonality() != null) {
             return cachedSkin(split.getMainPersonality());
         }
         var skin = cachedSkin(morphTarget(player));
@@ -212,7 +232,9 @@ final class SrePlayerAppearanceService {
         if (fish != null && fish.isActive()) return true;
         if (player == Minecraft.getInstance().player && StupidExpressClient.isSplitPerson) return true;
         var split = SplitPersonalityComponent.KEY.getNullable(player);
-        return split != null && split.getMainPersonality() != null && !split.isCurrentlyActive();
+        return split != null && split.getMainPersonality() != null
+                && split.getTemporaryRevivalStartTick() <= 0 && !split.isDeath()
+                && !split.isCurrentlyActive();
     }
 
     private static boolean drawFakeBody(AbstractClientPlayer player) {

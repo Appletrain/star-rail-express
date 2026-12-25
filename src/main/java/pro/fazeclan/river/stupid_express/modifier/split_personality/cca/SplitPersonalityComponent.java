@@ -9,6 +9,7 @@ import net.minecraft.ChatFormatting;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
+import net.minecraft.network.protocol.game.ClientboundSetCameraPacket;
 import net.minecraft.server.ServerTickRateManager;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.player.Player;
@@ -19,6 +20,7 @@ import org.ladysnake.cca.api.v3.component.tick.ClientTickingComponent;
 import org.ladysnake.cca.api.v3.component.tick.ServerTickingComponent;
 import pro.fazeclan.river.stupid_express.StupidExpress;
 import pro.fazeclan.river.stupid_express.constants.SEModifiers;
+import pro.fazeclan.river.stupid_express.modifier.split_personality.SplitPersonalityHandler;
 import pro.fazeclan.river.stupid_express.network.SplitBackCamera;
 import java.util.UUID;
 public class SplitPersonalityComponent implements RoleComponent, ServerTickingComponent, ClientTickingComponent {
@@ -30,7 +32,7 @@ public class SplitPersonalityComponent implements RoleComponent, ServerTickingCo
         if (!isDeath) {
             if (temporaryRevivalStartTick > 1) {
                 temporaryRevivalStartTick--;
-            } else { baseTickCounter++; }
+            } else if (temporaryRevivalStartTick <= 0) { baseTickCounter++; }
         }
     }
     private final Player player;
@@ -39,8 +41,13 @@ public class SplitPersonalityComponent implements RoleComponent, ServerTickingCo
     private UUID currentActivePerson;
     private int baseTickCounter = 0;
     private int lastSwitchTick = 0;
+    private static final int CAMERA_RESYNC_GRACE_TICKS = 10;
+    private static final int CAMERA_RESYNC_INTERVAL_TICKS = 20;
+    private static final double CAMERA_MAX_DESYNC_DISTANCE_SQR = 16.0D;
     private int lastSyncTick = 0;
     private boolean pendingImportantSync = false;
+    private transient int cameraSyncGraceTicks = 0;
+    public void requestCameraResync() { this.cameraSyncGraceTicks = CAMERA_RESYNC_GRACE_TICKS; }
     public int getLastSwitchTick() { return lastSwitchTick; }
     public SplitPersonalityComponent setLastSwitchTick(int lastSwitchTick) {
         this.lastSwitchTick = lastSwitchTick;
@@ -129,36 +136,53 @@ public class SplitPersonalityComponent implements RoleComponent, ServerTickingCo
         this.lastSwitchTick = currentTick;
         this.currentActivePerson = newActivePerson;
         pendingImportantSync = true;
+        CollisionRuntimeCache.invalidateEntity(serverPlayer);
         var otherComponent = SplitPersonalityComponent.KEY.get(otherPlayer);
         if (otherComponent != null) {
             otherComponent.baseTickCounter = currentTick;
             otherComponent.lastSwitchTick = currentTick;
             otherComponent.currentActivePerson = newActivePerson;
             otherComponent.pendingImportantSync = true;
+            CollisionRuntimeCache.invalidateEntity(otherServerPlayer);
         }
         updateGameModes(serverPlayer, otherServerPlayer, newActivePerson);
+        this.sync();
+        if (otherComponent != null) {
+            otherComponent.sync();
+        }
     }
     private void updateGameModes(ServerPlayer thisPlayer, ServerPlayer otherPlayer, UUID newActivePerson) {
+        ServerPlayer newActive = newActivePerson.equals(thisPlayer.getUUID()) ? thisPlayer : otherPlayer;
+        ServerPlayer newObserver = newActive == thisPlayer ? otherPlayer : thisPlayer;
+
+        double syncX = newObserver.getX();
+        double syncY = newObserver.getY();
+        double syncZ = newObserver.getZ();
+        float syncYRot = newObserver.getYRot();
+        float syncXRot = newObserver.getXRot();
+        float syncYHeadRot = newObserver.getYHeadRot();
+        var syncVelocity = newObserver.getDeltaMovement();
+
         thisPlayer.stopRiding();
         otherPlayer.stopRiding();
-        if (newActivePerson.equals(thisPlayer.getUUID())) {
-            thisPlayer.setGameMode(GameType.ADVENTURE);
-            thisPlayer.setCamera(thisPlayer);
-            thisPlayer.displayClientMessage(Component.translatable("msg.stupid_express.split_personality.your_control")
-                    .withStyle(ChatFormatting.YELLOW), true);
-            otherPlayer.setGameMode(GameType.SPECTATOR);
-            otherPlayer.setCamera(thisPlayer);
-            otherPlayer.displayClientMessage(Component.translatable("msg.stupid_express.split_personality.lose_control")
-                    .withStyle(ChatFormatting.GRAY), false);
-        } else {
-            otherPlayer.setGameMode(GameType.ADVENTURE);
-            otherPlayer.setCamera(otherPlayer);
-            otherPlayer.displayClientMessage(Component.translatable("msg.stupid_express.split_personality.your_control")
-                    .withStyle(ChatFormatting.YELLOW), true);
-            thisPlayer.setGameMode(GameType.SPECTATOR);
-            thisPlayer.setCamera(otherPlayer);
-            thisPlayer.displayClientMessage(Component.translatable("msg.stupid_express.split_personality.lose_control")
-                    .withStyle(ChatFormatting.GRAY), true);
+
+        newActive.setGameMode(GameType.ADVENTURE);
+        newActive.setCamera(newActive);
+        newActive.teleportTo(newObserver.serverLevel(), syncX, syncY, syncZ, syncYRot, syncXRot);
+        newActive.setYHeadRot(syncYHeadRot);
+        newActive.setYBodyRot(syncYRot);
+        newActive.setDeltaMovement(syncVelocity);
+        newActive.hurtMarked = true;
+        newActive.displayClientMessage(Component.translatable("msg.stupid_express.split_personality.your_control")
+                .withStyle(ChatFormatting.YELLOW), true);
+
+        newObserver.setGameMode(GameType.SPECTATOR);
+        newObserver.setCamera(newActive);
+        newObserver.displayClientMessage(Component.translatable("msg.stupid_express.split_personality.lose_control")
+                .withStyle(ChatFormatting.GRAY), true);
+        var observerComp = SplitPersonalityComponent.KEY.getNullable(newObserver);
+        if (observerComp != null) {
+            observerComp.requestCameraResync();
         }
     }
     public void setMainPersonalityChoice(ChoiceType choice) {
@@ -186,6 +210,7 @@ public class SplitPersonalityComponent implements RoleComponent, ServerTickingCo
         this.isDeath = false;
         this.lastSyncTick = 0;
         this.pendingImportantSync = false;
+        this.cameraSyncGraceTicks = 0;
         CollisionRuntimeCache.invalidateEntity(this.player);
         sync();
     }
@@ -253,18 +278,20 @@ public class SplitPersonalityComponent implements RoleComponent, ServerTickingCo
         }
         if (getTemporaryRevivalStartTick() > 0) {
             if (this.getTemporaryRevivalStartTick() == 1) {
-                this.setTemporaryRevivalStartTick(-1);
-                if (GameUtils.isPlayerAliveAndSurvival(player)) {
-                    ServerPlayNetworking.send(sp, new SplitBackCamera());
-                    this.init();
-                    WorldModifierComponent modifierComponent = WorldModifierComponent.KEY.get(player.level());
-                    modifierComponent.removeModifier(player.getUUID(), SEModifiers.SPLIT_PERSONALITY);
+                UUID partnerUuid = isMainPersonality() ? secondPersonality : mainPersonality;
+                this.temporaryRevivalStartTick = -1;
+                boolean shouldDie = GameUtils.isPlayerAliveAndSurvival(player);
+                sp.setCamera(sp);
+                ServerPlayNetworking.send(sp, new SplitBackCamera());
+                SplitPersonalityHandler.resetSplitComponent(sp, partnerUuid);
+                if (shouldDie) {
                     var deathReason = StupidExpress.id("split_personality");
-                    GameUtils.killPlayer(player, true, null, deathReason);
-                    player.displayClientMessage(net.minecraft.network.chat.Component
+                    GameUtils.forceKillPlayer(sp, true, null, deathReason);
+                    sp.displayClientMessage(net.minecraft.network.chat.Component
                                     .translatable("msg.stupid_express.split_personality.almostdead")
                                     .withStyle(ChatFormatting.RED), true);
                 }
+                return;
             }
             temporaryRevivalStartTick = temporaryRevivalStartTick - 1;
             if (temporaryRevivalStartTick % 60 == 0) { needsSync = true; }
@@ -291,19 +318,39 @@ public class SplitPersonalityComponent implements RoleComponent, ServerTickingCo
         if (!currentActivePerson.equals(player.getUUID())) {
             if (serverPlayer.gameMode.getGameModeForPlayer() != GameType.SPECTATOR) {
                 serverPlayer.setGameMode(GameType.SPECTATOR);
+                requestCameraResync();
             }
-            Player activePlayer = serverPlayer.serverLevel().getPlayerByUUID(currentActivePerson);
-            if (activePlayer != null && serverPlayer.getCamera() != activePlayer) {
-                serverPlayer.setCamera(activePlayer);
-            } else {
-                if (activePlayer == null) {
-                    WorldModifierComponent.KEY.get(serverPlayer.level()).removeModifier(serverPlayer.getUUID(),
-                            SEModifiers.SPLIT_PERSONALITY);
-                    this.clear();
-                    serverPlayer.setGameMode(GameType.ADVENTURE);
+            var server = serverPlayer.getServer();
+            ServerPlayer activePlayer = server == null ? null : server.getPlayerList().getPlayer(currentActivePerson);
+            if (activePlayer != null) {
+                if (serverPlayer.getCamera() != activePlayer) {
+                    serverPlayer.setCamera(activePlayer);
+                    requestCameraResync();
+                } else {
+                    boolean farFromActive = serverPlayer.level() != activePlayer.level()
+                            || serverPlayer.distanceToSqr(activePlayer) > CAMERA_MAX_DESYNC_DISTANCE_SQR;
+                    if (farFromActive) {
+                        serverPlayer.teleportTo(activePlayer.serverLevel(),
+                                activePlayer.getX(), activePlayer.getY(), activePlayer.getZ(),
+                                activePlayer.getYRot(), activePlayer.getXRot());
+                        requestCameraResync();
+                    }
+                    if (cameraSyncGraceTicks > 0) {
+                        cameraSyncGraceTicks--;
+                        serverPlayer.connection.send(new ClientboundSetCameraPacket(activePlayer));
+                    } else if (baseTickCounter % CAMERA_RESYNC_INTERVAL_TICKS == 0) {
+                        serverPlayer.connection.send(new ClientboundSetCameraPacket(activePlayer));
+                    }
                 }
+            } else {
+                WorldModifierComponent.KEY.get(serverPlayer.level()).removeModifier(serverPlayer.getUUID(),
+                        SEModifiers.SPLIT_PERSONALITY);
+                this.clear();
+                serverPlayer.setGameMode(GameType.ADVENTURE);
+                serverPlayer.setCamera(serverPlayer);
             }
         } else {
+            cameraSyncGraceTicks = 0;
             if (serverPlayer.gameMode.getGameModeForPlayer() == GameType.SPECTATOR) {
                 serverPlayer.setGameMode(GameType.ADVENTURE);
                 serverPlayer.setCamera(serverPlayer);

@@ -61,7 +61,7 @@ public class SRE extends StarRailExpressID implements ModInitializer {
     public static final ResourceLocation COMMAND_ACCESS = id("commandaccess");
     public static @NotNull ResourceLocation id(String name) { return ResourceLocation.fromNamespaceAndPath(MOD_ID, name); }
     public static void SendRoomInfoToPlayer(ServerPlayer player) {
-        ServerPlayNetworking.send(player, new SyncRoomToPlayerPayload(GameUtils.roomToPlayer));
+        ServerPlayNetworking.send(player, new SyncRoomToPlayerPayload(new java.util.HashMap<>(GameUtils.roomToPlayer)));
     }
     public static boolean canSeeBarrier() {
         return FabricLoader.getInstance().getEnvironmentType() == EnvType.CLIENT && SREClient.canSeeBarrier();

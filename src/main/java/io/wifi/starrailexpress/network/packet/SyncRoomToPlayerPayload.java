@@ -22,7 +22,7 @@ public record SyncRoomToPlayerPayload(Map<UUID, Integer> data) implements Custom
                 var data1 = new HashMap<UUID, Integer>();
                 try {
                     Map<UUID, Integer> data2 = MapConfig.gson.fromJson(dat, type);
-                    data1.putAll(data2);
+                    if (data2 != null) { data1.putAll(data2); }
                 } catch (Exception e) { data1.clear(); }
                 return new SyncRoomToPlayerPayload(data1);
             });

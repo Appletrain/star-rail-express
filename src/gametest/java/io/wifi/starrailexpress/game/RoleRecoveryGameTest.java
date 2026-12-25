@@ -34,6 +34,7 @@ import net.minecraft.world.InteractionResult;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.GameType;
+import org.agmas.harpymodloader.component.WorldModifierComponent;
 import org.agmas.harpymodloader.events.ModdedRoleAssigned;
 import org.agmas.noellesroles.game.roles.innocence.boxer.BoxerPlayerComponent;
 import org.agmas.noellesroles.game.roles.innocence.broadcaster.BroadcasterPlayerComponent;
@@ -44,6 +45,8 @@ import org.agmas.noellesroles.init.RoleInitialItems;
 import org.agmas.noellesroles.role.ModRoles;
 import org.agmas.noellesroles.utils.RoleUtils;
 import pro.fazeclan.river.stupid_express.constants.SERoles;
+import pro.fazeclan.river.stupid_express.modifier.refugee.cca.PlayerStatsBeforeRefugee;
+import pro.fazeclan.river.stupid_express.modifier.refugee.cca.RefugeeComponent;
 import pro.fazeclan.river.stupid_express.role.necromancer.cca.NecromancerComponent;
 
 import java.util.List;
@@ -317,6 +320,60 @@ public final class RoleRecoveryGameTest implements FabricGameTest, ModInitialize
         } finally {
             MercenaryPlayerComponent.KEY.bindFactory(MercenaryPlayerComponent::new);
             game.setStartingPlayerCount(previousCount);
+            game.clearRoleMap(false);
+            game.setGameStatus(GameStatus.INACTIVE);
+        }
+        helper.succeed();
+    }
+
+    @GameTest(template = EMPTY_STRUCTURE)
+    public void voodooDeathKeepsSentinelAndRollbackRestoresBoundTarget(GameTestHelper helper) {
+        var world = helper.getLevel();
+        var game = SREGameWorldComponent.KEY.get(world);
+        var previousMode = game.gameMode;
+        try (var voodooPlayer = new TestPlayer(world, "voodoo_actor");
+             var boundVictim = new TestPlayer(world, "voodoo_bound");
+             var killer = new TestPlayer(world, "voodoo_killer")) {
+            game.gameMode = SREGameModes.MURDER;
+            game.setGameStatus(GameStatus.ACTIVE);
+            voodooPlayer.setGameMode(GameType.ADVENTURE);
+            boundVictim.setGameMode(GameType.ADVENTURE);
+            killer.setGameMode(GameType.ADVENTURE);
+            RoleUtils.changeRole(voodooPlayer, ModRoles.VOODOO, false, false, true);
+            game.addRole(boundVictim, TMMRoles.CIVILIAN, false);
+            game.addRole(killer, TMMRoles.KILLER, false);
+
+            var voodooComp = VoodooPlayerComponent.KEY.getNullable(voodooPlayer);
+            helper.assertTrue(voodooComp != null && voodooPlayer.getUUID().equals(voodooComp.target),
+                    "Voodoo must initialize target to self sentinel");
+
+            // Unbound death keeps self sentinel instead of null.
+            GameUtils.killPlayer(voodooPlayer, false, killer, GameConstants.DeathReasons.KNIFE);
+            helper.assertTrue(voodooPlayer.isSpectator() && voodooPlayer.getUUID().equals(voodooComp.target),
+                    "Unbound voodoo death cleared target to null");
+
+            // Revive, bind a distinct target, capture rollback snapshot, die, and verify rollback restores binding.
+            GameUtils.revivePlayer(voodooPlayer, voodooPlayer.getX(), voodooPlayer.getY(), voodooPlayer.getZ());
+            voodooComp.setTarget(boundVictim.getUUID());
+            var snapshot = PlayerStatsBeforeRefugee.SaveFromPlayer(voodooPlayer, true);
+
+            GameUtils.killPlayer(voodooPlayer, false, killer, GameConstants.DeathReasons.KNIFE);
+            helper.assertTrue(voodooPlayer.isSpectator() && boundVictim.isSpectator(),
+                    "Bound voodoo death did not eliminate both voodoo and bound victim");
+            helper.assertTrue(voodooPlayer.getUUID().equals(voodooComp.target),
+                    "Bound voodoo death left stale target or null instead of self sentinel");
+
+            PlayerStatsBeforeRefugee.LoadToPlayer(
+                    voodooPlayer,
+                    snapshot,
+                    ModRoles.VOODOO,
+                    RefugeeComponent.KEY.get(world),
+                    WorldModifierComponent.KEY.get(world));
+            helper.assertTrue(voodooPlayer.gameMode.getGameModeForPlayer() == GameType.ADVENTURE
+                    && boundVictim.getUUID().equals(voodooComp.target),
+                    "Rollback did not restore voodoo's pre-window bound target");
+        } finally {
+            game.gameMode = previousMode;
             game.clearRoleMap(false);
             game.setGameStatus(GameStatus.INACTIVE);
         }

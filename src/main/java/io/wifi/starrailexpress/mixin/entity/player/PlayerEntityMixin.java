@@ -29,11 +29,14 @@ import io.wifi.starrailexpress.event.IsPlayerPunchable;
 import io.wifi.starrailexpress.game.GameUtils;
 import io.wifi.starrailexpress.index.SREDataComponentTypes;
 import io.wifi.starrailexpress.index.TMMItems;
+import io.wifi.starrailexpress.network.StaminaSyncS2CPayload;
 import io.wifi.starrailexpress.util.CollisionRuntimeCache;
 import io.wifi.starrailexpress.util.PlayerStaminaGetter;
 import io.wifi.starrailexpress.util.PoisonComponentUtils;
 import io.wifi.starrailexpress.util.SRECollisionCacheHolder;
 import io.wifi.starrailexpress.util.Scheduler;
+import io.wifi.starrailexpress.util.StaminaExhaustionRules;
+import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.nbt.CompoundTag;
@@ -72,9 +75,46 @@ public abstract class PlayerEntityMixin extends LivingEntity implements PlayerSt
     @Shadow
     public abstract float getAttackStrengthScale(float baseTime);
     @Override public float starrailexpress$getStamina() { return sprintingTicks; }
-    @Override public void starrailexpress$setStamina(float value) { this.sprintingTicks = value; }
+    @Override public boolean starrailexpress$isStaminaExhausted() { return sre$staminaExhausted; }
+    @Override public void starrailexpress$setStaminaExhausted(boolean exhausted) { this.sre$staminaExhausted = exhausted; }
+    @Override public void starrailexpress$applySyncedStamina(float value, boolean exhausted) {
+        this.sprintingTicks = value;
+        this.sre$staminaExhausted = exhausted;
+        if (exhausted && this.isSprinting()) {
+            this.setSprinting(false);
+        }
+    }
+    @Override public void starrailexpress$setStamina(float value) {
+        float prevStamina = this.sprintingTicks;
+        boolean prevExhausted = this.sre$staminaExhausted;
+        this.sprintingTicks = value;
+        final var player = (Player) (Object) this;
+        float maxStamina = StaminaExhaustionRules.resolveActiveFiniteMaxStamina(player);
+        boolean nextExhausted = StaminaExhaustionRules.resolveExhaustedAfterExternalSet(
+                value, prevExhausted, maxStamina, maxStamina > 0f);
+        this.sre$staminaExhausted = nextExhausted;
+        if (nextExhausted && this.isSprinting()) {
+            this.setSprinting(false);
+        }
+        boolean changed = nextExhausted != prevExhausted || value != prevStamina;
+        if (changed && (nextExhausted != prevExhausted
+                || value < 0f
+                || Math.abs(value - prevStamina) >= 1.0f
+                || (value <= 0f && prevStamina > 0f && !prevExhausted))) {
+            this.sre$syncStaminaToClient();
+        }
+    }
     @Unique
     public float sprintingTicks;
+    @Unique
+    private boolean sre$staminaExhausted;
+    @Unique
+    private void sre$syncStaminaToClient() {
+        if ((Object) this instanceof ServerPlayer sp && sp.connection != null
+                && ServerPlayNetworking.canSend(sp, StaminaSyncS2CPayload.ID)) {
+            ServerPlayNetworking.send(sp, new StaminaSyncS2CPayload(this.sprintingTicks, this.sre$staminaExhausted));
+        }
+    }
     @Unique
     private Scheduler.ScheduledTask poisonSleepTask;
     @Unique
@@ -153,7 +193,10 @@ public abstract class PlayerEntityMixin extends LivingEntity implements PlayerSt
     }
     @Inject(method = "aiStep", at = @At("HEAD"))
     public void tmm$limitSprint(CallbackInfo ci) {
-        if (SRE.isLobby) { return; }
+        if (SRE.isLobby) {
+            this.sre$staminaExhausted = false;
+            return;
+        }
         final var player = (Player) (Object) this;
         SREGameWorldComponent gameComponent = CollisionRuntimeCache.getGameWorld(player);
         if (gameComponent != null && gameComponent.isRunning() && GameUtils.isPlayerAliveAndSurvival(player)) {
@@ -162,18 +205,40 @@ public abstract class PlayerEntityMixin extends LivingEntity implements PlayerSt
             int maxSprintTime = Integer.MAX_VALUE;
             if (role != null) { maxSprintTime = role.getMaxSprintTime(player); }
             boolean hasInfiniteStaminaEffect = ModEffects.hasInfiniteStamina(player);
-            if (role != null && (maxSprintTime == Integer.MAX_VALUE || hasInfiniteStaminaEffect)) { return; }
-            if (role != null && maxSprintTime >= 0) {
-                if (sprintingTicks == -1) { sprintingTicks = maxSprintTime; }
+            if (role != null && (maxSprintTime == Integer.MAX_VALUE || hasInfiniteStaminaEffect)) {
+                if (this.sre$staminaExhausted) {
+                    this.sre$staminaExhausted = false;
+                    this.sre$syncStaminaToClient();
+                }
+                return;
+            }
+            if (role != null && maxSprintTime > 0) {
                 float maxStaminaMultiplier = ModEffects.getStaminaCapacityMultiplier(player);
                 float maxSprintTimeWithEffects = maxSprintTime * maxStaminaMultiplier;
                 float staminaRecoveryRate = 0.4f * ModEffects.getStaminaRecoveryMultiplier(player);
-                if (this.isSprinting()) {
-                    sprintingTicks = Math.max(sprintingTicks - 1, 0);
-                } else { sprintingTicks = Math.min(sprintingTicks + staminaRecoveryRate, maxSprintTimeWithEffects); }
-                sprintingTicks = Math.min(sprintingTicks, maxSprintTimeWithEffects);
-                if (sprintingTicks <= 0) { this.setSprinting(false); }
+                boolean prevExhausted = this.sre$staminaExhausted;
+                StaminaExhaustionRules.StepResult result = StaminaExhaustionRules.step(
+                        this.sprintingTicks, prevExhausted, this.isSprinting(),
+                        maxSprintTimeWithEffects, staminaRecoveryRate);
+                this.sprintingTicks = result.stamina();
+                this.sre$staminaExhausted = result.exhausted();
+                if (result.stopSprinting() || (this.sre$staminaExhausted && this.isSprinting())) {
+                    this.setSprinting(false);
+                }
+                if (this.sre$staminaExhausted != prevExhausted) {
+                    this.sre$syncStaminaToClient();
+                }
+            } else if (role != null && maxSprintTime == 0) {
+                this.sprintingTicks = 0f;
+                this.sre$staminaExhausted = false;
+                if (this.isSprinting()) { this.setSprinting(false); }
+            } else if (this.sre$staminaExhausted) {
+                this.sre$staminaExhausted = false;
+                this.sre$syncStaminaToClient();
             }
+        } else if (this.sre$staminaExhausted) {
+            this.sre$staminaExhausted = false;
+            this.sre$syncStaminaToClient();
         }
     }
     @WrapMethod(method = "hurt")
@@ -193,6 +258,10 @@ public abstract class PlayerEntityMixin extends LivingEntity implements PlayerSt
             return;
         }
         Player self = (Player) (Object) this;
+        if (!self.isCreative() && !self.isSpectator()
+                && this.getMainHandItem().getItem() instanceof org.agmas.noellesroles.content.item.SPKnifeItem) {
+            return;
+        }
         Entity target = ttarget;
         if (!self.isCreative()) {
             if (target instanceof WheelchairEntity wc) {
@@ -317,9 +386,15 @@ public abstract class PlayerEntityMixin extends LivingEntity implements PlayerSt
         }
     }
     @Inject(method = "addAdditionalSaveData", at = @At("TAIL"))
-    private void tmm$saveData(CompoundTag nbt, CallbackInfo ci) { nbt.putFloat("sprintingTicks", this.sprintingTicks); }
+    private void tmm$saveData(CompoundTag nbt, CallbackInfo ci) {
+        nbt.putFloat("sprintingTicks", this.sprintingTicks);
+        nbt.putBoolean("sreStaminaExhausted", this.sre$staminaExhausted);
+    }
     @Inject(method = "readAdditionalSaveData", at = @At("TAIL"))
-    private void tmm$readData(CompoundTag nbt, CallbackInfo ci) { this.sprintingTicks = nbt.getFloat("sprintingTicks"); }
+    private void tmm$readData(CompoundTag nbt, CallbackInfo ci) {
+        this.sprintingTicks = nbt.getFloat("sprintingTicks");
+        this.sre$staminaExhausted = nbt.getBoolean("sreStaminaExhausted");
+    }
 
     @Inject(method = "blockActionRestricted", at = @At("HEAD"), cancellable = true)
     private void sre$allowDoorPry(net.minecraft.world.level.Level level, net.minecraft.core.BlockPos pos,
@@ -363,5 +438,16 @@ public abstract class PlayerEntityMixin extends LivingEntity implements PlayerSt
     private void sre$afterNutrition(Level world, ItemStack stack, FoodProperties food, CallbackInfoReturnable<ItemStack> cir) {
         if (food != null && (Object) this instanceof ServerPlayer player && player.isAlive() && !player.isSpectator())
             RoleBehaviorEvents.AFTER_NUTRITION.invoker().run(player);
+    }
+
+    @WrapMethod(method = "getProjectile")
+    private ItemStack sre$filterRestrictedAmmo(ItemStack weaponStack, Operation<ItemStack> original) {
+        ItemStack candidate = original.call(weaponStack);
+        if (candidate.isEmpty()) return candidate;
+        Player self = (Player) (Object) this;
+        if (RoleWorldRules.get().allowProjectileAmmo(self, weaponStack, candidate)) {
+            return candidate;
+        }
+        return RoleWorldRules.get().findAllowedProjectileAmmo(self, weaponStack);
     }
 }

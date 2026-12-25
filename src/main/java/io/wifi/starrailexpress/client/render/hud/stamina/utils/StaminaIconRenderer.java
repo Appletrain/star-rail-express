@@ -26,10 +26,15 @@ public class StaminaIconRenderer {
         lastValue = currentValue;
     }
     public static void render(GuiGraphics guiGraphics, float value) {
+        render(guiGraphics, value, false);
+    }
+    public static void render(GuiGraphics guiGraphics, float value, boolean exhausted) {
         int totalStage = Math.round(value * TOTAL_STAGES);
         totalStage = Mth.clamp(totalStage, 0, TOTAL_STAGES);
         boolean blinking = System.currentTimeMillis() - lastDecreaseTime < BLINK_DURATION_MS;
-        if (blinking) {
+        if (exhausted) {
+            RenderSystem.setShaderColor(1.0f, 0.45f, 0.45f, 1.0f);
+        } else if (blinking) {
             RenderSystem.setShaderColor(1.0f, 1.0f, 1.0f, 1.0f);
         } else { RenderSystem.setShaderColor(1.0f, 1.0f, 1.0f, 1.0f); }
         for (int i = 0; i < TOTAL_ICONS; i++) {

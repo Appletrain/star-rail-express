@@ -134,6 +134,16 @@ final class BuiltinEconomyHooks implements BuiltinRoleModuleHooks {
     @Override public boolean loaded(ItemStack stack) { return SheriffRevolverItem.isLoaded(stack); }
     @Override public void consumeRound(ItemStack stack) { SheriffRevolverItem.markEmpty(stack); }
     @Override public boolean onceRevolver(ItemStack stack) { return stack.is(ModItems.ONCE_REVOLVER); }
+    @Override public boolean gamblerModeStarter(ItemStack stack) {
+        return io.wifi.starrailexpress.game.modes.SREGamblerGameMode.isStarterRevolver(stack);
+    }
+    @Override public boolean allowGamblerModeStarterShot(ServerPlayer player, ItemStack stack) {
+        if (player.isCreative()) return true;
+        var game = SREGameWorldComponent.KEY.get(player.level());
+        if (game != null && game.isRunning() && game.isRole(player, ModRoles.GAMBLER)) return true;
+        io.wifi.starrailexpress.game.modes.SREGamblerGameMode.clearStarterRevolvers(player);
+        return false;
+    }
     @Override public boolean executioner(ItemStack stack) { return stack.is(ModItems.EXECUTIONER_GUN); }
     @Override public boolean clearBandit(Player player) { return SREItemUtils.clearItem(player, ModItems.BANDIT_REVOLVER, 1) >= 1; }
     @Override public boolean trainingTarget(ServerLevel level, BlockPos pos) {
