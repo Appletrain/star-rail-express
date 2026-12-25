@@ -50,4 +50,15 @@ class ClientPresentationContractTest {
             NocturnalDesignTokens.bindLowMotionProvider(() -> false);
         }
     }
+
+    @Test
+    void chatHudMixinChecksVisibilityGateBeforeVanillaHudBypass() throws Exception {
+        var source = java.nio.file.Files.readString(
+                java.nio.file.Path.of("src/main/java/io/wifi/starrailexpress/mixin/client/restrictions/ChatHudMixin.java"));
+        int gateIdx = source.indexOf("HudVisibilityGate.suppressed(HudVisibilityGate.Layer.CHAT)");
+        int vanillaHudIdx = source.indexOf("SREClient.shouldRenderVanillaHud()");
+        assertTrue(gateIdx > 0, "ChatHudMixin must check HudVisibilityGate.Layer.CHAT directly");
+        assertTrue(vanillaHudIdx > gateIdx,
+                "ChatHudMixin must enforce HudVisibilityGate.Layer.CHAT before shouldRenderVanillaHud() short-circuit");
+    }
 }
