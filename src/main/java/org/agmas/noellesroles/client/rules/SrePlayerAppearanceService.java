@@ -287,6 +287,9 @@ final class SrePlayerAppearanceService {
         if (TimeStopEffect.canMovePlayers.contains(target.getUUID())
                 && TimeStopEffect.canMovePlayers.contains(self.getUUID())) return;
         var replacement = NoellesrolesClient.lastTimeStopRenderPlayer.get(target.getUUID());
+        if (replacement == null && target.level() instanceof ClientLevel clientLevel) {
+            replacement = NoellesrolesClient.captureFrozenPlayerSnapshotIfAbsent(clientLevel, target);
+        }
         if (replacement == null) return;
         target.setPos(replacement.getX(), replacement.getY(), replacement.getZ());
         target.setYHeadRot(replacement.getYHeadRot());

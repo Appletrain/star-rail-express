@@ -202,7 +202,8 @@ public final class BuiltinKeyRestrictions {
             }
             return key.same(options.keySwapOffhand) || key.same(options.keyJump) || key.same(options.keyTogglePerspective) ||
                     key.same(options.keyDrop) || key.same(options.keyLeft) || key.same(options.keyUp) ||
-                    key.same(options.keyDown) || key.same(options.keyRight) || key.same(NoellesrolesClient.abilityBind) ||
+                    key.same(options.keyDown) || key.same(options.keyRight) || key.same(options.keySprint) ||
+                    key.same(NoellesrolesClient.abilityBind) ||
                     key.same(options.keyAttack) || key.same(options.keyShift) || key.same(options.keyInventory) ||
                     key.same(options.keyUse) || key.same(options.keyAdvancements);
         }

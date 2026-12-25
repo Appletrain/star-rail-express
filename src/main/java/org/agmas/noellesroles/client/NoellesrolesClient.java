@@ -758,30 +758,37 @@ public class NoellesrolesClient implements ClientModInitializer {
             client.execute(() -> {
                 clientPositions.clear();
                 lastTimeStopRenderPlayer.clear();
+                if (payload.times() <= 0) {
+                    TimeStopEffect.freezeStatedTime = 0;
+                    TimeStopEffect.freezeMaxTime = 0;
+                    TimeStopEffect.effectStatedTime = 0;
+                    if (client.getSingleplayerServer() == null || TimeStopEffect.freezeTime <= 0) {
+                        TimeStopEffect.canMovePlayers.clear();
+                    }
+                    return;
+                }
                 LocalPlayer player = client.player;
                 ClientLevel clientLevel = client.level;
                 if (player == null || clientLevel == null) {
                     return;
                 }
+                TimeStopEffect.canMovePlayers.clear();
+                TimeStopEffect.canMovePlayers.addAll(payload.uuids());
                 SREGameTimeComponent timeComp = SREGameTimeComponent.KEY.getNullable(clientLevel);
                 TimeStopEffect.freezeStatedTime = timeComp != null ? timeComp.time : 0;
                 TimeStopEffect.freezeMaxTime = payload.times();
-                clientLevel.players().forEach(p -> {
-                    RemotePlayer value = new RemotePlayer(clientLevel, p.getGameProfile());
-                    value.setPos(p.position());
-                    value.setYRot(p.getYRot());
-                    value.setXRot(p.getXRot());
-                    value.setYBodyRot(p.yBodyRot);
-                    value.setYHeadRot(p.getYHeadRot());
-                    value.setItemInHand(InteractionHand.MAIN_HAND, p.getItemInHand(InteractionHand.MAIN_HAND));
-                    value.setPose(p.getPose());
-                    lastTimeStopRenderPlayer.put(p.getUUID(), value);
-                    clientPositions.put(p.getUUID(), p.position());
-                });
-                player.stopUsingItem();
                 TimeStopEffect.effectStatedTime = payload.times();
-                TimeStopEffect.canMovePlayers.clear();
-                TimeStopEffect.canMovePlayers.addAll(payload.uuids());
+                clientLevel.players().forEach(p -> {
+                    captureFrozenPlayerSnapshotIfAbsent(clientLevel, p);
+                    if (!TimeStopEffect.canMovePlayers.contains(p.getUUID())) {
+                        p.setDeltaMovement(Vec3.ZERO);
+                    }
+                });
+                if (!TimeStopEffect.canMovePlayers.contains(player.getUUID())) {
+                    player.setSprinting(false);
+                    player.setDeltaMovement(Vec3.ZERO);
+                }
+                player.stopUsingItem();
             });
         });
         ClientPlayNetworking.registerGlobalReceiver(DisplayItemS2CPacket.ID, (payload, context) -> {
@@ -934,9 +941,16 @@ public class NoellesrolesClient implements ClientModInitializer {
                 return;
             if (client.level != null && client.player.hasEffect(ModEffects.TIME_STOP)) {
                 client.level.players().forEach(player -> {
-                    Vec3 frozenPos = clientPositions.get(player.getUUID());
-                    if (frozenPos != null && !TimeStopEffect.canMovePlayers.contains(player.getUUID())) {
-                        player.setPos(frozenPos);
+                    if (!TimeStopEffect.canMovePlayers.contains(player.getUUID())) {
+                        captureFrozenPlayerSnapshotIfAbsent(client.level, player);
+                        Vec3 frozenPos = clientPositions.get(player.getUUID());
+                        if (frozenPos != null) {
+                            player.setPos(frozenPos);
+                        }
+                        player.setDeltaMovement(Vec3.ZERO);
+                        if (player == client.player) {
+                            player.setSprinting(false);
+                        }
                     }
                 });
             }
@@ -1325,6 +1339,24 @@ public class NoellesrolesClient implements ClientModInitializer {
             return entry != null && entry.getGameMode() == GameType.ADVENTURE;
         }
         return false;
+    }
+    public static AbstractClientPlayer captureFrozenPlayerSnapshotIfAbsent(ClientLevel clientLevel, AbstractClientPlayer p) {
+        if (clientLevel == null || p == null) {
+            return null;
+        }
+        UUID uuid = p.getUUID();
+        clientPositions.putIfAbsent(uuid, p.position());
+        return lastTimeStopRenderPlayer.computeIfAbsent(uuid, id -> {
+            RemotePlayer value = new RemotePlayer(clientLevel, p.getGameProfile());
+            value.setPos(p.position());
+            value.setYRot(p.getYRot());
+            value.setXRot(p.getXRot());
+            value.setYBodyRot(p.yBodyRot);
+            value.setYHeadRot(p.getYHeadRot());
+            value.setItemInHand(InteractionHand.MAIN_HAND, p.getItemInHand(InteractionHand.MAIN_HAND));
+            value.setPose(p.getPose());
+            return value;
+        });
     }
     static void resetTransientState() {
         currentBroadcastMessage.clear();

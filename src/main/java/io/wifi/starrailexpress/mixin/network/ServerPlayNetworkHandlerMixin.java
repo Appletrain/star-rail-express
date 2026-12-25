@@ -53,7 +53,7 @@ public class ServerPlayNetworkHandlerMixin {
     }
     @Inject(method = "handlePlayerAction", at = @At("HEAD"), cancellable = true)
     private void sre$guardDrop(ServerboundPlayerActionPacket packet, CallbackInfo ci) {
-        if (player.getServer().isSameThread() && RoleEquipment.bodyLocked(player)) {
+        if (player.getServer().isSameThread() && (RoleWorldRules.get().frozen(player) || RoleEquipment.bodyLocked(player))) {
             ci.cancel();
             return;
         }
@@ -68,7 +68,7 @@ public class ServerPlayNetworkHandlerMixin {
     }
     @Inject(method = {"handleContainerClick", "handleContainerButtonClick", "handleMoveVehicle"}, at = @At("HEAD"), cancellable = true)
     private void sre$guardInventory(CallbackInfo ci) {
-        if (player.getServer().isSameThread() && (RoleEquipment.inputFrozen(player)
+        if (player.getServer().isSameThread() && (RoleWorldRules.get().frozen(player) || RoleEquipment.inputFrozen(player)
                 || RoleBehaviorEvents.LOCK_CONTAINER_AND_VEHICLE.invoker().matches(player))) {
             ci.cancel();
             return;
@@ -88,7 +88,8 @@ public class ServerPlayNetworkHandlerMixin {
             original.call(packet);
             return;
         }
-        if (RoleEquipment.inputFrozen(player) || RoleBehaviorEvents.LOCK_CONTAINER_AND_VEHICLE.invoker().matches(player)) return;
+        if (RoleWorldRules.get().frozen(player) || RoleEquipment.inputFrozen(player)
+                || RoleBehaviorEvents.LOCK_CONTAINER_AND_VEHICLE.invoker().matches(player)) return;
         int previous = player.getInventory().selected;
         if (!SRE.isLobby) {
             SREPlayerPsychoComponent component = SREPlayerPsychoComponent.KEY.get(this.player);
@@ -111,20 +112,26 @@ public class ServerPlayNetworkHandlerMixin {
     }
 
     @Inject(method = "handleMovePlayer", at = @At("HEAD"), cancellable = true)
-    private void sre$guardMovement(CallbackInfo ci) {
-        if (player.getServer().isSameThread() && (RoleWorldRules.get().frozen(player)
-                || RoleEquipment.bodyLocked(player))) ci.cancel();
+    private void sre$guardMovement(net.minecraft.network.protocol.game.ServerboundMovePlayerPacket packet, CallbackInfo ci) {
+        if (!player.getServer().isSameThread()) return;
+        if (RoleWorldRules.get().frozen(player)) {
+            RoleWorldRules.get().onFrozenMovePacket(player, packet);
+            ci.cancel();
+            return;
+        }
+        if (RoleEquipment.bodyLocked(player)) ci.cancel();
     }
 
     @Inject(method = {"handleUseItem", "handleUseItemOn"}, at = @At("HEAD"), cancellable = true)
     private void sre$guardUse(CallbackInfo ci) {
-        if (player.getServer().isSameThread() && RoleEquipment.bodyLocked(player)) ci.cancel();
+        if (player.getServer().isSameThread() && (RoleWorldRules.get().frozen(player)
+                || RoleEquipment.bodyLocked(player))) ci.cancel();
     }
 
     @Inject(method = "handleInteract", at = @At("HEAD"), cancellable = true)
     private void sre$guardInteract(ServerboundInteractPacket packet, CallbackInfo ci) {
         if (!player.getServer().isSameThread()) return;
-        if (RoleEquipment.bodyLocked(player)
+        if (RoleWorldRules.get().frozen(player) || RoleEquipment.bodyLocked(player)
                 || RoleEquipment.preventAttack(player, packet)) ci.cancel();
     }
 }

@@ -727,9 +727,7 @@ public class GameUtilsCommand {
   }
   public static int executeTimeStopStop(CommandContext<CommandSourceStack> context) {
     var source = context.getSource();
-    for (ServerPlayer player : source.getLevel().players()) { player.removeEffect((ModEffects.TIME_STOP)); }
-    TimeStopEffect.canMovePlayers.clear();
-    TimeStopEffect.clientPositions.clear();
+    TimeStopEffect.forceStop(source.getServer());
     source.sendSuccess(() -> Component.translatable("Stopped time stop! All players can now move.")
         .withStyle(ChatFormatting.GREEN), true);
     return 1;

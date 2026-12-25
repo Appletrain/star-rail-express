@@ -98,16 +98,7 @@ public class NRGameStateEvents {
         ServerSmokeAreaManager.clearAll();
         ServerGrenadeAreaManager.clearAll();
         HallucinationAreaManager.clearAll();
-        TimeStopEffect.freezeTime = 0;
-        TimeStopEffect.freezeStatedTime = 0;
-        TimeStopEffect.freezeMaxTime = 0;
-        TimeStopEffect.effectStatedTime = 0;
-        TimeStopEffect.canMovePlayers.clear();
-        TimeStopEffect.clientPositions.clear();
-        MinecraftServer server = level.getServer();
-        if (server != null) {
-            server.tickRateManager().setFrozen(false);
-        }
+        TimeStopEffect.resetServerState(level.getServer());
         TraitorAndModifiers.LAST_GASP_TRIGGERED.clear();
         TraitorAndModifiers.LAST_GASP_TRIGGER_GAME_TIME.clear();
         TraitorAndModifiers.LAST_GASP_KILLER.clear();
@@ -370,20 +361,7 @@ public class NRGameStateEvents {
         ServerTickEvents.END_SERVER_TICK.register(server -> {
             for (ServerPlayer player : server.getPlayerList().getPlayers()) { JetpackItem.tickJetpackEffect(player); }
         });
-        ServerTickEvents.START_SERVER_TICK.register((server) -> {
-            if (TimeStopEffect.freezeTime > 0) {
-                TimeStopEffect.freezeTime--;
-                if (TimeStopEffect.freezeTime == 0) {
-                    server.getPlayerList().getPlayers().forEach((player) -> {
-                        if (TimeStopEffect.canMovePlayers.contains(player.getUUID())) {
-                            player.addEffect(new MobEffectInstance(MobEffects.INVISIBILITY, 5, 0, false, false, false));
-                        }
-                        ServerPlayNetworking.send(player, new RemoveStatusBarPayload("Time_Stop"));
-                    });
-                    server.tickRateManager().setFrozen(false);
-                }
-            }
-        });
+        ServerTickEvents.START_SERVER_TICK.register(TimeStopEffect::tickServerFreeze);
     }
     private static final ResourceLocation JOIN_PENALTY_PHASE = Noellesroles.id("join_death_penalty");
     private static void registerPlayerConnection() {

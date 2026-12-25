@@ -132,7 +132,12 @@ public final class BuiltinWorldRules implements RoleWorldRules {
     }
 
     @Override public boolean frozen(ServerPlayer player) {
-        return player.hasEffect(ModEffects.TIME_STOP) && !TimeStopEffect.canMovePlayers.contains(player.getUUID());
+        return TimeStopEffect.isPlayerFrozen(player);
+    }
+
+    @Override public void onFrozenMovePacket(ServerPlayer player,
+            net.minecraft.network.protocol.game.ServerboundMovePlayerPacket packet) {
+        TimeStopEffect.onFrozenMovePacket(player, packet);
     }
 
     @Override public boolean swapHands(Player player) {

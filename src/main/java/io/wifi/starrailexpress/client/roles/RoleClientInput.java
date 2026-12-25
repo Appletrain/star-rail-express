@@ -33,7 +33,7 @@ public final class RoleClientInput {
             }
         }
         for (var controller : RoleClientAssets.controllers()) controller.movement(input);
-        if (RoleEquipment.inputFrozen(player)) {
+        if (RoleEquipment.inputFrozen(player) || RoleViewRules.get().frozen()) {
             input.up = input.down = input.left = input.right = input.jumping = input.shiftKeyDown = false;
             input.leftImpulse = input.forwardImpulse = 0;
         }

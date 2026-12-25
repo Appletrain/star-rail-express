@@ -275,6 +275,9 @@ public class DIOPlayerComponent implements RoleComponent, ServerTickingComponent
             }
             return;
         }
+        if (TimeStopEffect.isPlayerFrozen(player)) {
+            return;
+        }
         if (level.canSeeSky(getPlayer().blockPosition())) {
             if (level.isDay() && level.getGameTime() % 20 == 0) {
                 if (getPlayer().getRemainingFireTicks() <= 0) { getPlayer().setRemainingFireTicks(30); }

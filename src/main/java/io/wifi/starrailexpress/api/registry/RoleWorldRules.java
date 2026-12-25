@@ -28,6 +28,7 @@ public interface RoleWorldRules {
     default boolean swimming(Player player) { return false; }
     default boolean swapHands(Player player) { return false; }
     default boolean frozen(ServerPlayer player) { return false; }
+    default void onFrozenMovePacket(ServerPlayer player, net.minecraft.network.protocol.game.ServerboundMovePlayerPacket packet) {}
     default boolean arrowHit(AbstractArrow arrow, EntityHitResult hit) { return false; }
     default void arrowLanded(AbstractArrow arrow, BlockHitResult hit) {}
     default boolean allowProjectileAmmo(Player player, ItemStack weaponStack, ItemStack ammoStack) { return true; }
