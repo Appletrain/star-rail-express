@@ -15,6 +15,10 @@ import org.agmas.noellesroles.utils.RoleUtils;
 public final class PlayerConnectionHooks {
     private PlayerConnectionHooks() {}
 
+    static boolean shouldForceKillOnDisconnect(SREGameWorldComponent.GameStatus status) {
+        return status == SREGameWorldComponent.GameStatus.ACTIVE;
+    }
+
     public static void register() {
         ServerPlayConnectionEvents.JOIN.register((handler, sender, server) -> {
             if (SRE.isLobby) return;
@@ -28,7 +32,7 @@ public final class PlayerConnectionHooks {
         ServerDisconnect.round((handler, server) -> {
             var player = handler.player;
             var game = SREGameWorldComponent.KEY.get(player.level());
-            if (game.isRunning() && GameUtils.isPlayerAliveAndSurvival(player))
+            if (shouldForceKillOnDisconnect(game.getGameStatus()) && GameUtils.isPlayerAliveAndSurvival(player))
                 GameUtils.forceKillPlayer(player, true, null, GameConstants.DeathReasons.DISCONNECT);
             SRERoleDataPlayerComponent.KEY.maybeGet(player).ifPresent(SRERoleDataPlayerComponent::clearForDiscard);
         });
