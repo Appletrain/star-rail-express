@@ -9,11 +9,26 @@ public final class TaskRefreshSchedule {
 
     public record WorkaholicStep(long nextPhase, int nextTimer, boolean accelerated) {}
 
+    public static final float CLASSIC_MURDER_COOLDOWN_COMPRESSION = 0.7f;
+
     public static int computeNextCooldownTicks(
             long gameElapsedTicks, float random01, boolean rotationActive, boolean parallelMinigame) {
+        return computeNextCooldownTicks(gameElapsedTicks, random01, rotationActive, parallelMinigame, false, false);
+    }
+
+    public static int computeNextCooldownTicks(
+            long gameElapsedTicks,
+            float random01,
+            boolean rotationActive,
+            boolean parallelMinigame,
+            boolean classicMurderMode,
+            boolean minigameQuestEnabled) {
         int minCooldown = GameConstants.getDynamicMinTaskCooldown(gameElapsedTicks);
         int maxCooldown = GameConstants.getDynamicMaxTaskCooldown(gameElapsedTicks);
         int cooldown = (int) (random01 * (maxCooldown - minCooldown) + minCooldown);
+        if (classicMurderMode && (parallelMinigame || !minigameQuestEnabled)) {
+            cooldown = (int) (cooldown * CLASSIC_MURDER_COOLDOWN_COMPRESSION);
+        }
         if (rotationActive && !parallelMinigame) {
             cooldown = (int) (cooldown * GameConstants.MINIGAME_ROTATION_REFRESH_SLOWDOWN);
         }

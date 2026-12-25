@@ -171,8 +171,12 @@ public class SREPlayerTaskComponent implements RoleComponent, ServerTickingCompo
                 }
                 SREGameTimeComponent gameTimeComponent = SREGameTimeComponent.KEY.get(this.player.level());
                 long gameElapsedTicks = Math.max(0, gameTimeComponent.getResetTime() - gameTimeComponent.getTime());
+                AreasWorldComponent areas = AreasWorldComponent.KEY.get(this.player.level());
+                boolean minigameQuestEnabled = areas != null && areas.areasSettings.minigameQuestEnabled;
+                boolean classicMurderMode = isClassicMurderMode(gameWorldComponent);
                 this.nextTaskTimer = computeNextTaskCooldownTicks(
-                        gameElapsedTicks, this.player.getRandom().nextFloat(), rotationActive, parallelMinigame);
+                        gameElapsedTicks, this.player.getRandom().nextFloat(),
+                        rotationActive, parallelMinigame, classicMurderMode, minigameQuestEnabled);
                 shouldSync = true;
             }
         }
@@ -267,10 +271,16 @@ public class SREPlayerTaskComponent implements RoleComponent, ServerTickingCompo
         return this.player.level() instanceof net.minecraft.server.level.ServerLevel serverLevel
                 && gameWorldComponent.getModeRuntime().isInOpeningSafeTime(serverLevel);
     }
+    private static boolean isClassicMurderMode(SREGameWorldComponent gameWorldComponent) {
+        io.wifi.starrailexpress.api.GameMode mode = gameWorldComponent.getGameMode();
+        return mode != null && io.wifi.starrailexpress.api.SREGameModes.MURDER_ID.equals(mode.identifier);
+    }
     static int computeNextTaskCooldownTicks(long gameElapsedTicks, float random01,
-            boolean rotationActive, boolean parallelMinigame) {
+            boolean rotationActive, boolean parallelMinigame,
+            boolean classicMurderMode, boolean minigameQuestEnabled) {
         return io.wifi.starrailexpress.internal.TaskRefreshSchedule.computeNextCooldownTicks(
-                gameElapsedTicks, random01, rotationActive, parallelMinigame);
+                gameElapsedTicks, random01, rotationActive, parallelMinigame,
+                classicMurderMode, minigameQuestEnabled);
     }
     public boolean completeManicTask() {
         TrainTask task = this.tasks.get(Task.MANIC);
