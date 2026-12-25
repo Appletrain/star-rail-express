@@ -251,4 +251,31 @@ class ShopPurchaseCooldownTest {
         assertTrue(tryBuyCalls.contains("io/wifi/starrailexpress/api/replay/GameReplayManager.recordStoreBuy"),
                 "StingyPurchaseMixin anchor GameReplayManager.recordStoreBuy must remain intact");
     }
+
+    @Test
+    void aggregateCooldownQueriesTrackMaximumActiveOfferAcrossShop() {
+        ShopPurchaseCooldownTracker tracker = new ShopPurchaseCooldownTracker();
+        ResourceLocation shared = ResourceLocation.fromNamespaceAndPath("starrailexpress", "shared_shop_cooldown");
+        ResourceLocation itemA = ResourceLocation.fromNamespaceAndPath("noellesroles", "singer_music_disc");
+
+        assertFalse(tracker.hasAnyCooldown());
+        assertEquals(0, tracker.getMaxRemainingTicks());
+        assertEquals(0.0f, tracker.getMaxCooldownPercent(0.0f), 1e-5f);
+
+        tracker.addCooldown(shared, 1200);
+        tracker.addCooldown(itemA, 2400);
+        assertTrue(tracker.hasAnyCooldown());
+        assertEquals(2400, tracker.getMaxRemainingTicks());
+        assertEquals(1.0f, tracker.getMaxCooldownPercent(0.0f), 1e-5f);
+
+        tracker.advance(1200);
+        assertTrue(tracker.hasAnyCooldown());
+        assertEquals(1200, tracker.getMaxRemainingTicks());
+        assertEquals(0.5f, tracker.getMaxCooldownPercent(0.0f), 1e-4f);
+
+        tracker.advance(1200);
+        assertFalse(tracker.hasAnyCooldown());
+        assertEquals(0, tracker.getMaxRemainingTicks());
+        assertEquals(0.0f, tracker.getMaxCooldownPercent(0.0f), 1e-5f);
+    }
 }

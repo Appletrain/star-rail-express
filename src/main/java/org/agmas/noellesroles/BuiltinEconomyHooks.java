@@ -89,6 +89,18 @@ final class BuiltinEconomyHooks implements BuiltinRoleModuleHooks {
         return item == ModItems.LIGHTUP || item == ModItems.MONITOR_RECOVERY || item == ModItems.DREAM_MASK
                 || item == ModItems.DREAM_BLACKOUT || item == ModItems.TAOMUDING || item == ModItems.SINGER_MUSIC_DISC;
     }
+    @Override public boolean sharesShopCooldownAcrossAllOffers(Player player) {
+        if (player == null || player.level() == null) return false;
+        var game = SREGameWorldComponent.KEY.getNullable(player.level());
+        return game != null && game.isRole(player, ModRoles.SINGER);
+    }
+    @Override public int minimumSharedShopCooldownTicks(Player player, ItemStack purchased) {
+        if (!sharesShopCooldownAcrossAllOffers(player)) return 0;
+        if (purchased != null && purchased.is(ModItems.SINGER_MUSIC_DISC)) {
+            return org.agmas.noellesroles.game.roles.innocence.singer.SingerPlayerComponent.ABILITY_COOLDOWN;
+        }
+        return org.agmas.noellesroles.game.roles.innocence.singer.SingerPlayerComponent.SHARED_SHOP_COOLDOWN_TICKS;
+    }
     @Override public int dedicatedCooldown(Item item) { return item == ModItems.SHORT_SHOTGUN ? 600 : -1; }
     @Override public int itemCooldown(Item item) { return ModItems.ITEM_COOLDOWNS.getOrDefault(item, 0); }
     @Override public void monitorSound(Player player) {

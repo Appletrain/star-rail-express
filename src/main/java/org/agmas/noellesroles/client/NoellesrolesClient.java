@@ -1185,10 +1185,11 @@ public class NoellesrolesClient implements ClientModInitializer {
                     if (minecraft.player.isSpectator()) {
                         DeathPenaltyComponent dpcca = DeathPenaltyComponent.KEY.getNullable(minecraft.player);
                         if (dpcca != null && dpcca.hasPenalty()) {
-                            if (dpcca.penaltyExpiry > 0 && minecraft.level != null) {
+                            long remainingTicks = dpcca.getDisplayPenaltyRemainingTicks();
+                            if (remainingTicks > 0L) {
                                 return new MutableComponentResult(Component
                                                 .translatable("message.tip.death_penalty_with_timeout",
-                                                        (dpcca.penaltyExpiry - minecraft.level.getGameTime()) / 20)
+                                                        (remainingTicks + 19L) / 20L)
                                                 .withStyle(ChatFormatting.YELLOW));
                             } else {
                                 return new MutableComponentResult(Component.translatable("message.tip.death_penalty_inf")

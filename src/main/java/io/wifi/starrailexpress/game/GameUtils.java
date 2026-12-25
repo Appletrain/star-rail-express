@@ -1365,11 +1365,13 @@ public class GameUtils {
     public static boolean isPlayerEliminatedIgnoreShitSplit(Player player) {
         if (player != null && PlayerRuleEvents.COUNTS_AS_ALIVE.invoker().test(player)) return false;
         if (PlayerEliminationEvents.IS_RESTING.invoker().matches(player)) return true;
+        if (PlayerEliminationEvents.IS_STASHED.invoker().matches(player)) return false;
         return player == null || !player.isAlive() || player.isCreative() || player.isSpectator();
     }
     public static boolean isPlayerEliminated(Player player) {
         if (player != null && PlayerRuleEvents.COUNTS_AS_ALIVE.invoker().test(player)) return false;
         if (PlayerEliminationEvents.IS_RESTING.invoker().matches(player)) return true;
+        if (PlayerEliminationEvents.IS_STASHED.invoker().matches(player)) return false;
         if (isPlayerSplitPersonalityAndSurvive(player) == SPAliveResult.ALIVE)
             return false;
         return player == null || !player.isAlive() || player.isCreative() || player.isSpectator();

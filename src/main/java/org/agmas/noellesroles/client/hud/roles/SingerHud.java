@@ -27,12 +27,21 @@ public class SingerHud {
             int titleWidth = textRenderer.width(titleText);
             context.drawString(textRenderer, titleText, (screenWidth - titleWidth) / 2, baseY - 20, 0xFF69B4);
             Component abilityText;
+            int abilityColor;
             if (singerComp.isPlayingMusic()) {
                 abilityText = Component.translatable("hud.noellesroles.singer.playing",
                         String.format("%.0f", ((float) singerComp.musicRemainingTicks / 20))).withStyle(ChatFormatting.AQUA);
-            } else { abilityText = Component.translatable("hud.noellesroles.singer.idle").withStyle(ChatFormatting.GREEN); }
+                abilityColor = 0x55FFFF;
+            } else if (singerComp.abilityCooldown > 0) {
+                abilityText = Component.translatable("message.noellesroles.singer.on_cooldown",
+                        (singerComp.abilityCooldown + 19) / 20).withStyle(ChatFormatting.YELLOW);
+                abilityColor = 0xFFFF55;
+            } else {
+                abilityText = Component.translatable("hud.noellesroles.singer.idle").withStyle(ChatFormatting.GREEN);
+                abilityColor = 0x55FF55;
+            }
             int abilityWidth = textRenderer.width(abilityText);
-            context.drawString(textRenderer, abilityText, (screenWidth - abilityWidth) / 2, baseY, 0x55FF55);
+            context.drawString(textRenderer, abilityText, (screenWidth - abilityWidth) / 2, baseY, abilityColor);
         });
     }
 }

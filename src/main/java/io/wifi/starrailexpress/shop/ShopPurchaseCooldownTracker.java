@@ -99,6 +99,44 @@ public final class ShopPurchaseCooldownTracker {
         return Mth.clamp(remaining / total, 0.0f, 1.0f);
     }
 
+    public boolean hasAnyCooldown() {
+        pruneExpired();
+        return !this.cooldowns.isEmpty();
+    }
+
+    public int getMaxRemainingTicks() {
+        pruneExpired();
+        int maxTicks = 0;
+        for (Entry entry : this.cooldowns.values()) {
+            long remaining = entry.endTick - this.currentTick;
+            if (remaining > maxTicks) {
+                maxTicks = (int) Math.min(Integer.MAX_VALUE, remaining);
+            }
+        }
+        return maxTicks;
+    }
+
+    public float getMaxCooldownPercent(float partialTick) {
+        pruneExpired();
+        float maxPct = 0.0f;
+        for (Entry entry : this.cooldowns.values()) {
+            long remainingTicks = entry.endTick - this.currentTick;
+            if (remainingTicks <= 0L) {
+                continue;
+            }
+            float total = (float) (entry.endTick - entry.startTick);
+            if (total <= 0.0f) {
+                continue;
+            }
+            float remaining = (float) entry.endTick - ((float) this.currentTick + Math.max(0.0f, partialTick));
+            float pct = Mth.clamp(remaining / total, 0.0f, 1.0f);
+            if (pct > maxPct) {
+                maxPct = pct;
+            }
+        }
+        return maxPct;
+    }
+
     public boolean addCooldown(@Nullable ResourceLocation itemId, int durationTicks) {
         if (itemId == null) {
             return false;

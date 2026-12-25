@@ -69,7 +69,8 @@ public class SingerPlayerComponent implements RoleComponent, ServerTickingCompon
     public static final Holder.Reference<SoundEvent> MUSIC_DISC_LUPINUS = registerForHolder(
             Noellesroles.id("music_disc.lupinus"));
 
-    public static final int ABILITY_COOLDOWN = 4800;
+    public static final int ABILITY_COOLDOWN = 2400;
+    public static final int SHARED_SHOP_COOLDOWN_TICKS = 1200;
     public static final double MUSIC_RANGE = 24.0;
     public static final int MUSIC_DURATION = 1200;
     public static final double SPEED_EFFECT_RANGE = 16.0;

@@ -118,14 +118,18 @@ public class DeathPenaltyComponent implements RoleComponent, ServerTickingCompon
                         return;
                     }
                 }
-                player.displayClientMessage(
-                        Component.translatable("message.noellesroles.penalty.unlimit").withStyle(ChatFormatting.GREEN), true);
+                if (!this.identityRestrictions.hidden(false, player.level().getGameTime())) {
+                    player.displayClientMessage(
+                            Component.translatable("message.noellesroles.penalty.unlimit").withStyle(ChatFormatting.GREEN), true);
+                }
                 this.init();
                 return;
             } else {
                 if (player.level().getGameTime() >= this.penaltyExpiry) {
-                    player.displayClientMessage(Component.translatable("message.noellesroles.penalty.unlimit")
-                            .withStyle(ChatFormatting.GREEN), true);
+                    if (!this.identityRestrictions.hidden(false, player.level().getGameTime())) {
+                        player.displayClientMessage(Component.translatable("message.noellesroles.penalty.unlimit")
+                                .withStyle(ChatFormatting.GREEN), true);
+                    }
                     this.init();
                     return;
                 }
@@ -176,7 +180,34 @@ public class DeathPenaltyComponent implements RoleComponent, ServerTickingCompon
     }
     public final IdentityRestrictions identityRestrictions = new IdentityRestrictions(this::sync);
     public boolean hasPenalty() {
-        return identityRestrictions.hidden(hasTimedPenalty());
+        long now = currentGameTime();
+        return identityRestrictions.hidden(hasTimedPenalty(), now);
+    }
+    /**
+     * Returns {@code -1} when an indefinite penalty/restriction applies, {@code 0} when no penalty is active,
+     * or the maximum remaining ticks across timed upstream penalty and timed {@link IdentityRestrictions}.
+     */
+    public long getDisplayPenaltyRemainingTicks() {
+        long now = currentGameTime();
+        long timedRemaining = 0L;
+        if (this.penaltyExpiry < 0L) {
+            return -1L;
+        } else if (this.penaltyExpiry > 0L) {
+            long rem = this.penaltyExpiry - now;
+            if (rem > 0L) {
+                timedRemaining = rem;
+            } else if (this.morePenalty) {
+                return -1L;
+            }
+        }
+        long restrictionRemaining = this.identityRestrictions.remainingTicks(now);
+        if (restrictionRemaining < 0L) {
+            return -1L;
+        }
+        return Math.max(timedRemaining, restrictionRemaining);
+    }
+    private long currentGameTime() {
+        return player != null && player.level() != null ? player.level().getGameTime() : 0L;
     }
     private boolean hasTimedPenalty() {
         if (this.penaltyExpiry == 0)
@@ -210,7 +241,7 @@ public class DeathPenaltyComponent implements RoleComponent, ServerTickingCompon
     }
     @Override public void clear() { this.init(); }
     @Override public void readFromSyncNbt(CompoundTag tag, HolderLookup.Provider registryLookup) {
-        identityRestrictions.read(tag);
+        identityRestrictions.read(tag, currentGameTime());
         this.penaltyExpiry = tag.getLong("penaltyExpiry");
         if (tag.contains("chatEnabled")) {
             this.chatEnabled = tag.getBoolean("chatEnabled");
@@ -220,7 +251,7 @@ public class DeathPenaltyComponent implements RoleComponent, ServerTickingCompon
         } else { this.limitPos = null; }
     }
     @Override public void writeToSyncNbt(CompoundTag tag, HolderLookup.Provider registryLookup) {
-        identityRestrictions.write(tag);
+        identityRestrictions.write(tag, currentGameTime());
         tag.putLong("penaltyExpiry", this.penaltyExpiry);
         if (this.limitCameraUUID != null || this.limitPos != null) { tag.putBoolean("chatEnabled", false); }
         if (limitPos != null) { tag.put("pos", SRENBTUtils.vec3ToTag(limitPos)); }
