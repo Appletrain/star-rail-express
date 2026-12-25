@@ -54,8 +54,19 @@ final class BugfixWave2ContractTest {
                 "MafiaManager must snapshot previous role state on recruitment");
         assertTrue(mafia.contains("if (RefugeeComponent.KEY.get(godfather.level()).isAnyRevivals) { return; }"),
                 "MafiaManager#onGodfatherDeath must return before clearing family state during loose-end moment");
+        assertTrue(mafia.contains("if (RefugeeComponent.KEY.get(sp.level()).isAnyRevivals) { return; }"),
+                "MafiaManager ModdedRoleRemoved must preserve mafia member mappings during loose-end moment");
         assertTrue(mafia.contains("RoleUtils.changeRole(member, prevRole, true, false, false, true)"),
                 "MafiaManager must restore previous role with noEventCall=true to avoid re-granting initial items");
+        assertTrue(mafia.contains("EconomyEvents.BEFORE_SHOP_PURCHASE.register"),
+                "MafiaManager must tag purchased mafia shop items via BEFORE_SHOP_PURCHASE instead of blind inventory scan");
+        assertFalse(mafia.contains("OnShopPurchase.EVENT.register"),
+                "MafiaManager must not blindly scan inventory in OnShopPurchase and mis-tag original items");
+        assertTrue(mafia.contains("MatchCheckpointEvents.CAPTURED.register")
+                && mafia.contains("MatchCheckpointEvents.RESTORED.register"),
+                "MafiaManager must snapshot and restore family mappings across match rollback checkpoints");
+        assertTrue(mafia.contains("pendingOfflineRestores"),
+                "MafiaManager must retain saved role state for offline members when godfather dies");
 
         String refugeeStats = readSource(
                 "src/main/java/pro/fazeclan/river/stupid_express/modifier/refugee/cca/PlayerStatsBeforeRefugee.java");
@@ -68,6 +79,10 @@ final class BugfixWave2ContractTest {
                 "PlayerStatsBeforeRefugee must snapshot and restore item cooldowns");
         assertTrue(refugeeStats.contains("RoleUtils.changeRole(player, resolved, false, false, false, true)"),
                 "PlayerStatsBeforeRefugee must silently restore pre-window role without re-granting initial items");
+        assertTrue(refugeeStats.contains("inventoryGrants") && refugeeStats.contains("restoreInventoryGrants"),
+                "PlayerStatsBeforeRefugee must preserve GrantedStack ownership across inventory save/load");
+        assertTrue(refugeeStats.contains("carriedItem") && refugeeStats.contains("restoreTransientItems"),
+                "PlayerStatsBeforeRefugee must preserve pre-moment cursor and crafting slot items across rollback");
     }
 
     @Test

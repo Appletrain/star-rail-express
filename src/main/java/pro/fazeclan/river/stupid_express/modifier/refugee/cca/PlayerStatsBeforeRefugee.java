@@ -18,6 +18,7 @@ import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.Vec2;
@@ -27,11 +28,16 @@ import org.agmas.harpymodloader.events.ModdedRoleRemoved;
 import org.agmas.noellesroles.content.entity.PuppeteerBodyEntity;
 import org.agmas.noellesroles.game.roles.innocence.voodoo.VoodooPlayerComponent;
 import org.agmas.noellesroles.init.ModEffects;
+import org.agmas.noellesroles.init.RoleInitialItems;
 import org.agmas.noellesroles.role.BounsRoles;
+import org.agmas.noellesroles.utils.MCItemsUtils;
 import org.agmas.noellesroles.utils.RoleUtils;
 import org.jetbrains.annotations.Nullable;
 import org.ladysnake.cca.api.v3.component.ComponentKey;
 import pro.fazeclan.river.stupid_express.constants.SEModifiers;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import java.util.function.Consumer;
@@ -49,14 +55,35 @@ public record PlayerStatsBeforeRefugee(
         @Nullable CompoundTag abilitySnapshot,
         @Nullable Map<ResourceLocation, Integer> itemCooldowns,
         @Nullable CompoundTag roleComponentNbt,
-        @Nullable CompoundTag roleComponentSyncNbt) {
+        @Nullable CompoundTag roleComponentSyncNbt,
+        @Nullable Map<Integer, RoleInitialItems.Grant> inventoryGrants,
+        @Nullable ItemStack carriedItem,
+        @Nullable List<ItemStack> craftItems) {
     public PlayerStatsBeforeRefugee(Vec3 pos, int money, ListTag inventory, Vec2 rotation, boolean isAlive,
             float mood, int shieldAmount) {
-        this(pos, money, inventory, rotation, isAlive, mood, shieldAmount, null, null, null, null, null, null, null);
+        this(pos, money, inventory, rotation, isAlive, mood, shieldAmount, null, null, null, null, null, null, null, null, null, null);
     }
     public PlayerStatsBeforeRefugee(Vec3 pos, int money, ListTag inventory, Vec2 rotation, boolean isAlive,
             float mood, int shieldAmount, @Nullable UUID voodooTarget) {
-        this(pos, money, inventory, rotation, isAlive, mood, shieldAmount, voodooTarget, null, null, null, null, null, null);
+        this(pos, money, inventory, rotation, isAlive, mood, shieldAmount, voodooTarget, null, null, null, null, null, null, null, null, null);
+    }
+    public PlayerStatsBeforeRefugee(
+            Vec3 pos,
+            int money,
+            ListTag inventory,
+            Vec2 rotation,
+            boolean isAlive,
+            float mood,
+            int shieldAmount,
+            @Nullable UUID voodooTarget,
+            @Nullable ResourceLocation roleId,
+            @Nullable CompoundTag roleDataSnapshot,
+            @Nullable CompoundTag abilitySnapshot,
+            @Nullable Map<ResourceLocation, Integer> itemCooldowns,
+            @Nullable CompoundTag roleComponentNbt,
+            @Nullable CompoundTag roleComponentSyncNbt) {
+        this(pos, money, inventory, rotation, isAlive, mood, shieldAmount, voodooTarget, roleId, roleDataSnapshot,
+                abilitySnapshot, itemCooldowns, roleComponentNbt, roleComponentSyncNbt, null, null, null);
     }
     public static Consumer<ServerPlayer> beforeLoadFunc = null;
     public static void RegisterDeathEvent() {
@@ -128,6 +155,8 @@ public record PlayerStatsBeforeRefugee(
         MatchCheckpointApi.clearPlayerTransientSlots(player);
         player.getInventory().clearContent();
         player.getInventory().load(playerStats.inventory().copy());
+        restoreInventoryGrants(player, playerStats.inventoryGrants());
+        restoreTransientItems(player, playerStats.carriedItem(), playerStats.craftItems());
         if (!gameWorld.isRole(player, BounsRoles.BASEBALL_PLAYER)) {
             RoleUtils.clearAllSatisfiedItems(player, TMMItems.BAT);
         }
@@ -168,11 +197,72 @@ public record PlayerStatsBeforeRefugee(
         }
         PlayerEliminationEvents.AFTER_REVIVE.invoker().revive(player);
     }
+    private static void restoreInventoryGrants(ServerPlayer player,
+            @Nullable Map<Integer, RoleInitialItems.Grant> grants) {
+        if (grants == null || grants.isEmpty()) { return; }
+        var inv = player.getInventory();
+        int size = inv.getContainerSize();
+        for (var entry : grants.entrySet()) {
+            int slot = entry.getKey();
+            RoleInitialItems.Grant grant = entry.getValue();
+            if (slot < 0 || slot >= size || grant == null) { continue; }
+            ItemStack stack = inv.getItem(slot);
+            if (!stack.isEmpty() && stack.getMaxStackSize() == 1
+                    && (Object) stack instanceof RoleInitialItems.GrantedStack equipment) {
+                equipment.sre$setGrant(grant);
+            }
+        }
+    }
+    private static void restoreTransientItems(ServerPlayer player,
+            @Nullable ItemStack carriedItem, @Nullable List<ItemStack> craftItems) {
+        if (carriedItem != null && !carriedItem.isEmpty()) {
+            returnSnapshotStack(player, carriedItem.copy());
+        }
+        if (craftItems != null && !craftItems.isEmpty()) {
+            for (ItemStack stack : craftItems) {
+                if (stack != null && !stack.isEmpty()) {
+                    returnSnapshotStack(player, stack.copy());
+                }
+            }
+        }
+    }
+    private static void returnSnapshotStack(ServerPlayer player, ItemStack stack) {
+        if (MCItemsUtils.insertStackInFreeSlot(player, stack)) { return; }
+        if (player.getInventory().add(stack)) { return; }
+        player.drop(stack, false);
+    }
     public static PlayerStatsBeforeRefugee SaveFromPlayer(ServerPlayer player, boolean isAlive) {
         HolderLookup.Provider lookup = player.registryAccess();
         var inventory = player.getInventory();
         ListTag listTag = new ListTag();
         inventory.save(listTag);
+        Map<Integer, RoleInitialItems.Grant> inventoryGrants = new HashMap<>();
+        for (int slot = 0; slot < inventory.getContainerSize(); slot++) {
+            ItemStack stack = inventory.getItem(slot);
+            if (!stack.isEmpty() && stack.getMaxStackSize() == 1
+                    && (Object) stack instanceof RoleInitialItems.GrantedStack equipment) {
+                RoleInitialItems.Grant grant = equipment.sre$getGrant();
+                if (grant != null) {
+                    inventoryGrants.put(slot, grant);
+                }
+            }
+        }
+        ItemStack carriedSnapshot = ItemStack.EMPTY;
+        if (player.containerMenu != null && !player.containerMenu.getCarried().isEmpty()) {
+            carriedSnapshot = player.containerMenu.getCarried().copy();
+        } else if (player.inventoryMenu != null && !player.inventoryMenu.getCarried().isEmpty()) {
+            carriedSnapshot = player.inventoryMenu.getCarried().copy();
+        }
+        List<ItemStack> craftSnapshots = new ArrayList<>();
+        if (player.inventoryMenu != null) {
+            var craftSlots = player.inventoryMenu.getCraftSlots();
+            for (int i = 0; i < craftSlots.getContainerSize(); i++) {
+                ItemStack stack = craftSlots.getItem(i);
+                if (!stack.isEmpty()) {
+                    craftSnapshots.add(stack.copy());
+                }
+            }
+        }
         var shopComponent = SREPlayerShopComponent.KEY.get(player);
         var moodComponent = SREPlayerMoodComponent.KEY.get(player);
         int armorAmount = SREArmorPlayerComponent.KEY.get(player).getArmor();
@@ -212,6 +302,9 @@ public record PlayerStatsBeforeRefugee(
         }
         return new PlayerStatsBeforeRefugee(pos, shopComponent.balance, listTag.copy(), player.getRotationVector(),
                 isAlive, moodComponent.getMood(), armorAmount, voodooTarget, roleId, roleDataSnapshot,
-                abilitySnapshot, itemCooldowns, roleComponentNbt, roleComponentSyncNbt);
+                abilitySnapshot, itemCooldowns, roleComponentNbt, roleComponentSyncNbt,
+                inventoryGrants.isEmpty() ? null : inventoryGrants,
+                carriedSnapshot.isEmpty() ? null : carriedSnapshot,
+                craftSnapshots.isEmpty() ? null : craftSnapshots);
     }
 }

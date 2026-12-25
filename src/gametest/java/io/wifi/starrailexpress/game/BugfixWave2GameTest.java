@@ -158,43 +158,55 @@ public final class BugfixWave2GameTest implements FabricGameTest {
                     && guard.getInventory().countItem(ModItems.BATON) == 1,
                     "Guard must start with 1 riot shield and 1 baton");
 
-            // Simulate Guard having already consumed riot shield, modified coins, and active ability cooldown
+            // Simulate Guard having already consumed riot shield, modified coins, active ability cooldown,
+            // and already holding 1 personal smoke grenade before being recruited.
             RoleUtils.clearAllSatisfiedItems(guard, ModItems.RIOT_SHIELD);
-            SREPlayerShopComponent.KEY.get(guard).setBalance(137);
+            guard.getInventory().add(ModItems.SMOKE_GRENADE.getDefaultInstance());
+            SREPlayerShopComponent.KEY.get(guard).setBalance(500);
             var guardAbility = SREAbilityPlayerComponent.KEY.get(guard);
             guardAbility.cooldown = 240;
             guardAbility.sync();
 
-            // Recruit Guard into Mafioso via MafiaManager#handleAction
+            // Recruit Guard into Parasol via MafiaManager#handleAction
             Method handleAction = MafiaManager.class.getDeclaredMethod(
                     "handleAction", ServerPlayer.class, int.class, UUID.class, String.class);
             handleAction.setAccessible(true);
             handleAction.invoke(null, godfather, MafiaActionC2SPacket.RECRUIT_ROLE,
-                    guard.getUUID(), ModRoles.MAFIOSO.identifier().toString());
+                    guard.getUUID(), ModRoles.PARASOL.identifier().toString());
 
-            helper.assertTrue(game.isRole(guard, ModRoles.MAFIOSO), "Guard must become Mafioso on recruit");
+            helper.assertTrue(game.isRole(guard, ModRoles.PARASOL), "Guard must become Parasol on recruit");
             helper.assertTrue(GodfatherComponent.KEY.get(godfather).familyMembers.contains(guard.getUUID()),
                     "Godfather familyMembers must track recruited guard");
+
+            // Buy a Smoke Grenade (stackable) from Parasol shop: must NOT merge with / wipe original pre-recruit smoke grenade
+            SREPlayerShopComponent.KEY.get(guard).tryBuy(1);
+            helper.assertTrue(guard.getInventory().countItem(ModItems.SMOKE_GRENADE) == 2,
+                    "Recruited Parasol must hold 1 original + 1 mafia-shop smoke grenade, got "
+                            + guard.getInventory().countItem(ModItems.SMOKE_GRENADE));
 
             // Godfather death during Loose-End moment must NOT clear family mappings
             refugee.isAnyRevivals = true;
             MafiaManager.onGodfatherDeath(godfather);
-            helper.assertTrue(game.isRole(guard, ModRoles.MAFIOSO)
+            helper.assertTrue(game.isRole(guard, ModRoles.PARASOL)
                     && GodfatherComponent.KEY.get(godfather).familyMembers.contains(guard.getUUID()),
                     "Loose-end moment godfather death must preserve family state");
 
-            // Real Godfather death restores Guard without re-granting Riot Shield/Baton or resetting coins/cooldown
+            // Real Godfather death restores Guard without re-granting Riot Shield/Baton, removing ONLY mafia-shop smoke grenade
             refugee.isAnyRevivals = false;
             MafiaManager.onGodfatherDeath(godfather);
-            helper.assertTrue(game.isRole(guard, ModRoles.GUARD), "Mafioso must revert to Guard on godfather death");
+            helper.assertTrue(game.isRole(guard, ModRoles.GUARD), "Parasol must revert to Guard on godfather death");
             helper.assertTrue(guard.getInventory().countItem(ModItems.RIOT_SHIELD) == 0,
                     "Reverted Guard must NOT receive a fresh Riot Shield, got "
                             + guard.getInventory().countItem(ModItems.RIOT_SHIELD));
             helper.assertTrue(guard.getInventory().countItem(ModItems.BATON) == 1,
                     "Reverted Guard must retain existing 1 Baton without duplication, got "
                             + guard.getInventory().countItem(ModItems.BATON));
-            helper.assertTrue(SREPlayerShopComponent.KEY.get(guard).balance == 137,
-                    "Reverted Guard balance must be preserved, got " + SREPlayerShopComponent.KEY.get(guard).balance);
+            helper.assertTrue(guard.getInventory().countItem(ModItems.SMOKE_GRENADE) == 1,
+                    "Reverted Guard must keep the 1 original smoke grenade and forfeit only the mafia-shop one, got "
+                            + guard.getInventory().countItem(ModItems.SMOKE_GRENADE));
+            helper.assertTrue(SREPlayerShopComponent.KEY.get(guard).balance == 325,
+                    "Reverted Guard balance must reflect spent shop coins without reset, got "
+                            + SREPlayerShopComponent.KEY.get(guard).balance);
             helper.assertTrue(SREAbilityPlayerComponent.KEY.get(guard).cooldown == 240,
                     "Reverted Guard ability cooldown must be restored, got "
                             + SREAbilityPlayerComponent.KEY.get(guard).cooldown);
@@ -230,8 +242,9 @@ public final class BugfixWave2GameTest implements FabricGameTest {
             RoleUtils.changeRole(guard, ModRoles.GUARD, false, false, true);
             game.addRole(looseEnd, TMMRoles.LOOSE_END, false);
 
-            // Guard already used riot shield before Loose-End moment; set custom cooldown & item cooldown
+            // Guard already used riot shield before Loose-End moment; set custom cooldown, item cooldown, and carried cursor item
             RoleUtils.clearAllSatisfiedItems(guard, ModItems.RIOT_SHIELD);
+            guard.containerMenu.setCarried(TMMItems.LOCKPICK.getDefaultInstance());
             SREAbilityPlayerComponent.KEY.get(guard).cooldown = 180;
             guard.getCooldowns().addCooldown(ModItems.BATON, 120);
 
@@ -242,6 +255,7 @@ public final class BugfixWave2GameTest implements FabricGameTest {
             RoleUtils.changeRole(guard, TMMRoles.CIVILIAN, false, false, false, true);
             SREAbilityPlayerComponent.KEY.get(guard).cooldown = 0;
             guard.getCooldowns().removeCooldown(ModItems.BATON);
+            guard.containerMenu.setCarried(ItemStack.EMPTY);
             guard.getInventory().clearContent();
 
             refugee.LoadPlayersStats();
@@ -249,10 +263,16 @@ public final class BugfixWave2GameTest implements FabricGameTest {
             helper.assertTrue(guard.getInventory().countItem(ModItems.RIOT_SHIELD) == 0
                     && guard.getInventory().countItem(ModItems.BATON) == 1,
                     "Rollback must restore pre-moment inventory without re-granting consumed initial items");
+            helper.assertTrue(guard.getInventory().countItem(TMMItems.LOCKPICK) == 1,
+                    "Rollback must preserve item carried on cursor at snapshot time");
             helper.assertTrue(SREAbilityPlayerComponent.KEY.get(guard).cooldown == 180,
                     "Rollback must restore ability cooldown, got " + SREAbilityPlayerComponent.KEY.get(guard).cooldown);
             helper.assertTrue(guard.getCooldowns().isOnCooldown(ModItems.BATON),
                     "Rollback must restore baton item cooldown");
+            // Verify GrantedStack ownership survived inventory.save/load across rollback
+            org.agmas.noellesroles.init.RoleInitialItems.reclaimInitialItems(guard, ModRoles.GUARD);
+            helper.assertTrue(guard.getInventory().countItem(ModItems.BATON) == 0,
+                    "GrantedStack ownership must survive refugee inventory save/load so reclaimInitialItems still works");
         } finally {
             refugee.clear();
             game.gameMode = prevMode;

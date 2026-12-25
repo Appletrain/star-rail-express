@@ -9,6 +9,10 @@ import io.wifi.starrailexpress.api.TouhouRole;
 import io.wifi.starrailexpress.cca.SREAbilityPlayerComponent;
 import io.wifi.starrailexpress.cca.SREGameWorldComponent;
 import io.wifi.starrailexpress.cca.SRERoleDataPlayerComponent;
+import io.wifi.starrailexpress.cca.SREPlayerShopComponent;
+import io.wifi.starrailexpress.contract.economy.EconomyEvents;
+import io.wifi.starrailexpress.contract.economy.EconomyEvents.ShopPurchaseVerdict;
+import io.wifi.starrailexpress.contract.match.MatchCheckpointEvents;
 import io.wifi.starrailexpress.event.AllowPlayerDeathWithKiller;
 import io.wifi.starrailexpress.event.OnGameEnd;
 import io.wifi.starrailexpress.event.OnRevolverUsed;
@@ -29,13 +33,13 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundSource;
+import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.component.CustomData;
 import org.agmas.harpymodloader.component.WorldModifierComponent;
 import org.agmas.harpymodloader.events.GameInitializeEvent;
 import org.agmas.harpymodloader.events.ModdedRoleRemoved;
 import org.agmas.noellesroles.config.NoellesRolesConfig;
-import org.agmas.noellesroles.events.OnShopPurchase;
 import org.agmas.noellesroles.init.NRSounds;
 import org.agmas.noellesroles.init.RoleInitialItems;
 import org.agmas.noellesroles.packet.MafiaActionC2SPacket;
@@ -47,9 +51,8 @@ import pro.fazeclan.river.stupid_express.constants.SEModifiers;
 import pro.fazeclan.river.stupid_express.modifier.refugee.cca.RefugeeComponent;
 import java.util.ArrayList;
 import java.util.HashMap;
-import java.util.HashSet;
+import java.util.List;
 import java.util.Map;
-import java.util.Set;
 import java.util.UUID;
 public final class MafiaManager {
     private record SavedMemberRoleState(
@@ -58,11 +61,35 @@ public final class MafiaManager {
             CompoundTag abilitySnapshot,
             @Nullable ComponentKey<? extends RoleComponent> roleComponentKey,
             @Nullable CompoundTag roleComponentNbt,
-            @Nullable CompoundTag roleComponentSyncNbt) {}
+            @Nullable CompoundTag roleComponentSyncNbt) {
+        SavedMemberRoleState deepCopy() {
+            return new SavedMemberRoleState(
+                    role,
+                    roleDataSnapshot == null ? null : roleDataSnapshot.copy(),
+                    abilitySnapshot == null ? null : abilitySnapshot.copy(),
+                    roleComponentKey,
+                    roleComponentNbt == null ? null : roleComponentNbt.copy(),
+                    roleComponentSyncNbt == null ? null : roleComponentSyncNbt.copy());
+        }
+    }
+    private record PendingOfflineRestore(
+            SRERole mafiaRole,
+            SRERole prevRole,
+            @Nullable SavedMemberRoleState savedState) {
+        PendingOfflineRestore deepCopy() {
+            return new PendingOfflineRestore(mafiaRole, prevRole, savedState == null ? null : savedState.deepCopy());
+        }
+    }
+    private record MafiaCheckpointSnapshot(
+            Map<UUID, UUID> godfatherByMember,
+            Map<UUID, SRERole> previousRoleByMember,
+            Map<UUID, SavedMemberRoleState> savedStateByMember,
+            Map<UUID, PendingOfflineRestore> pendingOfflineRestores) {}
     private static final Map<UUID, UUID> godfatherByMember = new HashMap<>();
     private static final Map<UUID, SRERole> previousRoleByMember = new HashMap<>();
     private static final Map<UUID, SavedMemberRoleState> savedStateByMember = new HashMap<>();
-    private static final Set<UUID> pendingOfflineCleanup = new HashSet<>();
+    private static final Map<UUID, PendingOfflineRestore> pendingOfflineRestores = new HashMap<>();
+    private static final Map<UUID, MafiaCheckpointSnapshot> checkpointSnapshots = new HashMap<>();
     private static final String MAFIA_SHOP_TAG = "sre_mafia_shop_item";
     public static void register() {
         PayloadTypeRegistry.playC2S().register(MafiaActionC2SPacket.ID, MafiaActionC2SPacket.CODEC);
@@ -93,32 +120,48 @@ public final class MafiaManager {
             }
             return true;
         });
-        OnShopPurchase.EVENT.register((player, entry, price) -> {
-            if (!(player instanceof ServerPlayer sp))
-                return;
-            if (!SREGameWorldComponent.KEY.get(sp.level()).isRunning() || sp.isSpectator())
-                return;
-            if (!isMafiaMember(sp) || isGodfather(sp))
-                return;
-            var targetItem = entry.stack().getItem();
-            for (var list : sp.getInventory().compartments) {
-                for (var stack : list) {
-                    if (!stack.isEmpty() && stack.getItem() == targetItem && !isMafiaShopItem(stack)) {
-                        markAsMafiaShopItem(stack);
-                        return;
-                    }
-                }
+        EconomyEvents.BEFORE_SHOP_PURCHASE.register((context, verdict) -> {
+            ServerPlayer sp = context.buyer();
+            if (sp == null || !SREGameWorldComponent.KEY.get(sp.level()).isRunning() || sp.isSpectator()) {
+                return verdict;
             }
+            if (!isMafiaMember(sp) || isGodfather(sp)) {
+                return verdict;
+            }
+            if (!(verdict instanceof ShopPurchaseVerdict.AllowStandardItem standard)
+                    || standard.grantedStack().isEmpty()) {
+                return verdict;
+            }
+            Item targetItem = standard.grantedStack().getItem();
+            if (SREPlayerShopComponent.isInstantSkillItem(targetItem)) {
+                return verdict;
+            }
+            // 杀手小刀走 KillerKnifeShopEntry#onBuy（含耐久刷新与首购折扣），通过买前槽位快照 + 买后差分打标；
+            // 其余标准商品直接给待交付 ItemStack 预打标签，避免误标原背包已有武器/炼金药水或与原可堆叠手雷合并。
+            if (targetItem == TMMItems.KNIFE) {
+                if (context.afterSuccess() != null) {
+                    List<ItemStack> beforeSlots = snapshotInventory(sp);
+                    context.afterSuccess().accept(() -> markNewlyPurchasedSlots(sp, beforeSlots, targetItem));
+                }
+                return verdict;
+            }
+            ItemStack tagged = standard.grantedStack().copy();
+            markAsMafiaShopItem(tagged);
+            return new ShopPurchaseVerdict.AllowStandardItem(
+                    standard.finalPrice(), tagged, standard.postPurchaseCooldownTicks());
         });
         ModdedRoleRemoved.EVENT.register((player, oldRole) -> {
             if (!(player instanceof ServerPlayer sp)) return;
             if (ModRoles.GODFATHER.equals(oldRole)) {
                 onGodfatherDeath(sp);
             } else if (oldRole != null && oldRole.isMafiaTeam()) {
+                // 亡命徒时刻内的角色变动会被回溯，不可提前清除家族成员映射与还原快照
+                if (RefugeeComponent.KEY.get(sp.level()).isAnyRevivals) { return; }
                 UUID memberId = sp.getUUID();
                 UUID gfId = godfatherByMember.remove(memberId);
                 previousRoleByMember.remove(memberId);
                 savedStateByMember.remove(memberId);
+                pendingOfflineRestores.remove(memberId);
                 if (gfId != null && sp.server != null) {
                     ServerPlayer gf = sp.server.getPlayerList().getPlayer(gfId);
                     if (gf != null) {
@@ -131,6 +174,22 @@ public final class MafiaManager {
                 }
             }
         });
+        MatchCheckpointEvents.CAPTURED.register((windowId, level) -> {
+            if (windowId != null) {
+                checkpointSnapshots.put(windowId, captureCheckpointSnapshot());
+            }
+        });
+        MatchCheckpointEvents.RESTORED.register((windowId, level, restoredPlayers) -> {
+            MafiaCheckpointSnapshot snapshot = windowId == null ? null : checkpointSnapshots.remove(windowId);
+            if (snapshot != null) {
+                restoreCheckpointSnapshot(snapshot);
+            }
+        });
+        MatchCheckpointEvents.DISCARDED.register((windowId, level) -> {
+            if (windowId != null) {
+                checkpointSnapshots.remove(windowId);
+            }
+        });
         ServerDisconnect.round((handler, server) -> {
             ServerPlayer sp = handler.getPlayer();
             if (sp == null) return;
@@ -140,12 +199,80 @@ public final class MafiaManager {
         });
         ServerPlayConnectionEvents.JOIN.register((handler, sender, server) -> {
             ServerPlayer sp = handler.getPlayer();
-            if (sp != null && pendingOfflineCleanup.remove(sp.getUUID())) {
+            if (sp == null) return;
+            PendingOfflineRestore pending = pendingOfflineRestores.remove(sp.getUUID());
+            if (pending != null) {
+                ModdedRoleRemoved.EVENT.invoker().removeModdedRole(sp, pending.mafiaRole());
+                RoleInitialItems.reclaimInitialItems(sp, pending.mafiaRole());
                 clearMafiaShopItems(sp);
+                SREGameWorldComponent gameWorld = SREGameWorldComponent.KEY.getNullable(sp.level());
+                if (gameWorld != null && gameWorld.isRunning()
+                        && gameWorld.isRole(sp, pending.prevRole())) {
+                    restoreMemberRoleState(sp, pending.savedState());
+                }
+                sp.getInventory().setChanged();
+                sp.containerMenu.broadcastChanges();
             }
         });
         GameInitializeEvent.EVENT.register((serverLevel, gameWorldComponent, players) -> clearAll());
         OnGameEnd.EVENT.register((serverLevel, gameWorldComponent) -> clearAll());
+    }
+    private static List<ItemStack> snapshotInventory(ServerPlayer player) {
+        var inv = player.getInventory();
+        int size = inv.getContainerSize();
+        List<ItemStack> snap = new ArrayList<>(size);
+        for (int i = 0; i < size; i++) {
+            snap.add(inv.getItem(i).copy());
+        }
+        return snap;
+    }
+    private static void markNewlyPurchasedSlots(ServerPlayer player, List<ItemStack> beforeSlots, Item targetItem) {
+        var inv = player.getInventory();
+        int size = Math.min(inv.getContainerSize(), beforeSlots.size());
+        boolean changed = false;
+        for (int i = 0; i < size; i++) {
+            ItemStack after = inv.getItem(i);
+            if (after.isEmpty() || after.getItem() != targetItem || isMafiaShopItem(after)) {
+                continue;
+            }
+            ItemStack before = beforeSlots.get(i);
+            if (before.isEmpty() || before.getItem() != targetItem) {
+                markAsMafiaShopItem(after);
+                changed = true;
+            } else if (after.getCount() > before.getCount()) {
+                int delta = after.getCount() - before.getCount();
+                ItemStack taggedDelta = after.copyWithCount(delta);
+                markAsMafiaShopItem(taggedDelta);
+                after.setCount(before.getCount());
+                RoleUtils.giveOrDropItem(player, taggedDelta);
+                changed = true;
+            }
+        }
+        if (changed) {
+            inv.setChanged();
+            player.containerMenu.broadcastChanges();
+        }
+    }
+    private static MafiaCheckpointSnapshot captureCheckpointSnapshot() {
+        Map<UUID, SavedMemberRoleState> copiedStates = new HashMap<>(savedStateByMember.size());
+        savedStateByMember.forEach((id, st) -> copiedStates.put(id, st == null ? null : st.deepCopy()));
+        Map<UUID, PendingOfflineRestore> copiedOffline = new HashMap<>(pendingOfflineRestores.size());
+        pendingOfflineRestores.forEach((id, st) -> copiedOffline.put(id, st == null ? null : st.deepCopy()));
+        return new MafiaCheckpointSnapshot(
+                new HashMap<>(godfatherByMember),
+                new HashMap<>(previousRoleByMember),
+                copiedStates,
+                copiedOffline);
+    }
+    private static void restoreCheckpointSnapshot(MafiaCheckpointSnapshot snapshot) {
+        godfatherByMember.clear();
+        godfatherByMember.putAll(snapshot.godfatherByMember());
+        previousRoleByMember.clear();
+        previousRoleByMember.putAll(snapshot.previousRoleByMember());
+        savedStateByMember.clear();
+        snapshot.savedStateByMember().forEach((id, st) -> savedStateByMember.put(id, st == null ? null : st.deepCopy()));
+        pendingOfflineRestores.clear();
+        snapshot.pendingOfflineRestores().forEach((id, st) -> pendingOfflineRestores.put(id, st == null ? null : st.deepCopy()));
     }
     private static SavedMemberRoleState captureMemberRoleState(ServerPlayer target, SRERole prevRole) {
         HolderLookup.Provider lookup = target.registryAccess();
@@ -324,7 +451,7 @@ public final class MafiaManager {
                 if (currentRole != null && currentRole.isMafiaTeam()) {
                     SRE.REPLAY_MANAGER.recordPlayerRoleChange(memberId, currentRole, prevRole);
                     gameWorld.addRole(memberId, prevRole, true);
-                    pendingOfflineCleanup.add(memberId);
+                    pendingOfflineRestores.put(memberId, new PendingOfflineRestore(currentRole, prevRole, savedState));
                 }
             }
         }
@@ -391,7 +518,8 @@ public final class MafiaManager {
         godfatherByMember.clear();
         previousRoleByMember.clear();
         savedStateByMember.clear();
-        pendingOfflineCleanup.clear();
+        pendingOfflineRestores.clear();
+        checkpointSnapshots.clear();
     }
     public static void markAsMafiaShopItem(ItemStack stack) {
         CustomData customData = stack.getOrDefault(DataComponents.CUSTOM_DATA, CustomData.EMPTY);
@@ -407,10 +535,29 @@ public final class MafiaManager {
         return false;
     }
     public static void clearMafiaShopItems(ServerPlayer player) {
+        boolean changed = false;
         for (var list : player.getInventory().compartments) {
             for (int i = 0; i < list.size(); i++) {
-                if (isMafiaShopItem(list.get(i))) { list.set(i, ItemStack.EMPTY); }
+                if (isMafiaShopItem(list.get(i))) {
+                    list.set(i, ItemStack.EMPTY);
+                    changed = true;
+                }
             }
+        }
+        if (player.containerMenu != null && isMafiaShopItem(player.containerMenu.getCarried())) {
+            player.containerMenu.setCarried(ItemStack.EMPTY);
+            changed = true;
+        }
+        var craftSlots = player.inventoryMenu.getCraftSlots();
+        for (int i = 0; i < craftSlots.getContainerSize(); i++) {
+            if (isMafiaShopItem(craftSlots.getItem(i))) {
+                craftSlots.setItem(i, ItemStack.EMPTY);
+                changed = true;
+            }
+        }
+        if (changed) {
+            player.getInventory().setChanged();
+            player.containerMenu.broadcastChanges();
         }
     }
 }
