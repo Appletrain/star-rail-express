@@ -47,9 +47,14 @@ public abstract class SrePlayerRenderAdapterMixin {
     private static ItemStack tmm$changeNoteAndPsychosisItemsArmPos(@NotNull ItemStack original,
             @NotNull AbstractClientPlayer player,
             @NotNull InteractionHand hand) {
+        boolean showDefibrillatorChargingPose = player.isUsingItem()
+                && player.getUsedItemHand() == hand
+                && original.getItem() instanceof org.agmas.noellesroles.content.item.DefibrillatorItem;
         if (hand.equals(InteractionHand.MAIN_HAND)) {
-            for (var i : TMMItems.INVISIBLE_ITEMS) {
-                if (i != null && original.is(i)) { return ItemStack.EMPTY; }
+            if (!showDefibrillatorChargingPose) {
+                for (var i : TMMItems.INVISIBLE_ITEMS) {
+                    if (i != null && original.is(i)) { return ItemStack.EMPTY; }
+                }
             }
             var eventRes = AllowItemShowInHand.EVENT.invoker().allowShowInHand(player, original, true);
             if (eventRes != null) { return eventRes; }
@@ -59,8 +64,10 @@ public abstract class SrePlayerRenderAdapterMixin {
                 if (psychosisItems.containsKey(uuid)) { return psychosisItems.get(uuid); }
             }
         } else {
-            for (var i : TMMItems.INVISIBLE_ITEMS) {
-                if (i != null && original.is(i)) { return ItemStack.EMPTY; }
+            if (!showDefibrillatorChargingPose) {
+                for (var i : TMMItems.INVISIBLE_ITEMS) {
+                    if (i != null && original.is(i)) { return ItemStack.EMPTY; }
+                }
             }
             var eventRes = AllowItemShowInHand.EVENT.invoker().allowShowInHand(player, original, false);
             if (eventRes != null) { return eventRes; }

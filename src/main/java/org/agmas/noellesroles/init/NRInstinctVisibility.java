@@ -24,6 +24,7 @@ public final class NRInstinctVisibility {
     private static final int COMMANDER_POLICE_BLUE = 0xFF3F48CC;
     private static final int DIO_JOJO_CYAN = 0xFF00FFFF;
     private static final int MEATBALL_BLUE = 0xFF0000B4;
+    private static final int FURANDORU_PACHURI_GREEN = 0xFF02E002;
     private static boolean registered = false;
 
     private NRInstinctVisibility() {}
@@ -56,6 +57,18 @@ public final class NRInstinctVisibility {
                     return InstinctOverride.color(RedHouseRoles.FURANDORU.color());
                 }
             }
+        }
+        // Furandoru always sees Pachuri highlighted in green (persistent and when instinct is toggled on)
+        if (RoleUtils.compareRole(viewerRole, RedHouseRoles.FURANDORU)
+                && RoleUtils.compareRole(targetRole, RedHouseRoles.PACHURI)) {
+            return InstinctOverride.color(FURANDORU_PACHURI_GREEN);
+        }
+        // Pachuri within 5 blocks of Furandoru (when not in safe time)
+        if (RoleUtils.compareRole(viewerRole, RedHouseRoles.PACHURI)
+                && !viewer.hasEffect(ModEffects.SAFE_TIME)
+                && target.distanceToSqr(viewer) <= 25.0D
+                && RoleUtils.compareRole(targetRole, RedHouseRoles.FURANDORU)) {
+            return InstinctOverride.color(RedHouseRoles.FURANDORU.color());
         }
         // This protection also applies to neutral instinct and temporarily unlocked vision.
         if ((viewerRole.isKillerTeam() || viewerRole.isNeutrals())

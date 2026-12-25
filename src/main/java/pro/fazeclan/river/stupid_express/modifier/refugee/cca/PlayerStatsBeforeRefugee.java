@@ -1,36 +1,62 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package pro.fazeclan.river.stupid_express.modifier.refugee.cca;
 
+import io.wifi.starrailexpress.contract.combat.ItemCooldownModifierApi;
 import io.wifi.starrailexpress.contract.combat.PlayerEliminationEvents;
 import io.wifi.starrailexpress.contract.match.MatchCheckpointApi;
 import io.wifi.starrailexpress.SRE;
+import io.wifi.starrailexpress.api.RoleComponent;
 import io.wifi.starrailexpress.api.SRERole;
+import io.wifi.starrailexpress.api.TMMRoles;
 import io.wifi.starrailexpress.cca.*;
 import io.wifi.starrailexpress.compat.TrainVoicePlugin;
 import io.wifi.starrailexpress.event.OnPlayerDeath;
 import io.wifi.starrailexpress.game.GameUtils;
 import io.wifi.starrailexpress.index.TMMItems;
+import net.minecraft.core.HolderLookup;
+import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.Vec2;
 import net.minecraft.world.phys.Vec3;
 import org.agmas.harpymodloader.component.WorldModifierComponent;
+import org.agmas.harpymodloader.events.ModdedRoleRemoved;
 import org.agmas.noellesroles.content.entity.PuppeteerBodyEntity;
 import org.agmas.noellesroles.game.roles.innocence.voodoo.VoodooPlayerComponent;
 import org.agmas.noellesroles.init.ModEffects;
 import org.agmas.noellesroles.role.BounsRoles;
 import org.agmas.noellesroles.utils.RoleUtils;
 import org.jetbrains.annotations.Nullable;
+import org.ladysnake.cca.api.v3.component.ComponentKey;
 import pro.fazeclan.river.stupid_express.constants.SEModifiers;
+import java.util.Map;
 import java.util.UUID;
 import java.util.function.Consumer;
-public record PlayerStatsBeforeRefugee(Vec3 pos, int money, ListTag inventory, Vec2 rotation, boolean isAlive,
-        float mood, int shieldAmount, @Nullable UUID voodooTarget) {
+public record PlayerStatsBeforeRefugee(
+        Vec3 pos,
+        int money,
+        ListTag inventory,
+        Vec2 rotation,
+        boolean isAlive,
+        float mood,
+        int shieldAmount,
+        @Nullable UUID voodooTarget,
+        @Nullable ResourceLocation roleId,
+        @Nullable CompoundTag roleDataSnapshot,
+        @Nullable CompoundTag abilitySnapshot,
+        @Nullable Map<ResourceLocation, Integer> itemCooldowns,
+        @Nullable CompoundTag roleComponentNbt,
+        @Nullable CompoundTag roleComponentSyncNbt) {
     public PlayerStatsBeforeRefugee(Vec3 pos, int money, ListTag inventory, Vec2 rotation, boolean isAlive,
             float mood, int shieldAmount) {
-        this(pos, money, inventory, rotation, isAlive, mood, shieldAmount, null);
+        this(pos, money, inventory, rotation, isAlive, mood, shieldAmount, null, null, null, null, null, null, null);
+    }
+    public PlayerStatsBeforeRefugee(Vec3 pos, int money, ListTag inventory, Vec2 rotation, boolean isAlive,
+            float mood, int shieldAmount, @Nullable UUID voodooTarget) {
+        this(pos, money, inventory, rotation, isAlive, mood, shieldAmount, voodooTarget, null, null, null, null, null, null);
     }
     public static Consumer<ServerPlayer> beforeLoadFunc = null;
     public static void RegisterDeathEvent() {
@@ -53,12 +79,56 @@ public record PlayerStatsBeforeRefugee(Vec3 pos, int money, ListTag inventory, V
             return;
         if (!playerStats.isAlive())
             return;
+        HolderLookup.Provider lookup = player.registryAccess();
+        SREGameWorldComponent gameWorld = SREGameWorldComponent.KEY.get(player.level());
         PlayerEliminationEvents.BEFORE_REVIVE.invoker().revive(player);
         if (beforeLoadFunc != null) { beforeLoadFunc.accept(player); }
+        SRERole targetRole = role;
+        if (playerStats.roleId() != null) {
+            SRERole resolved = TMMRoles.getRole(playerStats.roleId());
+            if (resolved == null) { resolved = RoleUtils.getRole(playerStats.roleId()); }
+            if (resolved != null) {
+                targetRole = resolved;
+                SRERole currentRole = gameWorld.getRole(player);
+                if (currentRole != resolved) {
+                    if (currentRole != null) {
+                        ModdedRoleRemoved.EVENT.invoker().removeModdedRole(player, currentRole);
+                    }
+                    // 静默恢复亡命徒时刻前的原角色，绝不触发 ModdedRoleAssigned 重发初始道具
+                    RoleUtils.changeRole(player, resolved, false, false, false, true);
+                }
+            }
+        }
+        if (playerStats.roleDataSnapshot() != null) {
+            SRERoleDataPlayerComponent.KEY.get(player).restoreServerSnapshot(playerStats.roleDataSnapshot().copy(), lookup);
+        }
+        if (targetRole != null && (playerStats.roleComponentNbt() != null || playerStats.roleComponentSyncNbt() != null)) {
+            ComponentKey<? extends RoleComponent> ck = targetRole.getComponentKey();
+            if (ck != null && ck != SREAbilityPlayerComponent.KEY) {
+                RoleComponent rc = ck.getNullable(player);
+                if (rc != null) {
+                    if (playerStats.roleComponentNbt() != null) {
+                        rc.readFromNbt(playerStats.roleComponentNbt().copy(), lookup);
+                    }
+                    if (playerStats.roleComponentSyncNbt() != null) {
+                        rc.readFromSyncNbt(playerStats.roleComponentSyncNbt().copy(), lookup);
+                    }
+                    ck.sync(player);
+                }
+            }
+        }
+        if (playerStats.abilitySnapshot() != null) {
+            SREAbilityPlayerComponent ability = SREAbilityPlayerComponent.KEY.get(player);
+            ability.readFromSyncNbt(playerStats.abilitySnapshot().copy(), lookup);
+            ability.sync();
+        }
+        if (playerStats.itemCooldowns() != null) {
+            ItemCooldownModifierApi.restore(player, playerStats.itemCooldowns());
+        }
         MatchCheckpointApi.clearPlayerTransientSlots(player);
         player.getInventory().clearContent();
-        player.getInventory().load(playerStats.inventory());
-        if (!SREGameWorldComponent.KEY.get(player.level()).isRole(player, BounsRoles.BASEBALL_PLAYER)) {
+        player.getInventory().load(playerStats.inventory().copy());
+        if (!gameWorld.isRole(player, BounsRoles.BASEBALL_PLAYER)) {
             RoleUtils.clearAllSatisfiedItems(player, TMMItems.BAT);
         }
         player.setSwimming(false);
@@ -74,7 +144,7 @@ public record PlayerStatsBeforeRefugee(Vec3 pos, int money, ListTag inventory, V
         player.setPos(playerStats.pos());
         bartenderPlayerComponent.armor = playerStats.shieldAmount;
         if (!GameUtils.isPlayerAliveAndSurvival(player)) {
-            SRE.REPLAY_MANAGER.recordPlayerRevival(player.getUUID(), role);
+            SRE.REPLAY_MANAGER.recordPlayerRevival(player.getUUID(), targetRole);
             player.setGameMode(GameType.ADVENTURE);
         }
         player.addEffect(ModEffects.of(ModEffects.SAFE_TIME, 20, 0, true, false, true));
@@ -99,6 +169,7 @@ public record PlayerStatsBeforeRefugee(Vec3 pos, int money, ListTag inventory, V
         PlayerEliminationEvents.AFTER_REVIVE.invoker().revive(player);
     }
     public static PlayerStatsBeforeRefugee SaveFromPlayer(ServerPlayer player, boolean isAlive) {
+        HolderLookup.Provider lookup = player.registryAccess();
         var inventory = player.getInventory();
         ListTag listTag = new ListTag();
         inventory.save(listTag);
@@ -117,8 +188,30 @@ public record PlayerStatsBeforeRefugee(Vec3 pos, int money, ListTag inventory, V
         }
         VoodooPlayerComponent voodoo = VoodooPlayerComponent.KEY.getNullable(player);
         UUID voodooTarget = voodoo == null ? null : (voodoo.target != null ? voodoo.target : player.getUUID());
-        var playerStats = new PlayerStatsBeforeRefugee(pos, shopComponent.balance, listTag.copy(), player.getRotationVector(),
-                isAlive, moodComponent.getMood(), armorAmount, voodooTarget);
-        return playerStats;
+        SRERole role = SREGameWorldComponent.KEY.get(level).getRole(player);
+        ResourceLocation roleId = role != null ? role.identifier() : null;
+        CompoundTag roleDataSnapshot = SRERoleDataPlayerComponent.KEY.get(player).captureServerSnapshot(lookup);
+        CompoundTag abilitySnapshot = new CompoundTag();
+        SREAbilityPlayerComponent.KEY.get(player).writeToSyncNbt(abilitySnapshot, lookup);
+        Map<ResourceLocation, Integer> itemCooldowns = ItemCooldownModifierApi.snapshot(player);
+        CompoundTag roleComponentNbt = null;
+        CompoundTag roleComponentSyncNbt = null;
+        if (role != null) {
+            ComponentKey<? extends RoleComponent> ck = role.getComponentKey();
+            if (ck != null && ck != SREAbilityPlayerComponent.KEY) {
+                RoleComponent rc = ck.getNullable(player);
+                if (rc != null) {
+                    CompoundTag nbt = new CompoundTag();
+                    rc.writeToNbt(nbt, lookup);
+                    if (!nbt.isEmpty()) { roleComponentNbt = nbt; }
+                    CompoundTag syncNbt = new CompoundTag();
+                    rc.writeToSyncNbt(syncNbt, lookup);
+                    if (!syncNbt.isEmpty()) { roleComponentSyncNbt = syncNbt; }
+                }
+            }
+        }
+        return new PlayerStatsBeforeRefugee(pos, shopComponent.balance, listTag.copy(), player.getRotationVector(),
+                isAlive, moodComponent.getMood(), armorAmount, voodooTarget, roleId, roleDataSnapshot,
+                abilitySnapshot, itemCooldowns, roleComponentNbt, roleComponentSyncNbt);
     }
 }

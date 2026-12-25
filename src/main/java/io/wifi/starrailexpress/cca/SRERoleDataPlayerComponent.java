@@ -559,22 +559,54 @@ public class SRERoleDataPlayerComponent implements RoleComponent, ServerTickingC
         if (this.roleData != null && snapshot.contains("roleData", CompoundTag.TAG_COMPOUND)) {
             this.roleData.readServerSnapshot(snapshot.getCompound("roleData"), registryLookup);
         }
-        clearAllSlots(!player.level().isClientSide());
-        if (snapshot.contains("slots", CompoundTag.TAG_COMPOUND)) {
+        transientSlots = null;
+        if (!snapshot.contains("slots", CompoundTag.TAG_COMPOUND)) {
+            clearAllSlots(!player.level().isClientSide());
+        } else {
             CompoundTag slots = snapshot.getCompound("slots");
-            for (String keyStr : slots.getAllKeys()) {
-                ResourceLocation slotId = ResourceLocation.tryParse(keyStr);
-                SparseRoleSlotKey<?> slotKey = SparseRoleSlotKey.byId(slotId);
-                if (slotKey == null) continue;
-                AutoSyncedComponent comp = getOrCreateSlot(slotKey);
-                CompoundTag slotTag = slots.getCompound(keyStr);
-                if (slotTag.contains("nbt", CompoundTag.TAG_COMPOUND)) {
-                    comp.readFromNbt(slotTag.getCompound("nbt"), registryLookup);
+            Set<String> snapshotKeys = slots.getAllKeys();
+            if (snapshotKeys.isEmpty()) {
+                clearAllSlots(!player.level().isClientSide());
+            } else {
+                ObjectOpenHashSet<ResourceLocation> keepIds = new ObjectOpenHashSet<>(snapshotKeys.size());
+                for (String keyStr : snapshotKeys) {
+                    ResourceLocation slotId = ResourceLocation.tryParse(keyStr);
+                    if (slotId != null && SparseRoleSlotKey.byId(slotId) != null) {
+                        keepIds.add(slotId);
+                    }
                 }
-                if (comp instanceof RoleComponent rc && slotTag.contains("sync", CompoundTag.TAG_COMPOUND)) {
-                    rc.readFromSyncNbt(slotTag.getCompound("sync"), registryLookup);
+                if (activeSlots != null && !activeSlots.isEmpty()) {
+                    for (ResourceLocation existingId : new ObjectArrayList<>(activeSlots.keySet())) {
+                        if (!keepIds.contains(existingId)) {
+                            removeSlotById(existingId, !player.level().isClientSide());
+                        }
+                    }
                 }
-                markSlotDirty(slotKey);
+                for (String keyStr : snapshotKeys) {
+                    ResourceLocation slotId = ResourceLocation.tryParse(keyStr);
+                    SparseRoleSlotKey<?> slotKey = SparseRoleSlotKey.byId(slotId);
+                    if (slotKey == null) continue;
+                    boolean existed = activeSlots != null && activeSlots.containsKey(slotId);
+                    AutoSyncedComponent comp = getOrCreateSlot(slotKey);
+                    if (existed && comp instanceof RoleComponent rc) {
+                        clearingAllSlots = true;
+                        try {
+                            rc.clear();
+                        } catch (Exception e) {
+                            SRE.LOGGER.warn("Failed clearing role data/slot for {}", player.getScoreboardName(), e);
+                        } finally {
+                            clearingAllSlots = false;
+                        }
+                    }
+                    CompoundTag slotTag = slots.getCompound(keyStr);
+                    if (slotTag.contains("nbt", CompoundTag.TAG_COMPOUND)) {
+                        comp.readFromNbt(slotTag.getCompound("nbt"), registryLookup);
+                    }
+                    if (comp instanceof RoleComponent rc && slotTag.contains("sync", CompoundTag.TAG_COMPOUND)) {
+                        rc.readFromSyncNbt(slotTag.getCompound("sync"), registryLookup);
+                    }
+                    markSlotDirty(slotKey);
+                }
             }
         }
         if (!player.level().isClientSide()) {

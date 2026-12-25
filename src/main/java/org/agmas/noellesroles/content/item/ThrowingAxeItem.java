@@ -7,6 +7,7 @@ import io.wifi.starrailexpress.client.SREClient;
 import io.wifi.starrailexpress.content.item.api.SREItemProperties.TrainWeapon;
 import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
+import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvents;
@@ -19,6 +20,9 @@ import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.UseAnim;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.Vec3;
+import net.minecraft.world.phys.shapes.VoxelShape;
 import org.agmas.noellesroles.content.entity.FlyingAxeEntity;
 import org.agmas.noellesroles.init.ModEffects;
 import org.agmas.noellesroles.init.ModEntities;
@@ -50,8 +54,10 @@ public class ThrowingAxeItem extends Item implements ChargeableItem, TrainWeapon
         if (!world.isClientSide && user instanceof ServerPlayer serverPlayer) {
             FlyingAxeEntity axe = new FlyingAxeEntity(ModEntities.FLYING_AXE, user, world,
                     ModItems.THROWING_AXE.getDefaultInstance());
-            axe.setPos(user.getEyePosition());
-            axe.shootFromRotation(user, user.getXRot(), user.getYRot(), 0.0f, 2.5f, 1.0f);
+            Vec3 spawnPos = resolveSafeSpawnPos(world, user);
+            axe.setPos(spawnPos);
+            Vec3 look = Vec3.directionFromRotation(user.getXRot(), user.getYRot());
+            axe.shoot(look.x, look.y, look.z, 2.5f, 0.0f);
             axe.setOwner(user);
             world.addFreshEntity(axe);
             ServerLevel serverLevel = serverPlayer.serverLevel();
@@ -63,6 +69,26 @@ public class ThrowingAxeItem extends Item implements ChargeableItem, TrainWeapon
             }
         }
         user.swing(user.getUsedItemHand());
+    }
+    private static Vec3 resolveSafeSpawnPos(Level world, Player user) {
+        Vec3 preferred = user.getEyePosition().subtract(0.0, 0.15, 0.0);
+        if (!isInsideBlockCollider(world, preferred)) {
+            return preferred;
+        }
+        return new Vec3(user.getX(), user.getY() + user.getBbHeight() * 0.6, user.getZ());
+    }
+    private static boolean isInsideBlockCollider(Level world, Vec3 pos) {
+        BlockPos blockPos = BlockPos.containing(pos);
+        VoxelShape shape = world.getBlockState(blockPos).getCollisionShape(world, blockPos);
+        if (shape.isEmpty()) {
+            return false;
+        }
+        for (AABB box : shape.toAabbs()) {
+            if (box.move(blockPos).contains(pos)) {
+                return true;
+            }
+        }
+        return false;
     }
     @Override public int getUseDuration(@NotNull ItemStack stack, @NotNull LivingEntity entity) { return MAX_USE_DURATION; }
     @Override public @NotNull UseAnim getUseAnimation(@NotNull ItemStack stack) { return UseAnim.SPEAR; }

@@ -14,6 +14,7 @@ import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.entity.projectile.AbstractArrow;
+import net.minecraft.world.entity.projectile.ProjectileUtil;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.Level;
@@ -21,10 +22,13 @@ import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.EntityHitResult;
 import net.minecraft.world.phys.Vec3;
 import org.agmas.noellesroles.Noellesroles;
+import org.agmas.noellesroles.init.ModEffects;
 import org.agmas.noellesroles.init.ModItems;
+import org.jetbrains.annotations.Nullable;
 public class FlyingAxeEntity extends AbstractArrow {
     public static final int MAX_PIERCE = 2;
     public static final int STICK_TICKS = 20 * 5;
+    public static final float HIT_MARGIN = 0.12F;
     private static final int MAX_FLIGHT_TICKS = 20 * 8;
     private ItemStack it;
     private final IntOpenHashSet hitPlayers = new IntOpenHashSet(4);
@@ -55,8 +59,18 @@ public class FlyingAxeEntity extends AbstractArrow {
     @Override protected boolean canHitEntity(Entity entity) {
         if (this.hitPlayers.contains(entity.getId())) { return false; }
         if (!(entity instanceof Player player)) { return false; }
-        if (!GameUtils.isPlayerAliveAndSurvival(player)) { return false; }
+        if (!GameUtils.isPlayerAliveAndSurvival(player) || player.hasEffect(ModEffects.SAFE_TIME)) { return false; }
         return super.canHitEntity(entity);
+    }
+    @Override @Nullable protected EntityHitResult findHitEntity(Vec3 startVec, Vec3 endVec) {
+        return ProjectileUtil.getEntityHitResult(
+                this.level(),
+                this,
+                startVec,
+                endVec,
+                this.getBoundingBox().expandTowards(this.getDeltaMovement()).inflate(1.0D),
+                this::canHitEntity,
+                HIT_MARGIN);
     }
     @Override protected void onHitEntity(EntityHitResult entityHitResult) {
         if (this.level().isClientSide) { return; }

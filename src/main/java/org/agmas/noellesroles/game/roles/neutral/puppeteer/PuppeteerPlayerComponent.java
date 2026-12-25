@@ -332,7 +332,11 @@ public class PuppeteerPlayerComponent implements RoleComponent, ServerTickingCom
         puppetRole = null;
         SREPlayerShopComponent playerShop = SREPlayerShopComponent.KEY.get(serverPlayer);
         int balance = playerShop.balance;
-        RoleUtils.changeRole(serverPlayer, ModRoles.PUPPETEER, true, false);
+        SRERole activeRole = SREGameWorldComponent.KEY.get(serverPlayer.level()).getRole(serverPlayer);
+        if (activeRole != null && activeRole != ModRoles.PUPPETEER) {
+            org.agmas.harpymodloader.events.ModdedRoleRemoved.EVENT.invoker().removeModdedRole(serverPlayer, activeRole);
+        }
+        RoleUtils.changeRole(serverPlayer, ModRoles.PUPPETEER, true, false, false, true);
         playerShop.replaceBalance(balance, LedgerCategory.MODIFIER_EFFECT);
         playerShop.sync();
         if (originalPosition != null && originalPosition.lengthSqr() > 1.0E-4D) {
@@ -373,7 +377,11 @@ public class PuppeteerPlayerComponent implements RoleComponent, ServerTickingCom
         puppetRole = null;
         SREPlayerShopComponent playerShop = SREPlayerShopComponent.KEY.get(serverPlayer);
         final var balance = playerShop.balance;
-        RoleUtils.changeRole(player, ModRoles.PUPPETEER, true, false);
+        SRERole activeRole = SREGameWorldComponent.KEY.get(serverPlayer.level()).getRole(serverPlayer);
+        if (activeRole != null && activeRole != ModRoles.PUPPETEER) {
+            org.agmas.harpymodloader.events.ModdedRoleRemoved.EVENT.invoker().removeModdedRole(serverPlayer, activeRole);
+        }
+        RoleUtils.changeRole(player, ModRoles.PUPPETEER, true, false, false, true);
         playerShop.replaceBalance(balance, LedgerCategory.MODIFIER_EFFECT);
         playerShop.sync();
         abilityCooldown = PUPPET_ABILITY_COOLDOWN;

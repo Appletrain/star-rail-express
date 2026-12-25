@@ -3,9 +3,12 @@ package org.agmas.noellesroles.game.roles.neutral.mafia;
 import io.wifi.starrailexpress.SRE;
 import io.wifi.starrailexpress.api.CustomWinnerRole;
 import io.wifi.starrailexpress.api.EggRole;
+import io.wifi.starrailexpress.api.RoleComponent;
 import io.wifi.starrailexpress.api.SRERole;
 import io.wifi.starrailexpress.api.TouhouRole;
+import io.wifi.starrailexpress.cca.SREAbilityPlayerComponent;
 import io.wifi.starrailexpress.cca.SREGameWorldComponent;
+import io.wifi.starrailexpress.cca.SRERoleDataPlayerComponent;
 import io.wifi.starrailexpress.event.AllowPlayerDeathWithKiller;
 import io.wifi.starrailexpress.event.OnGameEnd;
 import io.wifi.starrailexpress.event.OnRevolverUsed;
@@ -19,6 +22,7 @@ import net.fabricmc.fabric.api.networking.v1.PayloadTypeRegistry;
 import io.wifi.starrailexpress.game.ServerDisconnect;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
+import net.minecraft.core.HolderLookup;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
@@ -33,9 +37,12 @@ import org.agmas.harpymodloader.events.ModdedRoleRemoved;
 import org.agmas.noellesroles.config.NoellesRolesConfig;
 import org.agmas.noellesroles.events.OnShopPurchase;
 import org.agmas.noellesroles.init.NRSounds;
+import org.agmas.noellesroles.init.RoleInitialItems;
 import org.agmas.noellesroles.packet.MafiaActionC2SPacket;
 import org.agmas.noellesroles.role.ModRoles;
 import org.agmas.noellesroles.utils.RoleUtils;
+import org.jetbrains.annotations.Nullable;
+import org.ladysnake.cca.api.v3.component.ComponentKey;
 import pro.fazeclan.river.stupid_express.constants.SEModifiers;
 import pro.fazeclan.river.stupid_express.modifier.refugee.cca.RefugeeComponent;
 import java.util.ArrayList;
@@ -45,8 +52,16 @@ import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 public final class MafiaManager {
+    private record SavedMemberRoleState(
+            SRERole role,
+            CompoundTag roleDataSnapshot,
+            CompoundTag abilitySnapshot,
+            @Nullable ComponentKey<? extends RoleComponent> roleComponentKey,
+            @Nullable CompoundTag roleComponentNbt,
+            @Nullable CompoundTag roleComponentSyncNbt) {}
     private static final Map<UUID, UUID> godfatherByMember = new HashMap<>();
     private static final Map<UUID, SRERole> previousRoleByMember = new HashMap<>();
+    private static final Map<UUID, SavedMemberRoleState> savedStateByMember = new HashMap<>();
     private static final Set<UUID> pendingOfflineCleanup = new HashSet<>();
     private static final String MAFIA_SHOP_TAG = "sre_mafia_shop_item";
     public static void register() {
@@ -103,6 +118,7 @@ public final class MafiaManager {
                 UUID memberId = sp.getUUID();
                 UUID gfId = godfatherByMember.remove(memberId);
                 previousRoleByMember.remove(memberId);
+                savedStateByMember.remove(memberId);
                 if (gfId != null && sp.server != null) {
                     ServerPlayer gf = sp.server.getPlayerList().getPlayer(gfId);
                     if (gf != null) {
@@ -130,6 +146,56 @@ public final class MafiaManager {
         });
         GameInitializeEvent.EVENT.register((serverLevel, gameWorldComponent, players) -> clearAll());
         OnGameEnd.EVENT.register((serverLevel, gameWorldComponent) -> clearAll());
+    }
+    private static SavedMemberRoleState captureMemberRoleState(ServerPlayer target, SRERole prevRole) {
+        HolderLookup.Provider lookup = target.registryAccess();
+        CompoundTag roleDataSnapshot = SRERoleDataPlayerComponent.KEY.get(target).captureServerSnapshot(lookup);
+        CompoundTag abilitySnapshot = new CompoundTag();
+        SREAbilityPlayerComponent.KEY.get(target).writeToSyncNbt(abilitySnapshot, lookup);
+        ComponentKey<? extends RoleComponent> roleComponentKey = null;
+        CompoundTag roleComponentNbt = null;
+        CompoundTag roleComponentSyncNbt = null;
+        if (prevRole != null) {
+            ComponentKey<? extends RoleComponent> ck = prevRole.getComponentKey();
+            if (ck != null && ck != SREAbilityPlayerComponent.KEY) {
+                RoleComponent rc = ck.getNullable(target);
+                if (rc != null) {
+                    roleComponentKey = ck;
+                    CompoundTag nbt = new CompoundTag();
+                    rc.writeToNbt(nbt, lookup);
+                    if (!nbt.isEmpty()) { roleComponentNbt = nbt; }
+                    CompoundTag syncNbt = new CompoundTag();
+                    rc.writeToSyncNbt(syncNbt, lookup);
+                    if (!syncNbt.isEmpty()) { roleComponentSyncNbt = syncNbt; }
+                }
+            }
+        }
+        return new SavedMemberRoleState(prevRole, roleDataSnapshot, abilitySnapshot,
+                roleComponentKey, roleComponentNbt, roleComponentSyncNbt);
+    }
+    private static void restoreMemberRoleState(ServerPlayer member, @Nullable SavedMemberRoleState saved) {
+        if (saved == null) { return; }
+        HolderLookup.Provider lookup = member.registryAccess();
+        if (saved.roleDataSnapshot() != null) {
+            SRERoleDataPlayerComponent.KEY.get(member).restoreServerSnapshot(saved.roleDataSnapshot().copy(), lookup);
+        }
+        if (saved.roleComponentKey() != null) {
+            RoleComponent rc = saved.roleComponentKey().getNullable(member);
+            if (rc != null) {
+                if (saved.roleComponentNbt() != null) {
+                    rc.readFromNbt(saved.roleComponentNbt().copy(), lookup);
+                }
+                if (saved.roleComponentSyncNbt() != null) {
+                    rc.readFromSyncNbt(saved.roleComponentSyncNbt().copy(), lookup);
+                }
+                saved.roleComponentKey().sync(member);
+            }
+        }
+        if (saved.abilitySnapshot() != null) {
+            SREAbilityPlayerComponent ability = SREAbilityPlayerComponent.KEY.get(member);
+            ability.readFromSyncNbt(saved.abilitySnapshot().copy(), lookup);
+            ability.sync();
+        }
     }
     private static void handleAction(ServerPlayer player, int action, UUID target, String rolePath) {
         if (player == null || player.server == null)
@@ -170,11 +236,18 @@ public final class MafiaManager {
                 player.displayClientMessage(Component.translatable("message.noellesroles.godfather.cannot_recruit"), true);
                 return;
             }
-            SRERole prevRole = SREGameWorldComponent.KEY.get(tgt.level()).getRole(tgt);
+            SREGameWorldComponent gameWorld = SREGameWorldComponent.KEY.get(tgt.level());
+            SRERole prevRole = gameWorld.getRole(tgt);
+            SavedMemberRoleState savedState = captureMemberRoleState(tgt, prevRole);
+            RoleUtils.changeRole(tgt, newRole);
+            if (gameWorld.getRole(tgt) != newRole) {
+                player.displayClientMessage(Component.translatable("message.noellesroles.godfather.cannot_recruit"), true);
+                return;
+            }
             previousRoleByMember.put(target, prevRole);
+            savedStateByMember.put(target, savedState);
             godfatherByMember.put(target, player.getUUID());
             comp.familyMembers.add(target);
-            RoleUtils.changeRole(tgt, newRole);
             comp.recruitCooldownUntil = now + comp.recruitCooldownSeconds * 20L;
             comp.sync();
             RoleUtils.sendWelcomeAnnouncement(tgt, newRole);
@@ -215,9 +288,10 @@ public final class MafiaManager {
     }
     public static void onGodfatherDeath(ServerPlayer godfather) {
         if (godfather == null || godfather.server == null) { return; }
+        // 亡命徒时刻死亡会被回溯，不可提前清除家族映射与成员状态
+        if (RefugeeComponent.KEY.get(godfather.level()).isAnyRevivals) { return; }
         UUID gfId = godfather.getUUID();
         SREGameWorldComponent gameWorld = SREGameWorldComponent.KEY.get(godfather.level());
-        boolean inLooseEndMoment = RefugeeComponent.KEY.get(godfather.level()).isAnyRevivals;
         GodfatherComponent gfComp = GodfatherComponent.KEY.getNullable(godfather);
         if (gfComp != null && !gfComp.familyMembers.isEmpty()) {
             gfComp.familyMembers.clear();
@@ -227,19 +301,23 @@ public final class MafiaManager {
             if (!gfId.equals(godfatherByMember.get(memberId))) { continue; }
             godfatherByMember.remove(memberId);
             SRERole prevRole = previousRoleByMember.remove(memberId);
-            if (inLooseEndMoment || prevRole == null) { continue; }
+            SavedMemberRoleState savedState = savedStateByMember.remove(memberId);
+            if (prevRole == null) { continue; }
             ServerPlayer member = godfather.server.getPlayerList().getPlayer(memberId);
             if (member != null) {
                 SRERole currentRole = gameWorld.getRole(member);
                 if (currentRole != null && currentRole.isMafiaTeam()) {
+                    // 清理教徒专属状态与商店物品，然后以静默恢复模式切回原职业，避免重发初始道具与重置原职业状态
+                    ModdedRoleRemoved.EVENT.invoker().removeModdedRole(member, currentRole);
+                    RoleInitialItems.reclaimInitialItems(member, currentRole);
+                    clearMafiaShopItems(member);
                     if (GameUtils.isPlayerAliveAndSurvival(member)) {
-                        RoleUtils.changeRole(member, prevRole, true, false, false, false);
+                        RoleUtils.changeRole(member, prevRole, true, false, false, true);
                     } else {
-                        ModdedRoleRemoved.EVENT.invoker().removeModdedRole(member, currentRole);
                         SRE.REPLAY_MANAGER.recordPlayerRoleChange(memberId, currentRole, prevRole);
                         gameWorld.addRole(memberId, prevRole, true);
                     }
-                    clearMafiaShopItems(member);
+                    restoreMemberRoleState(member, savedState);
                 }
             } else {
                 SRERole currentRole = gameWorld.getRole(memberId);
@@ -312,6 +390,7 @@ public final class MafiaManager {
     public static void clearAll() {
         godfatherByMember.clear();
         previousRoleByMember.clear();
+        savedStateByMember.clear();
         pendingOfflineCleanup.clear();
     }
     public static void markAsMafiaShopItem(ItemStack stack) {

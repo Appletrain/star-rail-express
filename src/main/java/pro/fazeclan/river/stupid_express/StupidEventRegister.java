@@ -100,10 +100,17 @@ public class StupidEventRegister {
             if (!(victim.level() instanceof ServerLevel serverLevel)) { return; }
             var component = SREGameWorldComponent.KEY.getNullable(serverLevel);
             if (component == null || !component.isRunning()) { return; }
-            if (component.isRole(victim, BounsRoles.CAT_KILLER)) { return; }
+            if (component.isRole(victim, BounsRoles.CAT_KILLER)) {
+                // 猫娘杀手狂暴时间到自然死亡不返还复活次数，仅在被他人击杀时返还
+                if (io.wifi.starrailexpress.SRE.wifiId("cat_killer").equals(deathReason)
+                        || killer == null
+                        || killer.getUUID().equals(victim.getUUID())) {
+                    return;
+                }
+            }
             if (component.canUseKillerFeatures(victim)) {
                 var nc = NecromancerComponent.KEY.getNullable(serverLevel);
-                if (nc != null && !nc.hasRevived(victim.getUUID())) {
+                if (nc != null) {
                     nc.increaseAvailableRevives();
                     nc.sync();
                 }

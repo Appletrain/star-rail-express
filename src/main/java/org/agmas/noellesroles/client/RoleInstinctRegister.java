@@ -246,6 +246,10 @@ public class RoleInstinctRegister {
                     if (viewer.hasEffect(ModEffects.SAFE_TIME))
                         return TrueFalseAndCustomResult.pass();
                     if (target instanceof Player targetPlayer && target.distanceToSqr(viewer) <= 25) {
+                        Integer serverColor = SREClient.gameComponent.getInstinctColorOverride(targetPlayer.getUUID());
+                        if (serverColor != null) {
+                            return TrueFalseAndCustomResult.custom(serverColor);
+                        }
                         if (SREClient.gameComponent.isRole(targetPlayer, RedHouseRoles.FURANDORU)) {
                             return TrueFalseAndCustomResult.custom(RedHouseRoles.FURANDORU.color());
                         }
@@ -351,9 +355,13 @@ public class RoleInstinctRegister {
         RoleInstinctEvents.OBSERVER_HIGHLIGHT_EVENT.register(RedHouseRoles.FURANDORU_ID,
                 (client, viewer, target, isInstinctEnabled) -> {
                     if (target instanceof Player targetPlayer) {
+                        Integer serverColor = SREClient.gameComponent.getInstinctColorOverride(targetPlayer.getUUID());
+                        if (serverColor != null) {
+                            return TrueFalseAndCustomResult.custom(serverColor);
+                        }
                         var targetRole = SREClient.gameComponent.getRole(targetPlayer);
                         if (RoleUtils.compareRole(targetRole, RedHouseRoles.PACHURI))
-                            return TrueFalseAndCustomResult.custom(RedHouseRoles.PACHURI.color());
+                            return TrueFalseAndCustomResult.custom(new Color(2, 224, 2).getRGB());
                         if (isInstinctEnabled)
                             return TrueFalseAndCustomResult.custom(new Color(2, 224, 2).getRGB());
                     }

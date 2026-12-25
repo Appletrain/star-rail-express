@@ -1,0 +1,534 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+package io.wifi.starrailexpress.game;
+
+import io.netty.channel.ChannelHandlerContext;
+import io.netty.channel.ChannelOutboundHandlerAdapter;
+import io.netty.channel.ChannelPromise;
+import io.wifi.starrailexpress.SRE;
+import io.wifi.starrailexpress.api.RoleVisibilityService;
+import io.wifi.starrailexpress.api.SREGameModes;
+import io.wifi.starrailexpress.api.TMMRoles;
+import io.wifi.starrailexpress.cca.SREAbilityPlayerComponent;
+import io.wifi.starrailexpress.cca.SREArmorPlayerComponent;
+import io.wifi.starrailexpress.cca.SREGameTimeComponent;
+import io.wifi.starrailexpress.cca.SREGameWorldComponent;
+import io.wifi.starrailexpress.cca.SREGameWorldComponent.GameStatus;
+import io.wifi.starrailexpress.cca.SREPlayerShopComponent;
+import io.wifi.starrailexpress.cca.SRERoleWorldComponent;
+import io.wifi.starrailexpress.game.LifecycleGameTest.TestPlayer;
+import io.wifi.starrailexpress.index.TMMItems;
+import net.fabricmc.fabric.api.gametest.v1.FabricGameTest;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.component.DataComponents;
+import net.minecraft.gametest.framework.GameTest;
+import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.network.RegistryFriendlyByteBuf;
+import net.minecraft.network.protocol.common.ClientboundCustomPayloadPacket;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.component.CustomData;
+import net.minecraft.world.level.GameType;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.phys.AABB;
+import org.agmas.noellesroles.component.DefibrillatorComponent;
+import org.agmas.noellesroles.component.ModComponents;
+import org.agmas.noellesroles.content.entity.FlyingAxeEntity;
+import org.agmas.noellesroles.content.item.BombItem;
+import org.agmas.noellesroles.content.item.DefibrillatorItem;
+import org.agmas.noellesroles.content.item.ThrowingAxeItem;
+import org.agmas.noellesroles.game.roles.innocence.clock_maker.ClockmakerPlayerComponent;
+import org.agmas.noellesroles.game.roles.neutral.mafia.GodfatherComponent;
+import org.agmas.noellesroles.game.roles.neutral.mafia.MafiaManager;
+import org.agmas.noellesroles.init.ModItems;
+import org.agmas.noellesroles.packet.MafiaActionC2SPacket;
+import org.agmas.noellesroles.role.BounsRoles;
+import org.agmas.noellesroles.role.ModRoles;
+import org.agmas.noellesroles.role.touhou.RedHouseRoles;
+import org.agmas.noellesroles.utils.RoleUtils;
+import org.ladysnake.cca.internal.base.ComponentUpdatePayload;
+import pro.fazeclan.river.stupid_express.modifier.refugee.cca.RefugeeComponent;
+import pro.fazeclan.river.stupid_express.role.necromancer.cca.NecromancerComponent;
+
+import java.lang.reflect.Method;
+import java.util.List;
+import java.util.UUID;
+
+public final class BugfixWave2GameTest implements FabricGameTest {
+
+    private static final class RoleViewCapture extends ChannelOutboundHandlerAdapter {
+        final SRERoleWorldComponent client = new SRERoleWorldComponent(null);
+        final TestPlayer player;
+
+        RoleViewCapture(TestPlayer player) {
+            this.player = player;
+            player.channel.pipeline().addLast(this);
+        }
+
+        @Override public void write(ChannelHandlerContext context, Object packet, ChannelPromise promise) throws Exception {
+            if (packet instanceof ClientboundCustomPayloadPacket custom
+                    && custom.payload() instanceof ComponentUpdatePayload<?> update
+                    && update.componentKeyId().equals(SRERoleWorldComponent.KEY.getId())) {
+                var buffer = new RegistryFriendlyByteBuf(update.buf().duplicate(), player.registryAccess());
+                client.applySyncPacket(buffer);
+            }
+            super.write(context, packet, promise);
+        }
+
+        SRERoleWorldComponent view() {
+            player.channel.runPendingTasks();
+            return client;
+        }
+    }
+
+    @GameTest(template = EMPTY_STRUCTURE)
+    public void necromancerAndCatKillerReviveRefundRules(GameTestHelper helper) {
+        var world = helper.getLevel();
+        var game = SREGameWorldComponent.KEY.get(world);
+        var prevMode = game.gameMode;
+        var nc = NecromancerComponent.KEY.get(world);
+        try (var revivedKiller = new TestPlayer(world, "necro_rev_killer");
+             var catTimeout = new TestPlayer(world, "cat_timeout");
+             var catSlain = new TestPlayer(world, "cat_slain");
+             var sheriff = new TestPlayer(world, "necro_sheriff")) {
+            game.gameMode = SREGameModes.MURDER;
+            game.setGameStatus(GameStatus.ACTIVE);
+            nc.reset();
+            for (var p : List.of(revivedKiller, catTimeout, catSlain, sheriff)) {
+                p.setGameMode(GameType.ADVENTURE);
+            }
+            game.addRole(revivedKiller, TMMRoles.KILLER, false);
+            game.addRole(catTimeout, BounsRoles.CAT_KILLER, false);
+            game.addRole(catSlain, BounsRoles.CAT_KILLER, false);
+            game.addRole(sheriff, TMMRoles.VIGILANTE, false);
+
+            nc.markRevived(revivedKiller.getUUID());
+            nc.markRevived(catTimeout.getUUID());
+            nc.markRevived(catSlain.getUUID());
+
+            // 1. Revived regular killer dies -> refunds 1 revive charge
+            GameUtils.killPlayer(revivedKiller, false, sheriff, GameConstants.DeathReasons.KNIFE);
+            helper.assertTrue(nc.getAvailableRevives() == 1,
+                    "Revived killer death should refund revive charge, got " + nc.getAvailableRevives());
+
+            // 2. Cat Killer dies naturally from psycho timeout -> must NOT refund
+            GameUtils.killPlayer(catTimeout, false, null, SRE.wifiId("cat_killer"));
+            helper.assertTrue(nc.getAvailableRevives() == 1,
+                    "Cat Killer psycho timeout must not refund revive charge, got " + nc.getAvailableRevives());
+
+            // 3. Cat Killer killed by another player -> refunds 1 revive charge
+            GameUtils.killPlayer(catSlain, false, sheriff, GameConstants.DeathReasons.KNIFE);
+            helper.assertTrue(nc.getAvailableRevives() == 2,
+                    "Cat Killer slain by another player must refund revive charge, got " + nc.getAvailableRevives());
+        } finally {
+            nc.reset();
+            game.gameMode = prevMode;
+            game.clearRoleMap(false);
+            game.setGameStatus(GameStatus.INACTIVE);
+        }
+        helper.succeed();
+    }
+
+    @GameTest(template = EMPTY_STRUCTURE)
+    public void godfatherRecruitAndDeathPreservesGuardStateWithoutRegrantingItems(GameTestHelper helper) throws Exception {
+        var world = helper.getLevel();
+        var game = SREGameWorldComponent.KEY.get(world);
+        var prevMode = game.gameMode;
+        boolean prevSkill = game.isSkillAvailable;
+        var refugee = RefugeeComponent.KEY.get(world);
+        try (var godfather = new TestPlayer(world, "gf_actor");
+             var guard = new TestPlayer(world, "gf_guard")) {
+            game.gameMode = SREGameModes.MURDER;
+            game.setGameStatus(GameStatus.ACTIVE);
+            game.isSkillAvailable = true;
+            MafiaManager.clearAll();
+            refugee.clear();
+
+            BlockPos origin = helper.absolutePos(new BlockPos(2, 2, 2));
+            godfather.setGameMode(GameType.ADVENTURE);
+            guard.setGameMode(GameType.ADVENTURE);
+            godfather.teleportTo(origin.getX() + 0.5, origin.getY() + 0.5, origin.getZ() + 0.5);
+            guard.teleportTo(origin.getX() + 2.5, origin.getY() + 0.5, origin.getZ() + 0.5);
+
+            RoleUtils.changeRole(godfather, ModRoles.GODFATHER, false, false, true);
+            RoleUtils.changeRole(guard, ModRoles.GUARD, false, false, true);
+
+            helper.assertTrue(guard.getInventory().countItem(ModItems.RIOT_SHIELD) == 1
+                    && guard.getInventory().countItem(ModItems.BATON) == 1,
+                    "Guard must start with 1 riot shield and 1 baton");
+
+            // Simulate Guard having already consumed riot shield, modified coins, and active ability cooldown
+            RoleUtils.clearAllSatisfiedItems(guard, ModItems.RIOT_SHIELD);
+            SREPlayerShopComponent.KEY.get(guard).setBalance(137);
+            var guardAbility = SREAbilityPlayerComponent.KEY.get(guard);
+            guardAbility.cooldown = 240;
+            guardAbility.sync();
+
+            // Recruit Guard into Mafioso via MafiaManager#handleAction
+            Method handleAction = MafiaManager.class.getDeclaredMethod(
+                    "handleAction", ServerPlayer.class, int.class, UUID.class, String.class);
+            handleAction.setAccessible(true);
+            handleAction.invoke(null, godfather, MafiaActionC2SPacket.RECRUIT_ROLE,
+                    guard.getUUID(), ModRoles.MAFIOSO.identifier().toString());
+
+            helper.assertTrue(game.isRole(guard, ModRoles.MAFIOSO), "Guard must become Mafioso on recruit");
+            helper.assertTrue(GodfatherComponent.KEY.get(godfather).familyMembers.contains(guard.getUUID()),
+                    "Godfather familyMembers must track recruited guard");
+
+            // Godfather death during Loose-End moment must NOT clear family mappings
+            refugee.isAnyRevivals = true;
+            MafiaManager.onGodfatherDeath(godfather);
+            helper.assertTrue(game.isRole(guard, ModRoles.MAFIOSO)
+                    && GodfatherComponent.KEY.get(godfather).familyMembers.contains(guard.getUUID()),
+                    "Loose-end moment godfather death must preserve family state");
+
+            // Real Godfather death restores Guard without re-granting Riot Shield/Baton or resetting coins/cooldown
+            refugee.isAnyRevivals = false;
+            MafiaManager.onGodfatherDeath(godfather);
+            helper.assertTrue(game.isRole(guard, ModRoles.GUARD), "Mafioso must revert to Guard on godfather death");
+            helper.assertTrue(guard.getInventory().countItem(ModItems.RIOT_SHIELD) == 0,
+                    "Reverted Guard must NOT receive a fresh Riot Shield, got "
+                            + guard.getInventory().countItem(ModItems.RIOT_SHIELD));
+            helper.assertTrue(guard.getInventory().countItem(ModItems.BATON) == 1,
+                    "Reverted Guard must retain existing 1 Baton without duplication, got "
+                            + guard.getInventory().countItem(ModItems.BATON));
+            helper.assertTrue(SREPlayerShopComponent.KEY.get(guard).balance == 137,
+                    "Reverted Guard balance must be preserved, got " + SREPlayerShopComponent.KEY.get(guard).balance);
+            helper.assertTrue(SREAbilityPlayerComponent.KEY.get(guard).cooldown == 240,
+                    "Reverted Guard ability cooldown must be restored, got "
+                            + SREAbilityPlayerComponent.KEY.get(guard).cooldown);
+        } finally {
+            MafiaManager.clearAll();
+            refugee.clear();
+            game.gameMode = prevMode;
+            game.isSkillAvailable = prevSkill;
+            game.clearRoleMap(false);
+            game.setGameStatus(GameStatus.INACTIVE);
+        }
+        helper.succeed();
+    }
+
+    @GameTest(template = EMPTY_STRUCTURE)
+    public void refugeeRollbackRestoresRoleCooldownAndInventoryWithoutRegrantingItems(GameTestHelper helper) {
+        var world = helper.getLevel();
+        var game = SREGameWorldComponent.KEY.get(world);
+        var prevMode = game.gameMode;
+        var refugee = RefugeeComponent.KEY.get(world);
+        try (var guard = new TestPlayer(world, "ref_guard");
+             var looseEnd = new TestPlayer(world, "ref_loose_end")) {
+            game.gameMode = SREGameModes.MURDER;
+            game.setGameStatus(GameStatus.ACTIVE);
+            refugee.clear();
+
+            BlockPos origin = helper.absolutePos(new BlockPos(2, 2, 2));
+            guard.setGameMode(GameType.ADVENTURE);
+            looseEnd.setGameMode(GameType.ADVENTURE);
+            guard.teleportTo(origin.getX() + 0.5, origin.getY() + 0.5, origin.getZ() + 0.5);
+            looseEnd.teleportTo(origin.getX() + 3.5, origin.getY() + 0.5, origin.getZ() + 0.5);
+
+            RoleUtils.changeRole(guard, ModRoles.GUARD, false, false, true);
+            game.addRole(looseEnd, TMMRoles.LOOSE_END, false);
+
+            // Guard already used riot shield before Loose-End moment; set custom cooldown & item cooldown
+            RoleUtils.clearAllSatisfiedItems(guard, ModItems.RIOT_SHIELD);
+            SREAbilityPlayerComponent.KEY.get(guard).cooldown = 180;
+            guard.getCooldowns().addCooldown(ModItems.BATON, 120);
+
+            refugee.SavePlayersStats();
+            refugee.isAnyRevivals = true;
+
+            // During Loose-End moment: role changes and cooldowns/inventory are disturbed
+            RoleUtils.changeRole(guard, TMMRoles.CIVILIAN, false, false, false, true);
+            SREAbilityPlayerComponent.KEY.get(guard).cooldown = 0;
+            guard.getCooldowns().removeCooldown(ModItems.BATON);
+            guard.getInventory().clearContent();
+
+            refugee.LoadPlayersStats();
+            helper.assertTrue(game.isRole(guard, ModRoles.GUARD), "Rollback must restore Guard role");
+            helper.assertTrue(guard.getInventory().countItem(ModItems.RIOT_SHIELD) == 0
+                    && guard.getInventory().countItem(ModItems.BATON) == 1,
+                    "Rollback must restore pre-moment inventory without re-granting consumed initial items");
+            helper.assertTrue(SREAbilityPlayerComponent.KEY.get(guard).cooldown == 180,
+                    "Rollback must restore ability cooldown, got " + SREAbilityPlayerComponent.KEY.get(guard).cooldown);
+            helper.assertTrue(guard.getCooldowns().isOnCooldown(ModItems.BATON),
+                    "Rollback must restore baton item cooldown");
+        } finally {
+            refugee.clear();
+            game.gameMode = prevMode;
+            game.clearRoleMap(false);
+            game.setGameStatus(GameStatus.INACTIVE);
+        }
+        helper.succeed();
+    }
+
+    @GameTest(template = EMPTY_STRUCTURE)
+    public void bomberGets100GuaranteeOnDetonationPlusKillerKillReward(GameTestHelper helper) {
+        var world = helper.getLevel();
+        var game = SREGameWorldComponent.KEY.get(world);
+        var prevMode = game.gameMode;
+        try (var bomber = new TestPlayer(world, "bomb_owner");
+             var shieldedVictim = new TestPlayer(world, "bomb_shielded");
+             var unshieldedVictim = new TestPlayer(world, "bomb_victim")) {
+            game.gameMode = SREGameModes.MURDER;
+            game.setGameStatus(GameStatus.ACTIVE);
+            for (var p : List.of(bomber, shieldedVictim, unshieldedVictim)) {
+                p.setGameMode(GameType.ADVENTURE);
+            }
+            game.addRole(bomber, ModRoles.BOMBER, false);
+            game.addRole(shieldedVictim, TMMRoles.CIVILIAN, false);
+            game.addRole(unshieldedVictim, TMMRoles.CIVILIAN, false);
+
+            var shop = SREPlayerShopComponent.KEY.get(bomber);
+            shop.setBalance(0);
+
+            // Case 1: target has shield so detonation does NOT kill -> still grants 100 guarantee
+            SREArmorPlayerComponent.KEY.get(shieldedVictim).setArmor(1);
+            ItemStack bomb1 = ModItems.BOMB.getDefaultInstance();
+            CompoundTag tag1 = new CompoundTag();
+            tag1.putUUID("owner", bomber.getUUID());
+            bomb1.set(DataComponents.CUSTOM_DATA, CustomData.of(tag1));
+            BombItem.explode(shieldedVictim, bomb1);
+            helper.assertTrue(GameUtils.isPlayerAliveAndSurvival(shieldedVictim), "Shielded victim should survive bomb");
+            helper.assertTrue(shop.balance == BombItem.EXPLOSION_GUARANTEE_REWARD,
+                    "Bomber must receive 100-coin guarantee even without kill, got " + shop.balance);
+
+            // Case 2: unshielded target dies -> receives 100 guarantee + standard killer kill balance
+            shop.setBalance(0);
+            ItemStack bomb2 = ModItems.BOMB.getDefaultInstance();
+            CompoundTag tag2 = new CompoundTag();
+            tag2.putUUID("owner", bomber.getUUID());
+            bomb2.set(DataComponents.CUSTOM_DATA, CustomData.of(tag2));
+            BombItem.explode(unshieldedVictim, bomb2);
+            int expected = BombItem.EXPLOSION_GUARANTEE_REWARD + GameConstants.getMoneyPerKill();
+            helper.assertTrue(unshieldedVictim.isSpectator(), "Unshielded victim must be eliminated by bomb");
+            helper.assertTrue(shop.balance == expected,
+                    "Bomber kill detonation should grant guarantee + killer reward (" + expected + "), got " + shop.balance);
+        } finally {
+            game.gameMode = prevMode;
+            game.clearRoleMap(false);
+            game.setGameStatus(GameStatus.INACTIVE);
+        }
+        helper.succeed();
+    }
+
+    @GameTest(template = EMPTY_STRUCTURE)
+    public void doctorDefibrillatorAppliesProtectionToFreshTarget(GameTestHelper helper) {
+        var world = helper.getLevel();
+        var game = SREGameWorldComponent.KEY.get(world);
+        var prevMode = game.gameMode;
+        try (var doctor = new TestPlayer(world, "doc_actor");
+             var patient = new TestPlayer(world, "doc_patient")) {
+            game.gameMode = SREGameModes.MURDER;
+            game.setGameStatus(GameStatus.ACTIVE);
+            BlockPos origin = helper.absolutePos(new BlockPos(2, 2, 2));
+            doctor.setGameMode(GameType.ADVENTURE);
+            patient.setGameMode(GameType.ADVENTURE);
+            doctor.teleportTo(origin.getX() + 0.5, origin.getY() + 0.5, origin.getZ() + 0.5);
+            patient.teleportTo(origin.getX() + 0.5, origin.getY() + 0.5, origin.getZ() + 2.0);
+            doctor.setYRot(0.0F);
+            doctor.setXRot(0.0F);
+
+            game.addRole(doctor, ModRoles.DOCTOR, false);
+            game.addRole(patient, TMMRoles.CIVILIAN, false);
+            helper.assertTrue(ModComponents.DEFIBRILLATOR.getNullable(patient) == null,
+                    "Fresh target should start without a pre-allocated sparse Defibrillator slot");
+
+            ItemStack defib = ModItems.DEFIBRILLATOR.getDefaultInstance();
+            doctor.setItemInHand(InteractionHand.MAIN_HAND, defib);
+            ((DefibrillatorItem) ModItems.DEFIBRILLATOR).releaseUsing(defib, world, doctor, 72000 - 15);
+
+            DefibrillatorComponent comp = ModComponents.DEFIBRILLATOR.getNullable(patient);
+            helper.assertTrue(comp != null && comp.hasProtection() && comp.defibrillatorMark,
+                    "Defibrillator must allocate sparse slot, enable protection, and set defibrillatorMark");
+            helper.assertTrue(defib.isEmpty(), "Defibrillator item must be consumed on successful use");
+        } finally {
+            game.gameMode = prevMode;
+            game.clearRoleMap(false);
+            game.setGameStatus(GameStatus.INACTIVE);
+        }
+        helper.succeed();
+    }
+
+    @GameTest(template = EMPTY_STRUCTURE)
+    public void clockmakerReducesGameTimeWithoutTouchingOtherCooldowns(GameTestHelper helper) {
+        var world = helper.getLevel();
+        var game = SREGameWorldComponent.KEY.get(world);
+        var clock = SREGameTimeComponent.KEY.get(world);
+        var prevMode = game.gameMode;
+        boolean prevSkill = game.isSkillAvailable;
+        int prevTime = clock.getTime();
+        try (var clockmaker = new TestPlayer(world, "cm_actor");
+             var bystander = new TestPlayer(world, "cm_other")) {
+            game.gameMode = SREGameModes.MURDER;
+            game.setGameStatus(GameStatus.ACTIVE);
+            game.isSkillAvailable = true;
+            clockmaker.setGameMode(GameType.ADVENTURE);
+            bystander.setGameMode(GameType.ADVENTURE);
+            game.addRole(clockmaker, ModRoles.CLOCKMAKER, false);
+            game.addRole(bystander, TMMRoles.KILLER, false);
+
+            clock.setTime(4000);
+            SREPlayerShopComponent.KEY.get(clockmaker).setBalance(ClockmakerPlayerComponent.SKILL_COST);
+            var bystanderAbility = SREAbilityPlayerComponent.KEY.get(bystander);
+            bystanderAbility.cooldown = 1200;
+            bystander.getCooldowns().addCooldown(TMMItems.KNIFE, 1200);
+
+            boolean used = ClockmakerPlayerComponent.KEY.get(clockmaker).useSkill();
+            helper.assertTrue(used, "Clockmaker skill should succeed");
+            helper.assertTrue(clock.getTime() == 4000 - ClockmakerPlayerComponent.TIME_REDUCTION_TICKS,
+                    "Game time must decrease by 45s (900 ticks), got " + clock.getTime());
+            helper.assertTrue(bystanderAbility.cooldown == 1200,
+                    "Other player's ability cooldown must remain unchanged, got " + bystanderAbility.cooldown);
+            helper.assertTrue(bystander.getCooldowns().isOnCooldown(TMMItems.KNIFE),
+                    "Other player's item cooldown must remain active");
+        } finally {
+            clock.setTime(prevTime);
+            game.gameMode = prevMode;
+            game.isSkillAvailable = prevSkill;
+            game.clearRoleMap(false);
+            game.setGameStatus(GameStatus.INACTIVE);
+        }
+        helper.succeed();
+    }
+
+    @GameTest(template = EMPTY_STRUCTURE)
+    public void banditThrowingAxeHitsPointBlankTargetUnderTwoBlockCeiling(GameTestHelper helper) {
+        var world = helper.getLevel();
+        var server = world.getServer();
+        var game = SREGameWorldComponent.KEY.get(world);
+        var prevMode = game.gameMode;
+        boolean prevPvp = server.isPvpAllowed();
+        BlockPos origin = helper.absolutePos(new BlockPos(2, 2, 2));
+        // Build a 2-block-tall train corridor floor and ceiling
+        for (int dx = -1; dx <= 1; dx++) {
+            for (int dz = -1; dz <= 3; dz++) {
+                world.setBlockAndUpdate(origin.offset(dx, -1, dz), Blocks.STONE.defaultBlockState());
+                world.setBlockAndUpdate(origin.offset(dx, 0, dz), Blocks.AIR.defaultBlockState());
+                world.setBlockAndUpdate(origin.offset(dx, 1, dz), Blocks.AIR.defaultBlockState());
+                world.setBlockAndUpdate(origin.offset(dx, 2, dz), Blocks.STONE.defaultBlockState());
+            }
+        }
+        try (var bandit = new TestPlayer(world, "axe_bandit");
+             var victim1 = new TestPlayer(world, "axe_victim_stand");
+             var victim2 = new TestPlayer(world, "axe_victim_jump")) {
+            server.setPvpAllowed(true);
+            game.gameMode = SREGameModes.MURDER;
+            game.setGameStatus(GameStatus.ACTIVE);
+            bandit.setGameMode(GameType.ADVENTURE);
+            victim1.setGameMode(GameType.ADVENTURE);
+            victim2.setGameMode(GameType.ADVENTURE);
+            game.addRole(bandit, ModRoles.BANDIT, false);
+            game.addRole(victim1, TMMRoles.CIVILIAN, false);
+            game.addRole(victim2, TMMRoles.CIVILIAN, false);
+
+            // Case 1: Standing point-blank under 2-block ceiling, aiming slightly upward (-6 deg)
+            bandit.teleportTo(origin.getX() + 0.5, origin.getY(), origin.getZ() + 0.5);
+            victim1.teleportTo(origin.getX() + 0.5, origin.getY(), origin.getZ() + 1.35);
+            victim2.teleportTo(origin.getX() + 0.5, origin.getY(), origin.getZ() + 10.0);
+            bandit.setYRot(0.0F);
+            bandit.setXRot(-6.0F);
+
+            ItemStack axeStack1 = ModItems.THROWING_AXE.getDefaultInstance();
+            bandit.setItemInHand(InteractionHand.MAIN_HAND, axeStack1);
+            ((ThrowingAxeItem) ModItems.THROWING_AXE).releaseUsing(axeStack1, world, bandit, 72000 - ThrowingAxeItem.CHARGE_TICKS);
+
+            AABB search = new AABB(origin).inflate(5.0);
+            List<FlyingAxeEntity> axes1 = world.getEntitiesOfClass(FlyingAxeEntity.class, search);
+            helper.assertTrue(axes1.size() == 1, "Expected 1 spawned FlyingAxeEntity, got " + axes1.size());
+            FlyingAxeEntity axe1 = axes1.getFirst();
+            helper.assertTrue(axe1.getBoundingBox().maxY < origin.getY() + 2.0,
+                    "FlyingAxe spawn hitbox must stay clear of 2-block ceiling, maxY=" + axe1.getBoundingBox().maxY);
+
+            axe1.tick();
+            helper.assertTrue(victim1.isSpectator() && !axe1.isStuck(),
+                    "Point-blank FlyingAxe under 2-block ceiling must hit target instead of ceiling block (stuck="
+                            + axe1.isStuck() + ", pos=" + axe1.position() + ")");
+            axe1.discard();
+
+            // Case 2: Mid-jump point-blank under 2-block ceiling (upward player velocity must not deflect axe into ceiling)
+            bandit.getCooldowns().removeCooldown(ModItems.THROWING_AXE);
+            bandit.teleportTo(origin.getX() + 0.5, origin.getY() + 0.2, origin.getZ() + 0.5);
+            bandit.setDeltaMovement(0.0, 0.42, 0.0);
+            victim2.teleportTo(origin.getX() + 0.5, origin.getY(), origin.getZ() + 1.35);
+            bandit.setYRot(0.0F);
+            bandit.setXRot(0.0F);
+
+            ItemStack axeStack2 = ModItems.THROWING_AXE.getDefaultInstance();
+            bandit.setItemInHand(InteractionHand.MAIN_HAND, axeStack2);
+            ((ThrowingAxeItem) ModItems.THROWING_AXE).releaseUsing(axeStack2, world, bandit, 72000 - ThrowingAxeItem.CHARGE_TICKS);
+
+            List<FlyingAxeEntity> axes2 = world.getEntitiesOfClass(FlyingAxeEntity.class, search);
+            helper.assertTrue(axes2.size() == 1, "Expected 1 spawned FlyingAxeEntity for jump case, got " + axes2.size());
+            FlyingAxeEntity axe2 = axes2.getFirst();
+            helper.assertTrue(Math.abs(axe2.getDeltaMovement().y) < 1e-4,
+                    "Mid-jump horizontal throw must not inherit upward jump velocity, dy=" + axe2.getDeltaMovement().y);
+
+            axe2.tick();
+            helper.assertTrue(victim2.isSpectator() && !axe2.isStuck(),
+                    "Mid-jump point-blank FlyingAxe under 2-block ceiling must hit target instead of ceiling block");
+            axe2.discard();
+        } finally {
+            server.setPvpAllowed(prevPvp);
+            for (int dx = -1; dx <= 1; dx++) {
+                for (int dz = -1; dz <= 3; dz++) {
+                    world.setBlockAndUpdate(origin.offset(dx, -1, dz), Blocks.AIR.defaultBlockState());
+                    world.setBlockAndUpdate(origin.offset(dx, 2, dz), Blocks.AIR.defaultBlockState());
+                }
+            }
+            game.gameMode = prevMode;
+            game.clearRoleMap(false);
+            game.setGameStatus(GameStatus.INACTIVE);
+        }
+        helper.succeed();
+    }
+
+    @GameTest(template = EMPTY_STRUCTURE)
+    public void furandoruAndPachuriServerInstinctOverridesSyncUnderRoleViewV2(GameTestHelper helper) {
+        var world = helper.getLevel();
+        var game = SREGameWorldComponent.KEY.get(world);
+        var prevMode = game.gameMode;
+        var service = RoleVisibilityService.get(world);
+        try (var furan = new TestPlayer(world, "instinct_furan");
+             var pachuri = new TestPlayer(world, "instinct_pachuri")) {
+            var furanWire = new RoleViewCapture(furan);
+            var pachuriWire = new RoleViewCapture(pachuri);
+            BlockPos origin = helper.absolutePos(new BlockPos(2, 2, 2));
+            furan.setGameMode(GameType.ADVENTURE);
+            pachuri.setGameMode(GameType.ADVENTURE);
+            furan.teleportTo(origin.getX() + 0.5, origin.getY() + 0.5, origin.getZ() + 0.5);
+            pachuri.teleportTo(origin.getX() + 0.5, origin.getY() + 0.5, origin.getZ() + 3.5);
+
+            game.gameMode = SREGameModes.MURDER;
+            game.addRole(furan, RedHouseRoles.FURANDORU, false);
+            game.addRole(pachuri, RedHouseRoles.PACHURI, false);
+            game.setGameStatus(GameStatus.ACTIVE);
+            service.markInstinctDirty();
+            service.tick();
+
+            // 1. Furandoru sees Pachuri with green instinct override (0xFF02E002)
+            Integer furanToPachuri = furanWire.view().getInstinctColorOverride(pachuri.getUUID());
+            helper.assertTrue(Integer.valueOf(0xFF02E002).equals(furanToPachuri),
+                    "Furandoru must receive green instinct override for Pachuri, got " + furanToPachuri);
+
+            // 2. Pachuri within 5 blocks sees Furandoru override
+            Integer pachuriToFuranNear = pachuriWire.view().getInstinctColorOverride(furan.getUUID());
+            helper.assertTrue(Integer.valueOf(RedHouseRoles.FURANDORU.color()).equals(pachuriToFuranNear),
+                    "Pachuri within 5 blocks must receive Furandoru instinct override, got " + pachuriToFuranNear);
+
+            // 3. Move > 5 blocks away: Furandoru STILL sees Pachuri green, Pachuri loses proximity override
+            pachuri.teleportTo(origin.getX() + 0.5, origin.getY() + 0.5, origin.getZ() + 12.5);
+            service.markInstinctDirty();
+            service.tick();
+            helper.assertTrue(Integer.valueOf(0xFF02E002).equals(furanWire.view().getInstinctColorOverride(pachuri.getUUID())),
+                    "Furandoru must keep persistent green override for Pachuri at any distance");
+            helper.assertTrue(pachuriWire.view().getInstinctColorOverride(furan.getUUID()) == null,
+                    "Pachuri beyond 5 blocks should not keep proximity Furandoru override");
+        } finally {
+            game.gameMode = prevMode;
+            game.clearRoleMap(false);
+            game.setGameStatus(GameStatus.INACTIVE);
+        }
+        helper.succeed();
+    }
+}

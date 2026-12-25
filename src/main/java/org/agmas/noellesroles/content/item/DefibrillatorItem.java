@@ -55,17 +55,14 @@ public class DefibrillatorItem extends Item {
                                     Component.translatable("message.noellesroles.defibrillator.must_target_alive"), true);
                             return;
                         }
-                        DefibrillatorComponent component = ModComponents.DEFIBRILLATOR.getNullable(target);
-                        if (component == null) {
-                            return;
-                        }
+                        DefibrillatorComponent component = ModComponents.DEFIBRILLATOR.get(target);
                         if (component.hasProtection()) {
                             player.displayClientMessage(
                                     Component.translatable("message.noellesroles.defibrillator.already_protected"), true);
                             return;
                         }
-                        component.setProtection(120 * 20);
                         component.defibrillatorMark = true;
+                        component.setProtection(120 * 20);
                         player.displayClientMessage(Component.translatable("message.noellesroles.defibrillator.used",
                                         target.getName()), true);
                         target.displayClientMessage(Component.translatable("message.noellesroles.defibrillator.protected"), true);

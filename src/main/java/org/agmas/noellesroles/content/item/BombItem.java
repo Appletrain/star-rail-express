@@ -1,5 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package org.agmas.noellesroles.content.item;
+import io.wifi.starrailexpress.cca.SREGameWorldComponent;
+import io.wifi.starrailexpress.cca.SREPlayerShopComponent;
+import io.wifi.starrailexpress.contract.economy.EconomyEvents.LedgerCategory;
 import io.wifi.starrailexpress.game.GameConstants;
 import io.wifi.starrailexpress.game.GameUtils;
 import net.minecraft.core.component.DataComponents;
@@ -22,11 +25,13 @@ import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.*;
 import org.agmas.noellesroles.init.ModItems;
+import org.agmas.noellesroles.role.ModRoles;
 import org.agmas.noellesroles.utils.MCItemsUtils;
 import java.util.UUID;
 public class BombItem extends Item {
     public static final String TIMER_KEY = "bomb_timer";
     public static final int MAX_TIMER = 400;
+    public static final int EXPLOSION_GUARANTEE_REWARD = 100;
     public BombItem(Properties properties) { super(properties); }
     public static Player findBomber(Player player, Player originalKiller, ResourceLocation deathReason) {
         var stack = MCItemsUtils.getFirstMatchedItem(player, (p) -> p.is(ModItems.BOMB));
@@ -108,9 +113,18 @@ public class BombItem extends Item {
         UUID owner = null;
         if (customTag.contains("owner")) { owner = customTag.getUUID("owner"); }
         Player killer = null;
-        if (owner != null)
+        if (owner != null) {
             killer = player.level().getPlayerByUUID(owner);
+            if (killer == null && player.getServer() != null) {
+                killer = player.getServer().getPlayerList().getPlayer(owner);
+            }
+        }
         GameUtils.killPlayer(player, true, killer, GameConstants.DeathReasons.BOMB_DEATH);
+        if (killer instanceof ServerPlayer bomber
+                && GameUtils.isPlayerAliveAndSurvival(bomber)
+                && SREGameWorldComponent.KEY.get(bomber.level()).isRole(bomber, ModRoles.BOMBER)) {
+            SREPlayerShopComponent.KEY.get(bomber).award(EXPLOSION_GUARANTEE_REWARD, LedgerCategory.MODIFIER_EFFECT);
+        }
     }
     @Override public InteractionResultHolder<ItemStack> use(Level level, Player player, InteractionHand usedHand) {
         ItemStack stack = player.getItemInHand(usedHand);
