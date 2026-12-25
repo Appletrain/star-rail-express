@@ -28,6 +28,7 @@ public interface BuiltinRoleModuleHooks {
     default boolean canBuy(Player player) { return true; }
     default boolean isInstantSkill(Item item) { return false; }
     default boolean sharesShopCooldownAcrossAllOffers(Player player) { return false; }
+    default boolean sharesShopCooldown(Player player, Item item) { return sharesShopCooldownAcrossAllOffers(player); }
     default int minimumSharedShopCooldownTicks(Player player, ItemStack purchased) { return 0; }
     default int dedicatedCooldown(Item item) { return -1; }
     default int itemCooldown(Item item) { return 0; }

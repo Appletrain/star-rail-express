@@ -357,7 +357,7 @@ public class SREPlayerShopComponent implements RoleComponent, ServerTickingCompo
                 if (isOnCooldown) {
                     int remainingTicks = this.getShopCooldownRemainingTicks(entry);
                     if (remainingTicks > 0 && (!usesItemCooldownAsShopCooldown(entry)
-                            || BuiltinRoleModuleHooks.get().sharesShopCooldownAcrossAllOffers(this.player))) {
+                            || BuiltinRoleModuleHooks.get().sharesShopCooldown(this.player, entry.stack().getItem()))) {
                         this.player.displayClientMessage(Component.translatable("message.tip.purchase_cooldown",
                                         ShopPurchaseCooldownTracker.formatRemainingSecondsValue(remainingTicks))
                                 .withStyle(ChatFormatting.DARK_RED), true);
@@ -502,7 +502,8 @@ public class SREPlayerShopComponent implements RoleComponent, ServerTickingCompo
         applySharedShopCooldownIfNeeded(entry, effectiveTicks);
     }
     private void applySharedShopCooldownIfNeeded(@NotNull ShopEntry entry, int appliedTicks) {
-        if (!BuiltinRoleModuleHooks.get().sharesShopCooldownAcrossAllOffers(this.player)) { return; }
+        if (entry.stack().isEmpty()) { return; }
+        if (!BuiltinRoleModuleHooks.get().sharesShopCooldown(this.player, entry.stack().getItem())) { return; }
         int minShared = BuiltinRoleModuleHooks.get().minimumSharedShopCooldownTicks(this.player, entry.stack());
         int ownActive = getEntryOwnCooldownRemainingTicks(entry);
         int sharedTicks = Math.max(Math.max(appliedTicks, ownActive), minShared);
@@ -576,31 +577,36 @@ public class SREPlayerShopComponent implements RoleComponent, ServerTickingCompo
         }
         return pct;
     }
-    private boolean isAnyShopOfferOnCooldown() {
-        if (this.purchaseCooldowns.hasAnyCooldown()) { return true; }
+    private boolean isSharedShopGroupOnCooldown() {
+        if (this.purchaseCooldowns.isOnCooldown(SHARED_SHOP_COOLDOWN_KEY)) { return true; }
+        var hooks = BuiltinRoleModuleHooks.get();
         for (ShopEntry candidate : getShopEntries()) {
             if (candidate != null && !candidate.stack().isEmpty()
-                    && usesItemCooldownAsShopCooldown(candidate)
-                    && this.player.getCooldowns().isOnCooldown(candidate.stack().getItem())) {
+                    && hooks.sharesShopCooldown(this.player, candidate.stack().getItem())
+                    && isEntryOwnShopOnCooldown(candidate)) {
                 return true;
             }
         }
         return false;
     }
-    private float getAnyShopOfferCooldownPercent(float partialTick) {
-        float pct = this.purchaseCooldowns.getMaxCooldownPercent(partialTick);
+    private float getSharedShopGroupCooldownPercent(float partialTick) {
+        float pct = this.purchaseCooldowns.getCooldownPercent(SHARED_SHOP_COOLDOWN_KEY, partialTick);
+        var hooks = BuiltinRoleModuleHooks.get();
         for (ShopEntry candidate : getShopEntries()) {
-            if (candidate != null && !candidate.stack().isEmpty() && usesItemCooldownAsShopCooldown(candidate)) {
-                pct = Math.max(pct, this.player.getCooldowns().getCooldownPercent(candidate.stack().getItem(), partialTick));
+            if (candidate != null && !candidate.stack().isEmpty()
+                    && hooks.sharesShopCooldown(this.player, candidate.stack().getItem())) {
+                pct = Math.max(pct, getEntryOwnCooldownPercent(candidate, partialTick));
             }
         }
         return pct;
     }
-    private int getAnyShopOfferCooldownRemainingTicks() {
-        int ticks = this.purchaseCooldowns.getMaxRemainingTicks();
+    private int getSharedShopGroupCooldownRemainingTicks() {
+        int ticks = this.purchaseCooldowns.getRemainingTicks(SHARED_SHOP_COOLDOWN_KEY);
+        var hooks = BuiltinRoleModuleHooks.get();
         for (ShopEntry candidate : getShopEntries()) {
-            if (candidate != null && !candidate.stack().isEmpty() && usesItemCooldownAsShopCooldown(candidate)) {
-                ticks = Math.max(ticks, resolveItemCooldownRemainingTicks(this.player.getCooldowns(), candidate.stack().getItem()));
+            if (candidate != null && !candidate.stack().isEmpty()
+                    && hooks.sharesShopCooldown(this.player, candidate.stack().getItem())) {
+                ticks = Math.max(ticks, getEntryOwnCooldownRemainingTicks(candidate));
             }
         }
         return ticks;
@@ -608,21 +614,21 @@ public class SREPlayerShopComponent implements RoleComponent, ServerTickingCompo
     public boolean isShopOnCooldown(@Nullable ShopEntry entry) {
         if (entry == null || entry.stack().isEmpty()) { return false; }
         if (isEntryOwnShopOnCooldown(entry)) { return true; }
-        return BuiltinRoleModuleHooks.get().sharesShopCooldownAcrossAllOffers(this.player)
-                && isAnyShopOfferOnCooldown();
+        return BuiltinRoleModuleHooks.get().sharesShopCooldown(this.player, entry.stack().getItem())
+                && isSharedShopGroupOnCooldown();
     }
     public boolean isShopOnCooldown(@Nullable Item item) {
         if (item == null) { return false; }
         if (this.purchaseCooldowns.isOnCooldown(BuiltInRegistries.ITEM.getKey(item))) { return true; }
         if (isInstantSkillItem(item) && this.player.getCooldowns().isOnCooldown(item)) { return true; }
-        return BuiltinRoleModuleHooks.get().sharesShopCooldownAcrossAllOffers(this.player)
-                && isAnyShopOfferOnCooldown();
+        return BuiltinRoleModuleHooks.get().sharesShopCooldown(this.player, item)
+                && isSharedShopGroupOnCooldown();
     }
     public float getShopCooldownPercent(@Nullable ShopEntry entry, float partialTick) {
         if (entry == null || entry.stack().isEmpty()) { return 0.0f; }
         float pct = getEntryOwnCooldownPercent(entry, partialTick);
-        if (BuiltinRoleModuleHooks.get().sharesShopCooldownAcrossAllOffers(this.player)) {
-            pct = Math.max(pct, getAnyShopOfferCooldownPercent(partialTick));
+        if (BuiltinRoleModuleHooks.get().sharesShopCooldown(this.player, entry.stack().getItem())) {
+            pct = Math.max(pct, getSharedShopGroupCooldownPercent(partialTick));
         }
         return pct;
     }
@@ -632,16 +638,16 @@ public class SREPlayerShopComponent implements RoleComponent, ServerTickingCompo
         if (isInstantSkillItem(item)) {
             pct = Math.max(pct, this.player.getCooldowns().getCooldownPercent(item, partialTick));
         }
-        if (BuiltinRoleModuleHooks.get().sharesShopCooldownAcrossAllOffers(this.player)) {
-            pct = Math.max(pct, getAnyShopOfferCooldownPercent(partialTick));
+        if (BuiltinRoleModuleHooks.get().sharesShopCooldown(this.player, item)) {
+            pct = Math.max(pct, getSharedShopGroupCooldownPercent(partialTick));
         }
         return pct;
     }
     public int getShopCooldownRemainingTicks(@Nullable ShopEntry entry) {
         if (entry == null || entry.stack().isEmpty()) { return 0; }
         int ticks = getEntryOwnCooldownRemainingTicks(entry);
-        if (BuiltinRoleModuleHooks.get().sharesShopCooldownAcrossAllOffers(this.player)) {
-            ticks = Math.max(ticks, getAnyShopOfferCooldownRemainingTicks());
+        if (BuiltinRoleModuleHooks.get().sharesShopCooldown(this.player, entry.stack().getItem())) {
+            ticks = Math.max(ticks, getSharedShopGroupCooldownRemainingTicks());
         }
         return ticks;
     }
@@ -658,8 +664,8 @@ public class SREPlayerShopComponent implements RoleComponent, ServerTickingCompo
         if (isInstantSkillItem(item)) {
             sec = Math.max(sec, resolveItemCooldownRemainingSeconds(this.player.getCooldowns(), item));
         }
-        if (BuiltinRoleModuleHooks.get().sharesShopCooldownAcrossAllOffers(this.player)) {
-            int anyTicks = getAnyShopOfferCooldownRemainingTicks();
+        if (BuiltinRoleModuleHooks.get().sharesShopCooldown(this.player, item)) {
+            int anyTicks = getSharedShopGroupCooldownRemainingTicks();
             int anySec = anyTicks <= 0 ? 0 : (anyTicks + 19) / 20;
             sec = Math.max(sec, anySec);
         }

@@ -110,7 +110,11 @@ public class OfferGameTest implements FabricGameTest {
     }
 
     private static void advancePurchaseDebounce(SREPlayerShopComponent shop) {
-        for (int t = 0; t < ShopPurchaseCooldownTracker.ANTI_DOUBLE_CLICK_COOLDOWN_TICKS; t++) {
+        advanceShopCooldown(shop, ShopPurchaseCooldownTracker.ANTI_DOUBLE_CLICK_COOLDOWN_TICKS);
+    }
+
+    private static void advanceShopCooldown(SREPlayerShopComponent shop, int ticks) {
+        for (int t = 0; t < ticks; t++) {
             shop.serverTick();
         }
     }
@@ -344,6 +348,10 @@ public class OfferGameTest implements FabricGameTest {
                     next.removeEffect(ModEffects.SAFE_TIME);
                     var music = SingerPlayerComponent.KEY.get(next);
                     music.init();
+                    test.assertTrue(restored.isShopOnCooldown(ModItems.SINGER_MUSIC_DISC)
+                                    && !restored.isShopOnCooldown(Items.DIAMOND),
+                            "Shared disc cooldown should persist across reconnect without blocking non-disc items");
+                    advanceShopCooldown(restored, SingerPlayerComponent.ABILITY_COOLDOWN);
                     StoreOfferBuyPayload.receive(quote, new Context(next));
                     buy(next, "disc_5", 500);
                     test.assertTrue(restored.balance == 1500 && music.musicType == -1 && purchases(next).size() == 1,
@@ -402,7 +410,11 @@ public class OfferGameTest implements FabricGameTest {
                 StoreOfferBuyPayload.receive(success, new Context(player));
                 test.assertTrue(attempts.get() == 2 && inventory.countItem(Items.STICK) == 1
                         && shop.balance == 1950 && purchases(player).size() == 1, "Duplicate charge or grant");
-                advancePurchaseDebounce(shop);
+                test.assertTrue(shop.isShopOnCooldown(first) && !shop.isShopOnCooldown(Items.STICK),
+                        "Disc shared cooldown should apply to discs only");
+                advanceShopCooldown(shop, Math.max(
+                        ShopPurchaseCooldownTracker.ANTI_DOUBLE_CLICK_COOLDOWN_TICKS,
+                        shop.getShopCooldownRemainingTicks(first)));
                 buy(player, first.offerId(), 50);
                 buy(player, first.offerId(), 50);
                 test.assertTrue(attempts.get() == 3 && inventory.countItem(Items.STICK) == 1
@@ -457,6 +469,10 @@ public class OfferGameTest implements FabricGameTest {
                         && "disc_5".equals(replay.text_b) && "500".equals(replay.getMessage())
                         && "disc_5".equals(metadata.get("offer_id")) && role.toString().equals(metadata.get("offer_role")),
                         "500 did not reach disc 5");
+                advancePurchaseDebounce(shop);
+                test.assertTrue(shop.isShopOnCooldown(ModItems.SINGER_MUSIC_DISC)
+                                && !shop.isShopOnCooldown(Items.STICK),
+                        "Disc shared cooldown must stay scoped to music discs");
             });
         }, () -> {}, () -> {});
     }

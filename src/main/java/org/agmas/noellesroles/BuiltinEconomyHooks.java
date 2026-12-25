@@ -94,12 +94,21 @@ final class BuiltinEconomyHooks implements BuiltinRoleModuleHooks {
         var game = SREGameWorldComponent.KEY.getNullable(player.level());
         return game != null && game.isRole(player, ModRoles.SINGER);
     }
+    @Override public boolean sharesShopCooldown(Player player, Item item) {
+        return sharesShopCooldownAcrossAllOffers(player) && isSingerSharedCooldownDisc(item);
+    }
     @Override public int minimumSharedShopCooldownTicks(Player player, ItemStack purchased) {
-        if (!sharesShopCooldownAcrossAllOffers(player)) return 0;
-        if (purchased != null && purchased.is(ModItems.SINGER_MUSIC_DISC)) {
+        if (purchased == null || purchased.isEmpty() || !sharesShopCooldown(player, purchased.getItem())) {
+            return 0;
+        }
+        if (purchased.is(ModItems.SINGER_MUSIC_DISC)) {
             return org.agmas.noellesroles.game.roles.innocence.singer.SingerPlayerComponent.ABILITY_COOLDOWN;
         }
         return org.agmas.noellesroles.game.roles.innocence.singer.SingerPlayerComponent.SHARED_SHOP_COOLDOWN_TICKS;
+    }
+    private static boolean isSingerSharedCooldownDisc(@Nullable Item item) {
+        return item == ModItems.SINGER_MUSIC_DISC
+                || (item != null && item.components().has(net.minecraft.core.component.DataComponents.JUKEBOX_PLAYABLE));
     }
     @Override public int dedicatedCooldown(Item item) { return item == ModItems.SHORT_SHOTGUN ? 600 : -1; }
     @Override public int itemCooldown(Item item) { return ModItems.ITEM_COOLDOWNS.getOrDefault(item, 0); }

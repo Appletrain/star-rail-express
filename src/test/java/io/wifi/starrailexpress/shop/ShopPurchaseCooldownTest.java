@@ -278,4 +278,31 @@ class ShopPurchaseCooldownTest {
         assertEquals(0, tracker.getMaxRemainingTicks());
         assertEquals(0.0f, tracker.getMaxCooldownPercent(0.0f), 1e-5f);
     }
+
+    @Test
+    void sharedShopCooldownQueriesAreItemScopedAndAvoidBlindHasAnyCooldown() throws Exception {
+        java.util.Set<String> componentCalls = new java.util.LinkedHashSet<>();
+        try (InputStream in = ShopPurchaseCooldownTest.class.getClassLoader()
+                .getResourceAsStream("io/wifi/starrailexpress/cca/SREPlayerShopComponent.class")) {
+            assertNotNull(in, "SREPlayerShopComponent.class must be on test classpath");
+            new ClassReader(in).accept(new ClassVisitor(Opcodes.ASM9) {
+                @Override
+                public MethodVisitor visitMethod(int access, String name, String descriptor,
+                                                 String signature, String[] exceptions) {
+                    return new MethodVisitor(Opcodes.ASM9) {
+                        @Override
+                        public void visitMethodInsn(int opcode, String owner, String mName,
+                                                    String mDesc, boolean isInterface) {
+                            componentCalls.add(owner + "." + mName);
+                        }
+                    };
+                }
+            }, 0);
+        }
+
+        assertTrue(componentCalls.contains("io/wifi/starrailexpress/internal/BuiltinRoleModuleHooks.sharesShopCooldown"),
+                "SREPlayerShopComponent must scope shared cooldown checks per item");
+        assertFalse(componentCalls.contains("io/wifi/starrailexpress/shop/ShopPurchaseCooldownTracker.hasAnyCooldown"),
+                "SREPlayerShopComponent must not leak unrelated item cooldowns via hasAnyCooldown");
+    }
 }
