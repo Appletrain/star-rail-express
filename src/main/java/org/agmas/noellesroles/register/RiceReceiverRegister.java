@@ -11,6 +11,7 @@ import io.wifi.starrailexpress.index.TMMItems;
 import io.wifi.starrailexpress.network.ServerPacketPreconditions;
 import io.wifi.starrailexpress.util.SREItemUtils;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
+import net.fabricmc.fabric.api.screenhandler.v1.ExtendedScreenHandlerFactory;
 import net.minecraft.ChatFormatting;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.protocol.game.ClientboundSetEntityMotionPacket;
@@ -30,6 +31,7 @@ import org.agmas.noellesroles.client.screen.PostmanScreenHandler;
 import org.agmas.noellesroles.component.ModComponents;
 import org.agmas.noellesroles.content.entity.LockEntity;
 import org.agmas.noellesroles.content.entity.LockEntityManager;
+import org.agmas.noellesroles.content.item.DeliveryBoxItem;
 import org.agmas.noellesroles.game.roles.innocence.athlete.AthletePlayerComponent;
 import org.agmas.noellesroles.game.roles.innocence.ayayaya.AyayayaPlayerComponent;
 import org.agmas.noellesroles.game.roles.innocence.boxer.BoxerPlayerComponent;
@@ -49,9 +51,10 @@ import org.agmas.noellesroles.game.roles.neutral.puppeteer.PuppeteerPlayerCompon
 import org.agmas.noellesroles.init.ModEffects;
 import org.agmas.noellesroles.init.ModItems;
 import org.agmas.noellesroles.packet.GreatDetectiveRevealC2SPacket;
+import org.agmas.noellesroles.packet.PostmanC2SPacket;
 import org.agmas.noellesroles.role.BounsRoles;
 import org.agmas.noellesroles.role.ModRoles;
-import org.jetbrains.annotations.Nullable;
+import java.util.UUID;
 import static org.agmas.noellesroles.RicesRoleRhapsody.*;
 public class RiceReceiverRegister {
     private static final int VETERAN_DASH_COOLDOWN_TICKS = 60 * 20;
@@ -216,130 +219,7 @@ public class RiceReceiverRegister {
             TelegrapherPlayerComponent telegrapherComp = ModComponents.TELEGRAPHER.get(player);
             telegrapherComp.sendAnonymousMessage(message);
         });
-        ServerPlayNetworking.registerGlobalReceiver(POSTMAN_PACKET, (payload, context) -> {
-            ServerPlayer sender = context.player();
-            if (!ServerPacketPreconditions.canCombatAction(sender, true))
-                return;
-            AyayayaPlayerComponent postmanComp = ModComponents.AYAYAYA.get(sender);
-            switch (payload.action()) {
-                case OPEN_DELIVERY -> {
-                    if (!sender.getMainHandItem().is(ModItems.DELIVERY_BOX)
-                            && !sender.getOffhandItem().is(ModItems.DELIVERY_BOX))
-                        return;
-                    if (sender.getCooldowns().isOnCooldown(ModItems.DELIVERY_BOX))
-                        return;
-                    if (payload.targetPlayer() == null || payload.targetPlayer().equals(sender.getUUID()))
-                        return;
-                    Player target = sender.serverLevel().getPlayerByUUID(payload.targetPlayer());
-                    if (!(target instanceof ServerPlayer serverTarget) || serverTarget == sender
-                            || serverTarget.level() != sender.level()
-                            || !GameUtils.isPlayerAliveAndSurvival(serverTarget)
-                            || serverTarget.hasEffect(ModEffects.SAFE_TIME)
-                            || io.wifi.starrailexpress.api.TargetSelectionFilter.isServerTargetBlocked(sender, serverTarget.getUUID()))
-                        return;
-                    if (sender.distanceToSqr(serverTarget) > 36.0)
-                        return;
-                    AyayayaPlayerComponent targetComp = ModComponents.AYAYAYA.get(serverTarget);
-                    if (postmanComp.isDeliveryActive() || targetComp.isDeliveryActive())
-                        return;
-                    postmanComp.startDelivery(payload.targetPlayer(), serverTarget.getName().getString());
-                    targetComp.receiveDelivery(sender.getUUID(), sender.getName().getString());
-                    sender.openMenu(
-                            new net.fabricmc.fabric.api.screenhandler.v1.ExtendedScreenHandlerFactory<java.util.UUID>() {
-                                @Override public Component getDisplayName() {
-                                    return Component.translatable("screen.noellesroles.postman.title");
-                                }
-                                @Override public net.minecraft.world.inventory.AbstractContainerMenu createMenu(int syncId,
-                                        net.minecraft.world.entity.player.Inventory playerInventory, Player player) {
-                                    return new PostmanScreenHandler(syncId, playerInventory, payload.targetPlayer());
-                                }
-                                @Override public java.util.UUID getScreenOpeningData(ServerPlayer player) {
-                                    return payload.targetPlayer();
-                                }
-                            });
-                    final java.util.UUID postmanUuid = sender.getUUID();
-                    serverTarget.openMenu(
-                            new net.fabricmc.fabric.api.screenhandler.v1.ExtendedScreenHandlerFactory<java.util.UUID>() {
-                                @Override public Component getDisplayName() {
-                                    return Component.translatable("screen.noellesroles.postman.title");
-                                }
-                                @Override public net.minecraft.world.inventory.AbstractContainerMenu createMenu(int syncId,
-                                        net.minecraft.world.entity.player.Inventory playerInventory, Player player) {
-                                    return new PostmanScreenHandler(syncId, playerInventory, postmanUuid);
-                                }
-                                @Override public java.util.UUID getScreenOpeningData(ServerPlayer player) {
-                                    return postmanUuid;
-                                }
-                            });
-                }
-                case SET_ITEM -> {
-                    // Server container TradeSlot syncs item changes directly; ignore untrusted client ItemStack payloads
-                }
-                case CONFIRM -> {
-                    if (!postmanComp.isDeliveryActive())
-                        return;
-                    if (postmanComp.deliveryTarget == null) {
-                        closeAndCancelDelivery(sender, postmanComp, null, null);
-                        return;
-                    }
-                    Player target = sender.serverLevel().getPlayerByUUID(postmanComp.deliveryTarget);
-                    if (!(target instanceof ServerPlayer serverTarget) || serverTarget.level() != sender.level()
-                            || !GameUtils.isPlayerAliveAndSurvival(serverTarget)) {
-                        closeAndCancelDelivery(sender, postmanComp, null, null);
-                        return;
-                    }
-                    AyayayaPlayerComponent targetComp = ModComponents.AYAYAYA.get(serverTarget);
-                    if (!targetComp.isDeliveryActive() || !sender.getUUID().equals(targetComp.deliveryTarget)) {
-                        closeAndCancelDelivery(sender, postmanComp, serverTarget, null);
-                        return;
-                    }
-                    boolean isPostman = !postmanComp.isReceiver;
-                    if (isPostman) {
-                        postmanComp.senderConfirmed = true;
-                        targetComp.senderConfirmed = true;
-                    } else {
-                        postmanComp.targetConfirmed = true;
-                        targetComp.targetConfirmed = true;
-                    }
-                    postmanComp.sync();
-                    targetComp.sync();
-                    if (postmanComp.senderConfirmed && postmanComp.targetConfirmed) {
-                        ServerPlayer postmanPlayer = isPostman ? sender : serverTarget;
-                        ServerPlayer receiverPlayer = isPostman ? serverTarget : sender;
-                        if (!(postmanPlayer.containerMenu instanceof PostmanScreenHandler pmMenu)
-                                || !(receiverPlayer.containerMenu instanceof PostmanScreenHandler rcMenu)) {
-                            closeAndCancelDelivery(sender, postmanComp, serverTarget, targetComp);
-                            return;
-                        }
-                        if (!SREItemUtils.hasItem(postmanPlayer, ModItems.DELIVERY_BOX)) {
-                            closeAndCancelDelivery(sender, postmanComp, serverTarget, targetComp);
-                            return;
-                        }
-                        ItemStack postmanItem = pmMenu.takeTradeItem();
-                        ItemStack targetItem = rcMenu.takeTradeItem();
-                        consumeDeliveryBox(postmanPlayer);
-                        postmanComp.init();
-                        targetComp.init();
-                        if (!targetItem.isEmpty()) postmanPlayer.getInventory().placeItemBackInInventory(targetItem);
-                        if (!postmanItem.isEmpty()) receiverPlayer.getInventory().placeItemBackInInventory(postmanItem);
-                        sender.closeContainer();
-                        serverTarget.closeContainer();
-                    }
-                }
-                case CANCEL -> {
-                    if (!postmanComp.isDeliveryActive())
-                        return;
-                    ServerPlayer serverTarget = postmanComp.deliveryTarget != null
-                            && sender.serverLevel().getPlayerByUUID(postmanComp.deliveryTarget) instanceof ServerPlayer sp
-                                    ? sp
-                                    : null;
-                    AyayayaPlayerComponent targetComp = serverTarget != null
-                            ? ModComponents.AYAYAYA.get(serverTarget)
-                            : null;
-                    closeAndCancelDelivery(sender, postmanComp, serverTarget, targetComp);
-                }
-            }
-        });
+        ServerPlayNetworking.registerGlobalReceiver(POSTMAN_PACKET, RiceReceiverRegister::receiveDelivery);
         ServerPlayNetworking.registerGlobalReceiver(DETECTIVE_PACKET, (payload, context) -> {
             ServerPlayer player = context.player();
             if (!ServerPacketPreconditions.canUseRoleSkill(player, ModRoles.AGENT, true, true))
@@ -607,30 +487,139 @@ public class RiceReceiverRegister {
         if (horizontal.lengthSqr() < 1.0E-4D) { return Vec3.ZERO; }
         return horizontal.normalize();
     }
-    private static void closeAndCancelDelivery(ServerPlayer player, AyayayaPlayerComponent comp,
-            @Nullable ServerPlayer partner, @Nullable AyayayaPlayerComponent partnerComp) {
-        if (player.containerMenu instanceof PostmanScreenHandler pmMenu) {
-            ItemStack held = pmMenu.takeTradeItem();
-            if (!held.isEmpty()) {
-                player.getInventory().placeItemBackInInventory(held);
+    private static void receiveDelivery(PostmanC2SPacket payload, ServerPlayNetworking.Context context) {
+        ServerPlayer sender = context.player();
+        if (!ServerPacketPreconditions.canCombatAction(sender, true)) {
+            if (payload.action() == PostmanC2SPacket.Action.OPEN_DELIVERY) deliveryError(sender, "unavailable");
+            return;
+        }
+        var postmanComp = ModComponents.AYAYAYA.peek(sender);
+        switch (payload.action()) {
+            case OPEN_DELIVERY -> {
+                if ((!sender.getMainHandItem().is(ModItems.DELIVERY_BOX)
+                        && !sender.getOffhandItem().is(ModItems.DELIVERY_BOX))
+                        || sender.getCooldowns().isOnCooldown(ModItems.DELIVERY_BOX)) {
+                    deliveryError(sender, "unavailable");
+                    return;
+                }
+                Player target = payload.targetPlayer() == null ? null
+                        : sender.serverLevel().getPlayerByUUID(payload.targetPlayer());
+                if (!(target instanceof ServerPlayer serverTarget) || serverTarget == sender
+                        || serverTarget.level() != sender.level()
+                        || !GameUtils.isPlayerAliveAndSurvival(serverTarget)
+                        || serverTarget.hasEffect(ModEffects.SAFE_TIME)
+                        || sender.distanceToSqr(serverTarget) > DeliveryBoxItem.RANGE * DeliveryBoxItem.RANGE
+                        || !sender.hasLineOfSight(serverTarget)
+                        || io.wifi.starrailexpress.api.TargetSelectionFilter.isServerTargetBlocked(sender, serverTarget.getUUID())) {
+                    deliveryError(sender, "no_target");
+                    return;
+                }
+                postmanComp = ModComponents.AYAYAYA.getOrCreate(sender);
+                var targetComp = ModComponents.AYAYAYA.getOrCreate(serverTarget);
+                if (postmanComp.isDeliveryActive() || targetComp.isDeliveryActive()) {
+                    deliveryError(sender, "busy");
+                    return;
+                }
+                postmanComp.startDelivery(serverTarget.getUUID(), serverTarget.getName().getString());
+                targetComp.receiveDelivery(sender.getUUID(), sender.getName().getString());
+                // Normal sparse-slot sync is batched. Send each owner their state before the menu packet.
+                ModComponents.AYAYAYA.syncWith(sender, sender.asComponentProvider());
+                ModComponents.AYAYAYA.syncWith(serverTarget, serverTarget.asComponentProvider());
+                if (!openDeliveryMenu(sender, serverTarget.getUUID()) || !openDeliveryMenu(serverTarget, sender.getUUID())) {
+                    closeAndCancelDelivery(sender, postmanComp);
+                    closeAndCancelDelivery(serverTarget, targetComp);
+                    deliveryError(sender, "delivery_cancelled");
+                    return;
+                }
+                sender.getCooldowns().addCooldown(ModItems.DELIVERY_BOX, DeliveryBoxItem.COOLDOWN_TICKS);
             }
-            player.closeContainer();
-        }
-        if (partner != null && partner.containerMenu instanceof PostmanScreenHandler partnerMenu) {
-            ItemStack held = partnerMenu.takeTradeItem();
-            if (!held.isEmpty()) {
-                partner.getInventory().placeItemBackInInventory(held);
+            case SET_ITEM -> {
+                // Server container TradeSlot syncs item changes directly; ignore untrusted client ItemStack payloads
             }
-            partner.closeContainer();
-        }
-        if (partnerComp != null && partnerComp.isDeliveryActive()) {
-            partnerComp.init();
-        }
-        if (comp.isDeliveryActive()) {
-            comp.init();
+            case CONFIRM -> {
+                if (postmanComp == null || !postmanComp.isDeliveryActive() || !postmanComp.deliveryTarget.equals(payload.targetPlayer()))
+                    return;
+                Player target = sender.serverLevel().getPlayerByUUID(postmanComp.deliveryTarget);
+                if (!(target instanceof ServerPlayer serverTarget) || serverTarget.level() != sender.level()
+                        || !GameUtils.isPlayerAliveAndSurvival(serverTarget)) {
+                    closeAndCancelDelivery(sender, postmanComp);
+                    return;
+                }
+                var targetComp = ModComponents.AYAYAYA.peek(serverTarget);
+                if (targetComp == null || !sender.getUUID().equals(targetComp.deliveryTarget)) {
+                    closeAndCancelDelivery(sender, postmanComp);
+                    return;
+                }
+                boolean isPostman = !postmanComp.isReceiver;
+                if (isPostman) {
+                    postmanComp.senderConfirmed = true;
+                    targetComp.senderConfirmed = true;
+                } else {
+                    postmanComp.targetConfirmed = true;
+                    targetComp.targetConfirmed = true;
+                }
+                postmanComp.sync();
+                targetComp.sync();
+                if (postmanComp.senderConfirmed && postmanComp.targetConfirmed) {
+                    ServerPlayer postmanPlayer = isPostman ? sender : serverTarget;
+                    ServerPlayer receiverPlayer = isPostman ? serverTarget : sender;
+                    if (!(postmanPlayer.containerMenu instanceof PostmanScreenHandler pmMenu)
+                            || !(receiverPlayer.containerMenu instanceof PostmanScreenHandler rcMenu)
+                            || !receiverPlayer.getUUID().equals(pmMenu.getTargetPlayerUuid())
+                            || !postmanPlayer.getUUID().equals(rcMenu.getTargetPlayerUuid())) {
+                        closeAndCancelDelivery(sender, postmanComp);
+                        closeAndCancelDelivery(serverTarget, targetComp);
+                        return;
+                    }
+                    if (SREItemUtils.clearItem(postmanPlayer, ModItems.DELIVERY_BOX, 1) != 1) {
+                        closeAndCancelDelivery(sender, postmanComp);
+                        closeAndCancelDelivery(serverTarget, targetComp);
+                        return;
+                    }
+                    ItemStack postmanItem = pmMenu.takeTradeItem();
+                    ItemStack targetItem = rcMenu.takeTradeItem();
+                    postmanComp.init();
+                    targetComp.init();
+                    if (!targetItem.isEmpty()) postmanPlayer.getInventory().placeItemBackInInventory(targetItem);
+                    if (!postmanItem.isEmpty()) receiverPlayer.getInventory().placeItemBackInInventory(postmanItem);
+                    sender.closeContainer();
+                    serverTarget.closeContainer();
+                }
+            }
+            case CANCEL -> {
+                if (postmanComp == null || !postmanComp.isDeliveryActive() || !postmanComp.deliveryTarget.equals(payload.targetPlayer()))
+                    return;
+                closeAndCancelDelivery(sender, postmanComp);
+            }
         }
     }
-    private static void consumeDeliveryBox(Player postmanPlayer) {
-        SREItemUtils.clearItem(postmanPlayer, ModItems.DELIVERY_BOX, 1);
+
+    private static void deliveryError(ServerPlayer sender, String reason) {
+        sender.displayClientMessage(Component.translatable("message.noellesroles.postman." + reason)
+                .withStyle(ChatFormatting.RED), true);
+    }
+
+    private static boolean openDeliveryMenu(ServerPlayer owner, UUID partner) {
+        return owner.openMenu(new ExtendedScreenHandlerFactory<UUID>() {
+            @Override public Component getDisplayName() {
+                return Component.translatable("screen.noellesroles.postman.title");
+            }
+            @Override public PostmanScreenHandler createMenu(int syncId,
+                    net.minecraft.world.entity.player.Inventory inventory, Player player) {
+                return new PostmanScreenHandler(syncId, inventory, partner);
+            }
+            @Override public UUID getScreenOpeningData(ServerPlayer player) { return partner; }
+        }).isPresent();
+    }
+
+    private static void closeAndCancelDelivery(ServerPlayer player, AyayayaPlayerComponent comp) {
+        if (!comp.isDeliveryActive()) return;
+        if (player.containerMenu instanceof PostmanScreenHandler menu
+                && comp.deliveryTarget.equals(menu.getTargetPlayerUuid())) {
+            // removed() returns the real trade slot and closes only the matching partner.
+            player.closeContainer();
+        } else {
+            comp.init();
+        }
     }
 }

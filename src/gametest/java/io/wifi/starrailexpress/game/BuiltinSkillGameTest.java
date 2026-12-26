@@ -5,10 +5,12 @@ import io.wifi.starrailexpress.api.CoinOperationApi;
 import io.wifi.starrailexpress.api.RoleSkill;
 import io.wifi.starrailexpress.api.SRERole;
 import io.wifi.starrailexpress.api.TMMRoles;
+import io.wifi.starrailexpress.cca.AreasWorldComponent;
 import io.wifi.starrailexpress.cca.SREAbilityPlayerComponent;
 import io.wifi.starrailexpress.cca.SREArmorPlayerComponent;
 import io.wifi.starrailexpress.cca.SREGameWorldComponent;
 import io.wifi.starrailexpress.cca.SREGameWorldComponent.GameStatus;
+import io.wifi.starrailexpress.cca.SREPlayerMoodComponent;
 import io.wifi.starrailexpress.cca.SREPlayerPoisonComponent;
 import io.wifi.starrailexpress.cca.SREPlayerPsychoComponent;
 import io.wifi.starrailexpress.cca.SREPlayerShopComponent;
@@ -43,10 +45,12 @@ import net.minecraft.world.item.UseAnim;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.Blocks;
 import org.agmas.harpymodloader.component.WorldModifierComponent;
+import org.agmas.noellesroles.client.screen.PostmanScreenHandler;
 import org.agmas.noellesroles.component.InfectedPlayerComponent;
 import org.agmas.noellesroles.component.ModComponents;
 import org.agmas.noellesroles.config.NoellesRolesConfig;
 import org.agmas.noellesroles.content.item.HandCuffsItem;
+import org.agmas.noellesroles.content.item.RopeItem;
 import org.agmas.noellesroles.game.roles.innocence.alchemist.AlchemistPlayerComponent;
 import org.agmas.noellesroles.game.roles.innocence.fortuneteller.FortunetellerPlayerComponent;
 import org.agmas.noellesroles.game.roles.innocence.builder.BuilderWallPositions;
@@ -60,6 +64,9 @@ import org.agmas.noellesroles.game.roles.killer.executioner.ShootingFrenzyPlayer
 import org.agmas.noellesroles.game.roles.killer.bomber.BomberPlayerComponent;
 import org.agmas.noellesroles.game.roles.killer.insane_killer.InsaneKillerPlayerComponent;
 import org.agmas.noellesroles.game.roles.killer.ma_chen_xu.MaChenXuPlayerComponent;
+import org.agmas.noellesroles.game.roles.killer.warlock.WarlockDomainManager;
+import org.agmas.noellesroles.game.roles.killer.warlock.WarlockPlayerComponent;
+import org.agmas.noellesroles.game.roles.killer.wraith_assassin.WraithAssassinPlayerComponent;
 import org.agmas.noellesroles.game.roles.neutral.candlebearer.CandleBearerPlayerComponent;
 import org.agmas.noellesroles.game.roles.neutral.thief.ThiefPlayerComponent;
 import org.agmas.noellesroles.game.roles.special.super_loose_end.SuperLooseEndPlayerComponent;
@@ -67,9 +74,12 @@ import org.agmas.noellesroles.gunfx.GunTracerS2CPacket;
 import org.agmas.noellesroles.init.ModEffects;
 import org.agmas.noellesroles.init.ModItems;
 import org.agmas.noellesroles.packet.InsaneKillerAbilityC2SPacket;
+import org.agmas.noellesroles.packet.PostmanC2SPacket;
 import org.agmas.noellesroles.role.ModRoles;
 import org.agmas.noellesroles.role.TraitorAndModifiers;
 import org.agmas.noellesroles.role.touhou.MountainRoles;
+import org.agmas.noellesroles.role.touhou.THMiscRoles;
+import org.agmas.noellesroles.utils.PlayerAim;
 import pro.fazeclan.river.stupid_express.constants.SERoles;
 import pro.fazeclan.river.stupid_express.modifier.refugee.cca.RefugeeComponent;
 
@@ -194,6 +204,148 @@ public final class BuiltinSkillGameTest implements FabricGameTest {
         var psycho = SREPlayerPsychoComponent.KEY.get(target);
         psycho.setPsychoTicks(100);
         psycho.setArmour(1);
+    }
+
+    @GameTest(template = EMPTY_STRUCTURE, batch = "role_items")
+    public void deliveryOnlyConsumesOnMutualConfirmation(GameTestHelper helper) {
+        withTarget(helper, "delivery", (skills, receiver) -> {
+            var sender = skills.player;
+            var start = helper.absolutePos(new BlockPos(1, 10, 1)).getCenter();
+            sender.setPos(start);
+            sender.setYRot(0);
+            sender.setYHeadRot(0); // LivingEntity.getViewVector uses head yaw.
+            sender.setXRot(0);
+            var senderNetwork = ServerNetworkingImpl.getAddon(sender.connection);
+            var receiverNetwork = ServerNetworkingImpl.getAddon(receiver.connection);
+            var open = new PostmanC2SPacket(PostmanC2SPacket.Action.OPEN_DELIVERY, receiver.getUUID());
+            var confirm = new PostmanC2SPacket(PostmanC2SPacket.Action.CONFIRM, receiver.getUUID());
+            for (var role : java.util.List.of(MountainRoles.HATATE, MountainRoles.AYA)) {
+                skills.as(role);
+                sender.getInventory().clearContent();
+                receiver.getInventory().clearContent();
+                sender.getCooldowns().removeCooldown(ModItems.DELIVERY_BOX);
+                sender.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(ModItems.DELIVERY_BOX, 2));
+                receiver.setPos(start.add(0, 0, 6.1));
+                senderNetwork.handle(open);
+                helper.assertTrue(!sender.getCooldowns().isOnCooldown(ModItems.DELIVERY_BOX)
+                        && !(sender.containerMenu instanceof PostmanScreenHandler), "Out of reach started a trade");
+                receiver.setPos(start.add(0, 0, 6));
+                helper.assertTrue(sender.hasLineOfSight(receiver), "Unexpected obstruction at six blocks");
+                helper.assertTrue(PlayerAim.find(sender, 6, sender::hasLineOfSight) == receiver,
+                        "Missed six-block ray from " + sender.getEyePosition() + " along " + sender.getViewVector(1)
+                                + " to " + receiver.getBoundingBox());
+                senderNetwork.handle(open);
+                helper.assertTrue(sender.containerMenu instanceof PostmanScreenHandler
+                        && receiver.containerMenu instanceof PostmanScreenHandler
+                        && sender.getCooldowns().isOnCooldown(ModItems.DELIVERY_BOX), "Missing paired menus or cooldown");
+                sender.containerMenu.getSlot(0).set(new ItemStack(Items.APPLE));
+                receiver.closeContainer();
+                helper.assertTrue(sender.getInventory().countItem(Items.APPLE) == 1
+                        && sender.getInventory().countItem(ModItems.DELIVERY_BOX) == 2
+                        && !(sender.containerMenu instanceof PostmanScreenHandler), "Cancellation lost or duplicated items");
+                sender.getCooldowns().removeCooldown(ModItems.DELIVERY_BOX);
+                receiver.setPos(start.add(0, 0, 2));
+                senderNetwork.handle(open);
+                receiver.containerMenu.getSlot(0).set(new ItemStack(Items.CARROT));
+                senderNetwork.handle(confirm);
+                helper.assertTrue(sender.getInventory().countItem(ModItems.DELIVERY_BOX) == 2, "Charged before second confirmation");
+                receiver.containerMenu.getSlot(0).set(new ItemStack(Items.CARROT, 2));
+                receiverNetwork.handle(new PostmanC2SPacket(PostmanC2SPacket.Action.CONFIRM, sender.getUUID()));
+                helper.assertTrue(sender.getInventory().countItem(ModItems.DELIVERY_BOX) == 2,
+                        "Changing the offer retained the other player's approval");
+                senderNetwork.handle(confirm);
+                helper.assertTrue(sender.getInventory().countItem(ModItems.DELIVERY_BOX) == 1
+                        && sender.getInventory().countItem(Items.CARROT) == 2
+                        && !ModComponents.AYAYAYA.peek(receiver).isDeliveryActive(), "Failed exchange or stale session");
+            }
+        });
+    }
+
+    @GameTest(template = EMPTY_STRUCTURE, batch = "role_items")
+    public void komachiCanPullThroughWallsButRopeCannot(GameTestHelper helper) {
+        withTarget(helper, "pull_probe", (skills, target) -> {
+            skills.as(THMiscRoles.KOMACHI);
+            var player = skills.player;
+            var start = helper.absolutePos(new BlockPos(1, 10, 1)).getCenter();
+            player.setPos(start);
+            player.setXRot(0);
+            player.setYRot(0);
+            player.setYHeadRot(0);
+            var wall = player.blockPosition().offset(0, 2, 3);
+            var level = helper.getLevel();
+            var original = level.getBlockState(wall);
+            var landing = player.blockPosition().offset(0, 1, 1);
+            var originalLanding = level.getBlockState(landing);
+            try {
+                target.setPos(start.add(0, 0, 12.1));
+                helper.assertTrue(RopeItem.findTargetedPlayerInView(level, player, 20) == null, "Rope exceeded 12 blocks");
+                level.setBlockAndUpdate(wall, Blocks.STONE.defaultBlockState());
+                target.setPos(start.add(0, 0, 6));
+                helper.assertTrue(!player.hasLineOfSight(target)
+                        && RopeItem.findTargetedPlayerInView(level, player, 12) == null
+                        && PlayerAim.find(player, 6, player::hasLineOfSight) == null, "Wall failed to block rope or package");
+                target.setPos(start.add(0, 0, 20.1));
+                skills.shift("komachi_pull", false);
+                target.setPos(start.add(0, 0, 20));
+                helper.assertTrue(PlayerAim.find(player, 20, candidate -> true) == target,
+                        "Missed 20-block ray from " + player.getEyePosition() + " along " + player.getViewVector(1)
+                                + " to " + target.getBoundingBox());
+                level.setBlockAndUpdate(landing, Blocks.STONE.defaultBlockState());
+                skills.shift("komachi_pull", false);
+                level.setBlockAndUpdate(landing, originalLanding);
+                skills.shift("komachi_pull", true);
+                helper.assertTrue(target.position().distanceTo(start.add(0, 0, 1)) < 0.01, "Wrong pull destination");
+            } finally {
+                level.setBlockAndUpdate(wall, original);
+                level.setBlockAndUpdate(landing, originalLanding);
+            }
+        });
+    }
+
+    @GameTest(template = EMPTY_STRUCTURE, batch = "role_items")
+    public void warlockBothParticipantsSurviveHeightCheck(GameTestHelper helper) {
+        withTarget(helper, "domain_probe", (skills, target) -> {
+            skills.as(ModRoles.WARLOCK);
+            var player = skills.player;
+            var origin = player.position();
+            var areas = AreasWorldComponent.KEY.get(helper.getLevel());
+            var previous = areas.getPlayArea();
+            try {
+                areas.setPlayArea(player.getBoundingBox().inflate(3));
+                helper.assertTrue(WarlockDomainManager.open(player, WarlockPlayerComponent.KEY.getOrCreate(player), target),
+                        "Could not open domain");
+                for (var participant : java.util.List.of(player, target)) {
+                    SREGameWorldComponent.playerEnvironmentDetection(participant, areas, skills.game);
+                    helper.assertTrue(GameUtils.isPlayerAliveAndSurvival(participant)
+                            && WarlockDomainManager.isInDomain(participant.getUUID()), "Domain participant eliminated");
+                }
+            } finally {
+                WarlockDomainManager.forceEnd(player.getUUID(), player.server);
+                areas.setPlayArea(previous);
+            }
+            helper.assertTrue(player.position().distanceTo(origin) < 0.01 && target.position().distanceTo(origin) < 0.01
+                    && !WarlockDomainManager.isInDomain(target.getUUID()), "Domain did not restore participants");
+        });
+    }
+
+    @GameTest(template = EMPTY_STRUCTURE, batch = "role_items")
+    public void wraithOutlineUsesSyncedEffectAndViewerSan(GameTestHelper helper) {
+        withTarget(helper, "wraith_probe", (skills, target) -> {
+            skills.as(TMMRoles.CIVILIAN);
+            var viewer = skills.player;
+            // Leave the target's role as civilian to model a client without the real role ID.
+            target.addEffect(new MobEffectInstance(ModEffects.WRAITH_DIMENSION, 60));
+            var mood = SREPlayerMoodComponent.KEY.get(viewer);
+            for (int san : new int[]{40, 39, 30, 29, 20, 19, 30, 40}) {
+                mood.setMood(san / 100.0F);
+                helper.assertTrue(WraithAssassinPlayerComponent.canPerceiveWraith(viewer) == (san < 40)
+                        && WraithAssassinPlayerComponent.shouldOutlineWraith(viewer, target) == (san < 30),
+                        "Wrong visibility at SAN " + san);
+            }
+            target.removeEffect(ModEffects.WRAITH_DIMENSION);
+            mood.setMood(0.1F);
+            helper.assertTrue(!WraithAssassinPlayerComponent.shouldOutlineWraith(viewer, target), "Ordinary player highlighted");
+        });
     }
 
     @GameTest(template = EMPTY_STRUCTURE, batch = "role_items")

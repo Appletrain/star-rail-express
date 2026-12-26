@@ -59,11 +59,11 @@ public class AyayayaPlayerComponent implements RoleComponent {
     public void setItem(ItemStack item, boolean issender) {
         if (issender) {
             this.putItem = item.copy();
-            this.senderConfirmed = false;
         } else {
             this.targetItem = item.copy();
-            this.targetConfirmed = false;
         }
+        this.senderConfirmed = false;
+        this.targetConfirmed = false;
         this.sync();
     }
     public void confirm(boolean issender) {

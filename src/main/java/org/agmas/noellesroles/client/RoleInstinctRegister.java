@@ -17,6 +17,7 @@ import org.agmas.noellesroles.game.roles.killer.executioner.ExecutionerPlayerCom
 import org.agmas.noellesroles.game.roles.killer.insane_killer.InsaneKillerPlayerComponent;
 import org.agmas.noellesroles.game.roles.killer.manipulator.ManipulatorPlayerComponent;
 import org.agmas.noellesroles.game.roles.neutral.admirer.AdmirerPlayerComponent;
+import org.agmas.noellesroles.game.roles.killer.wraith_assassin.WraithAssassinPlayerComponent;
 import org.agmas.noellesroles.game.roles.neutral.candlebearer.CandleBearerPlayerComponent;
 import org.agmas.noellesroles.game.roles.neutral.cuckoo.CuckooEggData;
 import org.agmas.noellesroles.game.roles.neutral.mafia.FamilyInstinct;
@@ -36,7 +37,6 @@ import io.wifi.starrailexpress.api.SREGameModes;
 import io.wifi.starrailexpress.api.SRERole;
 import io.wifi.starrailexpress.api.TMMRoles;
 import io.wifi.starrailexpress.cca.SREArmorPlayerComponent;
-import io.wifi.starrailexpress.cca.SREPlayerMoodComponent;
 import io.wifi.starrailexpress.cca.SREPlayerPoisonComponent;
 import io.wifi.starrailexpress.client.SREClient;
 import io.wifi.starrailexpress.content.entity.PlayerBodyEntity;
@@ -553,12 +553,8 @@ public class RoleInstinctRegister {
                         return TrueFalseAndCustomResult.custom(SignedPaperItem.HIGHLIGHT_COLOR);
                     }
                 }
-                if (SREClient.gameComponent.isRole(targetPlayer, ModRoles.WRAITH_ASSASSIN)) {
-                    SRERole selfRole = SREClient.gameComponent != null ? SREClient.gameComponent.getRole(self) : null;
-                    if (selfRole != null && !selfRole.isKiller()) {
-                        int viewerSan = Math.round(SREPlayerMoodComponent.KEY.get(self).getMood() * 100.0f);
-                        if (viewerSan < 40) { return TrueFalseAndCustomResult.custom(0xAA66FF); }
-                    }
+                if (WraithAssassinPlayerComponent.shouldOutlineWraith(self, targetPlayer)) {
+                    return TrueFalseAndCustomResult.custom(0xAA66FF);
                 }
             }
             if (SREClient.gameComponent != null && SREClient.gameComponent.isRole(self, ModRoles.MORTICIAN)) {
