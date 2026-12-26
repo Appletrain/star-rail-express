@@ -1,6 +1,10 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package io.wifi.starrailexpress.game;
 
+import io.wifi.starrailexpress.api.SwallowEvents;
+import io.wifi.starrailexpress.contract.economy.EconomyEvents.LedgerCategory;
+import io.wifi.starrailexpress.cca.SREPlayerMoodComponent;
+import org.agmas.noellesroles.game.roles.neutral.pelican.PelicanManager;
 import io.netty.channel.ChannelHandlerContext;
 import io.netty.channel.ChannelOutboundHandlerAdapter;
 import io.netty.channel.ChannelPromise;
@@ -455,6 +459,62 @@ public final class BugfixWave2GameTest implements FabricGameTest {
                     "Bomber kill detonation should grant guarantee + killer reward (" + expected + "), got " + shop.balance);
         } finally {
             game.gameMode = prevMode;
+            game.clearRoleMap(false);
+            game.setGameStatus(GameStatus.INACTIVE);
+        }
+        helper.succeed();
+    }
+
+    @GameTest(template = EMPTY_STRUCTURE)
+    public void swallowedWraithKeepsWalletAndEnergyThroughPelicanDeath(GameTestHelper helper) {
+        var world = helper.getLevel();
+        var game = SREGameWorldComponent.KEY.get(world);
+        var previous = game.gameMode;
+        try (var host = new TestPlayer(world, "belly_host");
+             var ghost = new TestPlayer(world, "belly_ghost");
+             var civilian = new TestPlayer(world, "belly_civilian")) {
+            game.gameMode = SREGameModes.MURDER;
+            game.setGameStatus(GameStatus.ACTIVE);
+            var pos = helper.absolutePos(new BlockPos(2, 2, 2));
+            for (var player : List.of(host, ghost, civilian)) {
+                player.setGameMode(GameType.ADVENTURE);
+                player.teleportTo(pos.getX(), pos.getY(), pos.getZ());
+            }
+            game.addRole(host, ModRoles.PELICAN, false);
+            game.addRole(ghost, ModRoles.WRAITH_ASSASSIN, false);
+            game.addRole(civilian, TMMRoles.CIVILIAN, false);
+            var wraith = ModComponents.WRAITH_ASSASSIN.getOrCreate(ghost);
+            var wallet = SREPlayerShopComponent.KEY.get(ghost);
+            var mood = SREPlayerMoodComponent.KEY.get(civilian);
+            wallet.initializeBalance(231);
+            wraith.energy = 37;
+            mood.setMood(0.75f);
+            try {
+                PelicanManager.stashPlayer(host, ghost);
+                helper.assertTrue(SwallowEvents.isSwallowed(ghost) && ghost.isSpectator(), "Missing captivity");
+                wallet.tryBuy(0);
+                helper.assertTrue(!wraith.buyDrain(ghost), "Paid drain succeeded while captive");
+                for (int tick = 0; tick < 400; tick++) wraith.serverTick();
+                helper.assertTrue(wraith.energy == 37 && mood.getMood() == 0.75f && wallet.balance == 231,
+                        "Captive drained SAN, spent coins or reset energy");
+                wallet.award(5, LedgerCategory.NATURAL_PASSIVE_INCOME);
+                PelicanManager.onPelicanDeath(host);
+                helper.assertTrue(!SwallowEvents.isSwallowed(ghost) && !ghost.isSpectator()
+                        && wallet.balance == 236 && wraith.energy == 37, "Release changed wallet or stored energy");
+
+                PelicanManager.stashPlayer(host, civilian);
+                mood.addMood(-0.2f);
+                for (int tick = 0; tick < 200; tick++) wraith.serverTick();
+                helper.assertTrue(wraith.energy == 37 && mood.getMood() == 0.75f, "Drained fake or captive SAN");
+                PelicanManager.releasePlayer(civilian);
+                for (int tick = 0; tick < 200; tick++) wraith.serverTick();
+                helper.assertTrue(wraith.energy == 43 && Math.round(mood.getMood() * 100) == 69,
+                        "Expected one real drain after release");
+            } finally {
+                PelicanManager.releaseAllForPelican(host.getUUID(), world.getServer());
+            }
+        } finally {
+            game.gameMode = previous;
             game.clearRoleMap(false);
             game.setGameStatus(GameStatus.INACTIVE);
         }

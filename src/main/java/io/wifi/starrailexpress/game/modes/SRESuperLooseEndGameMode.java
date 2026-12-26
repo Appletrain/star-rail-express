@@ -92,7 +92,7 @@ public class SRESuperLooseEndGameMode extends GameMode {
                 continue;
             }
             boolean alivePlayer = GameUtils.isPlayerAliveAndSurvivalIgnoreShitSplit(player);
-            if (alivePlayer && gameWorldComponent.canAutoAddMoney(player)) {
+            if ((alivePlayer || GameUtils.canReceiveSwallowedIncome(player)) && gameWorldComponent.canAutoAddMoney(player)) {
                 int balanceToAdd = GameConstants.getPassiveMoneyForTick(serverWorld.getGameTime());
                 if (balanceToAdd > 0) {
                     SREPlayerShopComponent.KEY.get(player).award(balanceToAdd, LedgerCategory.NATURAL_PASSIVE_INCOME);

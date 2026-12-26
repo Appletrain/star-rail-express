@@ -394,14 +394,11 @@ public class SREEvilWarGameMode extends GameMode {
         }
 
         for (ServerPlayer player : serverWorld.players()) {
-            if (io.wifi.starrailexpress.api.PlayerParticipationFilter.isExcluded(player)
-                    || !GameUtils.isPlayerAliveAndSurvivalIgnoreShitSplit(player)) {
-                continue;
-            }
+            if (io.wifi.starrailexpress.api.PlayerParticipationFilter.isExcluded(player)) continue;
+            boolean alivePlayer = GameUtils.isPlayerAliveAndSurvivalIgnoreShitSplit(player);
+            if (!alivePlayer && !GameUtils.canReceiveSwallowedIncome(player)) continue;
             SRERole role = gameWorldComponent.getRole(player);
-            if (role == null) {
-                continue;
-            }
+            if (role == null) continue;
 
             if (gameWorldComponent.canAutoAddMoney(player) || role.canUseKiller()) {
                 int balanceToAdd = GameConstants.getPassiveMoneyForTick(serverWorld.getGameTime());
@@ -410,6 +407,7 @@ public class SREEvilWarGameMode extends GameMode {
                 }
             }
 
+            if (!alivePlayer) continue;
             if (role == SpecialGameModeRoles.SUPER_LOOSE_END) {
                 if (elapsed >= 2400L && !player.hasEffect(MobEffects.MOVEMENT_SPEED)) {
                     GameUtils.forceKillPlayer(player, true, null, Noellesroles.id("super_loose_end_exhausted"));

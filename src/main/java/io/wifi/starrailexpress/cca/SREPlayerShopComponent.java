@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package io.wifi.starrailexpress.cca;
+import io.wifi.starrailexpress.api.SwallowEvents;
 import io.wifi.starrailexpress.game.ProductionBalance;
 import io.wifi.starrailexpress.contract.match.RoleBalancePreset.Role;
 import io.wifi.starrailexpress.game.SuccessfulShopEffectScope;
@@ -202,9 +203,14 @@ public class SREPlayerShopComponent implements RoleComponent, ServerTickingCompo
         sync();
     }
 
+    public void onSwallowChanged() {
+        quotes.clear();
+        sync(); // writeToSyncNbt refreshes the owner quote against the new state.
+    }
+
     private boolean refreshQuote(ServerPlayer buyer) {
         var account = ShopRound.active(buyer);
-        var role = account == null || !GameUtils.isPlayerAliveAndSurvival(buyer)
+        var role = account == null || SwallowEvents.isSwallowed(buyer) || !GameUtils.isPlayerAliveAndSurvival(buyer)
                 ? null : SREGameWorldComponent.KEY.get(buyer.serverLevel()).getRole(buyer);
         return quotes.refresh(account, role == null ? null : role.identifier(), RolePacks.revision(),
                 buyer.serverLevel().getGameTime());
@@ -213,6 +219,8 @@ public class SREPlayerShopComponent implements RoleComponent, ServerTickingCompo
     /** The int overload is retained for trusted in-process callers. Network orders resolve by identity. */
     public void tryBuy(int index) {
         if (!(player instanceof ServerPlayer buyer) || purchasing) return;
+        // All entry points (including an already open shop and index-only callers) converge here.
+        if (SwallowEvents.isSwallowed(buyer)) return;
         if (!buyer.getServer().isSameThread()) throw new IllegalStateException("Shop purchases require the server thread");
         var account = ShopRound.active(buyer);
         if (account == null) {

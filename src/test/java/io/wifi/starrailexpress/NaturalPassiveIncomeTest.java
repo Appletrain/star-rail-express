@@ -196,6 +196,7 @@ class NaturalPassiveIncomeTest {
         int awardCalls = 0;
         boolean checksExcluded = false;
         boolean checksEliminated = false;
+        boolean checksSwallowedIncome = false;
         boolean resolvesTier = false;
         List<String> ledgerCategories = new ArrayList<>();
         for (var insn : loop.instructions) {
@@ -213,6 +214,10 @@ class NaturalPassiveIncomeTest {
                         && "isPlayerEliminated".equals(call.name)) {
                     checksEliminated = true;
                 }
+                if ("io/wifi/starrailexpress/game/GameUtils".equals(call.owner)
+                        && "canReceiveSwallowedIncome".equals(call.name)) {
+                    checksSwallowedIncome = true;
+                }
                 if ("io/wifi/starrailexpress/game/modes/SREMurderGameMode".equals(call.owner)
                         && "resolvePassiveIncomeTier".equals(call.name)) {
                     resolvesTier = true;
@@ -226,6 +231,7 @@ class NaturalPassiveIncomeTest {
         assertEquals(List.of("NATURAL_PASSIVE_INCOME", "NATURAL_PASSIVE_INCOME"), ledgerCategories,
                 "All natural economy payouts must be booked under NATURAL_PASSIVE_INCOME");
         assertTrue(checksExcluded, "Natural passive income must skip excluded players");
+        assertTrue(checksSwallowedIncome, "Taotie captives must retain their original passive income tier");
         assertTrue(checksEliminated, "Natural passive income must skip eliminated players");
         assertTrue(resolvesTier, "tickServerGameLoop must delegate tier classification to resolvePassiveIncomeTier");
     }

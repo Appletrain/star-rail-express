@@ -1,6 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package org.agmas.noellesroles;
 
+import io.wifi.starrailexpress.api.SwallowEvents;
+import io.wifi.starrailexpress.cca.SREPlayerMoodComponent;
+import io.wifi.starrailexpress.cca.SREPlayerShopComponent;
 import io.wifi.starrailexpress.SRE;
 import io.wifi.starrailexpress.SREConfig;
 import io.wifi.starrailexpress.cca.SREGameWorldComponent;
@@ -54,6 +57,11 @@ import org.jetbrains.annotations.Nullable;
 final class BuiltinEconomyHooks implements BuiltinRoleModuleHooks {
     static void install() {
         BuiltinRoleModuleHooks.install(new BuiltinEconomyHooks());
+        SwallowEconomyAudit.register();
+        SwallowEvents.SWALLOW_CHANGED.register((player, host, phase) -> {
+            SREPlayerShopComponent.KEY.get(player).onSwallowChanged();
+            SREPlayerMoodComponent.KEY.get(player).sync();
+        });
         WeaponUsePredicates.ALLOW_GUN_PICKUP.register((player, stack) ->
                 !SREItemUtils.hasItem(player, ModItems.SHERIFF_REVOLVER));
         EconomyEvents.MODIFY_BALANCE_MUTATION.register(EconomyEvents.PHASE_MODIFIER, (ctx, plan) -> {
