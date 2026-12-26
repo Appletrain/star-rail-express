@@ -19,6 +19,7 @@ import org.agmas.noellesroles.game.roles.killer.manipulator.ManipulatorPlayerCom
 import org.agmas.noellesroles.game.roles.neutral.admirer.AdmirerPlayerComponent;
 import org.agmas.noellesroles.game.roles.neutral.candlebearer.CandleBearerPlayerComponent;
 import org.agmas.noellesroles.game.roles.neutral.cuckoo.CuckooEggData;
+import org.agmas.noellesroles.game.roles.neutral.mafia.FamilyInstinct;
 import org.agmas.noellesroles.game.roles.neutral.monokuma.MonokumaEventHandler;
 import org.agmas.noellesroles.game.roles.neutral.pelican.PelicanPlayerComponent;
 import org.agmas.noellesroles.game.roles.neutral.wayfarer.WayfarerPlayerComponent;
@@ -478,17 +479,11 @@ public class RoleInstinctRegister {
                     var selfRole = SREClient.gameComponent.getRole(viewer);
                     if (selfRole == null || !selfRole.isMafiaTeam())
                         return TrueFalseAndCustomResult.pass();
-                    if (target instanceof Player targetPlayer) {
-                        var targetRole = SREClient.gameComponent.getRole(targetPlayer);
-                        if (targetRole != null && targetRole.isMafiaTeam()) {
-                            if (SREClient.gameComponent.isRole(targetPlayer, ModRoles.GODFATHER))
-                                return TrueFalseAndCustomResult.custom(new Color(135, 206, 235).getRGB());
-                            return TrueFalseAndCustomResult.custom(new Color(139, 69, 19).getRGB());
-                        }
-                        if (viewer.distanceTo(targetPlayer) > 20.0D)
-                            return TrueFalseAndCustomResult.disallow();
-                    }
-                    return TrueFalseAndCustomResult.pass();
+                    if (!(target instanceof Player targetPlayer) || targetPlayer == viewer)
+                        return TrueFalseAndCustomResult.pass();
+                    return FamilyInstinct.highlight(
+                            SREClient.gameComponent.getInstinctColorOverride(targetPlayer.getUUID()),
+                            viewer.distanceToSqr(targetPlayer));
                 });
     }
     private static void registerTargetHighlights() {

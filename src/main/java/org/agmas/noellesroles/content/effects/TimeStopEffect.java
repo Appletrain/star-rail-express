@@ -3,12 +3,14 @@ package org.agmas.noellesroles.content.effects;
 import io.wifi.starrailexpress.api.SRERole;
 import io.wifi.starrailexpress.cca.SREGameTimeComponent;
 import io.wifi.starrailexpress.cca.SREGameWorldComponent;
+import io.wifi.starrailexpress.game.GameConstants;
 import io.wifi.starrailexpress.game.GameUtils;
 import io.wifi.starrailexpress.network.RemoveStatusBarPayload;
 import io.wifi.starrailexpress.network.TriggerStatusBarPayload;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.protocol.game.ServerboundMovePlayerPacket;
+import net.minecraft.resources.ResourceKey;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.ServerTickRateManager;
@@ -22,6 +24,7 @@ import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.ai.attributes.AttributeMap;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.flag.FeatureFlagSet;
+import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.Vec3;
 import org.agmas.harpymodloader.component.WorldModifierComponent;
 import org.agmas.noellesroles.commands.BroadcastCommand;
@@ -38,6 +41,11 @@ import java.util.concurrent.CopyOnWriteArrayList;
 
 public class TimeStopEffect extends MobEffect {
     public record FrozenAnchor(Vec3 pos, float yRot, float xRot) {}
+
+    // Server thread only. Passive time-stop immunity does not confer ownership.
+    private record KnifeReturn(ResourceKey<Level> dimension, Vec3 position) {}
+    private static UUID initiator;
+    private static KnifeReturn lastKnifeKill;
 
     public static List<UUID> canMovePlayers = new CopyOnWriteArrayList<>();
     public static Map<UUID, Vec3> clientPositions = new ConcurrentHashMap<>();
@@ -94,7 +102,9 @@ public class TimeStopEffect extends MobEffect {
         canMovePlayers.clear();
         SERVER_FROZEN_ANCHORS.clear();
         LAST_SNAP_BACK_TICK.clear();
-        addCanMovePlayer(serverPlayer.getUUID());
+        initiator = serverPlayer.getUUID();
+        lastKnifeKill = null;
+        addCanMovePlayer(initiator);
         SREGameWorldComponent gameWorldComponent = SREGameWorldComponent.KEY.get(serverPlayer.level());
         var broadcastMessage = displaySkillTitle;
         SREGameTimeComponent gameTimeComponent = SREGameTimeComponent.KEY.get(serverPlayer.level());
@@ -199,8 +209,36 @@ public class TimeStopEffect extends MobEffect {
         LAST_SNAP_BACK_TICK.put(player.getUUID(), player.level().getGameTime());
     }
 
+    public static void onPlayerDeath(Player victim, Player killer, ResourceLocation reason) {
+        if (freezeTime <= 0 || initiator == null) return;
+        if (initiator.equals(victim.getUUID())) {
+            clearKnifeReturn();
+        } else if (killer instanceof ServerPlayer player && initiator.equals(player.getUUID())
+                && GameConstants.DeathReasons.KNIFE.equals(reason) && GameUtils.isPlayerAliveAndSurvival(player)) {
+            lastKnifeKill = new KnifeReturn(player.level().dimension(), player.position());
+        }
+    }
+
+    private static void clearKnifeReturn() {
+        initiator = null;
+        lastKnifeKill = null;
+    }
+
     private static void finishTimeStop(MinecraftServer server, boolean applyEndInvisibility) {
+        UUID owner = initiator;
+        KnifeReturn destination = lastKnifeKill;
+        clearKnifeReturn();
         for (ServerPlayer player : server.getPlayerList().getPlayers()) {
+            if (destination != null && player.getUUID().equals(owner)
+                    && player.level().dimension().equals(destination.dimension())
+                    && GameUtils.isPlayerAliveAndSurvival(player)) {
+                Vec3 pos = destination.position();
+                if (player.isPassenger()) player.stopRiding();
+                player.connection.teleport(pos.x, pos.y, pos.z, player.getYRot(), player.getXRot());
+                player.setDeltaMovement(Vec3.ZERO);
+                player.resetFallDistance();
+                player.hurtMarked = true;
+            }
             if (applyEndInvisibility && canMovePlayers.contains(player.getUUID())) {
                 player.addEffect(new MobEffectInstance(MobEffects.INVISIBILITY, 5, 0, false, false, false));
             }
@@ -214,6 +252,7 @@ public class TimeStopEffect extends MobEffect {
     }
 
     public static void forceStop(MinecraftServer server) {
+        clearKnifeReturn();
         freezeTime = 0;
         freezeStatedTime = 0;
         freezeMaxTime = 0;

@@ -47,6 +47,7 @@ import org.agmas.harpymodloader.component.WorldModifierComponent;
 import org.agmas.noellesroles.*;
 import org.agmas.noellesroles.cca.C4BackComponent;
 import org.agmas.noellesroles.component.DeathPenaltyComponent;
+import org.agmas.noellesroles.content.effects.TimeStopEffect;
 import org.agmas.noellesroles.component.DefibrillatorComponent;
 import org.agmas.noellesroles.component.InfectedPlayerComponent;
 import org.agmas.noellesroles.component.ModComponents;
@@ -686,6 +687,8 @@ public class NRDeathEvents {
         });
     }
     private static void registerOnPlayerDeathWithKiller() {
+        // OnPlayerKilledPlayerIdentifier runs before shields and death vetoes.
+        OnPlayerDeathWithKiller.EVENT.register(TimeStopEffect::onPlayerDeath);
         OnPlayerDeathWithKiller.EVENT.register((victim, killer, reason) -> {
             if (killer == null || !SREGameWorldComponent.KEY.get(killer.level()).isRole(killer, ModRoles.RAVEN))
                 return;

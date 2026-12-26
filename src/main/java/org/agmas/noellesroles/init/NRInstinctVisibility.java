@@ -9,6 +9,7 @@ import io.wifi.starrailexpress.game.GameConstants;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import org.agmas.noellesroles.game.roles.killer.wraith_assassin.WraithAssassinPlayerComponent;
+import org.agmas.noellesroles.game.roles.neutral.mafia.FamilyInstinct;
 import org.agmas.noellesroles.role.ModRoles;
 import org.agmas.noellesroles.role.touhou.RedHouseRoles;
 import org.agmas.noellesroles.utils.RoleUtils;
@@ -85,6 +86,11 @@ public final class NRInstinctVisibility {
             int san = WraithAssassinPlayerComponent.getSan(target);
             if (san < 10) return InstinctOverride.color(0xFF2C8DFF);
             if (san < 30) return InstinctOverride.color(0xFFFFD84A);
+        }
+        if (viewerRole.isMafiaTeam() && targetRole.isMafiaTeam()) {
+            return InstinctOverride.color(FamilyInstinct.color(
+                    RoleUtils.compareRole(viewerRole, ModRoles.GODFATHER),
+                    RoleUtils.compareRole(targetRole, ModRoles.GODFATHER)));
         }
         // Commander sees vigilante-team targets within 5 blocks in blue
         if (RoleUtils.compareRole(viewerRole, ModRoles.COMMANDER)
