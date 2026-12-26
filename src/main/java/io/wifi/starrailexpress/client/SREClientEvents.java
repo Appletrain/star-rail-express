@@ -6,7 +6,6 @@ import io.wifi.starrailexpress.cca.SREAbilityPlayerComponent;
 import io.wifi.starrailexpress.cca.SREGameWorldComponent;
 import io.wifi.starrailexpress.cca.SREPlayerMoodComponent;
 import io.wifi.starrailexpress.cca.SREPlayerPsychoComponent;
-import io.wifi.starrailexpress.client.util.ClientSkinCache;
 import io.wifi.starrailexpress.content.item.DisguiseEffectSync;
 import io.wifi.starrailexpress.event.client.OnGameStartedClient;
 import io.wifi.starrailexpress.event.client.OnRenderRoleName;
@@ -16,12 +15,10 @@ import io.wifi.starrailexpress.util.TrueFalseAndCustomResult;
 import io.wifi.starrailexpress.util.TrueFalseResult;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.multiplayer.PlayerInfo;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.player.Player;
-import net.minecraft.world.scores.PlayerTeam;
 import org.agmas.harpymodloader.component.WorldModifierComponent;
 import org.agmas.noellesroles.ConfigWorldComponent;
 import org.agmas.noellesroles.client.ClientAmonState;
@@ -48,11 +45,6 @@ import pro.fazeclan.river.stupid_express.role.arsonist.cca.DousedPlayerComponent
 import pro.fazeclan.river.stupid_express.role.necromancer.cca.NecromancerComponent;
 import java.util.UUID;
 public class SREClientEvents {
-    private static Component getDisplayName(PlayerInfo playerInfo) {
-        MutableComponent mutableComponent = PlayerTeam.formatNameForTeam(playerInfo.getTeam(),
-                Component.literal(playerInfo.getProfile().getName()));
-        return mutableComponent;
-    }
     private static boolean hasActiveJebModifier(Player player) {
         if (player == null || player.level() == null || SRE.isLobby || SREClient.isInLobby) {
             return false;
@@ -201,12 +193,9 @@ public class SREClientEvents {
         OnRenderRoleName.RENDER_PLAYER_NAME.register((___player, target, ctx, delta, font) -> {
             UUID disguiseTarget = ClientAmonState.disguiseTargetFor(target.getUUID());
             if (disguiseTarget != null) {
-                PlayerInfo targetInfo = ClientSkinCache.getCachedPlayerInfo(disguiseTarget);
-                if (targetInfo != null && targetInfo.getProfile() != null && targetInfo.getProfile().getId() != null) {
-                    return TrueFalseAndCustomResult.custom(getDisplayName(targetInfo));
-                }
-                if (disguiseTarget.equals(target.getUUID())) {
-                    return TrueFalseAndCustomResult.custom(target.getDisplayName());
+                Component resolved = DisguisedNameResolver.resolve(target, disguiseTarget);
+                if (resolved != null) {
+                    return TrueFalseAndCustomResult.custom(resolved);
                 }
             }
             return TrueFalseAndCustomResult.pass();
@@ -214,11 +203,10 @@ public class SREClientEvents {
         OnRenderRoleName.RENDER_PLAYER_NAME.register((___player, target, ctx, delta, font) -> {
             UUID stolenTarget = ClientSkincrawlerState.stolenSkinFor(target.getUUID());
             if (stolenTarget != null) {
-                PlayerInfo targetInfo = ClientSkinCache.getCachedPlayerInfo(stolenTarget);
-                if (targetInfo != null && targetInfo.getProfile() != null && targetInfo.getProfile().getId() != null) {
-                    return TrueFalseAndCustomResult.custom(getDisplayName(targetInfo));
+                Component resolved = DisguisedNameResolver.resolve(target, stolenTarget);
+                if (resolved != null) {
+                    return TrueFalseAndCustomResult.custom(resolved);
                 }
-                if (stolenTarget.equals(target.getUUID())) { return TrueFalseAndCustomResult.custom(target.getDisplayName()); }
             }
             return TrueFalseAndCustomResult.pass();
         });
@@ -228,20 +216,16 @@ public class SREClientEvents {
             }
             UUID embalmerTarget = ClientEmbalmerState.replacement(target.getUUID());
             if (embalmerTarget != null && ClientEmbalmerState.isActive()) {
-                PlayerInfo targetInfo = ClientSkinCache.getCachedPlayerInfo(embalmerTarget);
-                if (targetInfo != null && targetInfo.getProfile() != null && targetInfo.getProfile().getId() != null) {
-                    return TrueFalseAndCustomResult.custom(getDisplayName(targetInfo));
+                Component resolved = DisguisedNameResolver.resolve(target, embalmerTarget);
+                if (resolved != null) {
+                    return TrueFalseAndCustomResult.custom(resolved);
                 }
             }
             var mocca = MorphlingPlayerComponent.KEY.getNullable(target);
-            if (mocca != null && mocca.getMorphTicks() > 0) {
-                PlayerInfo targetInfo = ClientSkinCache.getCachedPlayerInfo(mocca.disguise);
-                if (targetInfo != null && targetInfo.getProfile() != null && targetInfo.getProfile().getId() != null) {
-                    return TrueFalseAndCustomResult.custom(getDisplayName(targetInfo));
-                } else {
-                }
-                if (mocca.disguise != null && mocca.disguise.equals(target.getUUID())) {
-                    return TrueFalseAndCustomResult.custom(target.getDisplayName());
+            if (mocca != null && mocca.getMorphTicks() > 0 && mocca.disguise != null) {
+                Component resolved = DisguisedNameResolver.resolve(target, mocca.disguise);
+                if (resolved != null) {
+                    return TrueFalseAndCustomResult.custom(resolved);
                 }
             }
             return TrueFalseAndCustomResult.pass();
