@@ -109,6 +109,7 @@ class io/wifi/starrailexpress/cca/SREGameTimeComponent public java/lang/Object o
   method getTime public ()I - -
   method addTime public (I)V - -
   method setTime public (I)V - -
+  method getResetTime public ()I - -
 
 class io/wifi/starrailexpress/cca/SREGameWorldComponent public java/lang/Object org/ladysnake/cca/api/v3/component/sync/AutoSyncedComponent,org/ladysnake/cca/api/v3/component/tick/ServerTickingComponent,org/ladysnake/cca/api/v3/component/tick/ClientTickingComponent -
   method roleView public ()Ljava/util/Map; ()Ljava/util/Map<Ljava/util/UUID;Lio/wifi/starrailexpress/api/SRERole;>; -
@@ -253,6 +254,10 @@ class io/wifi/starrailexpress/cca/SREPlayerTaskComponent public java/lang/Object
   method drinkCocktail public ()V - -
   method writeToSyncNbt public (Lnet/minecraft/nbt/CompoundTag;Lnet/minecraft/core/HolderLookup$Provider;)V - -
   method readFromSyncNbt public (Lnet/minecraft/nbt/CompoundTag;Lnet/minecraft/core/HolderLookup$Provider;)V - -
+  field timesGotten public,final Ljava/util/Map; Ljava/util/Map<Lio/wifi/starrailexpress/cca/SREPlayerTaskComponent$Task;Ljava/lang/Integer;>;
+  field moodWhenTaskAssigned public F -
+  field refreshStartTick public J -
+  method generateTask public ()Lio/wifi/starrailexpress/cca/SREPlayerTaskComponent$TrainTask; - -
 
 class io/wifi/starrailexpress/cca/SREPlayerTaskComponent$DrinkTask public java/lang/Object io/wifi/starrailexpress/cca/SREPlayerTaskComponent$TrainTask -
   inner io/wifi/starrailexpress/cca/SREPlayerTaskComponent$DrinkTask public,static io/wifi/starrailexpress/cca/SREPlayerTaskComponent DrinkTask

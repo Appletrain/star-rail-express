@@ -65,6 +65,8 @@ class io/wifi/starrailexpress/game/GameConstants public java/lang/Object - -
   method getBlackoutCooldownGlobal public,static ()I - -
   method getPsychoModeArmour public,static ()I - -
   method getPsychoTimer public,static ()I - -
+  method getDynamicMinTaskCooldown public,static (J)I - -
+  method getDynamicMaxTaskCooldown public,static (J)I - -
 
 class io/wifi/starrailexpress/game/GameConstants$DeathReasons public java/lang/Object - -
   inner io/wifi/starrailexpress/game/GameConstants$DeathReasons public,static io/wifi/starrailexpress/game/GameConstants DeathReasons
@@ -865,6 +867,7 @@ class org/agmas/noellesroles/utils/RoleUtils public org/agmas/noellesroles/utils
   method getTeamNameWithoutColor public,static (I)Lnet/minecraft/network/chat/Component; - -
   method getPlayerRole public,static (Lnet/minecraft/world/entity/player/Player;)Lio/wifi/starrailexpress/api/SRERole; - -
   method isPlayerTheJob public,static (Lnet/minecraft/world/entity/player/Player;Lio/wifi/starrailexpress/api/SRERole;)Z - -
+  method compareRole public,static (Lio/wifi/starrailexpress/api/SRERole;Lio/wifi/starrailexpress/api/SRERole;)Z - -
 
 class pro/fazeclan/river/stupid_express/StupidExpress public java/lang/Object net/fabricmc/api/ModInitializer -
   method getEnableRoles public,static (Z)Ljava/util/List; (Z)Ljava/util/List<Lio/wifi/starrailexpress/api/SRERole;>; -
