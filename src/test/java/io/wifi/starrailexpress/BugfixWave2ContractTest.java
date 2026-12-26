@@ -3,6 +3,8 @@ package io.wifi.starrailexpress;
 
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
+import net.minecraft.network.chat.contents.TranslatableContents;
+import org.agmas.noellesroles.client.hud.roles.NecromancerHud;
 import org.junit.jupiter.api.Test;
 
 import java.io.IOException;
@@ -10,6 +12,7 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -132,6 +135,21 @@ final class BugfixWave2ContractTest {
                 "NRInstinctVisibility must provide server colors for Furandoru->Pachuri and Pachuri->Furandoru");
         assertTrue(clientInstinct.contains("getInstinctColorOverride(targetPlayer.getUUID())"),
                 "RoleInstinctRegister must consume server instinct color overrides");
+    }
+
+    @Test
+    void reviveCooldownShowsSecondsAndChargesInEachLanguage() throws IOException {
+        var text = (TranslatableContents) NecromancerHud.cooldownText(221, 3).getContents();
+        for (String lang : new String[]{"zh_cn.json", "zh_tw.json", "en_us.json"}) {
+            var hud = JsonParser.parseString(readSource("src/main/resources/assets/noellesroles/lang/" + lang)).getAsJsonObject();
+            String message = hud.get(text.getKey()).getAsString().formatted(text.getArgs());
+            assertTrue(message.contains("12") && message.contains("3"), message);
+
+            var intro = readIntroLang(lang);
+            assertEquals(intro.get("info.screen.roleid.cat_killer"), intro.get("role.bouns.cat_killer.intro"));
+            assertEquals(intro.get("info.screen.roleid.cat_necromancer"), intro.get("role.wifi.cat_necromancer.intro"));
+            assertEquals(intro.get("info.screen.roleid.necromancer"), intro.get("role.stupid_express.necromancer.intro"));
+        }
     }
 
     @Test

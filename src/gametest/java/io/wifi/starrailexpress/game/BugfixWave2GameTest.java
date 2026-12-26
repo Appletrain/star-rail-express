@@ -4,19 +4,26 @@ package io.wifi.starrailexpress.game;
 import io.netty.channel.ChannelHandlerContext;
 import io.netty.channel.ChannelOutboundHandlerAdapter;
 import io.netty.channel.ChannelPromise;
-import io.wifi.starrailexpress.SRE;
 import io.wifi.starrailexpress.api.RoleVisibilityService;
 import io.wifi.starrailexpress.api.SREGameModes;
+import io.wifi.starrailexpress.api.SRERole;
 import io.wifi.starrailexpress.api.TMMRoles;
 import io.wifi.starrailexpress.cca.SREAbilityPlayerComponent;
 import io.wifi.starrailexpress.cca.SREArmorPlayerComponent;
 import io.wifi.starrailexpress.cca.SREGameTimeComponent;
-import io.wifi.starrailexpress.cca.SREGameWorldComponent;
 import io.wifi.starrailexpress.cca.SREGameWorldComponent.GameStatus;
+import io.wifi.starrailexpress.cca.SREGameWorldComponent;
+import io.wifi.starrailexpress.cca.SREPlayerPsychoComponent;
 import io.wifi.starrailexpress.cca.SREPlayerShopComponent;
 import io.wifi.starrailexpress.cca.SRERoleWorldComponent;
+import io.wifi.starrailexpress.contract.combat.PlayerEliminationEvents;
+import io.wifi.starrailexpress.event.AfterShieldAllowPlayerDeathWithKiller;
+import io.wifi.starrailexpress.event.OnPlayerDeathWithKiller;
+import io.wifi.starrailexpress.event.RoleChangeGuard;
 import io.wifi.starrailexpress.game.LifecycleGameTest.TestPlayer;
+import io.wifi.starrailexpress.index.TMMEntities;
 import io.wifi.starrailexpress.index.TMMItems;
+import net.fabricmc.fabric.api.event.player.UseEntityCallback;
 import net.fabricmc.fabric.api.gametest.v1.FabricGameTest;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.component.DataComponents;
@@ -25,11 +32,15 @@ import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.protocol.common.ClientboundCustomPayloadPacket;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionHand;
+import net.minecraft.world.InteractionResult;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
 import net.minecraft.world.item.component.CustomData;
 import net.minecraft.world.level.GameType;
+import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.phys.AABB;
 import org.agmas.noellesroles.component.DefibrillatorComponent;
@@ -48,10 +59,12 @@ import org.agmas.noellesroles.role.ModRoles;
 import org.agmas.noellesroles.role.touhou.RedHouseRoles;
 import org.agmas.noellesroles.utils.RoleUtils;
 import org.ladysnake.cca.internal.base.ComponentUpdatePayload;
+import pro.fazeclan.river.stupid_express.constants.SERoles;
 import pro.fazeclan.river.stupid_express.modifier.refugee.cca.RefugeeComponent;
 import pro.fazeclan.river.stupid_express.role.necromancer.cca.NecromancerComponent;
 
 import java.lang.reflect.Method;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
 
@@ -59,6 +72,7 @@ public final class BugfixWave2GameTest implements FabricGameTest {
 
     private static final class RoleViewCapture extends ChannelOutboundHandlerAdapter {
         final SRERoleWorldComponent client = new SRERoleWorldComponent(null);
+        final NecromancerComponent charges = new NecromancerComponent(null);
         final TestPlayer player;
 
         RoleViewCapture(TestPlayer player) {
@@ -68,12 +82,19 @@ public final class BugfixWave2GameTest implements FabricGameTest {
 
         @Override public void write(ChannelHandlerContext context, Object packet, ChannelPromise promise) throws Exception {
             if (packet instanceof ClientboundCustomPayloadPacket custom
-                    && custom.payload() instanceof ComponentUpdatePayload<?> update
-                    && update.componentKeyId().equals(SRERoleWorldComponent.KEY.getId())) {
-                var buffer = new RegistryFriendlyByteBuf(update.buf().duplicate(), player.registryAccess());
-                client.applySyncPacket(buffer);
+                    && custom.payload() instanceof ComponentUpdatePayload<?> update) {
+                if (update.componentKeyId().equals(SRERoleWorldComponent.KEY.getId())) {
+                    client.applySyncPacket(new RegistryFriendlyByteBuf(update.buf().duplicate(), player.registryAccess()));
+                } else if (update.componentKeyId().equals(NecromancerComponent.KEY.getId())) {
+                    charges.applySyncPacket(new RegistryFriendlyByteBuf(update.buf().duplicate(), player.registryAccess()));
+                }
             }
             super.write(context, packet, promise);
+        }
+
+        int revives() {
+            player.channel.runPendingTasks();
+            return charges.getAvailableRevives();
         }
 
         SRERoleWorldComponent view() {
@@ -87,43 +108,151 @@ public final class BugfixWave2GameTest implements FabricGameTest {
         var world = helper.getLevel();
         var game = SREGameWorldComponent.KEY.get(world);
         var prevMode = game.gameMode;
+        boolean prevSkills = game.isSkillAvailable;
         var nc = NecromancerComponent.KEY.get(world);
-        try (var revivedKiller = new TestPlayer(world, "necro_rev_killer");
-             var catTimeout = new TestPlayer(world, "cat_timeout");
-             var catSlain = new TestPlayer(world, "cat_slain");
+        try (var caster = new TestPlayer(world, "necro_caster");
+             var target = new TestPlayer(world, "necro_target");
              var sheriff = new TestPlayer(world, "necro_sheriff")) {
             game.gameMode = SREGameModes.MURDER;
             game.setGameStatus(GameStatus.ACTIVE);
+            game.isSkillAvailable = true;
+            var wire = new RoleViewCapture(caster);
             nc.reset();
-            for (var p : List.of(revivedKiller, catTimeout, catSlain, sheriff)) {
-                p.setGameMode(GameType.ADVENTURE);
-            }
-            game.addRole(revivedKiller, TMMRoles.KILLER, false);
-            game.addRole(catTimeout, BounsRoles.CAT_KILLER, false);
-            game.addRole(catSlain, BounsRoles.CAT_KILLER, false);
+            nc.increaseAvailableRevives();
+            game.addRole(caster, SERoles.NECROMANCER, false);
+            game.addRole(target, TMMRoles.CIVILIAN, false);
             game.addRole(sheriff, TMMRoles.VIGILANTE, false);
+            caster.setGameMode(GameType.ADVENTURE);
+            target.setGameMode(GameType.SPECTATOR);
+            sheriff.setGameMode(GameType.ADVENTURE);
+            var ability = SREAbilityPlayerComponent.KEY.get(caster);
 
-            nc.markRevived(revivedKiller.getUUID());
-            nc.markRevived(catTimeout.getUUID());
-            nc.markRevived(catSlain.getUUID());
+            // Reuse the same UUID. A prior revival must not exclude the next death.
+            for (int i = 0; i < 2; i++) {
+                reviveFromBody(helper, caster, target, TMMRoles.KILLER);
+                GameUtils.killPlayer(target, true, sheriff, GameConstants.DeathReasons.KNIFE);
+                helper.assertTrue(target.isSpectator() && nc.getAvailableRevives() == 1
+                        && wire.revives() == 1 && ability.hasCooldown(), "Missing regular killer refund during cooldown");
+            }
 
-            // 1. Revived regular killer dies -> refunds 1 revive charge
-            GameUtils.killPlayer(revivedKiller, false, sheriff, GameConstants.DeathReasons.KNIFE);
-            helper.assertTrue(nc.getAvailableRevives() == 1,
-                    "Revived killer death should refund revive charge, got " + nc.getAvailableRevives());
+            game.addRole(caster, BounsRoles.CAT_NECROMANCER, false);
+            reviveFromBody(helper, caster, target, BounsRoles.CAT_KILLER);
+            var psycho = SREPlayerPsychoComponent.KEY.get(target);
+            helper.assertTrue(psycho.getPsychoTicks() > 0, "Cat revival did not start psycho mode");
+            psycho.setArmour(1);
+            GameUtils.killPlayer(target, true, sheriff, GameConstants.DeathReasons.KNIFE);
+            helper.assertTrue(!target.isSpectator() && psycho.getArmour() == 0 && psycho.getPsychoTicks() > 0
+                    && nc.getAvailableRevives() == 0, "Shielded attack stopped psycho mode or refunded a charge");
 
-            // 2. Cat Killer dies naturally from psycho timeout -> must NOT refund
-            GameUtils.killPlayer(catTimeout, false, null, SRE.wifiId("cat_killer"));
-            helper.assertTrue(nc.getAvailableRevives() == 1,
-                    "Cat Killer psycho timeout must not refund revive charge, got " + nc.getAvailableRevives());
+            var targetId = target.getUUID();
+            record Death(UUID killer, ResourceLocation cause) {}
+            var deaths = new ArrayList<Death>();
+            OnPlayerDeathWithKiller.EVENT.register((victim, killer, reason) -> {
+                if (targetId.equals(victim.getUUID())) {
+                    deaths.add(new Death(killer == null ? null : killer.getUUID(), reason));
+                }
+            });
+            boolean[] veto = {true};
+            AfterShieldAllowPlayerDeathWithKiller.EVENT.register((victim, killer, reason) ->
+                    !veto[0] || !targetId.equals(victim.getUUID()));
+            GameUtils.killPlayer(target, true, sheriff, GameConstants.DeathReasons.KNIFE);
+            veto[0] = false;
+            helper.assertTrue(!target.isSpectator() && psycho.getPsychoTicks() > 0
+                    && nc.getAvailableRevives() == 0, "Vetoed death stopped psycho mode or refunded a charge");
 
-            // 3. Cat Killer killed by another player -> refunds 1 revive charge
-            GameUtils.killPlayer(catSlain, false, sheriff, GameConstants.DeathReasons.KNIFE);
-            helper.assertTrue(nc.getAvailableRevives() == 2,
-                    "Cat Killer slain by another player must refund revive charge, got " + nc.getAvailableRevives());
+            GameUtils.killPlayer(target, true, sheriff, GameConstants.DeathReasons.KNIFE);
+            helper.assertTrue(deaths.equals(List.of(new Death(sheriff.getUUID(), GameConstants.DeathReasons.KNIFE))),
+                    "Cat death lost its original killer or cause: " + deaths);
+            helper.assertTrue(target.isSpectator() && psycho.getPsychoTicks() <= 0 && ability.hasCooldown()
+                    && nc.getAvailableRevives() == 1 && wire.revives() == 1, "Slain cat must refund exactly once");
+
+            reviveFromBody(helper, caster, target, BounsRoles.CAT_KILLER);
+            psycho.setPsychoTicks(1);
+            psycho.serverTick();
+            helper.assertTrue(deaths.size() == 2 && deaths.getLast().equals(new Death(null, GameConstants.DeathReasons.CAT_KILLER)),
+                    "Unexpected cat timeout attribution: " + deaths);
+            helper.assertTrue(target.isSpectator() && nc.getAvailableRevives() == 0 && wire.revives() == 0,
+                    "Cat psycho timeout must not refund");
+            game.setGameStatus(GameStatus.INACTIVE);
         } finally {
             nc.reset();
             game.gameMode = prevMode;
+            game.isSkillAvailable = prevSkills;
+            game.clearRoleMap(false);
+            game.setGameStatus(GameStatus.INACTIVE);
+        }
+        helper.succeed();
+    }
+
+    private static void reviveFromBody(GameTestHelper helper, TestPlayer caster, TestPlayer target, SRERole expected) {
+        var world = helper.getLevel();
+        var body = TMMEntities.PLAYER_BODY.create(world);
+        body.setPlayerUuid(target.getUUID());
+        body.setPos(caster.position());
+        SREAbilityPlayerComponent.KEY.get(caster).setCooldown(0);
+        var result = UseEntityCallback.EVENT.invoker().interact(caster, world, InteractionHand.MAIN_HAND, body, null);
+        var nc = NecromancerComponent.KEY.get(world);
+        helper.assertTrue(result == InteractionResult.CONSUME && body.isRemoved() && target.level() == world
+                && !target.isSpectator() && SREGameWorldComponent.KEY.get(world).getRole(target) == expected
+                && nc.hasRevived(target.getUUID()) && nc.getAvailableRevives() == 0, "Failed revival as " + expected.identifier());
+    }
+
+    @GameTest(template = EMPTY_STRUCTURE)
+    public void necromancerRestAreaRevival(GameTestHelper helper) {
+        var world = helper.getLevel();
+        var rest = world.getServer().getLevel(Level.NETHER);
+        var game = SREGameWorldComponent.KEY.get(world);
+        var prevMode = game.gameMode;
+        boolean prevSkills = game.isSkillAvailable;
+        var nc = NecromancerComponent.KEY.get(world);
+        try (var caster = new TestPlayer(world, "rest_caster");
+             var target = new TestPlayer(world, "rest_target");
+             var sheriff = new TestPlayer(world, "rest_sheriff")) {
+            game.gameMode = SREGameModes.MURDER;
+            game.setGameStatus(GameStatus.ACTIVE);
+            game.isSkillAvailable = true;
+            game.addRole(caster, SERoles.NECROMANCER, false);
+            game.addRole(target, TMMRoles.CIVILIAN, false);
+            game.addRole(sheriff, TMMRoles.VIGILANTE, false);
+            caster.setGameMode(GameType.ADVENTURE);
+            target.setGameMode(GameType.ADVENTURE);
+            sheriff.setGameMode(GameType.ADVENTURE);
+            nc.reset();
+            nc.increaseAvailableRevives();
+
+            // Simulate Core's rest area without depending on the downstream mod.
+            var targetId = target.getUUID();
+            PlayerEliminationEvents.IS_RESTING.register(p -> targetId.equals(p.getUUID()) && p.level().dimension() == Level.NETHER);
+            PlayerEliminationEvents.BEFORE_REVIVE.register(p -> {
+                if (!targetId.equals(p.getUUID())) return;
+                p.teleportTo(p.getServer().overworld(), 0, 70, 0, 0, 0);
+                p.getInventory().add(Items.APPLE.getDefaultInstance());
+            });
+            target.teleportTo(rest, 0, 70, 0, 0, 0);
+            helper.assertTrue(target.level() == rest, "Target did not enter the rest area");
+            var ability = SREAbilityPlayerComponent.KEY.get(caster);
+            ability.setCooldown(0);
+            boolean[] deny = {true};
+            RoleChangeGuard.BEFORE_CHANGE.register(request -> deny[0] && targetId.equals(request.player().getUUID())
+                    ? "Test revival denied" : null);
+            var body = TMMEntities.PLAYER_BODY.create(world);
+            body.setPlayerUuid(targetId);
+            body.setPos(caster.position());
+            UseEntityCallback.EVENT.invoker().interact(caster, world, InteractionHand.MAIN_HAND, body, null);
+            deny[0] = false;
+            helper.assertTrue(!body.isRemoved() && !ability.hasCooldown() && nc.getAvailableRevives() == 1
+                    && !nc.hasRevived(targetId) && target.level() == rest, "Rejected revival consumed resources or moved target");
+
+            reviveFromBody(helper, caster, target, TMMRoles.KILLER);
+            helper.assertTrue(SREGameWorldComponent.KEY.get(rest).getRole(targetId) == null
+                    && target.getInventory().countItem(Items.APPLE) == 0, "Role or items leaked across dimensions");
+            GameUtils.killPlayer(target, true, sheriff, GameConstants.DeathReasons.KNIFE);
+            helper.assertTrue(target.isSpectator() && nc.getAvailableRevives() == 1, "Cross-world revival lost refund");
+            game.setGameStatus(GameStatus.INACTIVE);
+        } finally {
+            nc.reset();
+            game.gameMode = prevMode;
+            game.isSkillAvailable = prevSkills;
             game.clearRoleMap(false);
             game.setGameStatus(GameStatus.INACTIVE);
         }

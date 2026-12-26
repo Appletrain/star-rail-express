@@ -16,6 +16,11 @@ import pro.fazeclan.river.stupid_express.role.necromancer.cca.NecromancerCompone
 import java.util.function.BiConsumer;
 @Environment(EnvType.CLIENT)
 public class NecromancerHud {
+    public static Component cooldownText(int cooldownTicks, int remainingRevives) {
+        return Component.translatable("hud.necromancer.cooldown",
+                Math.ceilDiv(cooldownTicks, 20), remainingRevives);
+    }
+
     public static void register() {
         BiConsumer<FakeGuiGraphics, DeltaTracker> necoConsumer = (context, deltaTracker) -> {
             Minecraft client = Minecraft.getInstance();
@@ -27,10 +32,8 @@ public class NecromancerHud {
             if (nc == null || pc == null) {
                 return;
             }
-            if (pc.cooldown > 0) {
-                int cdSeconds = (int) pc.getCooldownSeconds();
-                Component cdText = Component.translatable("hud.necromancer.cooldown", cdSeconds);
-                SKILLS.line(cdText, CommonColors.RED);
+            if (pc.hasCooldown()) {
+                SKILLS.line(cooldownText(pc.getCooldown(), nc.getAvailableRevives()), CommonColors.RED);
             } else {
                 Component readyText = Component.translatable("hud.necromancer.available", nc.getAvailableRevives());
                 SKILLS.line(readyText, CommonColors.GREEN);

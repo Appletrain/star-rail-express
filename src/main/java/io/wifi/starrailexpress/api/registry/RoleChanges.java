@@ -6,7 +6,9 @@ import io.wifi.starrailexpress.cca.SREGameWorldComponent;
 import io.wifi.starrailexpress.stats.*;
 import io.wifi.starrailexpress.event.RoleChangeGuard;
 import io.wifi.starrailexpress.api.registry.RoleActionContext.RoleChangeOutcome;
+import io.wifi.starrailexpress.contract.combat.PlayerEliminationEvents;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
@@ -37,24 +39,39 @@ public final class RoleChanges {
         var role = TMMRoles.getRole(target);
         var game = SREGameWorldComponent.KEY.get(player.level());
         if (role == null || !game.isRunning()) return RoleChangeOutcome.INVALID_TARGET_OR_ROUND_STATE;
-        return changeRole(player, role, true, true, true, false, reason)
+        return changeRole(player, role, true, true, true, false, reason, null)
                 ? RoleChangeOutcome.APPLIED : RoleChangeOutcome.VETOED_BY_TARGET_POLICY;
     }
 
     public static void changeRole(Player player, SRERole role, boolean record, boolean addStats,
                                   boolean clearOldItems, boolean noEventCall) {
-        changeRole(player, role, record, addStats, clearOldItems, noEventCall, "changeRole");
+        changeRole(player, role, record, addStats, clearOldItems, noEventCall, "changeRole", null);
+    }
+
+    /** Check the match role before leaving the rest area, then assign in the match world. */
+    public static boolean changeRoleForRevival(ServerPlayer player, SRERole role, ServerLevel match) {
+        return changeRole(player, role, true, true, false, false, "changeRole", match);
     }
 
     private static boolean changeRole(Player player, SRERole role, boolean record, boolean addStats,
-                                   boolean clearOldItems, boolean noEventCall, String reason) {
-        SREGameWorldComponent gameWorldComponent = SREGameWorldComponent.KEY.get(player.level());
+                                   boolean clearOldItems, boolean noEventCall, String reason, ServerLevel revivalMatch) {
+        SREGameWorldComponent gameWorldComponent = SREGameWorldComponent.KEY.get(
+                revivalMatch == null ? player.level() : revivalMatch);
         if (role == null || !RolePacks.available(role.identifier())) return false;
         var oldRole = gameWorldComponent.getRole(player);
         if (player instanceof ServerPlayer serverPlayer && denial(
                 new RoleChangeGuard.Request(serverPlayer, oldRole == null ? null : oldRole.identifier(),
                         role.identifier(), RoleChangeGuard.Operation.NATIVE, reason)) != null) {
             return false;
+        }
+        if (revivalMatch != null) {
+            // Rest-area integration restores the inventory and teleports the player in BEFORE_REVIVE.
+            if (!(player instanceof ServerPlayer revived)) return false;
+            PlayerEliminationEvents.BEFORE_REVIVE.invoker().revive(revived);
+            if (player.level() != revivalMatch || PlayerEliminationEvents.IS_RESTING.invoker().matches(player)) {
+                return false;
+            }
+            player.getInventory().clearContent();
         }
         if (oldRole != null) {
             if (record) { SRE.REPLAY_MANAGER.recordPlayerRoleChange(player.getUUID(), oldRole, role); }

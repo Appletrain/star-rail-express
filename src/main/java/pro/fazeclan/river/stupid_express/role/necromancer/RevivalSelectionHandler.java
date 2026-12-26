@@ -81,15 +81,19 @@ public class RevivalSelectionHandler {
         if (nc == null || nc.getAvailableRevives() < 1) { return InteractionResult.PASS; }
         SREAbilityPlayerComponent cooldown = SREAbilityPlayerComponent.KEY.getNullable(interacting);
         if (cooldown == null || cooldown.hasCooldown()) { return InteractionResult.PASS; }
-        cooldown.setCooldown(cooldownTicks);
-        nc.decreaseAvailableRevives();
-        nc.markRevived(revived.getUUID());
-        nc.sync();
         SRERole actualRevivedRole = selectedRole;
         if (requiredRole == SERoles.NECROMANCER
                 && gameWorldComponent.getGameMode() == io.wifi.starrailexpress.api.SREGameModes.EVIL_WAR) {
             actualRevivedRole = io.wifi.starrailexpress.game.modes.SREEvilWarGameMode.pickRandomEvilWarKillerRole(serverLevel);
         }
+        if (!GameUtils.revivePlayerWithRole(revived, serverLevel, actualRevivedRole, body.getX(), body.getY(), body.getZ())) {
+            return InteractionResult.PASS;
+        }
+        cooldown.setCooldown(cooldownTicks);
+        nc.decreaseAvailableRevives();
+        nc.markRevived(revived.getUUID());
+        nc.sync();
+        body.remove(Entity.RemovalReason.DISCARDED);
         final SRERole announcedRole = actualRevivedRole;
         serverLevel.players().forEach(a -> {
             a.playNotifySound(SoundEvents.TOTEM_USE, revived.getSoundSource(), 1.2f, 1.5f);
@@ -98,11 +102,7 @@ public class RevivalSelectionHandler {
                             RoleUtils.getRoleOrModifierNameWithColor(announcedRole))
                     .withStyle(ChatFormatting.DARK_RED), true);
         });
-        revived.getInventory().clearContent();
-        StupidRoleUtils.changeRole(revived, actualRevivedRole);
-        GameUtils.revivePlayer(revived, body.getX(), body.getY(), body.getZ());
         removeVoice(revived.getUUID());
-        body.remove(Entity.RemovalReason.DISCARDED);
         SREPlayerShopComponent playerShopComponent = SREPlayerShopComponent.KEY.get(revived);
         playerShopComponent.replaceBalance(200, LedgerCategory.MODIFIER_EFFECT);
         StupidRoleUtils.sendWelcomeAnnouncement(revived);

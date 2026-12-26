@@ -348,9 +348,6 @@ public abstract class GameMode {
                         .withStyle(ChatFormatting.YELLOW), true);
                 GameUtils.recordPlayerKill(killer, victim, deathReason, false);
                 return;
-            } else {
-                psychocca.stopPsycho();
-                psychocca.sync();
             }
         }
         if (!forceDeath) {
@@ -376,6 +373,8 @@ public abstract class GameMode {
                 return;
             }
         }
+        // A post-shield veto keeps the victim alive and their remaining psycho time intact.
+        psychocca.stopPsychoForDeath();
         if (killer instanceof ServerPlayer serverKiller) {
             PlayerStats killerStats = PlayerStatsManager.get(serverKiller);
             if (shouldRecordPlayerStats()) { killerStats.incrementTotalKills(); }

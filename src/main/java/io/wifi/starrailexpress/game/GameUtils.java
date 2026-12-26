@@ -8,6 +8,7 @@ import io.wifi.StarRailExpressID;
 import io.wifi.starrailexpress.SRE;
 import io.wifi.starrailexpress.SREConfig;
 import io.wifi.starrailexpress.api.*;
+import io.wifi.starrailexpress.api.registry.RoleChanges;
 import io.wifi.starrailexpress.cca.*;
 import io.wifi.starrailexpress.compat.TrainVoicePlugin;
 import io.wifi.starrailexpress.content.command.AutoShutdownWhenNotRunningCommand;
@@ -1597,6 +1598,17 @@ public class GameUtils {
     }
     public static void revivePlayer(ServerPlayer player, double x, double y, double z) {
         PlayerEliminationEvents.BEFORE_REVIVE.invoker().revive(player);
+        finishRevival(player, x, y, z);
+    }
+
+    public static boolean revivePlayerWithRole(ServerPlayer player, ServerLevel match, SRERole role,
+                                               double x, double y, double z) {
+        if (!RoleChanges.changeRoleForRevival(player, role, match)) return false;
+        finishRevival(player, x, y, z);
+        return true;
+    }
+
+    private static void finishRevival(ServerPlayer player, double x, double y, double z) {
         clearRevivalPenalties(player);
         {
             var gravityAttr = player.getAttribute(Attributes.GRAVITY);

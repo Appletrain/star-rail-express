@@ -27,6 +27,7 @@ import org.agmas.noellesroles.client.ClientSkincrawlerState;
 import org.agmas.noellesroles.client.NoellesrolesClient;
 import org.agmas.noellesroles.client.hud.ForensicHud;
 import org.agmas.noellesroles.client.hud.PlayerBodyHud;
+import org.agmas.noellesroles.client.hud.roles.NecromancerHud;
 import org.agmas.noellesroles.component.DeathPenaltyComponent;
 import org.agmas.noellesroles.game.roles.innocence.magician.MagicianPlayerComponent;
 import org.agmas.noellesroles.game.roles.killer.morphling.MorphlingPlayerComponent;
@@ -277,7 +278,7 @@ public class SREClientEvents {
                 }
                 SREAbilityPlayerComponent cooldown = SREAbilityPlayerComponent.KEY.get(player);
                 if (cooldown.hasCooldown()) {
-                    status = Component.translatable("hud.stupid_express.necromancer.cooldown", cooldown.getCooldown() / 20);
+                    status = NecromancerHud.cooldownText(cooldown.getCooldown(), nc.getAvailableRevives());
                 }
                 io.wifi.starrailexpress.client.gui.TrainHudChrome.drawCenteredMicroTag(
                         context, font, context.guiWidth() / 2, hintY, status,

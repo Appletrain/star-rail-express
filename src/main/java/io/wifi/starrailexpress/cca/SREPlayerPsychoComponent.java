@@ -165,7 +165,16 @@ public class SREPlayerPsychoComponent implements RoleComponent, ServerTickingCom
         sync();
         return result;
     }
-    public int stopPsycho() {
+    public int stopPsycho() { return stopPsycho(false); }
+
+    /** A confirmed kill already has a cause and killer. Do not trigger a second death on expiry. */
+    public void stopPsychoForDeath() {
+        if (psychoTicks <= 0) return;
+        stopPsycho(true);
+        sync();
+    }
+
+    private int stopPsycho(boolean deathCleanup) {
         var preset = ProductionBalance.preset();
         if (preset != null && preset.obsoletePsycho(player)) {
             preset.psychoStopped(player);
@@ -192,10 +201,8 @@ public class SREPlayerPsychoComponent implements RoleComponent, ServerTickingCom
         } else {
             MCItemsUtils.clearItem(player, psychoItem);
         }
-        if (checkIsGameRunning()) {
-            if (GameUtils.isPlayerAliveAndSurvival(player)) {
-                if (role != null) { role.onPsychoOver(player, this); }
-            }
+        if (!deathCleanup && role != null && checkIsGameRunning() && GameUtils.isPlayerAliveAndSurvival(player)) {
+            role.onPsychoOver(player, this);
         }
         PsychoEvents.STOPPED.invoker().accept(player);
         if (preset != null) preset.psychoStopped(player);
