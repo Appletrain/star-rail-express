@@ -139,6 +139,7 @@ public class NRInteractionEvents {
             var pigJumpStrength = pig.getAttribute(Attributes.JUMP_STRENGTH);
             if (pigJumpStrength != null) { pigJumpStrength.setBaseValue(0.0D); }
             pig.addTag(RoleShopHandler.OLDMAN_EASTER_EGG_PIG_NO_STEP_TAG);
+            io.wifi.starrailexpress.api.WorldInteractionRules.protectRoleEntity(pig);
             world.addFreshEntity(pig);
             RoleShopHandler.markOldmanEasterEggRodUsed(stack);
             return InteractionResultHolder.success(stack);

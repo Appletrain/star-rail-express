@@ -1452,7 +1452,7 @@ public class EntityInteractionBlockEntity extends BlockEntity {
                     boolean matches = false;
                     if ("*".equals(entityId)) {
                         matches = !(entity instanceof ServerPlayer)
-                                && !entity.getTags().contains("sre.protected_role_entity");
+                                && !io.wifi.starrailexpress.api.WorldInteractionRules.isProtectedRoleEntity(entity);
                     } else if ("player".equalsIgnoreCase(entityId)) {
                         if (entity instanceof ServerPlayer serverPlayer) {
                             matches = action.targetTeamType == TeamType.ALL

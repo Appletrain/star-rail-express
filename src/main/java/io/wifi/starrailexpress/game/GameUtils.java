@@ -449,6 +449,12 @@ public class GameUtils {
                 TMMEntities.PLAYER_BODY, body -> Objects.equals(body.getPlayerUuid(), targetId));
         return matched.isEmpty() ? null : matched.getFirst();
     }
+    static boolean shouldClearLoadedEntityDuringReset(net.minecraft.world.entity.Entity entity, boolean gameRunning) {
+        if (!EntityClearUtils.shouldClearOnReset(entity)) {
+            return false;
+        }
+        return !gameRunning || !WorldInteractionRules.isProtectedRoleEntity(entity);
+    }
     public static void registerEventForServerTickForDoingResetTasks() {
         ServerEntityEvents.ENTITY_LOAD.register((entity, world) -> {
             if (chunksToClearEntities.isEmpty())
@@ -459,7 +465,9 @@ public class GameUtils {
             }
             if (!chunksToClearEntities.contains(entity.chunkPosition()))
                 return;
-            if (EntityClearUtils.shouldClearOnReset(entity)) {
+            SREGameWorldComponent game = SREGameWorldComponent.KEY.maybeGet(world).orElse(null);
+            boolean gameRunning = game != null && game.isRunning();
+            if (shouldClearLoadedEntityDuringReset(entity, gameRunning)) {
                 world.getServer().execute(() -> {
                     if (!entity.isRemoved())
                         entity.discard();

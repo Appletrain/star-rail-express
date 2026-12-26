@@ -26,6 +26,7 @@ public class CanyuesaHorseEntity extends Horse {
     public CanyuesaHorseEntity(EntityType<? extends Horse> entityType, Level level) {
         super(entityType, level);
         this.setTamed(true);
+        io.wifi.starrailexpress.api.WorldInteractionRules.protectRoleEntity(this);
     }
     public static AttributeSupplier.Builder createAttributes() {
         return createBaseHorseAttributes().add(Attributes.MAX_HEALTH, 6.0).add(Attributes.MOVEMENT_SPEED, 0.3)

@@ -15,7 +15,22 @@ import net.minecraft.world.entity.player.Player;
 
 /** Server and common rules. Register once at startup. Query scopes must be thread-local. */
 public final class WorldInteractionRules {
+    /**
+     * Tag marking role-summoned entities (such as mounts or party chicks) that must survive
+     * dedicated-server {@code spawn-animals=false} discarding and map wildcard entity clears.
+     */
+    public static final String PROTECTED_ROLE_ENTITY_TAG = "sre.protected_role_entity";
+
     private WorldInteractionRules() {}
+
+    public static void protectRoleEntity(Entity entity) {
+        if (entity != null) entity.addTag(PROTECTED_ROLE_ENTITY_TAG);
+    }
+
+    public static boolean isProtectedRoleEntity(Entity entity) {
+        return entity != null && entity.getTags().contains(PROTECTED_ROLE_ENTITY_TAG);
+    }
+
     private static Predicate<Entity> untargetable = entity -> false;
     private static BiPredicate<Entity, ServerPlayer> hiddenMarker = (entity, viewer) -> false;
     private static BiPredicate<ServerPlayer, DamageSource> externalDeath = (player, source) -> false;
