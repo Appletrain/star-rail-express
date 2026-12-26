@@ -663,6 +663,9 @@ class org/agmas/noellesroles/game/roles/innocence/fool/FoolPlayerComponent publi
 class org/agmas/noellesroles/game/roles/innocence/fool/TarotAssemblyManager public java/lang/Object - -
   method findFoolPlayer public,static (Lnet/minecraft/server/level/ServerLevel;Lio/wifi/starrailexpress/cca/SREGameWorldComponent;)Lnet/minecraft/server/level/ServerPlayer; - -
 
+class org/agmas/noellesroles/game/roles/innocence/voodoo/VoodooDeathHandler public java/lang/Object - -
+  method triggerBoundKill public,static (Lnet/minecraft/world/entity/player/Player;Lnet/minecraft/world/entity/player/Player;)V - -
+
 class org/agmas/noellesroles/game/roles/innocence/voodoo/VoodooPlayerComponent public java/lang/Object io/wifi/starrailexpress/api/RoleComponent -
   field KEY public,static,final Lio/wifi/starrailexpress/api/SparseRoleSlotKey; Lio/wifi/starrailexpress/api/SparseRoleSlotKey<Lorg/agmas/noellesroles/game/roles/innocence/voodoo/VoodooPlayerComponent;>;
   field target public Ljava/util/UUID; -
