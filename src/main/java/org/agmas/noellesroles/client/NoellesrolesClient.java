@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package org.agmas.noellesroles.client;
+import org.agmas.noellesroles.game.roles.neutral.pelican.PelicanManager;
 import io.wifi.starrailexpress.contract.client.AbilityKeyEvents;
 import com.google.common.collect.Maps;
 import com.mojang.blaze3d.platform.InputConstants;
@@ -456,6 +457,11 @@ public class NoellesrolesClient implements ClientModInitializer {
         });
         WorldRenderEvents.END.register(TaskBlockOverlayRenderer::flushFallbackOverlays);
         RoleInstinctRegister.registerInstinctEvents();
+        ClientPlayNetworking.registerGlobalReceiver(org.agmas.noellesroles.packet.PelicanStateS2CPacket.ID,
+                (payload, context) -> {
+                    var self = context.player();
+                    PelicanManager.syncClientCaptive(self.getUUID(), payload.stashed() ? payload.pelicanId() : null);
+                });
         ClientPlayNetworking.registerGlobalReceiver(OpenScreenPayload.ID, (payload, context) -> {
             ClientOpenScreenManager.openScreen(payload, context);
         });
@@ -1418,11 +1424,11 @@ public class NoellesrolesClient implements ClientModInitializer {
             }
         }
         boolean hasEerieDomain = self.hasEffect(ModEffects.EERIE_DOMAIN);
-        boolean localStashed = org.agmas.noellesroles.game.roles.neutral.pelican.PelicanManager.isStashed(self);
+        boolean localStashed = PelicanManager.isStashed(self);
         long stashedSig = 0L;
         int stashedCount = 0;
         for (Player p : client.level.players()) {
-            if (org.agmas.noellesroles.game.roles.neutral.pelican.PelicanManager.isStashed(p)) {
+            if (PelicanManager.isStashed(p)) {
                 UUID id = p.getUUID();
                 stashedSig += id.getMostSignificantBits() ^ (id.getLeastSignificantBits() * 31L);
                 stashedCount++;

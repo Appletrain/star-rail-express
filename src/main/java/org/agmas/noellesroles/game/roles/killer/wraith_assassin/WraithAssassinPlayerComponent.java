@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package org.agmas.noellesroles.game.roles.killer.wraith_assassin;
+import io.wifi.starrailexpress.api.SwallowEvents;
 import io.wifi.starrailexpress.api.RoleComponent;
 import io.wifi.starrailexpress.cca.SREGameWorldComponent;
 import io.wifi.starrailexpress.cca.SREPlayerMoodComponent;
@@ -132,8 +133,16 @@ public class WraithAssassinPlayerComponent implements RoleComponent, ServerTicki
     @Override public void serverTick() {
         if (!(player instanceof ServerPlayer sp)) { return; }
         SREGameWorldComponent gw = SREGameWorldComponent.KEY.get(player.level());
-        if (gw == null || !gw.isRunning() || !gw.isRole(player, ModRoles.WRAITH_ASSASSIN)
-                || !GameUtils.isPlayerAliveAndSurvival(sp)) {
+        if (gw == null || !gw.isRunning() || !gw.isRole(player, ModRoles.WRAITH_ASSASSIN)) {
+            cleanupOnExit();
+            return;
+        }
+        // Captivity pauses the role even for Taotie spectators. Never replay a pending execution on release.
+        if (SwallowEvents.isSwallowed(sp)) {
+            if (!floatingTargets.isEmpty()) clearFloatingTargets(true);
+            return;
+        }
+        if (!GameUtils.isPlayerAliveAndSurvival(sp)) {
             cleanupOnExit();
             return;
         }
@@ -261,25 +270,28 @@ public class WraithAssassinPlayerComponent implements RoleComponent, ServerTicki
         for (ServerPlayer target : level.players()) {
             if (target == self || !GameUtils.isPlayerAliveAndSurvival(target) || gw.isKillerTeam(target)) { continue; }
             if (target.distanceToSqr(self) > DRAIN_RADIUS * DRAIN_RADIUS) { continue; }
-            int san = getSan(target);
-            if (san <= 0) { continue; }
-            int drained = Math.min(PASSIVE_DRAIN_AMOUNT, san);
-            addSan(target, -drained);
-            totalDrained += drained;
+            totalDrained += drainSan(target, PASSIVE_DRAIN_AMOUNT);
         }
-        if (totalDrained > 0) {
-            addEnergy(Math.min(totalDrained, MAX_DRAIN_ENERGY_PER_EVENT));
-            sync();
-        }
+        if (totalDrained > 0) addEnergy(Math.min(totalDrained, MAX_DRAIN_ENERGY_PER_EVENT));
+    }
+
+    // Fake mood, immunity and modifiers can make the actual loss smaller than requested.
+    private static int drainSan(Player target, int amount) {
+        if (SwallowEvents.isSwallowed(target)) return 0;
+        int before = getSan(target);
+        if (before <= 0) return 0;
+        addSan(target, -Math.min(amount, before));
+        return Math.clamp(before - getSan(target), 0, amount);
     }
     public boolean addEnergy(int amount) {
-        if (amount <= 0) { return false; }
+        if (amount <= 0 || SwallowEvents.isSwallowed(player)) { return false; }
         energy = Mth.clamp(energy + amount, 0, MAX_ENERGY);
         sync();
         return true;
     }
     public float getEnergyPercent() { return Mth.clamp(energy / (float) MAX_ENERGY, 0.0f, 1.0f); }
     private boolean spendEnergy(ServerPlayer player, int amount) {
+        if (SwallowEvents.isSwallowed(player)) return false;
         if (energy < amount) {
             player.displayClientMessage(Component.translatable("message.noellesroles.wraith_assassin.not_enough_energy",
                     amount, energy).withStyle(ChatFormatting.RED), true);
@@ -384,6 +396,7 @@ public class WraithAssassinPlayerComponent implements RoleComponent, ServerTicki
         return true;
     }
     public boolean buyDrain(ServerPlayer self) {
+        if (SwallowEvents.isSwallowed(self)) return false;
         if (drainCooldownTicks > 0) {
             self.displayClientMessage(Component.translatable("message.noellesroles.wraith_assassin.drain_cooldown",
                     Mth.ceil(drainCooldownTicks / 20.0f)).withStyle(ChatFormatting.RED), true);
@@ -395,9 +408,9 @@ public class WraithAssassinPlayerComponent implements RoleComponent, ServerTicki
         int targetCount = 0;
         for (ServerPlayer p : level.players()) {
             if (p == self || !GameUtils.isPlayerAliveAndSurvival(p) || gw.isKillerTeam(p)) { continue; }
-            if (p.distanceToSqr(self) <= DRAIN_RADIUS * DRAIN_RADIUS && getSan(p) > 0) {
-                int drained = Math.min(DRAIN_SAN_AMOUNT, getSan(p));
-                addSan(p, -drained);
+            if (p.distanceToSqr(self) <= DRAIN_RADIUS * DRAIN_RADIUS) {
+                int drained = drainSan(p, DRAIN_SAN_AMOUNT);
+                if (drained == 0) continue;
                 totalDrained += drained;
                 targetCount++;
                 p.addEffect(new MobEffectInstance(MobEffects.DARKNESS, 3 * 20, 0, false, false, true));
@@ -409,9 +422,8 @@ public class WraithAssassinPlayerComponent implements RoleComponent, ServerTicki
                     .withStyle(ChatFormatting.RED), true);
             return false;
         }
-        addEnergy(Math.min(totalDrained, MAX_DRAIN_ENERGY_PER_EVENT));
         drainCooldownTicks = DRAIN_COOLDOWN_TICKS;
-        sync();
+        addEnergy(Math.min(totalDrained, MAX_DRAIN_ENERGY_PER_EVENT));
         self.displayClientMessage(Component.translatable("message.noellesroles.wraith_assassin.drain_area",
                 Math.min(totalDrained, MAX_DRAIN_ENERGY_PER_EVENT), targetCount).withStyle(ChatFormatting.DARK_PURPLE), true);
         return true;

@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package io.wifi.starrailexpress.cca;
+import io.wifi.starrailexpress.api.SwallowEvents;
 import io.wifi.starrailexpress.contract.match.PlayerRuleEvents;
 import io.wifi.starrailexpress.contract.role.RoleBehaviorEvents;
 import io.wifi.starrailexpress.SRE;
@@ -72,6 +73,7 @@ public class SREPlayerMoodComponent implements RoleComponent, ServerTickingCompo
         return cachedPsychosisItems;
     }
     @Override public void clientTick() {
+        if (SwallowEvents.isSwallowed(player)) return;
         if (!SREGameWorldComponent.KEY.get(this.player.level()).isRunning() || !SREClient.isPlayerAliveAndInSurvival()) {
             if (this.mood < 1f) { this.mood = 1f; }
             return;
@@ -113,6 +115,7 @@ public class SREPlayerMoodComponent implements RoleComponent, ServerTickingCompo
         }
     }
     @Override public void serverTick() {
+        if (SwallowEvents.isSwallowed(player)) return;
         if (this.playerTaskComponent == null) { this.playerTaskComponent = SREPlayerTaskComponent.KEY.get(this.player); }
         SREGameWorldComponent gameWorldComponent = SREGameWorldComponent.KEY.get(this.player.level());
         if (!gameWorldComponent.isRunning() || !GameUtils.isPlayerAliveAndSurvival(this.player)) {
@@ -157,6 +160,7 @@ public class SREPlayerMoodComponent implements RoleComponent, ServerTickingCompo
             return 1;
     }
     public void setMood(float mood) {
+        if (SwallowEvents.isSwallowed(player)) return;
         if (PlayerRuleEvents.FULL_MOOD.invoker().test(player)) return;
         SRERole role = SREGameWorldComponent.KEY.get(this.player.level()).getRole(player);
         if (this.mood > 1f)
@@ -202,6 +206,7 @@ public class SREPlayerMoodComponent implements RoleComponent, ServerTickingCompo
         this.mood = tag.contains("mood", Tag.TAG_FLOAT) ? tag.getFloat("mood") : 1f;
     }
     public void addMood(float value) {
+        if (SwallowEvents.isSwallowed(player)) return;
         for (var change : changes) value = change.apply(player, value);
         if (PlayerRuleEvents.FULL_MOOD.invoker().test(player)) return;
         var gameWorldComponent = SREGameWorldComponent.KEY.get(this.player.level());

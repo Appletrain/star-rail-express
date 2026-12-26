@@ -429,6 +429,12 @@ class io/wifi/starrailexpress/api/TargetSelectionFilter public,final java/lang/O
   method isServerTargetBlocked public,static (Lnet/minecraft/world/entity/player/Player;Ljava/util/UUID;)Z - -
   method isClientUuidBlocked public,static (Ljava/util/UUID;)Z - -
 
+class io/wifi/starrailexpress/api/SwallowEvents public,final java/lang/Object - -
+  method registerSwallowed public,static (Ljava/util/function/Predicate;)V (Ljava/util/function/Predicate<Lnet/minecraft/world/entity/player/Player;>;)V -
+  method entered public,static (Lnet/minecraft/server/level/ServerPlayer;Ljava/util/UUID;)V - -
+  method released public,static (Lnet/minecraft/server/level/ServerPlayer;Ljava/util/UUID;)V - -
+  method digested public,static (Lnet/minecraft/server/level/ServerPlayer;Ljava/util/UUID;)V - -
+
 class io/wifi/starrailexpress/api/WorldInteractionRules public,final java/lang/Object - -
   method registerQueryFilter public,static (Ljava/util/function/BooleanSupplier;Ljava/util/function/Predicate;)V (Ljava/util/function/BooleanSupplier;Ljava/util/function/Predicate<Lnet/minecraft/world/entity/Entity;>;)V -
   method registerUntargetable public,static (Ljava/util/function/Predicate;)V (Ljava/util/function/Predicate<Lnet/minecraft/world/entity/Entity;>;)V -

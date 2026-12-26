@@ -514,9 +514,10 @@ public class SREMurderGameMode extends GameMode {
             boolean payCivilian = civilianPassiveBalanceToAdd > 0 && tier == PassiveIncomeTier.CIVILIAN;
             // Core can keep eliminated players in adventure mode in the same dimension (/rest).
             boolean counts = PlayerRuleEvents.WIN_POPULATION.invoker().counts(player);
-            if (role != null && (!civilianAlive || !killerAlive || payFast || payCivilian)
-                    && !GameUtils.isPlayerEliminated(player)) {
-                if ((payFast || payCivilian) && !io.wifi.starrailexpress.api.PlayerParticipationFilter.isExcluded(player)) {
+            if (role != null && (!civilianAlive || !killerAlive || payFast || payCivilian)) {
+                boolean eliminated = GameUtils.isPlayerEliminated(player);
+                if ((payFast || payCivilian) && (!eliminated || GameUtils.canReceiveSwallowedIncome(player))
+                        && !io.wifi.starrailexpress.api.PlayerParticipationFilter.isExcluded(player)) {
                     var shop = SREPlayerShopComponent.KEY.get(player);
                     if (payFast) {
                         shop.award(passiveBalanceToAdd, LedgerCategory.NATURAL_PASSIVE_INCOME);
@@ -524,8 +525,8 @@ public class SREMurderGameMode extends GameMode {
                         shop.award(civilianPassiveBalanceToAdd, LedgerCategory.NATURAL_PASSIVE_INCOME);
                     }
                 }
-                if (counts && !civilianAlive) civilianAlive = gameWorldComponent.canIncreaseSurvivingInnocents(player);
-                if (counts && !killerAlive) killerAlive = gameWorldComponent.canIncreaseSurvivingKillers(player);
+                if (!eliminated && counts && !civilianAlive) civilianAlive = gameWorldComponent.canIncreaseSurvivingInnocents(player);
+                if (!eliminated && counts && !killerAlive) killerAlive = gameWorldComponent.canIncreaseSurvivingKillers(player);
             }
             if (counts && !anyAlive && GameUtils.isPlayerAliveAndSurvival(player, worldModifiers)) {
                 anyAlive = true;

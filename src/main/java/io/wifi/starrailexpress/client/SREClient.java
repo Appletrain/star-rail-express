@@ -1,5 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package io.wifi.starrailexpress.client;
+import io.wifi.starrailexpress.api.SwallowEvents;
+import net.minecraft.client.gui.screens.inventory.InventoryScreen;
+import io.wifi.starrailexpress.client.gui.screen.ingame.LimitedInventoryScreen;
+import io.wifi.starrailexpress.contract.match.PlayerRuleEvents;
 import io.wifi.starrailexpress.contract.client.RoleViewEvents;
 import io.wifi.utils.client.betterrender.FakeGuiGraphics;
 import io.wifi.utils.client.betterrender.FakeHudRenderCallback;
@@ -250,6 +254,7 @@ public class SREClient implements ClientModInitializer {
     public static boolean prevInstinctKeyDown = false;
     private static volatile boolean prevInstinctEnabled = false;
     private static boolean temporaryInstinct;
+    private static volatile boolean instinctSuspended;
     private static ResourceLocation lastInstinctRoleId = null;
     private static int lastInstinctModeBucket = -1;
     private static boolean spectatorInstinctHintShown = false;
@@ -280,7 +285,13 @@ public class SREClient implements ClientModInitializer {
         } catch (ClassNotFoundException e) { return false; }
     }
     public static boolean isPlayerCreative() { return cachedPlayerCreative; }
+    private static boolean blockedInventory(Screen screen) {
+        return (screen instanceof InventoryScreen || screen instanceof LimitedInventoryScreen)
+                && SwallowEvents.isSwallowed(Minecraft.getInstance().player);
+    }
+
     @Override public void onInitializeClient() {
+        RoleViewEvents.BLOCK_SCREEN.register(SREClient::blockedInventory);
         io.wifi.starrailexpress.contract.client.BlackoutPresentation.install(
                 io.wifi.starrailexpress.client.gui.NocturnalBlackoutLighting::setLightingPhaseAndHud,
                 io.wifi.starrailexpress.client.gui.NocturnalBlackoutLighting::reset,
@@ -531,7 +542,13 @@ public class SREClient implements ClientModInitializer {
             boolean gameRunningNow = gameComponent.isRunning();
             ResourceLocation currentRoleId = cachedPlayerRole != null ? cachedPlayerRole.identifier() : null;
             boolean spectatorForLight = isSpectatorForInstinctLight(player);
-            int currentModeBucket = player.isCreative() ? 2 : (spectatorForLight ? 1 : 0);
+            boolean swallowed = gameRunningNow && SwallowEvents.isSwallowed(player);
+            if (swallowed && blockedInventory(client.screen)) client.screen.onClose();
+            if (swallowed != instinctSuspended) {
+                instinctSuspended = swallowed;
+                cachedHighLightMap.clear();
+            }
+            int currentModeBucket = InstinctPolicy.modeBucket(player.isCreative(), spectatorForLight, swallowed);
             boolean contextChanged = gameRunningNow != prevGameRunning
                     || !java.util.Objects.equals(currentRoleId, lastInstinctRoleId)
                     || currentModeBucket != lastInstinctModeBucket;
@@ -558,11 +575,14 @@ public class SREClient implements ClientModInitializer {
             } else {
                 toggled = INSTINCT_KEY_LATCH.consumeRisingEdge(client, instinctKeybind);
             }
-            boolean granted = gameRunningNow && isPlayerAliveAndInSurvival()
-                    && RoleViewEvents.GRANT_INSTINCT.invoker().active(player);
-            // A newly unlocked vision starts active. Subsequent key presses use the usual toggle.
-            if (granted && !temporaryInstinct) isInstinctToggleEnabled = true;
-            temporaryInstinct = granted;
+            // Consume edges during captivity without changing the saved toggle or temporary grant.
+            if (!swallowed) {
+                boolean granted = gameRunningNow && isPlayerAliveAndInSurvival()
+                        && RoleViewEvents.GRANT_INSTINCT.invoker().active(player);
+                // A newly unlocked vision starts active. Subsequent key presses use the usual toggle.
+                if (granted && !temporaryInstinct) isInstinctToggleEnabled = true;
+                temporaryInstinct = granted;
+            }
             boolean canUseInstinct = resolveCanUseInstinct(player);
             boolean aliveInSurvival = isPlayerAliveAndInSurvival();
             boolean spectatingOrCreative = isPlayerSpectatingOrCreative();
@@ -570,7 +590,7 @@ public class SREClient implements ClientModInitializer {
                     && isHoldSpecialItem.test(player);
             isInstinctToggleEnabled = InstinctPolicy.nextToggleState(
                     isInstinctToggleEnabled, toggled, canUseInstinct, aliveInSurvival, spectatingOrCreative,
-                    holdingSpecialItem);
+                    holdingSpecialItem, swallowed);
             prevInstinctKeyDown = isKeyDown;
             boolean instinctEnabledNow = SREClient.isInstinctEnabled();
             if (toggled || instinctEnabledNow != prevInstinctEnabled) {
@@ -1021,6 +1041,7 @@ public class SREClient implements ClientModInitializer {
         resetSpectatorInstinctHint();
         lastInstinctRoleId = null;
         lastInstinctModeBucket = -1;
+        instinctSuspended = false;
     }
     private static void resetInstinctState(Player player) {
         isInstinctToggleEnabled = false;
@@ -1163,6 +1184,7 @@ public class SREClient implements ClientModInitializer {
         return ClientPresentation.active().looseEndPenalty(cachedLooseEndPenalty);
     }
     public static OptionalInt getCachedInstinctHighlightReadOnly(Entity target) {
+        if (instinctSuspended) return OptionalInt.empty();
         if (target == null) { return OptionalInt.empty(); }
         if (!(target instanceof ItemEntity || target instanceof Player || target instanceof NoteEntity
                 || target instanceof PuppeteerBodyEntity
@@ -1175,6 +1197,7 @@ public class SREClient implements ClientModInitializer {
         return cachedHighLightMap.getOrDefault(target.getUUID(), OptionalInt.empty());
     }
     public static OptionalInt getCachedInstinctHighlight(Entity target) {
+        if (instinctSuspended) return OptionalInt.empty();
         OptionalInt color = resolveInstinctHighlight(target);
         if (target != null && com.mojang.blaze3d.systems.RenderSystem.isOnRenderThread()) {
             color = applyInstinctEvents(target, color);
@@ -1220,6 +1243,7 @@ public class SREClient implements ClientModInitializer {
         return RoleViewEvents.INSTINCT.invoker().apply(target, base);
     }
     public static OptionalInt getInstinctHighlight(Entity target) {
+        if (instinctSuspended) return OptionalInt.empty();
         return applyInstinctEvents(target, InstinctManager.getInstinctHighlight(target));
     }
     static Predicate<Player> isHoldSpecialItem = (player) -> {
@@ -1242,7 +1266,7 @@ public class SREClient implements ClientModInitializer {
         final var client = Minecraft.getInstance();
         final var player = client != null ? client.player : null;
         if (player == null) { return false; }
-        if (HudVisibilityGate.suppressed(HudVisibilityGate.Layer.INSTINCT)) return false;
+        if (instinctSuspended || HudVisibilityGate.suppressed(HudVisibilityGate.Layer.INSTINCT)) return false;
         Boolean override = BuiltinRoleVisuals.instinctOverride(player);
         if (override != null) return override;
         boolean canUseInstinct = resolveCanUseInstinct(player);

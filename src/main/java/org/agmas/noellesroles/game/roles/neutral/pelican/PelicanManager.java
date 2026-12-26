@@ -1,5 +1,10 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package org.agmas.noellesroles.game.roles.neutral.pelican;
+import io.wifi.starrailexpress.api.SwallowEvents;
+import org.agmas.noellesroles.SwallowEconomyAudit;
+import org.agmas.noellesroles.packet.PelicanStateS2CPacket;
+import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
+import io.wifi.starrailexpress.api.SwallowEvents.SwallowPhase;
 import io.wifi.starrailexpress.cca.SREGameWorldComponent;
 import io.wifi.starrailexpress.cca.SREPlayerPoisonComponent;
 import io.wifi.starrailexpress.cca.SREPlayerPsychoComponent;
@@ -40,6 +45,8 @@ public final class PelicanManager {
     private static final Set<UUID> stashedDead = ConcurrentHashMap.newKeySet();
     private static final Set<UUID> pendingReleaseCleanup = ConcurrentHashMap.newKeySet();
     private static final Map<UUID, GameType> pendingRestoreGameMode = new ConcurrentHashMap<>();
+    // The local player's direct packet takes precedence over deferred host roster updates.
+    private static volatile UUID clientCaptive;
     private static final Map<UUID, UUID> clientPelicanByStashed = new ConcurrentHashMap<>();
     private static final Map<UUID, Set<UUID>> clientStashedByPelican = new ConcurrentHashMap<>();
     private static boolean registered = false;
@@ -123,6 +130,11 @@ public final class PelicanManager {
                 || deathReason.equals(GameConstants.DeathReasons.VOTED_OUT)
                 || deathReason.equals(GameConstants.DeathReasons.GOD_COMMAND);
     }
+    // Direct owner updates do not depend on tracking the pelican's entity or its deferred role sync.
+    public static void syncClientCaptive(UUID playerId, UUID host) {
+        clientCaptive = host == null ? null : playerId;
+        if (host == null) clientPelicanByStashed.remove(playerId);
+    }
     public static void syncClientBelly(UUID pelicanId, Collection<UUID> stashedIds) {
         if (pelicanId == null) return;
         Set<UUID> previous = clientStashedByPelican.remove(pelicanId);
@@ -195,6 +207,8 @@ public final class PelicanManager {
         stashedPreviousGameMode.put(targetId, target.gameMode.getGameModeForPlayer());
         pelicanByStashed.put(targetId, pelicanId);
         stashedByPelican.computeIfAbsent(pelicanId, id -> new ArrayDeque<>()).addLast(targetId);
+        ServerPlayNetworking.send(target, new PelicanStateS2CPacket(true, pelicanId, pelican.getId()));
+        SwallowEvents.SWALLOW_CHANGED.invoker().changed(target, pelicanId, SwallowPhase.ENTER);
         redirectExecutionerTargetsToPelican(targetId, pelican);
         target.stopRiding();
         target.setShiftKeyDown(false);
@@ -309,11 +323,18 @@ public final class PelicanManager {
             comp.sync();
         }
     }
+    private static void finishCaptivity(ServerPlayer target, UUID pelicanId, SwallowPhase phase) {
+        if (pelicanId == null) return;
+        ServerPlayNetworking.send(target, PelicanStateS2CPacket.clear());
+        SwallowEvents.SWALLOW_CHANGED.invoker().changed(target, pelicanId, phase);
+    }
     public static void releasePlayer(ServerPlayer target) {
         if (target == null) return;
         UUID targetId = target.getUUID();
-        UUID pelicanId = pelicanByStashed.remove(targetId);
+        UUID pelicanId = pelicanByStashed.get(targetId);
         if (pelicanId != null) {
+            SwallowEconomyAudit.beforeRelease(target, pelicanId);
+            pelicanByStashed.remove(targetId);
             Deque<UUID> belly = stashedByPelican.get(pelicanId);
             if (belly != null) {
                 belly.remove(targetId);
@@ -333,6 +354,7 @@ public final class PelicanManager {
             return;
         }
         target.setGameMode(restoreMode == GameType.SPECTATOR ? GameType.ADVENTURE : restoreMode);
+        finishCaptivity(target, pelicanId, SwallowPhase.RELEASE);
         target.teleportTo(target.serverLevel(), target.getX(), target.getY(), target.getZ(), target.getYRot(), target.getXRot());
         try {
             InfectedPlayerComponent infectedComp = ModComponents.INFECTED.getNullable(target);
@@ -389,7 +411,7 @@ public final class PelicanManager {
     public static boolean isStashed(Player player) {
         if (player == null) return false;
         if (player.level().isClientSide()) {
-            return clientPelicanByStashed.containsKey(player.getUUID());
+            return player.getUUID().equals(clientCaptive) || clientPelicanByStashed.containsKey(player.getUUID());
         }
         return pelicanByStashed.containsKey(player.getUUID());
     }
@@ -435,6 +457,7 @@ public final class PelicanManager {
         stashedByPelican.clear();
         stashedPreviousGameMode.clear();
         stashedDead.clear();
+        clientCaptive = null;
         clientPelicanByStashed.clear();
         clientStashedByPelican.clear();
     }
@@ -504,6 +527,7 @@ public final class PelicanManager {
         }
         stashedPreviousGameMode.remove(targetId);
         stashedDead.add(targetId);
+        finishCaptivity(target, pelicanId, SwallowPhase.DIGESTED);
         cleanupEffectsAndCamera(target);
         try {
             SREGameWorldComponent gameWorld = SREGameWorldComponent.KEY.get(target.level());
@@ -525,6 +549,7 @@ public final class PelicanManager {
         }
         for (UUID targetId : new ArrayList<>(belly)) {
             ServerPlayer target = pelican.getServer().getPlayerList().getPlayer(targetId);
+            if (target != null) SwallowEconomyAudit.beforeRelease(target, pelicanId);
             pelicanByStashed.remove(targetId);
             GameType restoreMode = stashedPreviousGameMode.remove(targetId);
             boolean wasDead = stashedDead.remove(targetId);
@@ -539,6 +564,7 @@ public final class PelicanManager {
                     GameType targetMode = (restoreMode == null || restoreMode == GameType.SPECTATOR)
                             ? GameType.ADVENTURE : restoreMode;
                     target.setGameMode(targetMode);
+                    finishCaptivity(target, pelicanId, SwallowPhase.HOST_DEATH);
                     target.teleportTo(pelican.serverLevel(), pelican.getX(), pelican.getY(), pelican.getZ(),
                             pelican.getYRot(), pelican.getXRot());
                     try {

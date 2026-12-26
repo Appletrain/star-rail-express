@@ -1,5 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package org.agmas.noellesroles.init.events;
+import io.wifi.starrailexpress.api.SwallowEvents;
+import io.wifi.starrailexpress.contract.economy.QuestEvents;
+import io.wifi.starrailexpress.contract.role.RoleBehaviorEvents;
+import io.wifi.starrailexpress.contract.match.PlayerRuleEvents;
 import io.wifi.starrailexpress.game.ProductionBalance;
 
 import io.wifi.starrailexpress.api.SRERole;
@@ -33,6 +37,11 @@ public final class RoleEliminationHooks {
     private RoleEliminationHooks() {}
 
     public static void register() {
+        SwallowEvents.registerSwallowed(PelicanManager::isStashed);
+        PlayerRuleEvents.ALLOW_TARGET.register((actor, target, interaction) ->
+                interaction != PlayerRuleEvents.Interaction.DEVOUR || !SwallowEvents.isSwallowed(target));
+        RoleBehaviorEvents.LOCK_INVENTORY.register(SwallowEvents::isSwallowed);
+        QuestEvents.ALLOW_SKILL_USE.register(player -> !SwallowEvents.isSwallowed(player));
         PlayerEliminationEvents.IS_STASHED.register(PelicanManager::isStashed);
         PlayerEliminationEvents.BEFORE_STANDARD_REQUEST.register(RoleEliminationHooks::jester);
         PlayerEliminationEvents.BEFORE_KILL.register(RoleEliminationHooks::allowKill);

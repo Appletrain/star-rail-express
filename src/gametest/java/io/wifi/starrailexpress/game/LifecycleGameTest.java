@@ -18,6 +18,7 @@ import io.wifi.starrailexpress.cca.SREGameTimeComponent;
 import io.wifi.starrailexpress.cca.SREGameWorldComponent;
 import io.wifi.starrailexpress.cca.SREGameWorldComponent.GameStatus;
 import io.wifi.starrailexpress.cca.SREPlayerShopComponent;
+import io.wifi.starrailexpress.contract.combat.PlayerEliminationEvents;
 import io.wifi.starrailexpress.event.OnGameEnd;
 import io.wifi.starrailexpress.event.OnRoleSkillUse;
 import io.wifi.starrailexpress.game.ServerTaskInfoClasses.SchedulerTask;
@@ -50,6 +51,7 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.network.CommonListenerCookie;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.storage.LevelResource;
@@ -58,11 +60,15 @@ import org.agmas.harpymodloader.events.ModdedRoleAssigned;
 import org.agmas.harpymodloader.events.ModdedRoleRemoved;
 import org.agmas.noellesroles.game.roles.innocence.recaller.RecallerPlayerComponent;
 import org.agmas.noellesroles.game.roles.innocence.singer.SingerPlayerComponent;
+import org.agmas.noellesroles.game.roles.innocence.voodoo.VoodooDeathHandler;
+import org.agmas.noellesroles.game.roles.innocence.voodoo.VoodooPlayerComponent;
 import org.agmas.noellesroles.game.roles.neutral.mercenary.MercenaryPlayerComponent;
 import org.agmas.noellesroles.game.roles.neutral.monokuma.MonokumaPlayerComponent;
+import org.agmas.noellesroles.init.ModPacketsReciever;
 import org.agmas.noellesroles.init.RoleInitialItems;
 import org.agmas.noellesroles.packet.SingerMusicS2CPacket;
 import org.agmas.noellesroles.role.ModRoles;
+import org.agmas.noellesroles.role.BounsRoles;
 import org.agmas.noellesroles.utils.RoleUtils;
 
 import java.io.IOException;
@@ -1288,6 +1294,88 @@ public class LifecycleGameTest implements FabricGameTest, ModInitializer {
             ability.init(false);
             shop.setBalance(0);
             game.isSkillAvailable = false;
+            game.setGameStatus(GameStatus.INACTIVE);
+        }
+        helper.succeed();
+    }
+
+    @GameTest(template = EMPTY_STRUCTURE)
+    public void voodooBindsEliminatedPlayersAndConsumesOnce(GameTestHelper helper) {
+        var world = helper.getLevel();
+        var game = SREGameWorldComponent.KEY.get(world);
+        var previousMode = game.gameMode;
+        boolean previousSkills = game.isSkillAvailable;
+        var kills = new ArrayList<UUID>();
+        var resting = new AtomicBoolean();
+        try (var owner = new TestPlayer(world, "voodoo_owner");
+             var target = new TestPlayer(world, "voodoo_target");
+             var killer = new TestPlayer(world, "voodoo_killer")) {
+            game.gameMode = new SREMurderGameMode(SRE.id("voodoo_probe")) {
+                @Override public void killPlayer(Player victim, boolean body, Player attacker,
+                                                 ResourceLocation reason, boolean forced) {
+                    if (GameConstants.DeathReasons.DISCONNECT.equals(reason)) return; // TestPlayer.close()
+                    helper.assertTrue(forced && attacker == null && reason.toString().equals("noellesroles:voodoo"),
+                            "Expected the ordinary Voodoo forced kill");
+                    kills.add(victim.getUUID());
+                }
+            };
+            owner.setGameMode(GameType.ADVENTURE);
+            killer.setGameMode(GameType.ADVENTURE);
+            target.setGameMode(GameType.SPECTATOR);
+            game.setGameStatus(GameStatus.ACTIVE);
+            game.isSkillAvailable = true;
+            game.addRole(owner, ModRoles.VOODOO, false);
+            game.addRole(killer, TMMRoles.KILLER, false);
+            var ability = SREAbilityPlayerComponent.KEY.get(owner);
+            var binding = VoodooPlayerComponent.KEY.getOrCreate(owner);
+            binding.init();
+            ability.cooldown = 0;
+            ModPacketsReciever.handleMorphTarget(owner, owner.getUUID());
+            ModPacketsReciever.handleMorphTarget(owner, target.getUUID());
+            helper.assertTrue(ability.cooldown == 0 && owner.getUUID().equals(binding.target),
+                    "Self or non-participant accepted");
+            game.addRole(target, TMMRoles.CIVILIAN, false);
+            ModPacketsReciever.handleMorphTarget(owner, target.getUUID());
+            ModPacketsReciever.handleMorphTarget(owner, killer.getUUID());
+            helper.assertTrue(ability.cooldown == 300 && target.getUUID().equals(binding.target),
+                    "Eliminated target must bind and start the same cooldown");
+            VoodooDeathHandler.triggerBoundKill(owner, killer);
+            helper.assertTrue(kills.isEmpty() && owner.getUUID().equals(binding.target),
+                    "An eliminated target must consume the curse without a kill");
+            var targetId = target.getUUID();
+            PlayerEliminationEvents.IS_RESTING.register(p -> resting.get() && p.getUUID().equals(targetId));
+            target.setGameMode(GameType.ADVENTURE);
+            resting.set(true);
+            ability.cooldown = 0;
+            ModPacketsReciever.handleMorphTarget(owner, targetId);
+            helper.assertTrue(ability.cooldown == 300 && targetId.equals(binding.target), "Resting target rejected");
+            VoodooDeathHandler.triggerBoundKill(owner, killer);
+            helper.assertTrue(kills.isEmpty() && owner.getUUID().equals(binding.target), "Resting target killed");
+            resting.set(false);
+            target.setGameMode(GameType.SPECTATOR);
+            ability.cooldown = 0;
+            ModPacketsReciever.handleMorphTarget(owner, target.getUUID());
+            target.setGameMode(GameType.ADVENTURE);
+            VoodooDeathHandler.triggerBoundKill(owner, killer);
+            VoodooDeathHandler.triggerBoundKill(owner, killer);
+            helper.assertTrue(kills.equals(List.of(target.getUUID())) && owner.getUUID().equals(binding.target),
+                    "Revived target should be killed exactly once");
+            ability.cooldown = 0;
+            ModPacketsReciever.handleMorphTarget(owner, killer.getUUID());
+            helper.assertTrue(ability.cooldown == 300 && killer.getUUID().equals(binding.target),
+                    "Living target rejected");
+            target.setGameMode(GameType.SPECTATOR);
+            game.addRole(owner, BounsRoles.LENGXIAO, false);
+            ability.cooldown = 0;
+            ModPacketsReciever.handleMorphTarget(owner, target.getUUID());
+            helper.assertTrue(ability.cooldown == 0, "Lengxiao must still reject eliminated targets");
+            ModPacketsReciever.handleMorphTarget(owner, killer.getUUID());
+            helper.assertTrue(ability.cooldown == 300, "Lengxiao should still bind a living target");
+        } finally {
+            resting.set(false);
+            game.gameMode = previousMode;
+            game.clearRoleMap();
+            game.isSkillAvailable = previousSkills;
             game.setGameStatus(GameStatus.INACTIVE);
         }
         helper.succeed();

@@ -6,6 +6,9 @@ import io.wifi.starrailexpress.contract.combat.WeaponCombatEvents.MeleeActionKin
 import io.wifi.starrailexpress.internal.ServerWeaponPipeline;
 import io.wifi.starrailexpress.SRE;
 import io.wifi.starrailexpress.api.RoleSkill;
+import io.wifi.starrailexpress.api.PlayerParticipationFilter;
+import io.wifi.starrailexpress.api.TargetSelectionFilter;
+import io.wifi.starrailexpress.contract.combat.PlayerEliminationEvents;
 import io.wifi.starrailexpress.api.SRERole;
 import io.wifi.starrailexpress.api.TMMRoles;
 import io.wifi.starrailexpress.cca.*;
@@ -274,35 +277,8 @@ public class ModPacketsReciever {
       ChefFoodItem.randomModel(cooked_food);
       RoleUtils.giveOrDropItem(player, cooked_food);
     });
-    ServerPlayNetworking.registerGlobalReceiver(ModPackets.MORPH_PACKET, (payload, context) -> {
-      ServerPlayer player = context.player();
-      if (!ServerPacketPreconditions.canUseRoleSkill(player, null, true, true))
-        return;
-      SREGameWorldComponent gameWorldComponent = SREGameWorldComponent.KEY.get(player.level());
-      if (payload.player() == null || payload.player().equals(player.getUUID()))
-        return;
-      Player target = player.serverLevel().getPlayerByUUID(payload.player());
-      if (target == null || target.level() != player.level() || target.getUUID().equals(player.getUUID())
-          || io.wifi.starrailexpress.api.TargetSelectionFilter.isServerTargetBlocked(player, target.getUUID()))
-        return;
-      if (gameWorldComponent.isRole(player, ModRoles.VOODOO)
-          || gameWorldComponent.isRole(player, BounsRoles.LENGXIAO)) {
-        if (!GameUtils.isPlayerAliveAndSurvival(target))
-          return;
-        SREAbilityPlayerComponent abilityPlayerComponent = SREAbilityPlayerComponent.KEY.get(player);
-        if (abilityPlayerComponent.cooldown > 0)
-          return;
-        abilityPlayerComponent.cooldown = 15 * 20;
-        abilityPlayerComponent.sync();
-        VoodooPlayerComponent voodooPlayerComponent = VoodooPlayerComponent.KEY.get(player);
-        voodooPlayerComponent.setTarget(payload.player());
-      } else if (gameWorldComponent.isRole(player, ModRoles.MORPHLING)) {
-        MorphlingPlayerComponent morphlingPlayerComponent = MorphlingPlayerComponent.KEY.get(player);
-        if (morphlingPlayerComponent.getMorphTicks() != 0)
-          return;
-        morphlingPlayerComponent.startMorph(payload.player());
-      }
-    });
+    ServerPlayNetworking.registerGlobalReceiver(ModPackets.MORPH_PACKET,
+        (payload, context) -> handleMorphTarget(context.player(), payload.player()));
     ServerPlayNetworking.registerGlobalReceiver(EditNewspaperPacket.ID, (payload, context) -> {
       ServerPlayer player = context.player();
       if (!GameUtils.isPlayerAliveAndSurvival(player) && !player.isCreative()) return;
@@ -1165,6 +1141,47 @@ public class ModPacketsReciever {
         skillBannedOrFrozen, timeStopBlocked, matchRunning, skillAvailable,
         isFool, tarotMeetingActive, tarotParticipant);
   }
+
+  public static void handleMorphTarget(ServerPlayer player, UUID targetId) {
+    if (!ServerPacketPreconditions.canUseRoleSkill(player, null, true, true)
+        || targetId == null || targetId.equals(player.getUUID()))
+      return;
+    var game = SREGameWorldComponent.KEY.get(player.level());
+    boolean isVoodoo = game.isRole(player, ModRoles.VOODOO);
+    Player target;
+    if (isVoodoo) {
+      // Eliminated participants can move to the rest area in another dimension.
+      ServerPlayer participant = player.serverLevel().getServer().getPlayerList().getPlayer(targetId);
+      if (participant == null || game.getRole(targetId) == null || participant.isCreative()
+          || PlayerParticipationFilter.isExcluded(participant))
+        return;
+      if (participant.level() != player.level() && !PlayerEliminationEvents.IS_RESTING.invoker().matches(participant))
+        return;
+      target = participant;
+    } else {
+      target = player.serverLevel().getPlayerByUUID(targetId);
+      if (target == null || target.level() != player.level())
+        return;
+    }
+    if (TargetSelectionFilter.isServerTargetBlocked(player, targetId))
+      return;
+    if (isVoodoo || game.isRole(player, BounsRoles.LENGXIAO)) {
+      // A rejected bind or missing cooldown would reveal an elimination to Voodoo.
+      if (!isVoodoo && !GameUtils.isPlayerAliveAndSurvival(target))
+        return;
+      var ability = SREAbilityPlayerComponent.KEY.get(player);
+      if (ability.cooldown > 0)
+        return;
+      ability.cooldown = 15 * 20;
+      ability.sync();
+      VoodooPlayerComponent.KEY.getOrCreate(player).setTarget(targetId);
+    } else if (game.isRole(player, ModRoles.MORPHLING)) {
+      var morphling = MorphlingPlayerComponent.KEY.get(player);
+      if (morphling.getMorphTicks() == 0)
+        morphling.startMorph(targetId);
+    }
+  }
+
   private static boolean isChefCookableFood(ItemStack food) {
     if (food.is(ModItems.FOOD_STUFF))
       return false;

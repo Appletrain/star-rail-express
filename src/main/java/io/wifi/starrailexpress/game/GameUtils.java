@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package io.wifi.starrailexpress.game;
+import io.wifi.starrailexpress.api.SwallowEvents;
 import io.wifi.starrailexpress.contract.match.PlayerRuleEvents;
 import io.wifi.starrailexpress.contract.match.GameLifecycleEvents;
 import io.wifi.starrailexpress.contract.combat.PlayerEliminationEvents;
@@ -1376,6 +1377,11 @@ public class GameUtils {
         if (PlayerEliminationEvents.IS_RESTING.invoker().matches(player)) return true;
         if (PlayerEliminationEvents.IS_STASHED.invoker().matches(player)) return false;
         return player == null || !player.isAlive() || player.isCreative() || player.isSpectator();
+    }
+    /** Only income may bypass the spectator check. Do not expand win or action eligibility. */
+    public static boolean canReceiveSwallowedIncome(ServerPlayer player) {
+        return player.isAlive() && !player.isCreative() && SwallowEvents.isSwallowed(player)
+                && !PlayerEliminationEvents.IS_RESTING.invoker().matches(player);
     }
     public static boolean isPlayerEliminated(Player player) {
         if (player != null && PlayerRuleEvents.COUNTS_AS_ALIVE.invoker().test(player)) return false;

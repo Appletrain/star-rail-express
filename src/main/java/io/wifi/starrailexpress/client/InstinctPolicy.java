@@ -13,12 +13,24 @@ final class InstinctPolicy {
     private InstinctPolicy() {
     }
 
+    // Locked observer mode is only a camera change. True spectator entry still resets the toggle.
+    static int modeBucket(boolean creative, boolean spectator, boolean swallowed) {
+        return creative ? 2 : (spectator && !swallowed ? 1 : 0);
+    }
+
     static boolean canToggle(boolean canUseInstinct, boolean aliveInSurvival, boolean spectatingOrCreative) {
         return (canUseInstinct && aliveInSurvival) || spectatingOrCreative;
     }
 
     static boolean nextToggleState(boolean currentToggle, boolean toggled, boolean canUseInstinct,
             boolean aliveInSurvival, boolean spectatingOrCreative, boolean holdingSpecialItem) {
+        return nextToggleState(currentToggle, toggled, canUseInstinct, aliveInSurvival, spectatingOrCreative,
+                holdingSpecialItem, false);
+    }
+
+    static boolean nextToggleState(boolean currentToggle, boolean toggled, boolean canUseInstinct,
+            boolean aliveInSurvival, boolean spectatingOrCreative, boolean holdingSpecialItem, boolean swallowed) {
+        if (swallowed) return currentToggle;
         if (!canToggle(canUseInstinct, aliveInSurvival, spectatingOrCreative)) {
             return false;
         }
