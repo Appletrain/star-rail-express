@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package pro.fazeclan.river.stupid_express.role.initiate;
 import io.wifi.starrailexpress.SRE;
+import io.wifi.starrailexpress.api.role.RoleRuntime;
 import io.wifi.starrailexpress.cca.SREGameTimeComponent;
 import io.wifi.starrailexpress.cca.SREGameWorldComponent;
 import io.wifi.starrailexpress.game.GameConstants;
@@ -28,6 +29,10 @@ public class InitiateUtils {
             }
         }
     }
+    static boolean canTransform(ServerLevel level, SREGameWorldComponent game) {
+        return game.isSkillAvailable && !RoleRuntime.inRevivalTransition(level);
+    }
+
     public static void InitiateChange() {
         if (registered) { return; }
         registered = true;
@@ -35,7 +40,7 @@ public class InitiateUtils {
             for (ServerLevel level : server.getAllLevels()) {
                 var gameWorldComponent = SREGameWorldComponent.KEY.getNullable(level);
                 if (gameWorldComponent == null || !gameWorldComponent.isRunning()
-                        || !gameWorldComponent.isSkillAvailable) {
+                        || !canTransform(level, gameWorldComponent)) {
                     continue;
                 }
                 var gameTimeComponent = SREGameTimeComponent.KEY.getNullable(level);

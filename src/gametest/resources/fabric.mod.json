@@ -23,6 +23,7 @@
       "io.wifi.starrailexpress.game.S6MultiRoundRetentionGameTest",
       "io.wifi.starrailexpress.game.MatchCheckpointRollbackGameTest",
       "io.wifi.starrailexpress.game.BugfixWave2GameTest",
+      "io.wifi.starrailexpress.game.TimeStopReturnGameTest",
       "io.wifi.starrailexpress.api.SkillExecutionGameTest"
     ]
   }

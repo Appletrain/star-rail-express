@@ -264,6 +264,67 @@ public final class BugfixWave2GameTest implements FabricGameTest {
     }
 
     @GameTest(template = EMPTY_STRUCTURE)
+    public void recruitsShareAnonymousInstinctUntilFamilyDisbands(GameTestHelper helper) throws Exception {
+        var world = helper.getLevel();
+        var game = SREGameWorldComponent.KEY.get(world);
+        var prevMode = game.gameMode;
+        boolean prevSkill = game.isSkillAvailable;
+        var service = RoleVisibilityService.get(world);
+        try (var boss = new TestPlayer(world, "gf_boss");
+             var first = new TestPlayer(world, "gf_first");
+             var second = new TestPlayer(world, "gf_second")) {
+            game.gameMode = SREGameModes.MURDER;
+            game.setGameStatus(GameStatus.ACTIVE);
+            game.isSkillAvailable = true;
+            MafiaManager.clearAll();
+            RefugeeComponent.KEY.get(world).clear();
+            var origin = helper.absolutePos(new BlockPos(2, 2, 2));
+            var bossWire = new RoleViewCapture(boss);
+            var firstWire = new RoleViewCapture(first);
+            var secondWire = new RoleViewCapture(second);
+            boss.setGameMode(GameType.ADVENTURE);
+            boss.teleportTo(origin.getX() + 0.5, origin.getY() + 0.5, origin.getZ() + 0.5);
+            RoleUtils.changeRole(boss, ModRoles.GODFATHER, false, false, true);
+            var recruit = MafiaManager.class.getDeclaredMethod(
+                    "handleAction", ServerPlayer.class, int.class, UUID.class, String.class);
+            recruit.setAccessible(true);
+            for (var member : List.of(first, second)) {
+                member.setGameMode(GameType.ADVENTURE);
+                member.teleportTo(boss.getX() + 2, boss.getY(), boss.getZ());
+                RoleUtils.changeRole(member, ModRoles.GUARD, false, false, true);
+                GodfatherComponent.KEY.get(boss).recruitCooldownUntil = 0;
+                var role = member == first ? ModRoles.PARASOL : ModRoles.MAFIOSO;
+                recruit.invoke(null, boss, MafiaActionC2SPacket.RECRUIT_ROLE, member.getUUID(), role.identifier().toString());
+                helper.assertTrue(game.isRole(member, role), "Recruit failed: " + role.identifier());
+                member.teleportTo(boss.getX() + (member == first ? 25 : -25), boss.getY(), boss.getZ());
+            }
+            service.markInstinctDirty();
+            service.tick();
+            for (var viewer : List.of(bossWire, firstWire, secondWire)) {
+                for (var target : List.of(boss, first, second)) {
+                    if (target == viewer.player) continue;
+                    Integer expected = viewer.player == boss || target == boss ? 0xFF87CEEB : 0xFF8B4513;
+                    helper.assertTrue(viewer.view().getRole(target.getUUID()) == null, "Family leaked role ID");
+                    helper.assertTrue(expected.equals(viewer.view().getInstinctColorOverride(target.getUUID())),
+                            "Wrong family color for " + viewer.player.getScoreboardName() + " -> " + target.getScoreboardName());
+                }
+            }
+            MafiaManager.onGodfatherDeath(boss);
+            service.tick();
+            helper.assertTrue(firstWire.view().getInstinctColorOverride(second.getUUID()) == null
+                    && secondWire.view().getInstinctColorOverride(boss.getUUID()) == null
+                    && bossWire.view().getInstinctColorOverride(first.getUUID()) == null, "Stale family color");
+        } finally {
+            MafiaManager.clearAll();
+            game.gameMode = prevMode;
+            game.isSkillAvailable = prevSkill;
+            game.clearRoleMap(false);
+            game.setGameStatus(GameStatus.INACTIVE);
+        }
+        helper.succeed();
+    }
+
+    @GameTest(template = EMPTY_STRUCTURE)
     public void godfatherRecruitAndDeathPreservesGuardStateWithoutRegrantingItems(GameTestHelper helper) throws Exception {
         var world = helper.getLevel();
         var game = SREGameWorldComponent.KEY.get(world);

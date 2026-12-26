@@ -61,7 +61,7 @@ public class SEInitiateEventHandler {
         if (gameWorldComponent == null || !gameWorldComponent.isRunning()) { return false; }
         if (!gameWorldComponent.isRole(victim, SERoles.INITIATE))
             return false;
-        if (!gameWorldComponent.isSkillAvailable) {
+        if (!InitiateUtils.canTransform(level, gameWorldComponent)) {
             victim.displayClientMessage(Component.translatable("message.stupid_express.generic.skill_not_available"), true);
             return false;
         }
@@ -132,6 +132,7 @@ public class SEInitiateEventHandler {
         if (killer == null || killer == victim)
             return false;
         if (gameWorldComponent.isRole(killer, SERoles.INITIATE)) {
+            if (!InitiateUtils.canTransform(level, gameWorldComponent)) { return false; }
             var shuffledKillerRoles = new ArrayList<>(StupidExpress.getEnableRoles());
             shuffledKillerRoles.removeIf(role -> Harpymodloader.VANNILA_ROLES.contains(role) || !role.canUseKiller()
                     || HarpyModLoaderConfig.HANDLER.instance().getDisabled().contains(role.identifier().getPath())
@@ -169,7 +170,7 @@ public class SEInitiateEventHandler {
             return false;
         if (!gameWorldComponent.isRole(victim, SERoles.INITIATE)) {
             clearAllKnives(killer);
-            boolean shouldConvert = gameWorldComponent.isSkillAvailable;
+            boolean shouldConvert = InitiateUtils.canTransform(level, gameWorldComponent);
             GameUtils.killPlayer(killer, true, null, StupidExpress.id("failed_initiation"));
             if (shouldConvert && !GameUtils.isPlayerAliveAndSurvival(killer)) {
                 boolean converted = false;
