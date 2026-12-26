@@ -176,6 +176,7 @@
   "text.autoconfig.starrailexpress.option.revolverPrice": "Revolver Price",
   "text.autoconfig.starrailexpress.option.scorpionPrice": "Scorpion Price",
   "text.autoconfig.starrailexpress.option.startingMoney": "Starting Money",
+  "text.autoconfig.starrailexpress.option.killerTaskIncome": "Coins per Killer When a Killer Completes a Task",
   "text.autoconfig.starrailexpress.option.shortShotgunPrice": "Short Shotgun Price",
   "=== HarpyModLoader ===": "",
   "text.autoconfig.harpymodloader.title": "Star Rail Express Harpymodloader Config",

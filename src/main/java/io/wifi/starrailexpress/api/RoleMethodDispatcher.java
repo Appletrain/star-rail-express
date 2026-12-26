@@ -71,6 +71,7 @@ public class RoleMethodDispatcher {
                 int reward = (int) ((SREConfig.instance().civilianTaskReward + streakBonus) * rewardMultiplier);
                 int adjusted = QuestEvents.MODIFY_QUEST_REWARD.invoker().modify(player, quest, reward);
                 shop.award(QuestEvents.ADJUST_REWARD.invoker().adjust(player, quest, adjusted, isParallelTask), LedgerCategory.QUEST_REWARD);
+            } else if (role.isKiller()) {
                 int killerGain = (int) (SREConfig.instance().killerTaskIncome * rewardMultiplier);
                 if (killerGain > 0) {
                     List<? extends Player> levelPlayers = player.level().players();

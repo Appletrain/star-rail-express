@@ -8,6 +8,8 @@ import org.agmas.noellesroles.game.roles.neutral.pelican.PelicanManager;
 import io.netty.channel.ChannelHandlerContext;
 import io.netty.channel.ChannelOutboundHandlerAdapter;
 import io.netty.channel.ChannelPromise;
+import io.wifi.starrailexpress.SREConfig;
+import io.wifi.starrailexpress.api.RoleMethodDispatcher;
 import io.wifi.starrailexpress.api.RoleVisibilityService;
 import io.wifi.starrailexpress.api.SREGameModes;
 import io.wifi.starrailexpress.api.SRERole;
@@ -73,6 +75,44 @@ import java.util.List;
 import java.util.UUID;
 
 public final class BugfixWave2GameTest implements FabricGameTest {
+
+    @GameTest(template = EMPTY_STRUCTURE)
+    public void onlyKillerTasksPayEveryKillerOnce(GameTestHelper helper) {
+        var world = helper.getLevel();
+        var game = SREGameWorldComponent.KEY.get(world);
+        var config = SREConfig.instance();
+        int previousIncome = config.killerTaskIncome;
+        try (var first = new TestPlayer(world, "quest_killer1");
+             var second = new TestPlayer(world, "quest_killer2");
+             var civilian = new TestPlayer(world, "quest_civilian");
+             var neutral = new TestPlayer(world, "quest_neutral")) {
+            config.killerTaskIncome = 5;
+            game.addRole(first, TMMRoles.KILLER, false);
+            game.addRole(second, TMMRoles.KILLER, false);
+            game.addRole(civilian, TMMRoles.CIVILIAN, false);
+            game.addRole(neutral, ModRoles.COMMANDER, false);
+            var shops = List.of(first, second, civilian, neutral).stream().map(SREPlayerShopComponent.KEY::get).toList();
+            shops.forEach(shop -> shop.initializeBalance(0));
+            int personal = config.civilianTaskReward;
+
+            RoleMethodDispatcher.callOnFinishQuest(first, "sleep", 3, false);
+            helper.assertTrue(shops.stream().map(shop -> shop.balance).toList().equals(List.of(5, 5, 0, 0)),
+                    "Killer and teammate must each get five coins without a streak bonus");
+            RoleMethodDispatcher.callOnFinishQuest(civilian, "sleep");
+            helper.assertTrue(shops.stream().map(shop -> shop.balance).toList().equals(List.of(5, 5, personal, 0)),
+                    "Civilian task must pay only the civilian");
+            RoleMethodDispatcher.callOnFinishQuest(neutral, "sleep");
+            helper.assertTrue(shops.stream().map(shop -> shop.balance).toList().equals(List.of(5, 5, personal, personal)),
+                    "Neutral task must pay only the neutral");
+            RoleMethodDispatcher.callOnFinishQuest(second, "sleep", 0, true);
+            helper.assertTrue(shops.stream().map(shop -> shop.balance).toList().equals(List.of(10, 10, personal, personal)),
+                    "Parallel killer task must also pay both killers exactly once");
+        } finally {
+            config.killerTaskIncome = previousIncome;
+            game.clearRoleMap(false);
+        }
+        helper.succeed();
+    }
 
     private static final class RoleViewCapture extends ChannelOutboundHandlerAdapter {
         final SRERoleWorldComponent client = new SRERoleWorldComponent(null);

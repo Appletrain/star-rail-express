@@ -9,8 +9,10 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 import org.objectweb.asm.ClassReader;
+import org.objectweb.asm.Opcodes;
 import org.objectweb.asm.tree.ClassNode;
 import org.objectweb.asm.tree.FieldInsnNode;
+import org.objectweb.asm.tree.JumpInsnNode;
 import org.objectweb.asm.tree.MethodInsnNode;
 
 import java.io.IOException;
@@ -140,6 +142,25 @@ class CombatEconomyContractTest {
             }
             assertEquals(2, calls, name);
         }
+    }
+
+    @Test
+    void killerTaskIncomeIsGuardedByTheCompletersKillerRole() throws IOException {
+        var dispatcher = read("io/wifi/starrailexpress/api/RoleMethodDispatcher");
+        for (var method : dispatcher.methods) {
+            if (!method.name.equals("callOnFinishQuest")) continue;
+            var code = method.instructions;
+            for (var op : code) {
+                if (!(op instanceof MethodInsnNode call) || !call.owner.endsWith("/SRERole")
+                        || !call.name.equals("isKiller")) continue;
+                var guard = assertInstanceOf(JumpInsnNode.class, call.getNext());
+                assertEquals(Opcodes.IFEQ, guard.getOpcode());
+                for (var step = guard.getNext(); step != null && step != guard.label; step = step.getNext()) {
+                    if (step instanceof FieldInsnNode field && field.name.equals("killerTaskIncome")) return;
+                }
+            }
+        }
+        fail("Only a killer completing a task may trigger killerTaskIncome");
     }
 
     @Test

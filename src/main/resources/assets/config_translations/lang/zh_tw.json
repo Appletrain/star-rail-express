@@ -141,7 +141,7 @@
   "text.autoconfig.starrailexpress.option.isTeammedStatsSyncEnabled": "是否允許不同陣營的統計數據同步到客戶端",
   "text.autoconfig.starrailexpress.option.enableProgressionSystem": "是否啟用通行證任務系統",
   "text.autoconfig.starrailexpress.option.progressionSyncServerEnabled": "是否啟用通行證進度伺服器同步",
-  "text.autoconfig.starrailexpress.option.killerTaskIncome": "殺手任務完成金幣獎勵",
+  "text.autoconfig.starrailexpress.option.killerTaskIncome": "殺手完成任務時每名殺手獲得的金幣",
   "text.autoconfig.starrailexpress.option.civilianTaskReward": "非殺手任務完成金幣獎勵",
   "text.autoconfig.starrailexpress.option.minigameBlockCooldownSeconds": "同一小遊戲任務點完成後對該玩家的複用冷卻（秒）",
   "text.autoconfig.starrailexpress.option.minigameTaskIntervalSeconds": "小遊戲任務獨立刷新間隔（秒），與心情任務相關",
