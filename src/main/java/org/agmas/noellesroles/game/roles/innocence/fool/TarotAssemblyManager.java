@@ -144,6 +144,43 @@ public class TarotAssemblyManager {
     public static void startAssembly(ServerPlayer fool) {
         tryStartAssembly(fool);
     }
+    public static boolean canStartAssemblyInLevel(ServerPlayer fool, ServerLevel serverLevel, boolean notifyFailure) {
+        if (fool == null || serverLevel == null) { return false; }
+        SREGameWorldComponent gameComponent = SREGameWorldComponent.KEY.get(serverLevel);
+        if (gameComponent == null || !gameComponent.isRunning() || !gameComponent.isRole(fool, ModRoles.THE_FOOL)) {
+            return false;
+        }
+        if (net.exmo.sre.meeting.MeetingManager.isActive()) { return false; }
+        FoolPlayerComponent comp = FoolPlayerComponent.KEY.get(fool);
+        if (comp.inMeeting) { return false; }
+        return canStartNewAssembly(fool, comp, serverLevel.getGameTime(), notifyFailure);
+    }
+    private static boolean canStartNewAssembly(ServerPlayer fool, FoolPlayerComponent comp,
+            long currentTick, boolean notifyFailure) {
+        if (havingMeeting) {
+            if (notifyFailure) {
+                fool.displayClientMessage(Component.translatable("message.noellesroles.fool.meeting_already_active")
+                        .withStyle(ChatFormatting.RED), true);
+            }
+            return false;
+        }
+        if (comp.tarotMembers.isEmpty()) {
+            if (notifyFailure) {
+                fool.displayClientMessage(Component.translatable("message.noellesroles.fool.tarot_not_enough_members")
+                        .withStyle(ChatFormatting.RED), true);
+            }
+            return false;
+        }
+        if (currentTick < comp.tarotCooldownEndTick) {
+            if (notifyFailure) {
+                long remaining = (comp.tarotCooldownEndTick - currentTick) / 20;
+                fool.displayClientMessage(Component.translatable("message.noellesroles.fool.tarot_cooldown", remaining)
+                        .withStyle(ChatFormatting.RED), true);
+            }
+            return false;
+        }
+        return true;
+    }
     public static boolean tryStartAssembly(ServerPlayer fool) {
         if (fool == null || !(fool.level() instanceof ServerLevel serverLevel)) { return false; }
         SREGameWorldComponent gameComponent = SREGameWorldComponent.KEY.get(serverLevel);
@@ -158,20 +195,7 @@ public class TarotAssemblyManager {
             finalizeVotingAndEndMeeting(fool);
             return true;
         }
-        if (havingMeeting) {
-            fool.displayClientMessage(Component.translatable("message.noellesroles.fool.meeting_already_active")
-                    .withStyle(ChatFormatting.RED), true);
-            return false;
-        }
-        if (comp.tarotMembers.isEmpty()) {
-            fool.displayClientMessage(Component.translatable("message.noellesroles.fool.tarot_not_enough_members")
-                            .withStyle(ChatFormatting.RED), true);
-            return false;
-        }
-        if (currentTick < comp.tarotCooldownEndTick) {
-            long remaining = (comp.tarotCooldownEndTick - currentTick) / 20;
-            fool.displayClientMessage(Component.translatable("message.noellesroles.fool.tarot_cooldown", remaining)
-                            .withStyle(ChatFormatting.RED), true);
+        if (!canStartNewAssembly(fool, comp, currentTick, true)) {
             return false;
         }
         boolean isAlive = GameUtils.isPlayerAliveAndSurvival(fool);
@@ -248,6 +272,7 @@ public class TarotAssemblyManager {
         pendingOfflineReturns.remove(player.getUUID());
         player.stopSleeping();
         player.stopRiding();
+        player.setCamera(player);
         double[] originalPos = new double[] { player.getX(), player.getY(), player.getZ(),
                 player.getYRot(), player.getXRot() };
         foolComp.meetingOriginalPositions.put(player.getUUID(), originalPos);

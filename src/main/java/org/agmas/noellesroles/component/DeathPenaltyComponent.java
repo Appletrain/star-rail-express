@@ -16,6 +16,8 @@ import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.Vec3;
+import org.agmas.noellesroles.game.roles.innocence.fool.FoolPlayerComponent;
+import org.agmas.noellesroles.game.roles.innocence.fool.TarotAssemblyManager;
 import org.agmas.noellesroles.init.ModEffects;
 import org.agmas.noellesroles.role.ModRoles;
 import io.wifi.starrailexpress.api.SparseRoleSlotKey;
@@ -263,7 +265,7 @@ public class DeathPenaltyComponent implements RoleComponent, ServerTickingCompon
         }
         this.check();
         if (player != null) {
-            if (player instanceof ServerPlayer sp) {
+            if (player instanceof ServerPlayer sp && !TarotAssemblyManager.isInTarotMeeting(sp)) {
                 if (limitCameraUUID != null) {
                     Entity currentCamera = sp.getCamera();
                     if (currentCamera == null || !currentCamera.getUUID().equals(limitCameraUUID)) {
@@ -296,9 +298,19 @@ public class DeathPenaltyComponent implements RoleComponent, ServerTickingCompon
     @Override public void readFromNbt(CompoundTag tag, HolderLookup.Provider registryLookup) {
     }
     @Override public void clientTick() {
+        if (player != null && isTarotMeetingClientActive(player)) {
+            return;
+        }
         if (limitPos != null && limitCameraUUID == null) {
             if (player.distanceToSqr(limitPos) >= 1) { player.setPos(limitPos); }
         }
+    }
+    private static boolean isTarotMeetingClientActive(Player player) {
+        if (TarotAssemblyManager.isInTarotMeeting(player)) {
+            return true;
+        }
+        FoolPlayerComponent foolComp = FoolPlayerComponent.KEY.getNullable(player);
+        return foolComp != null && foolComp.inMeeting;
     }
     public static boolean hasStrictPenalty(Player p) { var c = KEY.getNullable(p); return c != null && c.hasStrictPenalty(); }
     public static boolean hasPenalty(Player p) { var c = KEY.getNullable(p); return c != null && c.hasPenalty(); }

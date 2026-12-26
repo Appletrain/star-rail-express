@@ -57,6 +57,12 @@ public final class PlayerEliminationEvents {
             });
     public static final Event<PlayerTest> IS_RESTING = playerTest();
     public static final Event<PlayerTest> IS_STASHED = playerTest();
+    /**
+     * Invoked before spectator skill blocking when a resting player presses the skill key.
+     * Return {@code true} only after returning the player to spectator mode in their match world
+     * and clearing the rest-area skill seal so the skill can execute immediately.
+     */
+    public static final Event<PlayerTest> RETURN_FROM_REST_FOR_SKILL = playerTest();
 
     private static Event<Revive> reviveEvent() {
         return EventFactory.createArrayBacked(Revive.class,

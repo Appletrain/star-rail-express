@@ -1,5 +1,6 @@
 package io.wifi.starrailexpress.api;
 
+import io.wifi.starrailexpress.contract.combat.PlayerEliminationEvents;
 import io.wifi.starrailexpress.contract.role.RoleCatalogBridgeSpi;
 
 import io.wifi.starrailexpress.api.RoleSkill.Definition;
@@ -31,6 +32,11 @@ public final class SkillExecutionService {
             var casting = ability.getCastingSkill();
             if (casting != null) ability.stopCasting(casting);
             return Result.RELEASED;
+        }
+        if (phase == Phase.PRESS && !possessed && PlayerEliminationEvents.IS_RESTING.invoker().matches(player)) {
+            if (!PlayerEliminationEvents.RETURN_FROM_REST_FOR_SKILL.invoker().matches(player)) {
+                return Result.BLOCKED;
+            }
         }
         if (RoleSkill.blockForSpectator(player, possessed)) return Result.BLOCKED;
         var game = SREGameWorldComponent.KEY.get(player.level());

@@ -3,7 +3,9 @@ package io.wifi.starrailexpress.client;
 
 import io.wifi.starrailexpress.SRE;
 import io.wifi.starrailexpress.api.RoleMethodDispatcher;
+import io.wifi.starrailexpress.api.SRERole;
 import io.wifi.starrailexpress.client.SREClient;
+import io.wifi.starrailexpress.contract.combat.PlayerEliminationEvents;
 import io.wifi.starrailexpress.rules.DropRules;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
@@ -116,7 +118,9 @@ public final class BuiltinKeyRestrictions {
         }
         if (player.hasEffect(ModEffects.SKILL_BANED) || player.hasEffect(ModEffects.OTHERWORLD_AURA)
                 || player.hasEffect(ModEffects.TAROT_ASSEMBLY) || player.hasEffect(ModEffects.GHOST_CURSE)) {
-            if (key.same(NoellesrolesClient.abilityBind)) { return true; }
+            if (key.same(NoellesrolesClient.abilityBind) && !allowRestingSpectatorSkillKey(player)) {
+                return true;
+            }
         }
         if (player.hasEffect(ModEffects.MOVE_BANED) || player.hasEffect(ModEffects.GHOST_CURSE)) {
             if (key.same(options.keyJump) || key.same(options.keyLeft) || key.same(options.keyRight)
@@ -137,6 +141,27 @@ public final class BuiltinKeyRestrictions {
             }
         }
         return false;
+    }
+
+    private static boolean allowRestingSpectatorSkillKey(LocalPlayer player) {
+        boolean isResting = PlayerEliminationEvents.IS_RESTING.invoker().matches(player);
+        boolean hardBlocked = player.hasEffect(ModEffects.OTHERWORLD_AURA)
+                || player.hasEffect(ModEffects.TAROT_ASSEMBLY)
+                || player.hasEffect(ModEffects.GHOST_CURSE)
+                || player.hasEffect(ModEffects.SKILL_FREEZED);
+        SRERole role = SREClient.getCachedPlayerRole();
+        return shouldAllowRestingSpectatorSkillKey(isResting, hardBlocked, role != null,
+                role != null && role.canUseSkillWhileSpectator());
+    }
+
+    static boolean shouldAllowRestingSpectatorSkillKey(boolean isResting, boolean hasHardBlockingEffect,
+            boolean roleKnown, boolean roleCanUseWhileSpectator) {
+        if (!isResting || hasHardBlockingEffect) {
+            return false;
+        }
+        // When resting in a different dimension (e.g. overworld lobby), client role cache may be null;
+        // let the packet reach the server so the authoritative match-dimension role check decides.
+        return !roleKnown || roleCanUseWhileSpectator;
     }
     private static boolean mobeffect$isLookingAtBlock(Minecraft instance) {
         final HitResult hit = instance.hitResult;

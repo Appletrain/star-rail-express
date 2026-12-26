@@ -9,13 +9,19 @@ import io.wifi.starrailexpress.game.GameUtils;
 import net.fabricmc.fabric.api.message.v1.ServerMessageEvents;
 import net.minecraft.ChatFormatting;
 import net.minecraft.network.chat.Component;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
 import org.agmas.noellesroles.commands.BroadcastCommand;
 import org.agmas.noellesroles.role.ModRoles;
 public class CommanderHandler {
+    private static final ResourceLocation MAGICIAN_ROLE_ID =
+            ResourceLocation.fromNamespaceAndPath("noellesroles", "magician");
+
     public static boolean canUseKillerChannel(SRERole role) {
         if (role == null)
             return false;
+        if (MAGICIAN_ROLE_ID.equals(role.identifier()))
+            return true;
         if (role.isNeutralForKiller())
             return true;
         if (role.canUseKiller())

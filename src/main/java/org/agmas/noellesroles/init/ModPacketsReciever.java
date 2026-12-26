@@ -942,12 +942,7 @@ public class ModPacketsReciever {
     ServerPlayNetworking.registerGlobalReceiver(org.agmas.noellesroles.game.roles.innocence.fool.FoolPrayerC2SPacket.ID,
         (payload, context) -> {
           ServerPlayer player = context.player();
-          if (!ServerPacketPreconditions.canCombatAction(player, true))
-            return;
-          if (player.hasEffect(ModEffects.SKILL_BANED) || player.hasEffect(ModEffects.SKILL_FREEZED))
-            return;
-          SREGameWorldComponent gameWorldComponent = (SREGameWorldComponent) SREGameWorldComponent.KEY.get(player.level());
-          if (!gameWorldComponent.isSkillAvailable)
+          if (!canHandleFoolPrayerPacket(player))
             return;
           org.agmas.noellesroles.game.roles.innocence.fool.PrayerHandler.startPrayer(player);
         });
@@ -1139,6 +1134,36 @@ public class ModPacketsReciever {
                 Component.translatable("message.noellesroles.skincrawler.no_body").withStyle(ChatFormatting.RED), true);
           }
         });
+  }
+  static boolean allowFoolPrayerPacket(boolean canCombatAction, boolean skillBannedOrFrozen, boolean timeStopBlocked,
+      boolean matchRunning, boolean skillAvailable, boolean isFool, boolean tarotMeetingActive,
+      boolean tarotParticipant) {
+    if (skillBannedOrFrozen || timeStopBlocked || !matchRunning || !skillAvailable) {
+      return false;
+    }
+    if (canCombatAction) {
+      return true;
+    }
+    return isFool && tarotMeetingActive && tarotParticipant;
+  }
+  private static boolean canHandleFoolPrayerPacket(ServerPlayer player) {
+    if (player == null) {
+      return false;
+    }
+    boolean skillBannedOrFrozen = player.hasEffect(ModEffects.SKILL_BANED)
+        || player.hasEffect(ModEffects.SKILL_FREEZED);
+    boolean timeStopBlocked = player.hasEffect(ModEffects.TIME_STOP)
+        && !TimeStopEffect.canMovePlayers.contains(player.getUUID());
+    SREGameWorldComponent gameWorldComponent = (SREGameWorldComponent) SREGameWorldComponent.KEY.get(player.level());
+    boolean matchRunning = gameWorldComponent != null && gameWorldComponent.isRunning();
+    boolean skillAvailable = gameWorldComponent != null && gameWorldComponent.isSkillAvailable;
+    boolean isFool = matchRunning && gameWorldComponent.isRole(player, ModRoles.THE_FOOL);
+    boolean tarotMeetingActive = org.agmas.noellesroles.game.roles.innocence.fool.TarotAssemblyManager.havingMeeting;
+    boolean tarotParticipant = org.agmas.noellesroles.game.roles.innocence.fool.TarotAssemblyManager.isParticipant(player);
+    return allowFoolPrayerPacket(
+        ServerPacketPreconditions.canCombatAction(player, true),
+        skillBannedOrFrozen, timeStopBlocked, matchRunning, skillAvailable,
+        isFool, tarotMeetingActive, tarotParticipant);
   }
   private static boolean isChefCookableFood(ItemStack food) {
     if (food.is(ModItems.FOOD_STUFF))
