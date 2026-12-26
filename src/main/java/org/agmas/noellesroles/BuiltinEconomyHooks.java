@@ -45,6 +45,7 @@ import org.agmas.noellesroles.content.item.SheriffRevolverItem;
 import org.agmas.noellesroles.events.OnShopPurchase;
 import org.agmas.noellesroles.game.modifier.NRModifiers;
 import org.agmas.noellesroles.game.modifier.taxed.TaxedModifier;
+import org.agmas.noellesroles.game.roles.innocence.singer.SingerPlayerComponent;
 import org.agmas.noellesroles.game.roles.killer.executioner.ShootingFrenzyPlayerComponent;
 import org.agmas.noellesroles.game.roles.killer.insane_killer.InsaneKillerPlayerComponent;
 import org.agmas.noellesroles.init.ModEffects;
@@ -109,10 +110,7 @@ final class BuiltinEconomyHooks implements BuiltinRoleModuleHooks {
         if (purchased == null || purchased.isEmpty() || !sharesShopCooldown(player, purchased.getItem())) {
             return 0;
         }
-        if (purchased.is(ModItems.SINGER_MUSIC_DISC)) {
-            return org.agmas.noellesroles.game.roles.innocence.singer.SingerPlayerComponent.ABILITY_COOLDOWN;
-        }
-        return org.agmas.noellesroles.game.roles.innocence.singer.SingerPlayerComponent.SHARED_SHOP_COOLDOWN_TICKS;
+        return SingerPlayerComponent.SHARED_SHOP_COOLDOWN_TICKS;
     }
     private static boolean isSingerSharedCooldownDisc(@Nullable Item item) {
         return item == ModItems.SINGER_MUSIC_DISC

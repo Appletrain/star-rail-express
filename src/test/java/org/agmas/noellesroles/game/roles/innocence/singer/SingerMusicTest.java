@@ -72,6 +72,6 @@ class SingerMusicTest {
         assertEquals(1200, SingerPlayerComponent.MUSIC_DURATION);
         assertEquals(2400, SingerPlayerComponent.ABILITY_COOLDOWN);
         assertEquals(1200, SingerPlayerComponent.ABILITY_COOLDOWN - SingerPlayerComponent.MUSIC_DURATION);
-        assertEquals(1200, SingerPlayerComponent.SHARED_SHOP_COOLDOWN_TICKS);
+        assertEquals(120 * 20, SingerPlayerComponent.SHARED_SHOP_COOLDOWN_TICKS);
     }
 }

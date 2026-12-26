@@ -428,6 +428,46 @@ public class OfferGameTest implements FabricGameTest {
         test.succeed();
     }
 
+    @GameTest(template = EMPTY_STRUCTURE, batch = "singer_shared_cooldown")
+    public void singerDiscsShareTwoMinutesFromPurchase(GameTestHelper test) {
+        catalog(test, packs -> {
+            var rows = new ArrayList<>(packs.packaged(ModRoles.SINGER_ID));
+            rows.add(new Entry(ResourceLocation.parse("minecraft:music_disc_13"), 50, 1));
+            packs.override(ModRoles.SINGER_ID, rows);
+            match(test, ModRoles.SINGER, player -> {
+                var shop = SREPlayerShopComponent.KEY.get(player);
+                var singer = SingerPlayerComponent.KEY.get(player);
+                singer.init();
+                var discs = ShopContent.getShopEntries(ModRoles.SINGER_ID);
+                test.assertTrue(discs.size() == 6, "Expected five Singer discs and a jukebox disc");
+                buy(player, "disc_5", 500);
+                test.assertTrue(shop.balance == 1500 && singer.isPlayingMusic(), "Disc 5 did not start");
+                for (var disc : discs) {
+                    test.assertTrue(shop.getShopCooldownRemainingTicks(disc) == 2400
+                                    && shop.getShopCooldownRemainingSeconds(disc) == 120,
+                            "Expected 120 seconds on " + disc.offerId());
+                }
+                for (int tick = 1; tick <= 2400; tick++) {
+                    shop.serverTick();
+                    player.getCooldowns().tick();
+                    singer.serverTick();
+                    if (tick == 1200 || tick == 2399) {
+                        test.assertTrue(!singer.isPlayingMusic() && singer.abilityCooldown == 2400 - tick,
+                                "The song must end before the shared cooldown");
+                        buy(player, "disc_1", 100);
+                        test.assertTrue(shop.balance == 1500 && shop.getShopCooldownRemainingTicks(discs.getFirst()) == 2400 - tick,
+                                "Early purchase charged or changed cooldown at tick " + tick);
+                    }
+                }
+                test.assertTrue(discs.stream().noneMatch(shop::isShopOnCooldown), "Cooldown exceeded 120 seconds");
+                buy(player, "item/minecraft/music_disc_13", 50);
+                test.assertTrue(shop.balance == 1450 && discs.stream().allMatch(d -> shop.getShopCooldownRemainingTicks(d) == 2400),
+                        "A jukebox disc must restart the same two-minute cooldown for every disc");
+                test.assertFalse(shop.isShopOnCooldown(Items.STICK), "Non-disc item was blocked");
+            });
+        }, () -> {}, () -> {});
+    }
+
     @GameTest(template = EMPTY_STRUCTURE, batch = "offer_legacy")
     public void invalidAndLegacyCatalogs(GameTestHelper test) {
         var role = ModRoles.SINGER_ID;

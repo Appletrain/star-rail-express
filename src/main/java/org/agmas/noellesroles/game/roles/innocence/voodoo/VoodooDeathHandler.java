@@ -21,13 +21,16 @@ public class VoodooDeathHandler {
     public static void registerEvents() {
         if (eventsRegistered) { return; }
         eventsRegistered = true;
-        OnPlayerDeathWithKiller.EVENT.register((victim, killer, deathReason) -> triggerBoundKill(victim, killer));
+        OnPlayerDeathWithKiller.EVENT.register((victim, killer, deathReason) -> {
+            // The natural-death setting applies only to actual deaths. Concussion cancels death.
+            if (killer == null && !NoellesRolesConfig.HANDLER.instance().voodooNonKillerDeaths) { return; }
+            triggerBoundKill(victim, killer);
+        });
     }
 
-    /** Also called when a lethal hit consumes Concussion, before the Voodoo role is removed. */
+    /** Explicitly consume a binding, including a confirmed Concussion with no attacker, before role removal. */
     public static void triggerBoundKill(Player victim, @Nullable Player killer) {
         if (victim == null || victim.level().isClientSide()) { return; }
-        if (!NoellesRolesConfig.HANDLER.instance().voodooNonKillerDeaths && killer == null) { return; }
         Set<UUID> activeDeaths = ACTIVE_VOODOO_DEATHS.get();
         if (!activeDeaths.add(victim.getUUID())) { return; }
         try {

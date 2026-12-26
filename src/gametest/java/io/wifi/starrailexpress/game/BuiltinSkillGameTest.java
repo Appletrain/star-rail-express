@@ -45,12 +45,15 @@ import net.minecraft.world.level.block.Blocks;
 import org.agmas.harpymodloader.component.WorldModifierComponent;
 import org.agmas.noellesroles.component.InfectedPlayerComponent;
 import org.agmas.noellesroles.component.ModComponents;
+import org.agmas.noellesroles.config.NoellesRolesConfig;
 import org.agmas.noellesroles.content.item.HandCuffsItem;
 import org.agmas.noellesroles.game.roles.innocence.alchemist.AlchemistPlayerComponent;
 import org.agmas.noellesroles.game.roles.innocence.fortuneteller.FortunetellerPlayerComponent;
 import org.agmas.noellesroles.game.roles.innocence.builder.BuilderWallPositions;
 import org.agmas.noellesroles.game.roles.innocence.fool.FoolExecutionerGunShootC2SPacket;
 import org.agmas.noellesroles.game.roles.innocence.fool.TarotAssemblyManager;
+import org.agmas.noellesroles.game.roles.innocence.voodoo.VoodooDeathHandler;
+import org.agmas.noellesroles.game.roles.innocence.voodoo.VoodooPlayerComponent;
 import org.agmas.noellesroles.game.roles.killer.bandit.BanditPlayerComponent;
 import org.agmas.noellesroles.game.roles.killer.executioner.ExecutionerPlayerComponent;
 import org.agmas.noellesroles.game.roles.killer.executioner.ShootingFrenzyPlayerComponent;
@@ -67,6 +70,8 @@ import org.agmas.noellesroles.packet.InsaneKillerAbilityC2SPacket;
 import org.agmas.noellesroles.role.ModRoles;
 import org.agmas.noellesroles.role.TraitorAndModifiers;
 import org.agmas.noellesroles.role.touhou.MountainRoles;
+import pro.fazeclan.river.stupid_express.constants.SERoles;
+import pro.fazeclan.river.stupid_express.modifier.refugee.cca.RefugeeComponent;
 
 import java.util.UUID;
 import java.util.function.BiConsumer;
@@ -952,6 +957,69 @@ public final class BuiltinSkillGameTest implements FabricGameTest {
                 .toList();
         player.channel.outboundMessages().clear();
         return list;
+    }
+
+    @GameTest(template = EMPTY_STRUCTURE, batch = "initiate_refugee")
+    public void initiateKillDuringRefugeeDoesNotPromote(GameTestHelper helper) {
+        withTarget(helper, "init_refugee", (skills, victim) -> {
+            var game = skills.game;
+            var refugee = RefugeeComponent.KEY.get(helper.getLevel());
+            boolean previous = refugee.isAnyRevivals;
+            try {
+                skills.as(SERoles.INITIATE);
+                game.addRole(victim, SERoles.INITIATE, false);
+                refugee.isAnyRevivals = true;
+                game.disableSkillsAndSync();
+                drainConduitSounds(skills.player);
+                GameUtils.killPlayer(victim, false, skills.player, GameConstants.DeathReasons.KNIFE);
+                helper.assertTrue(victim.isSpectator() && game.isRole(victim, SERoles.INITIATE)
+                                && game.isRole(skills.player, SERoles.INITIATE),
+                        "During Refugee the kill must stand without changing either Initiate's role");
+                helper.assertTrue(drainConduitSounds(skills.player).isEmpty(), "Unexpected promotion sound");
+            } finally {
+                refugee.isAnyRevivals = previous;
+            }
+        });
+    }
+
+    @GameTest(template = EMPTY_STRUCTURE, batch = "voodoo_concussion")
+    public void explicitConcussionConsumesVoodooWithoutKiller(GameTestHelper helper) {
+        withTarget(helper, "voodoo_down", (skills, target) -> {
+            var config = NoellesRolesConfig.HANDLER.instance();
+            boolean previous = config.voodooNonKillerDeaths;
+            try {
+                config.voodooNonKillerDeaths = false;
+                skills.as(ModRoles.VOODOO);
+                var binding = VoodooPlayerComponent.KEY.getOrCreate(skills.player);
+                binding.setTarget(target.getUUID());
+                VoodooDeathHandler.triggerBoundKill(skills.player, null);
+                helper.assertTrue(target.isSpectator() && skills.player.getUUID().equals(binding.target),
+                        "A confirmed Concussion must consume the binding even with no attacker");
+                target.setGameMode(GameType.ADVENTURE);
+                VoodooDeathHandler.triggerBoundKill(skills.player, null);
+                helper.assertFalse(target.isSpectator(), "Consumed binding fired twice");
+            } finally {
+                config.voodooNonKillerDeaths = previous;
+            }
+        });
+    }
+
+    @GameTest(template = EMPTY_STRUCTURE, batch = "voodoo_natural")
+    public void naturalDeathStillHonorsVoodooConfig(GameTestHelper helper) {
+        withTarget(helper, "voodoo_natural", (skills, target) -> {
+            var config = NoellesRolesConfig.HANDLER.instance();
+            boolean previous = config.voodooNonKillerDeaths;
+            try {
+                config.voodooNonKillerDeaths = false;
+                skills.as(ModRoles.VOODOO);
+                VoodooPlayerComponent.KEY.getOrCreate(skills.player).setTarget(target.getUUID());
+                GameUtils.killPlayer(skills.player, false, null, GameConstants.DeathReasons.DEATH_IN_DARKNESS);
+                helper.assertTrue(skills.player.isSpectator() && !target.isSpectator(),
+                        "Natural death without Concussion must respect voodooNonKillerDeaths=false");
+            } finally {
+                config.voodooNonKillerDeaths = previous;
+            }
+        });
     }
 
     @GameTest(template = EMPTY_STRUCTURE, batch = "role_bugfixes_dec25")
