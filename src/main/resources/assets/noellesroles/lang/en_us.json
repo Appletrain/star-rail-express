@@ -789,7 +789,7 @@
   "message.noellesroles.doctor.penalty": "Since the Doctor is alive, spectator vision is restricted for 45 seconds after death: roles, Killer Instinct, and invisible targets are hidden!",
   "message.noellesroles.doctor.about_to_revive": "You will revive in %ss.",
   "==================== 死亡后限制 ====================": "",
-  "message.noellesroles.penalty.limit.god_job_couple": "Since the Conspirator is alive, spectator vision is restricted while they live: roles, Killer Instinct, and invisible targets are hidden!",
+  "message.noellesroles.penalty.limit.god_job_couple": "Spectator vision is restricted while the Conspirator is alive or can still return: roles, Killer Instinct, and invisible targets are hidden!",
   "message.noellesroles.penalty.limit.loose_end": "You may revive during Outlaw Moment, so spectator vision is restricted: roles, Killer Instinct, and invisible targets are hidden.",
   "message.noellesroles.penalty.limit": "Your Killer Instinct is restricted!",
   "message.noellesroles.penalty.limit.role": "You cannot view their class!",

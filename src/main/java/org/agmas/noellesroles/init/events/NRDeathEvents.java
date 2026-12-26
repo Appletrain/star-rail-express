@@ -258,20 +258,20 @@ public class NRDeathEvents {
         SREGameWorldComponent gameWorldComponent = SREGameWorldComponent.KEY.get(level);
         boolean doctorAlive = false;
         boolean looseEndAlive = false;
-        boolean CONSPIRATOR_alive = false;
-        boolean limitView = false;
+        boolean limitView = level instanceof ServerLevel serverLevel && ConspiratorRestriction.active(serverLevel);
         var refugeeComponent = RefugeeComponent.KEY.get(level);
         if (refugeeComponent.isAnyRevivals && !ignoreLooseEnd) { looseEndAlive = true; }
-        for (Player player : level.players()) {
-            if (!GameUtils.isPlayerAliveAndSurvival(player)) { continue; }
-            if (gameWorldComponent.isRole(player, ModRoles.DOCTOR) && !ignoreDoctor) {
-                doctorAlive = true;
-            } else if (gameWorldComponent.isRole(player, ModRoles.CONSPIRATOR)) { CONSPIRATOR_alive = true; }
-            if (CONSPIRATOR_alive) { break; }
+        if (!ignoreDoctor) {
+            for (Player player : level.players()) {
+                if (gameWorldComponent.isRole(player, ModRoles.DOCTOR) && GameUtils.isPlayerAliveAndSurvival(player)) {
+                    doctorAlive = true;
+                    break;
+                }
+            }
         }
-        if (CONSPIRATOR_alive) { limitView = true; }
-        if (!looseEndAlive && !limitView && (!doctorAlive || ignoreDoctor)) { return; }
         for (final var victim : victims) {
+            if (victim instanceof ServerPlayer viewer) ConspiratorRestriction.apply(viewer, limitView && GameUtils.isPlayerSpectator(viewer));
+            if (!looseEndAlive && !doctorAlive) continue;
             DeathPenaltyComponent deathPenaltyComponent = ModComponents.DEATH_PENALTY.get(victim);
             if (deathPenaltyComponent.hasPenalty()
                     && (deathPenaltyComponent.limitCameraUUID != null || deathPenaltyComponent.limitPos != null)) { continue; }
@@ -297,16 +297,6 @@ public class NRDeathEvents {
                                     .withStyle(ChatFormatting.RED), true);
                     DeathPenaltyComponent.sendAdminFreeCamHintOnce(victim);
                 }
-            } else if (limitView) {
-                boolean alreadyUnlimitedPenalty = deathPenaltyComponent.hasPenalty() && deathPenaltyComponent.penaltyExpiry < 0;
-                deathPenaltyComponent.setPenalty(-1, true);
-                if (!alreadyUnlimitedPenalty) {
-                    victim.sendSystemMessage(Component.translatable("message.noellesroles.penalty.limit.god_job_couple")
-                            .withStyle(ChatFormatting.RED));
-                }
-                victim.displayClientMessage(Component.translatable("message.noellesroles.penalty.limit.god_job_couple")
-                                .withStyle(ChatFormatting.RED), true);
-                DeathPenaltyComponent.sendAdminFreeCamHintOnce(victim);
             } else if (doctorAlive && !ignoreDoctor) {
                 deathPenaltyComponent.setPenalty(45 * 20, true);
                 victim.displayClientMessage(
@@ -479,6 +469,7 @@ public class NRDeathEvents {
         return targetPlayer;
     }
     public static void register() {
+        ConspiratorRestriction.register();
         registerAllowPlayerDeath();
         registerAfterShieldAllowPlayerDeath();
         registerOnPlayerDeath();

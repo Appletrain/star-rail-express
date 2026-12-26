@@ -55,6 +55,8 @@ public final class PlayerEliminationEvents {
                 for (var listener : listeners) message = listener.cleared(player, message);
                 return message;
             });
+    /** A live, player-specific opportunity to return with the same role. Queries must be read-only. */
+    public static final Event<PlayerTest> CAN_REVIVE_IN_ROLE = playerTest();
     public static final Event<PlayerTest> IS_RESTING = playerTest();
     public static final Event<PlayerTest> IS_STASHED = playerTest();
     /**

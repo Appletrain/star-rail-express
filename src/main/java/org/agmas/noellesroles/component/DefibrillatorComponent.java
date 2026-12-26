@@ -110,6 +110,7 @@ public class DefibrillatorComponent implements RoleComponent, ServerTickingCompo
                 bd.discard();
             TrainVoicePlugin.resetPlayer(player.getUUID());
             this.init();
+            io.wifi.starrailexpress.contract.combat.PlayerEliminationEvents.AFTER_REVIVE.invoker().revive(serverPlayer);
             SRE.REPLAY_MANAGER.recordPlayerRevival(player.getUUID(), null);
             player.displayClientMessage(Component.translatable("message.noellesroles.defibrillator.revived"), true);
         }

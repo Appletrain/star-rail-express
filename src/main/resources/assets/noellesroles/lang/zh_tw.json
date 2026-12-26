@@ -846,7 +846,7 @@
   "message.noellesroles.doctor.penalty": "由於醫生存活，你在死後45秒內觀戰視野受限：已隱藏職業資訊、殺手直覺與隱身目標！",
   "message.noellesroles.doctor.about_to_revive": "你將在 %ss 後復活。",
   "==================== 死亡後限制 ====================": "",
-  "message.noellesroles.penalty.limit.god_job_couple": "由於陰謀家存活，在陰謀家存活期間觀戰視野受限：已隱藏職業資訊、殺手直覺與隱身目標！",
+  "message.noellesroles.penalty.limit.god_job_couple": "陰謀家存活或仍可復活，觀戰視野受限：已隱藏職業資訊、殺手直覺與隱身目標！",
   "message.noellesroles.penalty.limit.loose_end": "由於此時為難民時刻，你可能復活，當前觀戰視野受限：已隱藏職業資訊、殺手直覺與隱身目標。",
   "message.noellesroles.penalty.limit": "你的殺手直覺受到限制！",
   "message.noellesroles.penalty.limit.role": "你無法查看它的職業！",

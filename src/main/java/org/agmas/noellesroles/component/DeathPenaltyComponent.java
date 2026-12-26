@@ -19,7 +19,6 @@ import net.minecraft.world.phys.Vec3;
 import org.agmas.noellesroles.game.roles.innocence.fool.FoolPlayerComponent;
 import org.agmas.noellesroles.game.roles.innocence.fool.TarotAssemblyManager;
 import org.agmas.noellesroles.init.ModEffects;
-import org.agmas.noellesroles.role.ModRoles;
 import io.wifi.starrailexpress.api.SparseRoleSlotKey;
 import org.ladysnake.cca.api.v3.component.tick.ClientTickingComponent;
 import org.ladysnake.cca.api.v3.component.tick.ServerTickingComponent;
@@ -83,7 +82,6 @@ public class DeathPenaltyComponent implements RoleComponent, ServerTickingCompon
                 return;
             }
             if (this.penaltyExpiry < 0) {
-                SREGameWorldComponent gameWorldComponent = SREGameWorldComponent.KEY.get(player.level());
                 if (this.penaltyExpiry != -2) {
                     if (limitPos != null) { return; }
                     if (limitCameraUUID != null) {
@@ -100,25 +98,6 @@ public class DeathPenaltyComponent implements RoleComponent, ServerTickingCompon
                 }
                 if (hasExternalSustain(player.level())) {
                     return;
-                }
-                boolean CONSPIRATOR_alive = false;
-                for (Player p : player.level().players()) {
-                    if (gameWorldComponent.isRole(p, ModRoles.CONSPIRATOR) && GameUtils.isPlayerAliveAndSurvival(p)) {
-                        CONSPIRATOR_alive = true;
-                    }
-                    if (CONSPIRATOR_alive) {
-                        if (this.penaltyExpiry == -2) {
-                            this.penaltyExpiry = -1;
-                            this.limitCameraUUID = null;
-                            this.limitPos = null;
-                            player.displayClientMessage(
-                                    Component.translatable("message.noellesroles.penalty.limit.god_job_couple")
-                                            .withStyle(ChatFormatting.RED), true);
-                            sendAdminFreeCamHintOnce(player);
-                            sync();
-                        }
-                        return;
-                    }
                 }
                 if (!this.identityRestrictions.hidden(false, player.level().getGameTime())) {
                     player.displayClientMessage(

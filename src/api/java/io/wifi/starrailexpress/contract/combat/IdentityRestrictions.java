@@ -25,12 +25,7 @@ public final class IdentityRestrictions {
     public long expiryTick(String source) { Long v = expiries.get(source); return v == null ? 0L : v; }
     public boolean hidden(boolean upstream) { return upstream || !active.isEmpty(); }
     public boolean hidden(boolean upstream, long nowTick) {
-        if (upstream) return true;
-        for (String key : active.keySet()) {
-            Long exp = expiries.get(key);
-            if (exp == null || nowTick < exp) return true;
-        }
-        return false;
+        return upstream || remainingTicks(nowTick) != 0L;
     }
 
     public long remainingTicks(long nowTick) {
@@ -67,7 +62,7 @@ public final class IdentityRestrictions {
     public void write(CompoundTag tag, long nowTick) {
         for (String key : SOURCES) {
             String rk = key.concat(REM);
-            Long exp = active.containsKey(key) ? expiries.get(key) : null;
+            Long exp = expiries.get(key);
             long rem = exp == null ? 0L : exp - nowTick;
             if (active.containsKey(key) && (exp == null || rem > 0L)) {
                 tag.putBoolean(key, true);

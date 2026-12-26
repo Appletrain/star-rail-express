@@ -13,6 +13,7 @@ import io.wifi.starrailexpress.cca.SREGameWorldComponent;
 import io.wifi.starrailexpress.cca.SREGameWorldComponent.GameStatus;
 import io.wifi.starrailexpress.cca.SRERoleWorldComponent;
 import io.wifi.starrailexpress.game.LifecycleGameTest.TestPlayer;
+import io.wifi.starrailexpress.contract.combat.PlayerEliminationEvents;
 import net.fabricmc.fabric.api.gametest.v1.FabricGameTest;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.gametest.framework.GameTest;
@@ -27,6 +28,10 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.network.CommonListenerCookie;
 import net.minecraft.world.level.GameType;
 import org.agmas.noellesroles.component.DeathPenaltyComponent;
+import org.agmas.noellesroles.component.DefibrillatorComponent;
+import org.agmas.noellesroles.init.events.ConspiratorRestriction;
+import pro.fazeclan.river.stupid_express.modifier.refugee.cca.PlayerStatsBeforeRefugee;
+import pro.fazeclan.river.stupid_express.modifier.refugee.cca.RefugeeComponent;
 import org.agmas.noellesroles.game.roles.innocence.magician.MagicianPlayerComponent;
 import org.agmas.noellesroles.role.ModRoles;
 import org.agmas.noellesroles.role.touhou.RedHouseRoles;
@@ -422,7 +427,7 @@ public final class RoleVisibilityGameTest implements FabricGameTest {
                 // Once Conspirator is eliminated, penalty clears and next visibility tick promotes joiner to OBSERVER.
                 var restoredWire = new Capture(lateRestricted);
                 killer.setGameMode(GameType.SPECTATOR);
-                DeathPenaltyComponent.KEY.get(lateRestricted).serverTick();
+                ConspiratorRestriction.refresh(world);
                 helper.assertTrue(!DeathPenaltyComponent.hasPenalty(lateRestricted),
                         "Conspirator penalty failed to clear after Conspirator elimination");
                 service.tick();
@@ -440,6 +445,71 @@ public final class RoleVisibilityGameTest implements FabricGameTest {
                         "Inactive world applied Conspirator death penalty on join");
             }
         } finally {
+            game.gameMode = previous;
+            game.clearRoleMap(false);
+            game.setGameStatus(GameStatus.INACTIVE);
+        }
+        helper.succeed();
+    }
+
+    @GameTest(template = EMPTY_STRUCTURE)
+    public void conspiratorKeepsRolesPrivateAcrossRollbackAndRevival(GameTestHelper helper) {
+        var world = helper.getLevel();
+        var game = SREGameWorldComponent.KEY.get(world);
+        var previous = game.gameMode;
+        var service = RoleVisibilityService.get(world);
+        var refugee = RefugeeComponent.KEY.get(world);
+        try (var owner = new TestPlayer(world, "consp_owner");
+             var observer = new TestPlayer(world, "consp_dead")) {
+            game.gameMode = SREGameModes.MURDER;
+            owner.setGameMode(GameType.ADVENTURE);
+            observer.setGameMode(GameType.SPECTATOR);
+            game.addRole(owner, ModRoles.CONSPIRATOR, false);
+            game.addRole(observer, TMMRoles.KILLER, false);
+            game.setGameStatus(GameStatus.ACTIVE);
+            ConspiratorRestriction.refresh(world);
+            var penalty = DeathPenaltyComponent.KEY.get(observer);
+            helper.assertTrue(penalty.hasPenalty() && penalty.penaltyExpiry == 0, "Must not use the camera timer");
+            refugee.players_stats.put(owner.getUUID(), PlayerStatsBeforeRefugee.SaveFromPlayer(owner, true));
+            refugee.isAnyRevivals = true;
+            owner.setGameMode(GameType.SPECTATOR);
+            penalty.init();
+            ConspiratorRestriction.refresh(world);
+            helper.assertTrue(penalty.hasPenalty() && !service.canInspectBodies(observer)
+                    && !service.snapshot(observer).roles().containsKey(owner.getUUID()), "Temporary death disclosed roles");
+            var capture = new JoinRoleCapture(world.registryAccess());
+            try (var join = new TestPlayer(world, "consp_late", channel -> channel.pipeline().addLast(capture))) {
+                join.channel.runPendingTasks();
+                helper.assertTrue(!capture.views.isEmpty() && capture.views.stream().noneMatch(v -> v.getRole(owner) != null),
+                        "Join during rollback leaked roles");
+            }
+            refugee.isAnyRevivals = false;
+            ConspiratorRestriction.refresh(world);
+            helper.assertTrue(penalty.hasPenalty(), "Restore gap leaked roles");
+            refugee.LoadPlayersStats();
+            refugee.players_stats.clear();
+            ConspiratorRestriction.refresh(world);
+            helper.assertTrue(!owner.isSpectator() && penalty.hasPenalty(), "Restored owner lost restriction");
+            owner.setGameMode(GameType.SPECTATOR);
+            var defib = DefibrillatorComponent.KEY.get(owner);
+            defib.isDead = true;
+            ConspiratorRestriction.refresh(world);
+            helper.assertTrue(penalty.hasPenalty(), "Pending defibrillator lost restriction");
+            defib.init();
+            var pending = new java.util.concurrent.atomic.AtomicReference<java.util.UUID>(owner.getUUID());
+            PlayerEliminationEvents.CAN_REVIVE_IN_ROLE.register(player -> player.getUUID().equals(pending.get()));
+            ConspiratorRestriction.refresh(world);
+            helper.assertTrue(penalty.hasPenalty(), "Pending add-on revival lost restriction");
+            pending.set(null);
+            penalty.setPenalty(100, true);
+            ConspiratorRestriction.refresh(world);
+            helper.assertTrue(penalty.hasPenalty(), "Removing Conspirator cleared another timer");
+            penalty.init();
+            helper.assertTrue(service.canInspectBodies(observer), "Final death did not release observers");
+            GameUtils.revivePlayer(owner, owner.getX(), owner.getY(), owner.getZ());
+            helper.assertTrue(penalty.hasPenalty() && !service.canInspectBodies(observer), "Ordinary revive leaked roles");
+        } finally {
+            refugee.clear();
             game.gameMode = previous;
             game.clearRoleMap(false);
             game.setGameStatus(GameStatus.INACTIVE);
