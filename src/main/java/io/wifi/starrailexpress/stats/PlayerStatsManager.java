@@ -23,6 +23,7 @@ import org.slf4j.LoggerFactory;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
+import java.nio.file.LinkOption;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
 import java.nio.file.StandardOpenOption;
@@ -176,7 +177,7 @@ public final class PlayerStatsManager {
             visited = i + 1;
             ServerPlayer player = players.get(idx);
             Entry entry = STATS.get(player.getUUID());
-            if (!isOnlineEntry(entry)) { continue; }
+            if (!isOnlineEntry(entry) || entry.localLoadFailed) { continue; }
             boolean didWork = false;
             if (entry.localDirty && !entry.localSaveInFlight && now >= entry.nextLocalSaveTime) {
                 saveLocalAsync(entry, now);
@@ -207,18 +208,21 @@ public final class PlayerStatsManager {
         // The in-memory snapshot may already be newer than the last persisted file.
         if (entry.localLoaded) return;
         Path path = getSaveFilePath(entry.stats.getPlayerUuid());
-        entry.localLoaded = true;
-        if (!Files.exists(path)) {
+        // An inaccessible file can fail both exists() and notExists(). Only a confirmed
+        // absence permits creating a new profile. Failed loads are retried on rejoin.
+        if (Files.notExists(path, LinkOption.NOFOLLOW_LINKS)) {
             entry.updatedAt = 0L;
             entry.persistedOnDisk = false;
             entry.cachedSnapshot = null;
+            entry.localLoadFailed = false;
+            entry.localLoaded = true;
             return;
         }
         try {
             PlayerStatsData data = PlayerStatsSerializer.fromJson(Files.readString(path, StandardCharsets.UTF_8));
-            entry.stats.replaceWith(data);
             long fileTime = Files.getLastModifiedTime(path).toMillis();
-            entry.updatedAt = data != null && data.getUpdatedAt() > 0L ? data.getUpdatedAt() : fileTime;
+            entry.stats.replaceWith(data);
+            entry.updatedAt = data.getUpdatedAt() > 0L ? data.getUpdatedAt() : fileTime;
             entry.lastPersistedUpdatedAt = entry.updatedAt;
             entry.lastPersistedContentVersion = entry.stats.getContentVersion();
             entry.persistedOnDisk = true;
@@ -226,16 +230,20 @@ public final class PlayerStatsManager {
             entry.localDirty = false;
             entry.databaseDirty = false;
             entry.clientDirty = false;
+            entry.localLoadFailed = false;
+            entry.localLoaded = true;
             LOGGER.info("Loaded player stats for {} from local storage", entry.stats.getPlayerUuid());
         } catch (IOException | JsonSyntaxException exception) {
-            LOGGER.error("Failed to load local stats for {}", entry.stats.getPlayerUuid(), exception);
+            entry.localLoadFailed = true;
+            LOGGER.error("Failed to load local stats for {}. Saves disabled until a successful reload",
+                    entry.stats.getPlayerUuid(), exception);
         }
     }
 
     private static void pullDatabase(ServerPlayer player, Entry entry) {}
 
     private static void sendSnapshot(ServerPlayer player, Entry entry, boolean updateSchedule) {
-        if (!SREConfig.instance().isStatsEnabled) { return; }
+        if (entry.localLoadFailed || !SREConfig.instance().isStatsEnabled) { return; }
         CachedSnapshot snapshot = getOrBuildSnapshot(entry);
         ServerPlayNetworking.send(player, new PlayerStatsSyncPayload(entry.stats.getPlayerUuid(), snapshot.json()));
         ServerPlayNetworking.send(player,
@@ -247,7 +255,7 @@ public final class PlayerStatsManager {
     }
 
     private static void saveLocalAsync(Entry entry, long now) {
-        if (entry.localSaveInFlight) { return; }
+        if (entry.localLoadFailed || entry.localSaveInFlight) { return; }
         entry.localSaveInFlight = true;
         entry.localDirty = false;
         entry.nextLocalSaveTime = now + SAVE_INTERVAL_MS;
@@ -265,7 +273,7 @@ public final class PlayerStatsManager {
     }
 
     static void saveLocalBlocking(Entry entry) {
-        if (!entry.localLoaded && !entry.localDirty) { return; }
+        if (entry.localLoadFailed || (!entry.localLoaded && !entry.localDirty)) { return; }
         if (!entry.localDirty && entry.persistedOnDisk
                 && entry.lastPersistedUpdatedAt >= entry.updatedAt
                 && entry.lastPersistedContentVersion == entry.stats.getContentVersion()) {
@@ -283,6 +291,7 @@ public final class PlayerStatsManager {
 
     static void writeLocal(Entry entry, String json, long updatedAt, long contentVersion) throws IOException {
         synchronized (entry.localWriteLock) {
+            if (entry.localLoadFailed) { return; }
             if (entry.persistedOnDisk && (updatedAt < entry.lastPersistedUpdatedAt
                     || (updatedAt == entry.lastPersistedUpdatedAt
                     && contentVersion <= entry.lastPersistedContentVersion))) {
@@ -359,6 +368,7 @@ public final class PlayerStatsManager {
         final long staggerOffsetMs;
         volatile boolean online;
         volatile boolean localLoaded;
+        volatile boolean localLoadFailed;
         volatile boolean databaseLoaded;
         volatile boolean databaseLoadInFlight;
         volatile boolean localDirty;

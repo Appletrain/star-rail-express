@@ -16,7 +16,7 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.util.Mth;
+import io.wifi.starrailexpress.rules.PoisonRules;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.BedBlock;
 import net.minecraft.world.level.block.HorizontalDirectionalBlock;
@@ -57,14 +57,14 @@ public class PoisonComponentUtils {
             blockEntity.setHasScorpion(false, null);
             int poisonTicks = SREPlayerPoisonComponent.KEY.get(player).poisonTicks;
             UUID poisoner = blockEntity.getPoisoner();
-            if (poisonTicks == -1) {
+            if (poisonTicks <= 0) {
                 SREPlayerPoisonComponent.KEY.get(player).setPoisonTicks(
                         world.getRandom().nextIntBetweenInclusive(SREPlayerPoisonComponent.clampTime.getA(), SREPlayerPoisonComponent.clampTime.getB()),
                         poisoner
                 );
             } else {
                 SREPlayerPoisonComponent.KEY.get(player).setPoisonTicks(
-                        Mth.clamp(poisonTicks - world.getRandom().nextIntBetweenInclusive(100, 300), 0, SREPlayerPoisonComponent.clampTime.getB()),
+                        PoisonRules.accelerate(poisonTicks, world.getRandom().nextIntBetweenInclusive(100, 300), SREPlayerPoisonComponent.clampTime.getB()),
                         poisoner
                 );
             }
@@ -80,14 +80,14 @@ public class PoisonComponentUtils {
             int poisonTicks = SREPlayerPoisonComponent.KEY.get(player).poisonTicks;
             UUID poisoner = toiletEntity.getPoisoner();
             toiletEntity.reset();
-            if (poisonTicks == -1) {
+            if (poisonTicks <= 0) {
                 SREPlayerPoisonComponent.KEY.get(player).setPoisonTicks(
                         world.getRandom().nextIntBetweenInclusive(SREPlayerPoisonComponent.clampTime.getA(), SREPlayerPoisonComponent.clampTime.getB()),
                         poisoner
                 );
             } else {
                 SREPlayerPoisonComponent.KEY.get(player).setPoisonTicks(
-                        Mth.clamp(poisonTicks - world.getRandom().nextIntBetweenInclusive(100, 300), 0, SREPlayerPoisonComponent.clampTime.getB()),
+                        PoisonRules.accelerate(poisonTicks, world.getRandom().nextIntBetweenInclusive(100, 300), SREPlayerPoisonComponent.clampTime.getB()),
                         poisoner
                 );
             }

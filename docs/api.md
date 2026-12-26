@@ -1084,12 +1084,13 @@ OnPlayerDeath.EVENT.register((player, deathReason) -> {
 OnPlayerDeathWithKiller.EVENT.register((victim, killer, deathReason) -> { /* ... */ });
 ```
 
-#### `OnPlayerKilledPlayer` — 玩家击杀玩家
+#### `OnPlayerKilledPlayer` — 玩家命中与确认击杀
 
-**类型:** 通知型，所有监听器都会调用。
+`EVENT` 在护盾和死亡否决前通知命中，保留给需要提前响应的逻辑。
+击杀奖励、任务进度和冷却刷新应使用 `CONFIRMED`。它只在另一名玩家导致死亡、受害者切换至旁观后触发，早于 `OnPlayerDeath` 的状态清理。自杀和环境死亡仍会触发 `OnPlayerDeathWithKiller`。
 
 ```java
-OnPlayerKilledPlayer.EVENT.register((victim, killer, reason) -> {
+OnPlayerKilledPlayer.CONFIRMED.register((victim, killer, reason) -> {
     // reason: OnPlayerKilledPlayer.DeathReason
 });
 ```
@@ -1101,7 +1102,7 @@ OnPlayerKilledPlayer.EVENT.register((victim, killer, reason) -> {
 与 `OnPlayerKilledPlayer` 类似，但死亡原因为 `ResourceLocation`。
 
 ```java
-OnPlayerKilledPlayerIdentifier.EVENT.register((victim, killer, deathReasonId) -> { /* ... */ });
+OnPlayerKilledPlayerIdentifier.CONFIRMED.register((victim, killer, deathReasonId) -> { /* ... */ });
 ```
 
 #### `EarlyKillPlayer` — 提前确定真实击杀者

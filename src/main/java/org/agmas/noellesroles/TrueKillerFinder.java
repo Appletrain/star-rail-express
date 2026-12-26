@@ -1,10 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package org.agmas.noellesroles;
-import io.wifi.starrailexpress.SRE;
 import io.wifi.starrailexpress.cca.SREGameWorldComponent;
 import io.wifi.starrailexpress.cca.SREPlayerPoisonComponent;
 import io.wifi.starrailexpress.event.EarlyKillPlayer;
-import io.wifi.starrailexpress.game.GameUtils;
+import io.wifi.starrailexpress.rules.PoisonRules;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.player.Player;
 import org.agmas.noellesroles.content.item.BombItem;
@@ -23,17 +22,10 @@ public class TrueKillerFinder {
             var gameWorldComponent = SREGameWorldComponent.KEY.get(victim.level());
             var poisonerC = SREPlayerPoisonComponent.KEY.maybeGet(victim).orElse(null);
             if (poisonerC != null) {
-                if (poisonerC.poisoner != null && poisonerC.poisonTicks >= 0) {
-                    var poisonerP = serverVictim.level().getPlayerByUUID(poisonerC.poisoner);
-                    if (poisonerP != null && !deathReason.getPath().equals("poison") && originalKiller != null
-                            && !poisonerC.poisoner.equals(originalKiller.getUUID())) {
-                        GameUtils.killPlayer(victim, false, poisonerP, SRE.id("poison"));
-                        return null;
-                    }
-                    if (originalKiller != null)
-                        return null;
-                    return poisonerP;
-                }
+                // Active real poison retains priority without running a second death pipeline.
+                var source = PoisonRules.attribution(poisonerC.poisoner, poisonerC.poisonTicks, poisonerC.fakePoison,
+                        originalKiller == null ? null : originalKiller.getUUID(), "poison".equals(deathReason.getPath()));
+                if (source != null) { return serverVictim.level().getPlayerByUUID(source); }
             }
             if (originalKiller != null)
                 return null;

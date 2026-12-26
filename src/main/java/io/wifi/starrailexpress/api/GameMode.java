@@ -220,52 +220,16 @@ public abstract class GameMode {
             ServerPlayNetworking.send(serverPlayer, triggerScreenEdgeEffectPayload);
         }
         boolean canDeath = true;
-        Component deathMessageComponent = Component.translatable("message.death_reason.null");
-        if (victim instanceof ServerPlayer serverVictim) {
-            deathMessageComponent = SRE.REPLAY_MANAGER.recordPlayerKill(killer != null ? killer.getUUID() : null,
-                    serverVictim.getUUID(), deathReason);
-        }
         SREGameWorldComponent gameWorldComponent = SREGameWorldComponent.KEY.get(victim.level());
         SRERole role = gameWorldComponent.getRole(victim);
         if (role == null) { return; }
-        if (killer != null) {
-            if (shouldReloadDerringer(victim, killer, deathReason)) { GameUtils.refillDerringer(killer, true); }
-        }
-        if (killer != null) {
-            if (killer instanceof ServerPlayer spkiller) {
-                if (victim instanceof ServerPlayer spvictim) {
-                    OnPlayerKilledPlayer.DeathReason eventDeathReason;
-                    switch (deathReason.getPath()) {
-                        case "derringer_shot":
-                        case "revolver_shot":
-                        case "gun_shot":
-                            eventDeathReason = OnPlayerKilledPlayer.DeathReason.GUN_SHOOT;
-                            break;
-                        case "knife_stab":
-                            eventDeathReason = OnPlayerKilledPlayer.DeathReason.KNIFE;
-                            break;
-                        case "grenade":
-                            eventDeathReason = OnPlayerKilledPlayer.DeathReason.GRENADE;
-                            break;
-                        case "bat_hit":
-                            eventDeathReason = OnPlayerKilledPlayer.DeathReason.BAT;
-                            break;
-                        case "poison":
-                            eventDeathReason = OnPlayerKilledPlayer.DeathReason.POISON;
-                            break;
-                        case "arrow":
-                            eventDeathReason = OnPlayerKilledPlayer.DeathReason.ARROW;
-                            break;
-                        case "trident":
-                            eventDeathReason = OnPlayerKilledPlayer.DeathReason.TRIDENT;
-                            break;
-                        default:
-                            eventDeathReason = OnPlayerKilledPlayer.DeathReason.UNKNOWN;
-                    }
-                    OnPlayerKilledPlayer.EVENT.invoker().playerKilled(spvictim, spkiller, eventDeathReason);
-                    OnPlayerKilledPlayerIdentifier.EVENT.invoker().playerKilled(spvictim, spkiller, deathReason);
-                }
-            }
+        boolean otherPlayerKill = killer != null && !killer.getUUID().equals(victim.getUUID());
+        boolean reloadDerringer = otherPlayerKill && shouldReloadDerringer(victim, killer, deathReason);
+        OnPlayerKilledPlayer.DeathReason eventDeathReason = eventReason(deathReason);
+        if (killer instanceof ServerPlayer spkiller && victim instanceof ServerPlayer spvictim) {
+            // Legacy hit listeners can still affect the outcome before the shields run.
+            OnPlayerKilledPlayer.EVENT.invoker().playerKilled(spvictim, spkiller, eventDeathReason);
+            OnPlayerKilledPlayerIdentifier.EVENT.invoker().playerKilled(spvictim, spkiller, deathReason);
         }
         if (!forceDeath) {
             if (!role.allowDeath(victim, killer, deathReason, spawnBody)) {
@@ -373,9 +337,11 @@ public abstract class GameMode {
                 return;
             }
         }
+        // An earlier listener may already have resolved this victim's death.
+        if (victim instanceof ServerPlayer serverVictim && !GameUtils.isPlayerAliveAndSurvival(serverVictim)) return;
         // A post-shield veto keeps the victim alive and their remaining psycho time intact.
         psychocca.stopPsychoForDeath();
-        if (killer instanceof ServerPlayer serverKiller) {
+        if (otherPlayerKill && killer instanceof ServerPlayer serverKiller) {
             PlayerStats killerStats = PlayerStatsManager.get(serverKiller);
             if (shouldRecordPlayerStats()) { killerStats.incrementTotalKills(); }
             gameWorldComponent.addPlayerKill(serverKiller.getUUID());
@@ -451,8 +417,16 @@ public abstract class GameMode {
             canDeath = canDeath || forceDeath;
             if (victim instanceof ServerPlayer serverPlayerEntity && GameUtils.isPlayerAliveAndSurvival(serverPlayerEntity)
                     && canDeath) {
+                // Record once all vetoes have passed, before the victim joins spectator chat.
+                Component deathMessageComponent = SRE.REPLAY_MANAGER.recordPlayerKill(
+                        killer != null ? killer.getUUID() : null, serverPlayerEntity.getUUID(), deathReason);
                 serverPlayerEntity.setGameMode(net.minecraft.world.level.GameType.SPECTATOR);
                 ServerPlayNetworking.send(serverPlayerEntity, new PlayerDeathPayload());
+                if (reloadDerringer) { GameUtils.refillDerringer(killer, true); }
+                if (otherPlayerKill && killer instanceof ServerPlayer serverKiller) {
+                    OnPlayerKilledPlayer.CONFIRMED.invoker().playerKilled(serverPlayerEntity, serverKiller, eventDeathReason);
+                    OnPlayerKilledPlayerIdentifier.CONFIRMED.invoker().playerKilled(serverPlayerEntity, serverKiller, deathReason);
+                }
                 SREPlayerPoisonComponent poisonComponent = SREPlayerPoisonComponent.KEY.maybeGet(serverPlayerEntity)
                         .orElse(null);
                 SREArmorPlayerComponent bartenderPlayerComponent = SREArmorPlayerComponent.KEY.maybeGet(serverPlayerEntity)
@@ -472,7 +446,7 @@ public abstract class GameMode {
                 GameUtils.recordPlayerKill(killer, victim, deathReason, false);
                 return;
             }
-            if (killer != null) {
+            if (otherPlayerKill) {
                 var killerRole = RoleUtils.getPlayerRole(killer);
                 if (killerRole != null) {
                     if (shouldGiveKillerBalance(victim, killer, deathReason)) {
@@ -513,6 +487,19 @@ public abstract class GameMode {
             while (entered > 0) deathScopes.get(--entered).exit();
         }
     }
+    static OnPlayerKilledPlayer.DeathReason eventReason(ResourceLocation reason) {
+        return switch (reason.getPath()) {
+            case "derringer_shot", "revolver_shot", "gun_shot" -> OnPlayerKilledPlayer.DeathReason.GUN_SHOOT;
+            case "knife_stab" -> OnPlayerKilledPlayer.DeathReason.KNIFE;
+            case "grenade" -> OnPlayerKilledPlayer.DeathReason.GRENADE;
+            case "bat_hit" -> OnPlayerKilledPlayer.DeathReason.BAT;
+            case "poison" -> OnPlayerKilledPlayer.DeathReason.POISON;
+            case "arrow" -> OnPlayerKilledPlayer.DeathReason.ARROW;
+            case "trident" -> OnPlayerKilledPlayer.DeathReason.TRIDENT;
+            default -> OnPlayerKilledPlayer.DeathReason.UNKNOWN;
+        };
+    }
+
     public boolean shouldReloadDerringer(Player victim, Player killer, ResourceLocation deathReason) {
         var result = ShouldReloadDerringer.EVENT.invoker().shouldReload(victim, killer, deathReason);
         if (result.equals(TrueFalseResult.FALSE))

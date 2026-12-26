@@ -1050,7 +1050,7 @@ public class NRDeathEvents {
         });
     }
     private static void registerOnPlayerKilledPlayerIdentifier() {
-        OnPlayerKilledPlayerIdentifier.EVENT.register((victim, killer, deathReason) -> {
+        OnPlayerKilledPlayerIdentifier.CONFIRMED.register((victim, killer, deathReason) -> {
             if (killer == null)
                 return;
             var gameWorldComponent = SREGameWorldComponent.KEY.get(victim.level());
@@ -1076,6 +1076,8 @@ public class NRDeathEvents {
                 var thiefComponent = ThiefPlayerComponent.KEY.get(killer);
                 if (thiefComponent != null) { thiefComponent.handleKilledVictim(victim); }
             }
+        });
+        OnPlayerKilledPlayerIdentifier.EVENT.register((victim, killer, deathReason) -> {
             if (deathReason != null && deathReason.getPath().equals(GameConstants.DeathReasons.KNIFE.getPath())) {
                 killer.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SPEED, 20, 1, false, false, false));
             }

@@ -134,7 +134,7 @@ public class NinjaPlayerComponent implements RoleComponent, ServerTickingCompone
         if (eventsRegistered)
             return;
         eventsRegistered = true;
-        OnPlayerKilledPlayer.EVENT.register((victim, killer, reason) -> {
+        OnPlayerKilledPlayer.CONFIRMED.register((victim, killer, reason) -> {
             if (killer == null || victim == null || killer.equals(victim))
                 return;
             SREGameWorldComponent gameWorld = SREGameWorldComponent.KEY.get(killer.level());

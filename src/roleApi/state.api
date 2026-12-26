@@ -243,6 +243,7 @@ class io/wifi/starrailexpress/cca/SREPlayerTaskComponent public java/lang/Object
   field parallelTaskTypes public,final Ljava/util/Set; Ljava/util/Set<Lio/wifi/starrailexpress/cca/SREPlayerTaskComponent$Task;>;
   method getPlayer public ()Lnet/minecraft/world/entity/player/Player; - -
   method sync public ()V - -
+  method assignForcedSleep public ()V - -
   method clear public ()V - -
   method registerRotation public,static (Lio/wifi/starrailexpress/cca/SREPlayerTaskComponent$TaskRotation;)V - -
   method registerPreferredTask public,static (Lio/wifi/starrailexpress/cca/SREPlayerTaskComponent$TaskBias;)V - -

@@ -159,7 +159,7 @@ public class WayfarerPlayerComponent implements RoleComponent, ServerTickingComp
             }
             return true;
         });
-        OnPlayerKilledPlayer.EVENT.register((victim, killer, reason) -> {
+        OnPlayerKilledPlayer.CONFIRMED.register((victim, killer, reason) -> {
             if (killer == null)
                 return;
             SREGameWorldComponent gameWorldComponent = SREGameWorldComponent.KEY.get(victim.level());

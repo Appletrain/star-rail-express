@@ -442,6 +442,7 @@ class io/wifi/starrailexpress/api/WorldInteractionRules public,final java/lang/O
   method registerDropVisibility public,static (Ljava/util/function/BiPredicate;)V (Ljava/util/function/BiPredicate<Lnet/minecraft/world/entity/Entity;Lnet/minecraft/world/entity/player/Player;>;)V -
   method hideDrop public,static (Lnet/minecraft/world/entity/Entity;Lnet/minecraft/world/entity/player/Player;)Z - -
   method registerExternalDeath public,static (Ljava/util/function/BiPredicate;)V (Ljava/util/function/BiPredicate<Lnet/minecraft/server/level/ServerPlayer;Lnet/minecraft/world/damagesource/DamageSource;>;)V -
+  method registerMicrophoneMute public,static (Ljava/util/function/Predicate;)V (Ljava/util/function/Predicate<Ljava/util/UUID;>;)V -
   method registerPrivateVoice public,static (Ljava/util/function/Function;Ljava/util/function/BiFunction;)V (Ljava/util/function/Function<Lnet/minecraft/server/level/ServerPlayer;Ljava/util/UUID;>;Ljava/util/function/BiFunction<Lnet/minecraft/server/level/ServerPlayer;Lnet/minecraft/server/level/ServerPlayer;Ljava/lang/Boolean;>;)V -
   method registerEating public,static (Ljava/util/function/BiConsumer;)V (Ljava/util/function/BiConsumer<Lnet/minecraft/server/level/ServerPlayer;Lnet/minecraft/world/item/ItemStack;>;)V -
   method registerDeathChannelOptOut public,static (Ljava/util/function/Predicate;)V (Ljava/util/function/Predicate<Ljava/util/UUID;>;)V -

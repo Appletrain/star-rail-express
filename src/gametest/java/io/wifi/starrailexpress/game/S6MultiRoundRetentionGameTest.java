@@ -128,4 +128,57 @@ public final class S6MultiRoundRetentionGameTest implements FabricGameTest {
             SceneTaskManager.clearAll();
         }
     }
+
+    @GameTest(template = EMPTY_STRUCTURE, batch = "forced_sleep")
+    public void forcedSleepReplacesParallelTasksWithoutBonus(GameTestHelper helper) {
+        ServerLevel world = helper.getLevel();
+        var game = SREGameWorldComponent.KEY.get(world);
+        var previous = game.getGameStatus();
+        try (TestPlayer player = new TestPlayer(world, "forced_sleep")) {
+            player.setGameMode(GameType.ADVENTURE);
+            game.setGameStatus(SREGameWorldComponent.GameStatus.ACTIVE);
+            game.addRole(player, TMMRoles.CIVILIAN);
+            var tasks = SREPlayerTaskComponent.KEY.get(player);
+            var mood = SREPlayerMoodComponent.KEY.get(player);
+            tasks.init();
+            tasks.nextTaskTimer = 1000;
+            tasks.taskStreak = 2;
+            for (boolean parallel : new boolean[] {true, false}) {
+                mood.setMood(0.8f);
+                tasks.tasks.put(SREPlayerTaskComponent.Task.EAT, new SREPlayerTaskComponent.EatTask());
+                tasks.currentTaskAge = GameConstants.PARALLEL_TASK_THRESHOLD - 1;
+                tasks.parallelTaskGenerated = parallel;
+                if (parallel) {
+                    tasks.tasks.put(SREPlayerTaskComponent.Task.PRAY,
+                            new SREPlayerTaskComponent.SceneTriggeredTask("pray"));
+                    tasks.parallelTaskTypes.add(SREPlayerTaskComponent.Task.PRAY);
+                    SceneTaskManager.assign(player, SceneTaskManager.Type.PRAY);
+                }
+                int streak = tasks.taskStreak;
+                int timer = tasks.nextTaskTimer;
+                tasks.assignForcedSleep();
+                helper.assertTrue(tasks.currentTaskAge == 0 && tasks.moodWhenTaskAssigned == mood.getMood()
+                        && !tasks.parallelTaskGenerated && tasks.parallelTaskTypes.isEmpty()
+                        && SceneTaskManager.getType(player) == null, "Old assignment must be cleared");
+                helper.assertTrue(tasks.nextTaskTimer == timer && tasks.taskStreak == streak, "Keep cadence and streak");
+                // Drop past the parallel threshold, but stay above the ordinary streak-reset threshold.
+                mood.setMood(0.3f);
+                tasks.serverTick();
+                helper.assertTrue(tasks.tasks.size() == 1 && tasks.tasks.containsKey(SREPlayerTaskComponent.Task.SLEEP)
+                        && tasks.generateParallelTask() == null, "Only sleep is offered");
+                player.setSleepingPos(player.blockPosition());
+                float before = mood.getMood();
+                for (int i = 0; i < GameConstants.SLEEP_TASK_DURATION; i++) tasks.serverTick();
+                player.clearSleepingPos();
+                helper.assertTrue(tasks.tasks.isEmpty() && tasks.taskStreak == streak + 1, "Complete exactly once");
+                helper.assertTrue(Math.abs(mood.getMood() - before - GameConstants.MOOD_GAIN) < 0.0001f,
+                        "Forced sleep gives the normal reward without a parallel bonus");
+            }
+            helper.succeed();
+        } finally {
+            game.clearRoleMap(false);
+            game.setGameStatus(previous);
+            SceneTaskManager.clearAll();
+        }
+    }
 }

@@ -5,6 +5,7 @@ import org.junit.jupiter.api.Test;
 import org.objectweb.asm.ClassReader;
 import org.objectweb.asm.Handle;
 import org.objectweb.asm.tree.ClassNode;
+import org.objectweb.asm.tree.FieldInsnNode;
 import org.objectweb.asm.tree.InvokeDynamicInsnNode;
 import org.objectweb.asm.tree.MethodInsnNode;
 
@@ -39,6 +40,8 @@ class RoundLifecycleContractTest {
                 .findFirst().orElseThrow().instructions) {
             if (instruction instanceof MethodInsnNode call) {
                 result.add(call.owner.substring(call.owner.lastIndexOf('/') + 1) + "." + call.name);
+            } else if (instruction instanceof FieldInsnNode field && field.owner.contains("/event/OnPlayerKilledPlayer")) {
+                result.add(field.owner.substring(field.owner.lastIndexOf('/') + 1) + "." + field.name);
             } else if ((method.equals("rollbackInitialization") || method.equals("resolveStart") || method.equals("registerEventHandlers"))
                     && instruction instanceof InvokeDynamicInsnNode dynamic
                     && dynamic.bsmArgs.length > 1 && dynamic.bsmArgs[1] instanceof Handle target) {
@@ -49,6 +52,21 @@ class RoundLifecycleContractTest {
                 }
             }
         }
+    }
+
+    @Test
+    void earlyHitHooksRemainBeforeVetoesButReplayAndRewardsRequireConfirmedDeath() throws IOException {
+        var kill = calls("api/GameMode", "killPlayer");
+        inOrder(kill, "OnPlayerKilledPlayer.EVENT", "OnPlayerKilledPlayerIdentifier.EVENT", "SRERole.allowDeath",
+                "SREArmorPlayerComponent.removeArmor", "AfterShieldAllowPlayerDeathWithKiller.allowDeath",
+                "GameReplayManager.recordPlayerKill", "ServerPlayer.setGameMode", "GameUtils.refillDerringer",
+                "OnPlayerKilledPlayer.CONFIRMED", "OnPlayerKilledPlayerIdentifier.CONFIRMED",
+                "OnPlayerDeath.onPlayerDeath", "OnPlayerDeathWithKiller.onPlayerDeath");
+        for (String call : List.of("GameReplayManager.recordPlayerKill", "OnPlayerKilledPlayer.CONFIRMED",
+                "OnPlayerKilledPlayerIdentifier.CONFIRMED", "GameUtils.refillDerringer")) {
+            assertEquals(1, Collections.frequency(kill, call), call);
+        }
+        assertTrue(kill.contains("GameReplayManager.recordPlayerNotKilled"));
     }
 
     private static void inOrder(List<String> calls, String... expected) {
@@ -144,7 +162,9 @@ class RoundLifecycleContractTest {
     void recheckRosterAfterFadeAndAbortWithoutSettlingThePreviousRound() throws IOException {
         inOrder(calls("game/GameUtils", "initializeGame"), "GameUtils.getStartingPlayers", "GameUtils.hasEnoughPlayers",
                 "GameUtils.finalizeGame", "SREGameRoundEndComponent.resetForNewGame", "OnGameInitialized.onGameInitialized",
-                "ServerPlayer.setGameMode", "GameMode.initializeGame", "GameMode.recordPlayerStats");
+                "ServerPlayer.setGameMode", "GameMode.initializeGame", "GameMode.gameStarted",
+                "OnGameStarted.onGameStarted", "OnTrainAreaHaveReseted.onWorldHaveInited",
+                "GameLifecycleManager.activate", "GameMode.recordPlayerStats");
         var abort = calls("game/GameUtils", "rollbackInitialization");
         inOrder(abort, "GameLifecycleManager.cancel", "GameMode.resetServerState",
                 "SREGameTimeComponent.setResetTime", "SREGameWorldComponent.setFade",

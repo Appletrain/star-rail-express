@@ -41,7 +41,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.util.Mth;
+import io.wifi.starrailexpress.rules.PoisonRules;
 import net.minecraft.util.Unit;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.effect.MobEffects;
@@ -304,7 +304,7 @@ public abstract class PlayerEntityMixin extends LivingEntity implements PlayerSt
                 }
             }
             UUID poisonerUUID = UUID.fromString(poisoner);
-            if (poisonTicks == -1) {
+            if (poisonTicks <= 0) {
                 int randomTicks = world.getRandom().nextIntBetweenInclusive(SREPlayerPoisonComponent.clampTime.getA(),
                         SREPlayerPoisonComponent.clampTime.getB());
                 if (isFakePoison) {
@@ -317,7 +317,7 @@ public abstract class PlayerEntityMixin extends LivingEntity implements PlayerSt
                             SREPlayerPoisonComponent.clampTime.getB());
                     SREPlayerPoisonComponent.KEY.get(this).setPoisonTicks(randomTicks, poisonerUUID);
                 } else {
-                    int reducedTicks = Mth.clamp(poisonTicks - world.getRandom().nextIntBetweenInclusive(100, 300), 0,
+                    int reducedTicks = PoisonRules.accelerate(poisonTicks, world.getRandom().nextIntBetweenInclusive(100, 300),
                             SREPlayerPoisonComponent.clampTime.getB());
                     if (isFakePoison) {
                         SREPlayerPoisonComponent.KEY.get(this).setFakePoisonTicks(reducedTicks, poisonerUUID);

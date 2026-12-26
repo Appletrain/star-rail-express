@@ -21,6 +21,37 @@ import static org.junit.jupiter.api.Assertions.*;
 
 class PlayerStatsManagerSnapshotTest {
 
+    @Test
+    void malformedStatsSurviveDisconnectAndDirtyFlushUntilSuccessfulReload(@TempDir Path dir) throws Exception {
+        UUID id = UUID.randomUUID();
+        Path file = dir.resolve(id + ".json");
+        PlayerStatsManager.pathResolver = ignored -> file;
+        var profile = new PlayerStats(id);
+        profile.setTotalGamesPlayed(37);
+        String json = PlayerStatsSerializer.toJson(profile, 23L);
+        String truncated = json.substring(0, json.length() - 1);
+        Files.writeString(file, truncated);
+        var entry = PlayerStatsManager.entryForTest(id);
+        PlayerStatsManager.loadLocal(entry);
+        assertFalse(entry.localLoaded);
+        assertTrue(entry.localLoadFailed);
+        PlayerStatsManager.saveLocalBlocking(entry);
+        assertEquals(truncated, Files.readString(file));
+        entry.stats.incrementTotalGamesPlayed();
+        PlayerStatsManager.flushAllLocalBlocking(null);
+        PlayerStatsManager.writeLocal(entry, "{}", Long.MAX_VALUE, 1);
+        assertEquals(truncated, Files.readString(file));
+
+        Files.writeString(file, json);
+        PlayerStatsManager.loadLocal(entry);
+        assertTrue(entry.localLoaded);
+        assertFalse(entry.localLoadFailed);
+        assertEquals(37, entry.stats.getTotalGamesPlayed());
+        entry.stats.incrementTotalGamesPlayed();
+        PlayerStatsManager.saveLocalBlocking(entry);
+        assertEquals(38, PlayerStatsSerializer.fromJson(Files.readString(file)).getTotalGamesPlayed());
+    }
+
     @AfterEach
     void tearDown() {
         PlayerStatsManager.resetForTest();

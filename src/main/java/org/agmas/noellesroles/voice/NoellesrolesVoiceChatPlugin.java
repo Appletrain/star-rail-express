@@ -130,7 +130,8 @@ public class NoellesrolesVoiceChatPlugin implements VoicechatPlugin {
           var player = (ServerPlayer) vctplayer;
           SREGameWorldComponent gameWorldComponent = SREGameWorldComponent.KEY.get(player.level());
           if (gameWorldComponent != null) {
-            if (player != null && player.hasEffect(ModEffects.VOICE_SILENCE)) {
+            if (player != null && (player.hasEffect(ModEffects.VOICE_SILENCE)
+                    || WorldInteractionRules.isMicrophoneMuted(player.getUUID()))) {
               event.cancel();
               return;
             }

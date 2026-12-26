@@ -156,6 +156,7 @@ class io/wifi/starrailexpress/event/OnPlayerDeathWithKiller public,interface,abs
 class io/wifi/starrailexpress/event/OnPlayerKilledPlayer public,interface,abstract java/lang/Object - -
   inner io/wifi/starrailexpress/event/OnPlayerKilledPlayer$DeathReason public,static,final,enum io/wifi/starrailexpress/event/OnPlayerKilledPlayer DeathReason
   field EVENT public,static,final Lnet/fabricmc/fabric/api/event/Event; Lnet/fabricmc/fabric/api/event/Event<Lio/wifi/starrailexpress/event/OnPlayerKilledPlayer;>;
+  field CONFIRMED public,static,final Lnet/fabricmc/fabric/api/event/Event; Lnet/fabricmc/fabric/api/event/Event<Lio/wifi/starrailexpress/event/OnPlayerKilledPlayer;>;
   method playerKilled public,abstract (Lnet/minecraft/server/level/ServerPlayer;Lnet/minecraft/server/level/ServerPlayer;Lio/wifi/starrailexpress/event/OnPlayerKilledPlayer$DeathReason;)V - -
 
 class io/wifi/starrailexpress/event/OnPlayerKilledPlayer$DeathReason public,final,enum java/lang/Enum - Ljava/lang/Enum<Lio/wifi/starrailexpress/event/OnPlayerKilledPlayer$DeathReason;>;
@@ -174,6 +175,7 @@ class io/wifi/starrailexpress/event/OnPlayerKilledPlayer$DeathReason public,fina
 
 class io/wifi/starrailexpress/event/OnPlayerKilledPlayerIdentifier public,interface,abstract java/lang/Object - -
   field EVENT public,static,final Lnet/fabricmc/fabric/api/event/Event; Lnet/fabricmc/fabric/api/event/Event<Lio/wifi/starrailexpress/event/OnPlayerKilledPlayerIdentifier;>;
+  field CONFIRMED public,static,final Lnet/fabricmc/fabric/api/event/Event; Lnet/fabricmc/fabric/api/event/Event<Lio/wifi/starrailexpress/event/OnPlayerKilledPlayerIdentifier;>;
   method playerKilled public,abstract (Lnet/minecraft/server/level/ServerPlayer;Lnet/minecraft/server/level/ServerPlayer;Lnet/minecraft/resources/ResourceLocation;)V - -
 
 class io/wifi/starrailexpress/event/OnPlayerUsedSkill public,interface,abstract java/lang/Object - -

@@ -75,6 +75,21 @@ public final class WorldInteractionRules {
         return externalDeath.test(player, source);
     }
 
+    private static volatile Predicate<java.util.UUID> microphoneMute = id -> false;
+
+    /**
+     * Register once at startup. Runs on the voice thread after private-channel routing,
+     * alongside VOICE_SILENCE. Read thread-safe state only. A false result never unmutes
+     * another provider's restriction.
+     */
+    public static void registerMicrophoneMute(Predicate<java.util.UUID> rule) {
+        microphoneMute = microphoneMute.or(rule);
+    }
+
+    public static boolean isMicrophoneMuted(java.util.UUID sender) {
+        return microphoneMute.test(sender);
+    }
+
     private static final List<java.util.function.BiFunction<ServerPlayer, ServerPlayer, Boolean>> voiceRules = new ArrayList<>();
     private static final List<java.util.function.Function<ServerPlayer, java.util.UUID>> privateChannels = new ArrayList<>();
     /** A null verdict allows other providers and normal voice routing to decide. */

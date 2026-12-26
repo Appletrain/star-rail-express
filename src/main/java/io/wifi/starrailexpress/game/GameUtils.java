@@ -135,7 +135,7 @@ public class GameUtils {
         final PlayerKillInfo victimInfo = serverCacheKillState.get(victim.getUUID());
         var info = new PlayerKillResultInfo(victim.level().getGameTime(), haveDead,
                 killer == null ? null : killer.getUUID(), victim.getUUID(), deathReason);
-        if (killerInfo != null)
+        if (killerInfo != null && killerInfo != victimInfo)
             killerInfo.recordKill(info);
         victimInfo.recordDeath(info);
     }
@@ -748,8 +748,6 @@ public class GameUtils {
             gameComponent.setGameStatus(SREGameWorldComponent.GameStatus.ACTIVE);
             if (current() != start) return;
             isStartingGame = false;
-            runtime.recordPlayerStats(serverWorld, gameComponent, readyPlayerList);
-            if (current() != start) return;
             runtime.gameStarted(serverWorld, gameComponent, readyPlayerList);
             if (current() != start) return;
             distributeMapInitialItems(serverWorld, readyPlayerList);
@@ -758,6 +756,11 @@ public class GameUtils {
             if (current() != start) return;
             OnTrainAreaHaveReseted.EVENT.invoker().onWorldHaveInited(serverWorld);
             GameLifecycleManager.activate(start);
+            // Initialization callbacks can abort or replace the round. Draft modes count
+            // their participants separately once they have assigned the selected roles.
+            if (current() == start && start.phase == GameSession.Phase.ACTIVE) {
+                runtime.recordPlayerStats(serverWorld, gameComponent, readyPlayerList);
+            }
         } catch (RuntimeException | Error failure) {
             try {
                 if (current() == start) finalizeGame(serverWorld);

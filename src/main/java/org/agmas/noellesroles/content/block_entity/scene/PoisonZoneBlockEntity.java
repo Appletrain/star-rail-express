@@ -2,6 +2,7 @@
 package org.agmas.noellesroles.content.block_entity.scene;
 import io.wifi.starrailexpress.cca.SREPlayerPoisonComponent;
 import io.wifi.starrailexpress.index.TMMParticles;
+import io.wifi.starrailexpress.rules.PoisonRules;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.player.Player;
@@ -28,7 +29,7 @@ public class PoisonZoneBlockEntity extends BlockEntity {
         for (Player player : players) {
             SREPlayerPoisonComponent poison = SREPlayerPoisonComponent.KEY.get(player);
             if (poison.getPoisonTicks() > 0) {
-                poison.poisonTicks = Math.max(0, poison.poisonTicks - ZONE_ACCELERATION);
+                poison.poisonTicks = PoisonRules.accelerate(poison.poisonTicks, ZONE_ACCELERATION, Integer.MAX_VALUE);
                 poison.sync();
                 if (serverLevel.getGameTime() % 10 == 0) {
                     SceneParticles.burst(serverLevel, player.position().add(0, 1, 0), TMMParticles.POISON, 6, 0.3, 0.02);

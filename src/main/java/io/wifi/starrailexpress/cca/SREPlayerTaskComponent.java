@@ -121,6 +121,25 @@ public class SREPlayerTaskComponent implements RoleComponent, ServerTickingCompo
             });
         }
     }
+    /** Replace the current assignment without resetting the player's streak, history or refresh timer. */
+    public void assignForcedSleep() {
+        for (Task type : tasks.keySet()) clearSceneTask(type);
+        tasks.clear();
+        parallelTaskTypes.clear();
+        currentTaskAge = 0;
+        parallelTaskGenerated = false;
+        if (playerMoodComponent == null) playerMoodComponent = SREPlayerMoodComponent.KEY.get(player);
+        moodWhenTaskAssigned = playerMoodComponent != null ? playerMoodComponent.getMood() : 1f;
+        tasks.put(Task.SLEEP, new ForcedSleepTask());
+        sync();
+    }
+
+    // The distinction is server-only. Sync as a normal sleep task and drop the constraint
+    // automatically when this specific assignment is completed, cleared or replaced.
+    private static final class ForcedSleepTask extends SleepTask {
+        private ForcedSleepTask() { super(GameConstants.SLEEP_TASK_DURATION); }
+    }
+
     @Override public void clear() { this.init(); }
     @Override public void clientTick() {
         if (playerMoodComponent == null) { playerMoodComponent = SREPlayerMoodComponent.KEY.get(player); }
@@ -180,7 +199,7 @@ public class SREPlayerTaskComponent implements RoleComponent, ServerTickingCompo
                 shouldSync = true;
             }
         }
-        if (!this.tasks.isEmpty() && !this.parallelTaskGenerated) {
+        if (!this.tasks.isEmpty() && !this.parallelTaskGenerated && !(tasks.get(Task.SLEEP) instanceof ForcedSleepTask)) {
             this.currentTaskAge++;
             if (this.currentTaskAge >= GameConstants.PARALLEL_TASK_THRESHOLD) {
                 float currentMood = (playerMoodComponent != null) ? playerMoodComponent.getMood() : 1f;
@@ -348,6 +367,7 @@ public class SREPlayerTaskComponent implements RoleComponent, ServerTickingCompo
         }
     }
     public @Nullable TrainTask generateParallelTask() {
+        if (tasks.get(Task.SLEEP) instanceof ForcedSleepTask) return null;
         if (isManicPlayer() && (generationPolicy == null || !generationPolicy.forceSleep(player))) return new ManicTask();
         return generateTaskInternal();
     }

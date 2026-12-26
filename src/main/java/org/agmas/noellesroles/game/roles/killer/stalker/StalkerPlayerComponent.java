@@ -496,7 +496,7 @@ public class StalkerPlayerComponent implements RoleComponent, ServerTickingCompo
         }
     }
     public static void registerEvents() {
-        OnPlayerKilledPlayerIdentifier.EVENT.register((victim, killer, deathReason) -> {
+        OnPlayerKilledPlayerIdentifier.CONFIRMED.register((victim, killer, deathReason) -> {
             if (killer == null || victim == null)
                 return;
             if (!GameConstants.DeathReasons.KNIFE.equals(deathReason))

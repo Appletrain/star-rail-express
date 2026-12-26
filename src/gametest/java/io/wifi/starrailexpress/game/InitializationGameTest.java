@@ -10,6 +10,7 @@ import io.wifi.starrailexpress.cca.SREGameWorldComponent.GameStatus;
 import io.wifi.starrailexpress.game.LifecycleGameTest.TestPlayer;
 import io.wifi.starrailexpress.game.modes.SREGamblerGameMode;
 import io.wifi.starrailexpress.game.modes.SREMurderGameMode;
+import io.wifi.starrailexpress.stats.PlayerStatsManager;
 import net.fabricmc.fabric.api.gametest.v1.FabricGameTest;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
@@ -212,6 +213,47 @@ public final class InitializationGameTest implements FabricGameTest {
             modifiers.getModifiers().clear();
             if (game.getGameStatus() != GameStatus.INACTIVE) GameUtils.finalizeGame(world);
             game.gameMode = previousMode;
+        }
+        helper.succeed();
+    }
+
+    @GameTest(template = EMPTY_STRUCTURE, batch = "late_start_failure")
+    public void lateStartupFailureDoesNotCountTheRound(GameTestHelper helper) {
+        var world = helper.getLevel();
+        var game = SREGameWorldComponent.KEY.get(world);
+        var previous = game.gameMode;
+        var failure = new IllegalStateException("Late start callback failed");
+        var mode = new SREMurderGameMode(SRE.id("late_failure"), 100, 1) {
+            @Override public void initializeGame(ServerLevel level, SREGameWorldComponent state,
+                    List<ServerPlayer> players) {
+                state.addRole(players.getFirst(), TMMRoles.CIVILIAN, false);
+            }
+
+            @Override public void gameStarted(ServerLevel level, SREGameWorldComponent state,
+                    java.util.ArrayList<ServerPlayer> players) {
+                throw failure;
+            }
+        };
+        try (var player = new TestPlayer(world, "late_failure")) {
+            var stats = PlayerStatsManager.get(player);
+            var role = stats.getOrCreateRoleStats(TMMRoles.CIVILIAN.identifier());
+            int games = stats.getTotalGamesPlayed(), civilians = stats.getTotalCivilianGames();
+            int times = role.getTimesPlayed();
+            GameUtils.setForcedReadyPlayers(List.of(player.getUUID()));
+            GameUtils.trueStartGame(world, mode, 100);
+            try {
+                GameUtils.initializeGame(world);
+                helper.fail("Expected failure in gameStarted");
+            } catch (IllegalStateException actual) {
+                helper.assertTrue(actual == failure, "Unexpected initialization error");
+            }
+            helper.assertTrue(game.getGameStatus() == GameStatus.INACTIVE && GameLifecycleManager.current() == null,
+                    "Late failure did not release the round");
+            helper.assertTrue(stats.getTotalGamesPlayed() == games && stats.getTotalCivilianGames() == civilians
+                    && role.getTimesPlayed() == times, "Failed startup changed match, faction or role totals");
+        } finally {
+            if (game.getGameStatus() != GameStatus.INACTIVE) GameUtils.finalizeGame(world);
+            game.gameMode = previous;
         }
         helper.succeed();
     }

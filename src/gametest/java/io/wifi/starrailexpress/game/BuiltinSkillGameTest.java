@@ -4,6 +4,7 @@ import io.wifi.starrailexpress.SRE;
 import io.wifi.starrailexpress.api.CoinOperationApi;
 import io.wifi.starrailexpress.api.RoleSkill;
 import io.wifi.starrailexpress.api.SRERole;
+import io.wifi.starrailexpress.api.SREGameModes;
 import io.wifi.starrailexpress.api.TMMRoles;
 import io.wifi.starrailexpress.cca.SREAbilityPlayerComponent;
 import io.wifi.starrailexpress.cca.SREArmorPlayerComponent;
@@ -14,6 +15,8 @@ import io.wifi.starrailexpress.cca.SREPlayerPsychoComponent;
 import io.wifi.starrailexpress.cca.SREPlayerShopComponent;
 import io.wifi.starrailexpress.cca.SREWeakArmorPlayerComponent;
 import io.wifi.starrailexpress.event.OnPlayerDeathWithKiller;
+import io.wifi.starrailexpress.event.OnPlayerKilledPlayer;
+import io.wifi.starrailexpress.event.OnPlayerKilledPlayerIdentifier;
 import io.wifi.starrailexpress.event.OnRevolverUsed;
 import io.wifi.starrailexpress.event.OnRoleSkillUse;
 import io.wifi.starrailexpress.game.LifecycleGameTest.TestPlayer;
@@ -22,6 +25,7 @@ import io.wifi.starrailexpress.index.TMMEntities;
 import io.wifi.starrailexpress.index.TMMItems;
 import io.wifi.starrailexpress.index.TMMSounds;
 import io.wifi.starrailexpress.network.original.GunShootPayload;
+import io.wifi.starrailexpress.stats.PlayerStatsManager;
 import io.wifi.starrailexpress.util.SREItemUtils;
 import net.fabricmc.fabric.api.gametest.v1.FabricGameTest;
 import net.fabricmc.fabric.api.networking.v1.PacketSender;
@@ -340,6 +344,69 @@ public final class BuiltinSkillGameTest implements FabricGameTest {
             helper.assertTrue(component.candleLivingPlayer(target) && component.isCandleLit(target.getUUID()),
                     "Safe time blocked marking a living player");
             helper.assertFalse(component.candleLivingPlayer(target), "Repeated marking ignored cooldown");
+        });
+    }
+
+    @GameTest(template = EMPTY_STRUCTURE, batch = "kill_confirmation")
+    public void shieldDoesNotConfirmAndSelfExplosionDoesNotCreditTheKiller(GameTestHelper helper) {
+        withTarget(helper, "confirmed", (skills, target) -> {
+            var previous = skills.game.gameMode;
+            skills.game.gameMode = SREGameModes.MURDER;
+            try {
+                skills.as(TMMRoles.KILLER);
+                var killer = skills.player;
+                var id = target.getUUID();
+                var hits = new int[3];
+                OnPlayerKilledPlayer.EVENT.register((v, k, r) -> { if (id.equals(v.getUUID())) hits[0]++; });
+                OnPlayerKilledPlayer.CONFIRMED.register((v, k, r) -> { if (id.equals(v.getUUID())) hits[1]++; });
+                OnPlayerKilledPlayerIdentifier.CONFIRMED.register((v, k, r) -> { if (id.equals(v.getUUID())) hits[2]++; });
+                var stats = PlayerStatsManager.get(killer);
+                var shield = SREArmorPlayerComponent.KEY.get(target);
+                shield.setArmor(1);
+                GameUtils.killPlayer(target, false, killer, GameConstants.DeathReasons.KNIFE);
+                helper.assertTrue(!target.isSpectator() && shield.getArmor() == 0 && hits[0] == 1
+                        && hits[1] == 0 && hits[2] == 0 && stats.getTotalKills() == 0, "Shield counted as a kill");
+                GameUtils.killPlayer(target, false, killer, GameConstants.DeathReasons.KNIFE);
+                helper.assertTrue(target.isSpectator() && hits[0] == 2 && hits[1] == 1 && hits[2] == 1
+                        && stats.getTotalKills() == 1, "Confirmed hit did not count exactly once");
+                GameUtils.killPlayer(killer, false, killer, GameConstants.DeathReasons.SELF_EXPLOSION);
+                helper.assertTrue(killer.isSpectator() && stats.getTotalDeaths() == 1 && stats.getTotalKills() == 1
+                        && stats.getTotalTeamKills() == 0, "Self explosion changed kill credit");
+            } finally {
+                skills.game.gameMode = previous;
+            }
+        });
+    }
+
+    @GameTest(template = EMPTY_STRUCTURE, batch = "poison_credit")
+    public void realPoisonResolvesOnce(GameTestHelper helper) { checkPoisonCredit(helper, false); }
+
+    @GameTest(template = EMPTY_STRUCTURE, batch = "fake_poison_credit")
+    public void fakePoisonKeepsAttacker(GameTestHelper helper) { checkPoisonCredit(helper, true); }
+
+    private static void checkPoisonCredit(GameTestHelper helper, boolean fake) {
+        withTarget(helper, "direct_hit", (skills, target) -> {
+            var previous = skills.game.gameMode;
+            skills.game.gameMode = SREGameModes.MURDER;
+            try (var source = new TestPlayer(helper.getLevel(), "poison_source")) {
+                source.setGameMode(GameType.ADVENTURE);
+                skills.as(TMMRoles.KILLER);
+                skills.game.addRole(source, TMMRoles.KILLER, false);
+                try {
+                    var poison = SREPlayerPoisonComponent.KEY.get(target);
+                    if (fake) poison.setFakePoisonTicks(100, source.getUUID());
+                    else poison.setPoisonTicks(100, source.getUUID());
+                    GameUtils.killPlayer(target, false, skills.player, GameConstants.DeathReasons.KNIFE);
+                    helper.assertTrue(target.isSpectator() && PlayerStatsManager.get(target).getTotalDeaths() == 1
+                            && PlayerStatsManager.get(source).getTotalKills() == (fake ? 0 : 1)
+                            && PlayerStatsManager.get(skills.player).getTotalKills() == (fake ? 1 : 0),
+                            "Wrong killer or duplicate poison death");
+                } finally {
+                    skills.game.removeRole(source);
+                }
+            } finally {
+                skills.game.gameMode = previous;
+            }
         });
     }
 
