@@ -10,10 +10,14 @@ import io.wifi.starrailexpress.event.OnPlayerDeathWithKiller;
 import io.wifi.starrailexpress.game.GameUtils;
 import io.wifi.starrailexpress.index.TMMItems;
 import io.wifi.starrailexpress.util.SREItemUtils;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
+import net.minecraft.network.protocol.game.ClientboundSoundPacket;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.sounds.SoundEvents;
+import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.entity.player.Player;
 import org.agmas.harpymodloader.Harpymodloader;
 import org.agmas.harpymodloader.config.HarpyModLoaderConfig;
@@ -33,6 +37,16 @@ public class SEInitiateEventHandler {
             if (handleInitiateKillWrongPlayers(victim, killer, deathReason)) { return; }
             if (handleInitiateDeadByOtherRolesPlayers(victim, killer, deathReason)) { return; }
         });
+    }
+    public static void broadcastInitiateTransformSound(ServerLevel level) {
+        var soundHolder = BuiltInRegistries.SOUND_EVENT.wrapAsHolder(SoundEvents.CONDUIT_ATTACK_TARGET);
+        long seed = level.getRandom().nextLong();
+        for (ServerPlayer sp : level.players()) {
+            if (sp.connection == null) { continue; }
+            sp.connection.send(new ClientboundSoundPacket(
+                    soundHolder, SoundSource.MASTER,
+                    sp.getX(), sp.getY(), sp.getZ(), 1.0F, 1.0F, seed));
+        }
     }
     private static boolean isCommonExcludedInitiateRole(SRERole role) {
         ResourceLocation id = role.identifier();
@@ -91,6 +105,7 @@ public class SEInitiateEventHandler {
                 newInitiateRole = shuffledKillerRoles.getFirst();
             }
         }
+        boolean converted = false;
         for (ServerPlayer player : level.getPlayers(
                 p -> p != victim && GameUtils.isPlayerAliveAndSurvival(p)
                         && gameWorldComponent.isRole(p, SERoles.INITIATE))) {
@@ -100,9 +115,11 @@ public class SEInitiateEventHandler {
                 var sc = SREPlayerShopComponent.KEY.get(player);
                 if (sc.balance < 120) { sc.replaceBalance(120, LedgerCategory.MODIFIER_EFFECT); }
             }
-            player.level().playSound(null, player.blockPosition(), net.minecraft.sounds.SoundEvents.CONDUIT_ATTACK_TARGET,
-                    net.minecraft.sounds.SoundSource.MASTER, 5.0F, 1.0F);
             StupidRoleUtils.sendWelcomeAnnouncement(player);
+            converted = true;
+        }
+        if (converted) {
+            broadcastInitiateTransformSound(level);
         }
         return true;
     }
@@ -137,6 +154,7 @@ public class SEInitiateEventHandler {
             if (killer instanceof ServerPlayer spKiller) {
                 StupidRoleUtils.sendWelcomeAnnouncement(spKiller);
             }
+            broadcastInitiateTransformSound(level);
             return true;
         }
         return false;
@@ -153,16 +171,18 @@ public class SEInitiateEventHandler {
             clearAllKnives(killer);
             boolean shouldConvert = gameWorldComponent.isSkillAvailable;
             GameUtils.killPlayer(killer, true, null, StupidExpress.id("failed_initiation"));
-            if (shouldConvert) {
+            if (shouldConvert && !GameUtils.isPlayerAliveAndSurvival(killer)) {
+                boolean converted = false;
                 for (ServerPlayer player : level.getPlayers(
                         p -> p != killer && GameUtils.isPlayerAliveAndSurvival(p)
                                 && gameWorldComponent.isRole(p, SERoles.INITIATE))) {
                     clearAllKnives(player);
                     StupidRoleUtils.changeRole(player, SERoles.AMNESIAC, true);
-                    player.level().playSound(null, player.blockPosition(),
-                            net.minecraft.sounds.SoundEvents.CONDUIT_ATTACK_TARGET,
-                            net.minecraft.sounds.SoundSource.MASTER, 5.0F, 1.0F);
                     StupidRoleUtils.sendWelcomeAnnouncement(player);
+                    converted = true;
+                }
+                if (converted) {
+                    broadcastInitiateTransformSound(level);
                 }
             }
             return true;

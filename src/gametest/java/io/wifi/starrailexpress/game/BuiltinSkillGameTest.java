@@ -941,4 +941,106 @@ public final class BuiltinSkillGameTest implements FabricGameTest {
             }
         });
     }
+
+    private static java.util.List<ClientboundSoundPacket> drainConduitSounds(TestPlayer player) {
+        player.channel.runPendingTasks();
+        player.channel.flushOutbound();
+        var list = player.channel.outboundMessages().stream()
+                .filter(packet -> packet instanceof ClientboundSoundPacket sound
+                        && sound.getSound().value() == net.minecraft.sounds.SoundEvents.CONDUIT_ATTACK_TARGET)
+                .map(ClientboundSoundPacket.class::cast)
+                .toList();
+        player.channel.outboundMessages().clear();
+        return list;
+    }
+
+    @GameTest(template = EMPTY_STRUCTURE, batch = "role_bugfixes_dec25")
+    public void initiateDeathTransformBroadcastsGlobalSound(GameTestHelper helper) {
+        try (var initB = new TestPlayer(helper.getLevel(), "init_b");
+             var thirdParty = new TestPlayer(helper.getLevel(), "init_third");
+             var farObserver = new TestPlayer(helper.getLevel(), "init_far")) {
+            withPlayer(helper, "init_a", skills -> {
+                var initA = skills.player;
+                var game = skills.game;
+                try {
+                    // Place farObserver 150 blocks away (well beyond legacy 80-block radius)
+                    farObserver.teleportTo(initA.getX() + 150.0, initA.getY(), initA.getZ());
+                    initB.teleportTo(initA.getX(), initA.getY(), initA.getZ());
+                    thirdParty.teleportTo(initA.getX(), initA.getY(), initA.getZ());
+
+                    // 1) Third-party kills Initiate A -> surviving Initiate B transforms; far spectator hears global sound once
+                    initA.setGameMode(GameType.ADVENTURE);
+                    initB.setGameMode(GameType.ADVENTURE);
+                    thirdParty.setGameMode(GameType.ADVENTURE);
+                    farObserver.setGameMode(GameType.SPECTATOR);
+                    game.addRole(initA, pro.fazeclan.river.stupid_express.constants.SERoles.INITIATE, false);
+                    game.addRole(initB, pro.fazeclan.river.stupid_express.constants.SERoles.INITIATE, false);
+                    game.addRole(thirdParty, TMMRoles.KILLER, false);
+                    game.addRole(farObserver, TMMRoles.CIVILIAN, false);
+                    drainConduitSounds(farObserver);
+                    drainConduitSounds(initB);
+
+                    GameUtils.killPlayer(initA, false, thirdParty, GameConstants.DeathReasons.KNIFE);
+                    helper.assertFalse(game.isRole(initB, pro.fazeclan.river.stupid_express.constants.SERoles.INITIATE),
+                            "Surviving Initiate B did not transform when Initiate A was killed by third party");
+                    var farSounds1 = drainConduitSounds(farObserver);
+                    var bSounds1 = drainConduitSounds(initB);
+                    helper.assertTrue(farSounds1.size() == 1,
+                            "Far observer expected 1 global initiate sound on third-party kill, got " + farSounds1.size());
+                    helper.assertTrue(bSounds1.size() == 1,
+                            "Transformed Initiate B expected 1 global initiate sound, got " + bSounds1.size());
+                    var pkt1 = farSounds1.getFirst();
+                    helper.assertTrue(farObserver.position().distanceToSqr(pkt1.getX(), pkt1.getY(), pkt1.getZ()) <= 1.0,
+                            "Global initiate sound must play at recipient position without distance attenuation");
+                    helper.assertTrue(pkt1.getVolume() == 1.0F && pkt1.getSource() == net.minecraft.sounds.SoundSource.MASTER,
+                            "Global initiate sound must use MASTER source with 1.0F volume");
+
+                    // 2) Initiate B kills Initiate A -> Initiate B promotes to killer; far living player hears global sound once
+                    initA.setGameMode(GameType.ADVENTURE);
+                    initB.setGameMode(GameType.ADVENTURE);
+                    farObserver.setGameMode(GameType.ADVENTURE);
+                    game.addRole(initA, pro.fazeclan.river.stupid_express.constants.SERoles.INITIATE, false);
+                    game.addRole(initB, pro.fazeclan.river.stupid_express.constants.SERoles.INITIATE, false);
+                    drainConduitSounds(farObserver);
+                    drainConduitSounds(initB);
+
+                    GameUtils.killPlayer(initA, false, initB, GameConstants.DeathReasons.KNIFE);
+                    var newRoleB = game.getRole(initB);
+                    helper.assertTrue(newRoleB != null && newRoleB.canUseKiller(),
+                            "Initiate B did not promote to killer role after killing Initiate A");
+                    var farSounds2 = drainConduitSounds(farObserver);
+                    var bSounds2 = drainConduitSounds(initB);
+                    helper.assertTrue(farSounds2.size() == 1,
+                            "Far observer expected 1 global initiate sound on initiate-kills-initiate, got " + farSounds2.size());
+                    helper.assertTrue(bSounds2.size() == 1,
+                            "Promoted Initiate B expected 1 global initiate sound, got " + bSounds2.size());
+
+                    // 3) Initiate A kills non-Initiate -> Initiate A dies (failed_initiation), Initiate B becomes Amnesiac,
+                    //    far observer hears exactly 1 global sound (no duplicate from reentrant death event)
+                    initA.setGameMode(GameType.ADVENTURE);
+                    initB.setGameMode(GameType.ADVENTURE);
+                    thirdParty.setGameMode(GameType.ADVENTURE);
+                    farObserver.setGameMode(GameType.ADVENTURE);
+                    game.addRole(initA, pro.fazeclan.river.stupid_express.constants.SERoles.INITIATE, false);
+                    game.addRole(initB, pro.fazeclan.river.stupid_express.constants.SERoles.INITIATE, false);
+                    game.addRole(thirdParty, TMMRoles.CIVILIAN, false);
+                    drainConduitSounds(farObserver);
+                    drainConduitSounds(initB);
+
+                    GameUtils.killPlayer(thirdParty, false, initA, GameConstants.DeathReasons.KNIFE);
+                    helper.assertFalse(GameUtils.isPlayerAliveAndSurvival(initA),
+                            "Initiate A should die after killing a non-Initiate");
+                    helper.assertTrue(game.isRole(initB, pro.fazeclan.river.stupid_express.constants.SERoles.AMNESIAC),
+                            "Surviving Initiate B should convert to Amnesiac after Initiate A failed initiation");
+                    var farSounds3 = drainConduitSounds(farObserver);
+                    helper.assertTrue(farSounds3.size() == 1,
+                            "Far observer expected exactly 1 global initiate sound on wrong kill, got " + farSounds3.size());
+                } finally {
+                    game.removeRole(initB);
+                    game.removeRole(thirdParty);
+                    game.removeRole(farObserver);
+                }
+            });
+        }
+    }
 }

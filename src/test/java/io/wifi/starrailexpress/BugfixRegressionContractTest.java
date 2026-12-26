@@ -580,4 +580,35 @@ class BugfixRegressionContractTest {
         assertTrue(useItemCalls.stream().anyMatch(c -> "blockRestrictedWeaponUse".equals(c.name())),
                 "AcceptedItemUseMixin#sre$use must guard restricted bow/crossbow usage");
     }
+
+    @Test
+    void initiateDeathTransformBroadcastsGlobalConduitSound() throws IOException {
+        String handlerClass = "pro/fazeclan/river/stupid_express/role/initiate/SEInitiateEventHandler";
+
+        var broadcastCalls = collectCalls(handlerClass, "broadcastInitiateTransformSound");
+        assertTrue(broadcastCalls.stream().anyMatch(c -> "wrapAsHolder".equals(c.name())),
+                "Initiate transform sound must use BuiltInRegistries.SOUND_EVENT.wrapAsHolder");
+        assertTrue(broadcastCalls.stream().anyMatch(c ->
+                        "net/minecraft/network/protocol/game/ClientboundSoundPacket".equals(c.owner())
+                                && "<init>".equals(c.name())),
+                "Initiate transform sound must dispatch ClientboundSoundPacket per recipient");
+        assertFalse(broadcastCalls.stream().anyMatch(c ->
+                        "net/minecraft/core/Holder".equals(c.owner()) && "direct".equals(c.name())),
+                "Initiate transform sound must not construct unregistered Holder.direct");
+        assertFalse(broadcastCalls.stream().anyMatch(c -> "isSpectator".equals(c.name())),
+                "Initiate transform sound must remain audible to spectators");
+
+        for (String method : List.of(
+                "handleInitiateDeadByOtherRolesPlayers",
+                "handleInitiateKillInitiate",
+                "handleInitiateKillWrongPlayers")) {
+            var calls = collectCalls(handlerClass, method);
+            assertTrue(calls.stream().anyMatch(c ->
+                            handlerClass.equals(c.owner())
+                                    && "broadcastInitiateTransformSound".equals(c.name())),
+                    method + " must broadcast the global initiate transform sound");
+            assertFalse(calls.stream().anyMatch(c -> "playSound".equals(c.name())),
+                    method + " must not use positional Level#playSound with limited range");
+        }
+    }
 }
