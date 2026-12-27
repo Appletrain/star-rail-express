@@ -497,6 +497,12 @@ public class NoellesrolesClient implements ClientModInitializer {
         ClientPlayNetworking.registerGlobalReceiver(org.agmas.noellesroles.packet.BuilderRemoveWallS2CPacket.ID,
                 (payload, context) -> context.client().execute(() ->
                         ClientWallManager.removeWall(payload.wallId())));
+        ClientPlayNetworking.registerGlobalReceiver(org.agmas.noellesroles.packet.HurricaneS2CPacket.ID,
+                (payload, context) -> {
+                    var level = context.player().level();
+                    payload.burst().dust((x, y, z) -> level.addParticle(
+                            org.agmas.noellesroles.content.entity.HurricaneEntity.PARTICLE, x, y, z, 0, 0, 0));
+                });
         ClientPlayNetworking.registerGlobalReceiver(org.agmas.noellesroles.packet.SingerMusicS2CPacket.ID,
                 (payload, context) -> context.client().execute(() ->
                         org.agmas.noellesroles.client.audio.SingerMusicClientManager.handlePacket(context.client(), payload)));

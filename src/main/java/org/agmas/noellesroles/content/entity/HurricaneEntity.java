@@ -1,9 +1,15 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package org.agmas.noellesroles.content.entity;
 import io.wifi.starrailexpress.game.GameUtils;
+import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
+import net.minecraft.network.protocol.common.ClientboundCustomPayloadPacket;
+import org.agmas.noellesroles.packet.HurricaneBurst;
+import org.agmas.noellesroles.packet.HurricaneS2CPacket;
+import java.util.concurrent.ThreadLocalRandom;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.particles.DustParticleOptions;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.network.protocol.game.ClientboundLevelParticlesPacket;
 import net.minecraft.network.protocol.game.ClientboundSetEntityMotionPacket;
 import net.minecraft.network.syncher.SynchedEntityData;
 import net.minecraft.server.level.ServerLevel;
@@ -15,6 +21,7 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import org.joml.Vector3f;
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.UUID;
@@ -22,7 +29,7 @@ public class HurricaneEntity extends Entity {
     private static final int DEFAULT_MAX_AGE = 20 * 20;
     private static final double BASE_RADIUS = 1.2D;
     private static final double DEFAULT_HEIGHT = 8.0D;
-    private static final DustParticleOptions PARTICLE =
+    public static final DustParticleOptions PARTICLE =
             new DustParticleOptions(new Vector3f(0.72F, 0.86F, 0.95F), 1.35F);
     private final Map<UUID, Integer> caughtPlayers = new HashMap<>();
     private int age;
@@ -124,16 +131,40 @@ public class HurricaneEntity extends Entity {
         caughtPlayers.keySet().removeIf(uuid -> level.getPlayerByUUID(uuid) == null);
     }
     private void spawnParticles(ServerLevel level) {
-        int particleCount = (int) Math.clamp(height * 15, 120, 800);
-        for (int i = 0; i < particleCount; i++) {
-            double h = level.random.nextDouble() * height;
-            double radius = 0.25D + h * 0.28D;
-            double angle = age * 0.34D + h * 1.4D + i * 0.42D;
-            double x = getX() + Math.cos(angle) * radius + level.random.nextGaussian() * 0.05D;
-            double z = getZ() + Math.sin(angle) * radius + level.random.nextGaussian() * 0.05D;
-            double y = getY() + h;
-            level.sendParticles(PARTICLE, x, y, z, 1, 0.02D, 0.02D, 0.02D, 0.0D);
+        if (level.players().isEmpty()) return;
+        var burst = new HurricaneBurst(getX(), getY(), getZ(), height, age, ThreadLocalRandom.current().nextLong());
+        var audience = burst.audience();
+        var shared = new ClientboundCustomPayloadPacket(new HurricaneS2CPacket(burst));
+        var legacy = new ArrayList<ServerPlayer>();
+        for (ServerPlayer player : level.players()) {
+            if (player.level() != level) continue;
+            var pos = player.blockPosition();
+            var visible = audience.near(pos.getX() + .5, pos.getY() + .5, pos.getZ() + .5);
+            if (visible == null) continue;
+            if (ServerPlayNetworking.canSend(player, HurricaneS2CPacket.ID)) {
+                player.connection.send(visible == burst ? shared :
+                        new ClientboundCustomPayloadPacket(new HurricaneS2CPacket(visible)));
+            } else {
+                legacy.add(player);
+            }
         }
+        if (legacy.isEmpty()) return;
+        if (legacy.size() == level.players().size()) {
+            audience.forEachPoint((x, y, z) -> level.sendParticles(PARTICLE, x, y, z, 1, .02, .02, .02, 0));
+            return;
+        }
+        // Mixed lobby: mirror vanilla's per-point distance test and share the same packet
+        // across legacy recipients. Batch-capable players already got their subset above.
+        audience.forEachPoint((x, y, z) -> {
+            var center = new Vec3(x, y, z);
+            ClientboundLevelParticlesPacket packet = null;
+            for (ServerPlayer player : legacy) {
+                if (player.level() != level || !player.blockPosition().closerToCenterThan(center, 32.0D)) continue;
+                if (packet == null) packet = new ClientboundLevelParticlesPacket(
+                        PARTICLE, false, x, y, z, .02F, .02F, .02F, 0F, 1);
+                player.connection.send(packet);
+            }
+        });
     }
     @Override protected void addAdditionalSaveData(CompoundTag tag) {
         tag.putInt("Age", age);

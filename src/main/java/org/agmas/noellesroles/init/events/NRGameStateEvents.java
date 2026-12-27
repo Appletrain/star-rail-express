@@ -16,6 +16,7 @@ import io.wifi.starrailexpress.network.RemoveStatusBarPayload;
 import io.wifi.starrailexpress.network.packet.SyncWaypointVisibilityPacket;
 import net.fabricmc.fabric.api.event.Event;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
+import io.wifi.starrailexpress.game.ServerDisconnect;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
@@ -358,6 +359,8 @@ public class NRGameStateEvents {
                 RadioItem.RADIO_GROUP.removeAll(toDeleted);
             }
         });
+        ServerDisconnect.connection((handler, server) -> JetpackItem.forgetPlayer(handler.player.getUUID()));
+        ServerLifecycleEvents.SERVER_STOPPED.register(server -> JetpackItem.resetTracking());
         ServerTickEvents.END_SERVER_TICK.register(server -> {
             for (ServerPlayer player : server.getPlayerList().getPlayers()) { JetpackItem.tickJetpackEffect(player); }
         });

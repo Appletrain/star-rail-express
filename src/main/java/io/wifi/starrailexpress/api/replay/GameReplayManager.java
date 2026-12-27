@@ -36,6 +36,7 @@ public class GameReplayManager implements IGameReplayRecorder {
   public GameReplayData currentReplayData;
   protected final MinecraftServer server;
   public static final Map<UUID, String> playerNames = new HashMap<>();
+  private final Set<UUID> replayPlayers = new HashSet<>();
   protected GameReplay currentReplay;
   protected ReplaySession session;
   protected ReplayRecorder recorder;
@@ -68,6 +69,18 @@ public class GameReplayManager implements IGameReplayRecorder {
     this.currentReplayData = new GameReplayData();
     this.currentReplay = new GameReplay(0, GameUtils.WinStatus.NONE, new java.util.ArrayList<>(), new java.util.ArrayList<>());
     this.session.reset(this.currentReplayData);
+    resetReplayPlayers(id -> server != null && server.getPlayerList().getPlayer(id) != null);
+  }
+  void resetReplayPlayers(java.util.function.Predicate<UUID> online) {
+    replayPlayers.clear();
+    // Keep names for online spectators. Offline participants remain available until this reset.
+    playerNames.keySet().removeIf(online.negate());
+  }
+  void trackReplayPlayer(UUID id) {
+    if (id != null) { replayPlayers.add(id); }
+  }
+  public void onPlayerDisconnect(UUID id) {
+    if (!replayPlayers.contains(id)) { playerNames.remove(id); }
   }
   protected ReplayEventTypes.EventType mapEventType(GameReplayData.EventType dataEventType) {
     return switch (dataEventType) {
@@ -271,7 +284,11 @@ public class GameReplayManager implements IGameReplayRecorder {
     updateReplayInitialRoles(players, roles);
   }
   public void updateReplayInitialRoles(List<ServerPlayer> players, HashMap<UUID, SRERole> roles) {
-    for (ServerPlayer player : players) { recordPlayerName(player); }
+    for (ServerPlayer player : players) {
+      trackReplayPlayer(player.getUUID());
+      recordPlayerName(player);
+    }
+    replayPlayers.addAll(roles.keySet());
     currentReplayData.setPlayerCount(players.size());
     currentReplayData.setCivilianPlayers(roles.entrySet().stream().filter(entry -> entry.getValue().identifier()
             .equals(io.wifi.starrailexpress.api.TMMRoles.CIVILIAN.identifier())).map(Map.Entry::getKey)
@@ -306,6 +323,7 @@ public class GameReplayManager implements IGameReplayRecorder {
     for (Map.Entry<UUID, io.wifi.starrailexpress.api.SRERole> entry : component.getRoles().entrySet()) {
       roleMap.put(entry.getKey(), entry.getValue().identifier().toString());
     }
+    replayPlayers.addAll(roleMap.keySet());
     currentReplayData.setPlayerRoles(roleMap);
   }
   public void finalizeReplay(GameUtils.WinStatus winStatus, SREGameRoundEndComponent roundEndData) {
@@ -365,6 +383,8 @@ public class GameReplayManager implements IGameReplayRecorder {
     GameReplayData.ReplayEvent event = new GameReplayData.ReplayEvent(type, sourcePlayer, targetPlayer,
         safeItemUsed, safeMessage, offer == null ? "" : offer.role().toString(), offer == null ? "" : offer.id(), hidden);
     currentReplayData.addEvent(event);
+    trackReplayPlayer(sourcePlayer);
+    trackReplayPlayer(targetPlayer);
     ReplayEvent event1 = convertReplayEvent(event, provider);
     Component eventText = null;
     boolean timelineRecorded = false;
