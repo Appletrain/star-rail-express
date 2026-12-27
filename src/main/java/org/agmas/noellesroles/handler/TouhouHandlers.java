@@ -6,6 +6,7 @@ import io.wifi.starrailexpress.api.CoinOperationApi;
 import io.wifi.starrailexpress.api.CoinOperationApi.Operation;
 import io.wifi.starrailexpress.api.RoleComponent;
 import io.wifi.starrailexpress.api.RoleSkill;
+import io.wifi.starrailexpress.api.TargetSelectionFilter;
 import io.wifi.starrailexpress.api.SparseRoleSlotKey;
 import io.wifi.starrailexpress.cca.AreasWorldComponent;
 import io.wifi.starrailexpress.cca.SREAbilityPlayerComponent;
@@ -36,6 +37,7 @@ import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.phys.Vec3;
 import pro.fazeclan.river.stupid_express.constants.SEModifiers;
 import pro.fazeclan.river.stupid_express.modifier.lovers.cca.LoversComponent;
 import org.agmas.harpymodloader.component.WorldModifierComponent;
@@ -55,6 +57,7 @@ import org.agmas.noellesroles.role.touhou.THMiscRoles;
 import org.agmas.noellesroles.role.touhou.roles.THReimuRole;
 import org.agmas.noellesroles.role.touhou.roles.THSuikaRole;
 import org.agmas.noellesroles.role.touhou.roles.THUtsuhoRole;
+import org.agmas.noellesroles.utils.PlayerAim;
 import org.agmas.noellesroles.utils.RoleUtils;
 import java.util.concurrent.atomic.AtomicBoolean;
 public class TouhouHandlers {
@@ -452,10 +455,21 @@ public class TouhouHandlers {
           final var level = player.serverLevel();
           final var gw = SREGameWorldComponent.KEY.getNullable(level);
           if (gw == null || !gw.isRunning() || !GameUtils.isPlayerAliveAndSurvival(player)) { return false; }
-          var target = RopeItem.findTargetedPlayerInView(level, player, 20);
-          if (target == null || !GameUtils.isPlayerAliveAndSurvival(target)) { return false; }
-          RopeItem.pullPlayer(player, target, 1);
-          return true;
+          var target = PlayerAim.find(player, 20.0D, candidate -> !candidate.hasEffect(ModEffects.SAFE_TIME)
+              && !TargetSelectionFilter.isServerTargetBlocked(player, candidate.getUUID()));
+          if (target == null) { return false; }
+          // The caster is solid on the server. Test the landing space in front, never the caster's own box.
+          var forward = Vec3.directionFromRotation(0.0F, player.getYHeadRot());
+          for (double distance : new double[]{1.0D, 0.8D, 0.65D}) {
+            var destination = player.position().add(forward.scale(distance));
+            var box = target.getBoundingBox().move(destination.subtract(target.position()));
+            if (!level.getWorldBorder().isWithinBounds(box) || !level.noCollision(target, box)) continue;
+            target.setLastHurtByMob(player);
+            target.setLastHurtByPlayer(player);
+            RopeItem.teleportPlayer(target, destination.x, destination.y, destination.z);
+            return true;
+          }
+          return false;
         }).cooldownSeconds(90).announceToSelf(true).showOnHud(true).shifted(true).build());
     RoleSkill.register(MountainRoles.NITORI, RoleSkill.skill(SRE.id("nitori_exchange"), "skill.noellesroles.nitori_exchange",
         context -> {

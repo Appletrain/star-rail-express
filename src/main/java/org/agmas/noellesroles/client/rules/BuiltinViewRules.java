@@ -7,6 +7,7 @@ import io.wifi.starrailexpress.api.TMMRoles;
 import io.wifi.starrailexpress.api.registry.RoleAssets;
 import io.wifi.starrailexpress.client.SREClient;
 import io.wifi.starrailexpress.client.roles.RoleViewRules;
+import io.wifi.starrailexpress.game.GameUtils;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import static org.agmas.noellesroles.client.AgentListenStepHandler.*;
 import net.minecraft.client.Camera;
@@ -67,8 +68,9 @@ public final class BuiltinViewRules implements RoleViewRules {
         var client = Minecraft.getInstance();
         if (target.hasEffect(ModEffects.WRAITH_DIMENSION)) {
             if (target.hasEffect(ModEffects.WRAITH_MANIFEST)) return false;
+            // The dimension effect is synced to tracking clients even when the role is private.
             if (viewer == client.player && SREClient.gameComponent != null
-                    && SREClient.gameComponent.isRole(target, ModRoles.WRAITH_ASSASSIN)) {
+                    && GameUtils.isPlayerAliveAndSurvival(viewer)) {
                 return !WraithAssassinPlayerComponent.canPerceiveWraith(viewer);
             }
         }

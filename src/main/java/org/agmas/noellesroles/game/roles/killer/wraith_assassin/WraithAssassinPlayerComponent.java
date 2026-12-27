@@ -52,6 +52,7 @@ public class WraithAssassinPlayerComponent implements RoleComponent, ServerTicki
     public static final int MAX_ENERGY = 1000;
     public static final int LOW_SAN_BLUE = 20;
     public static final int LOW_SAN_YELLOW = 30;
+    public static final int LOW_SAN_OUTLINE = 30;
     public static final int LOW_SAN_VISIBLE = 40;
     public static final int ASSAULT_COST = 40;
     public static final int WAIL_COST = 110;
@@ -439,6 +440,11 @@ public class WraithAssassinPlayerComponent implements RoleComponent, ServerTicki
         return Mth.clamp(Math.round(SREPlayerMoodComponent.KEY.get(p).getMood() * 100.0f), 0, 100);
     }
     public static void addSan(Player p, int amount) { SREPlayerMoodComponent.KEY.get(p).addMood(amount / 100.0f); }
+    public static boolean shouldOutlineWraith(Player viewer, Player target) {
+        return viewer != target && target.hasEffect(ModEffects.WRAITH_DIMENSION)
+                && !SREGameWorldComponent.KEY.get(viewer.level()).isKillerTeam(viewer)
+                && getSan(viewer) < LOW_SAN_OUTLINE;
+    }
     public static boolean canPerceiveWraith(Player viewer) {
         SREGameWorldComponent gw = SREGameWorldComponent.KEY.get(viewer.level());
         return gw.isKillerTeam(viewer) || getSan(viewer) < LOW_SAN_VISIBLE;

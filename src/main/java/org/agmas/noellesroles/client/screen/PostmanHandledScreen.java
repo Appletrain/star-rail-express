@@ -19,6 +19,7 @@ import org.agmas.noellesroles.packet.PostmanC2SPacket;
 public class PostmanHandledScreen extends AbstractContainerScreen<PostmanScreenHandler> {
     private AyayayaPlayerComponent postmanComponent;
     private Button confirmButton;
+    private int initialSyncTicks = 20;
 
     public PostmanHandledScreen(PostmanScreenHandler handler, Inventory inventory, Component title) {
         super(handler, inventory, title);
@@ -84,10 +85,7 @@ public class PostmanHandledScreen extends AbstractContainerScreen<PostmanScreenH
             return;
         }
         this.postmanComponent = AyayayaPlayerComponent.KEY.getNullable(minecraft.player);
-        if (postmanComponent == null || !postmanComponent.isDeliveryActive()) {
-            this.onClose();
-            return;
-        }
+        if (!hasMatchingDelivery()) return;
 
         Component hdr = Component.translatable("screen.noellesroles.postman.title");
         MinigameUI.drawHeaderTitle(g, this.font, hdr, this.leftPos - 8, this.topPos - 6, this.imageWidth + 16, 22);
@@ -139,10 +137,18 @@ public class PostmanHandledScreen extends AbstractContainerScreen<PostmanScreenH
         this.renderTooltip(g, mouseX, mouseY);
     }
 
+    private boolean hasMatchingDelivery() {
+        return postmanComponent != null && postmanComponent.isDeliveryActive()
+                && postmanComponent.deliveryTarget.equals(menu.getTargetPlayerUuid());
+    }
+
     private void updateButtonState() {
-        if (postmanComponent == null || confirmButton == null) {
+        if (confirmButton == null) return;
+        if (!hasMatchingDelivery()) {
+            confirmButton.active = false;
             return;
         }
+        initialSyncTicks = 0;
         boolean isReceiver = postmanComponent.isReceiver;
         boolean myConfirmed = isReceiver ? postmanComponent.targetConfirmed : postmanComponent.senderConfirmed;
         boolean bothConfirmed = postmanComponent.isBothConfirmed();
@@ -155,11 +161,8 @@ public class PostmanHandledScreen extends AbstractContainerScreen<PostmanScreenH
     }
 
     private void onConfirm() {
-        if (postmanComponent != null && postmanComponent.deliveryTarget != null) {
-            ClientPlayNetworking.send(new PostmanC2SPacket(PostmanC2SPacket.Action.CONFIRM, postmanComponent.deliveryTarget));
-        } else if (menu.getTargetPlayerUuid() != null) {
-            ClientPlayNetworking.send(new PostmanC2SPacket(PostmanC2SPacket.Action.CONFIRM, menu.getTargetPlayerUuid()));
-        }
+        if (!hasMatchingDelivery()) return;
+        ClientPlayNetworking.send(new PostmanC2SPacket(PostmanC2SPacket.Action.CONFIRM, menu.getTargetPlayerUuid()));
         updateButtonState();
     }
 
@@ -170,7 +173,7 @@ public class PostmanHandledScreen extends AbstractContainerScreen<PostmanScreenH
             this.postmanComponent = AyayayaPlayerComponent.KEY.getNullable(minecraft.player);
         }
         updateButtonState();
-        if (postmanComponent != null && !postmanComponent.isDeliveryActive()) {
+        if (!hasMatchingDelivery() && initialSyncTicks-- <= 0) {
             this.onClose();
         }
     }

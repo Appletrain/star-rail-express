@@ -695,7 +695,15 @@ public class SREGameWorldComponent implements AutoSyncedComponent, ServerTicking
             return false;
         if (GroselleJourneyManager.isBanished(player.getUUID())) { return false; }
         boolean mutated = false;
-        if (!(player.getZ() >= 19000)) {
+        // Remote rooms exist on both sides of the map. Check their participants before
+        // the height check can retry an ordinary environmental death as a forced kill.
+        if (Math.abs(player.getZ()) >= 19000
+                && io.wifi.starrailexpress.event.AllowOobImmunity.EVENT.invoker().allowOobImmunity(player)) {
+            gameCCA.playerBannedBlockTime.remove(player.getUUID());
+            perPlayerDarknessTime.remove(player.getUUID());
+            return false;
+        }
+        if (player.getZ() < 19000) {
             if (playAreaDetect) {
                 if (checkPlayerIsOutOfAreas(player, areas)) {
                     if (org.agmas.noellesroles.game.roles.killer.manipulator.InControlCCA.bounceBackIfControlled(player)) {
@@ -782,15 +790,13 @@ public class SREGameWorldComponent implements AutoSyncedComponent, ServerTicking
         } else {
             gameCCA.playerBannedBlockTime.remove(player.getUUID());
             perPlayerDarknessTime.remove(player.getUUID());
-            if (!io.wifi.starrailexpress.event.AllowOobImmunity.EVENT.invoker().allowOobImmunity(player)) {
-                mutated = true;
-                GameUtils.killPlayer(player, false, player.getLastAttacker() instanceof Player killerPlayer ? killerPlayer : null,
+            mutated = true;
+            GameUtils.killPlayer(player, false, player.getLastAttacker() instanceof Player killerPlayer ? killerPlayer : null,
+                    GameConstants.DeathReasons.FELL_OUT_OF_TRAIN);
+            if (!GameUtils.isPlayerEliminated(player) && player.getZ() >= 19000) {
+                GameUtils.forceKillPlayer(player, false,
+                        player.getLastAttacker() instanceof Player killerPlayer ? killerPlayer : null,
                         GameConstants.DeathReasons.FELL_OUT_OF_TRAIN);
-                if (!GameUtils.isPlayerEliminated(player) && (player.getZ() >= 19000)) {
-                    GameUtils.forceKillPlayer(player, false,
-                            player.getLastAttacker() instanceof Player killerPlayer ? killerPlayer : null,
-                            GameConstants.DeathReasons.FELL_OUT_OF_TRAIN);
-                }
             }
         }
         return mutated;

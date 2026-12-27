@@ -4,6 +4,7 @@ import io.wifi.starrailexpress.content.item.KnifeItem;
 import io.wifi.starrailexpress.content.item.api.SREItemProperties.TrainWeapon;
 import io.wifi.starrailexpress.index.TMMItems;
 import io.wifi.starrailexpress.index.tag.TMMItemTags;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.Container;
 import net.minecraft.world.SimpleContainer;
 import net.minecraft.world.entity.player.Inventory;
@@ -30,12 +31,7 @@ public class PostmanScreenHandler extends AbstractContainerMenu {
         this.player = playerInventory.player;
         this.targetPlayerUuid = targetPlayerUuid;
         this.tradeInventory = new SimpleContainer(1);
-        AyayayaPlayerComponent component = ModComponents.AYAYAYA.get(player);
-        if (component.isDeliveryActive()) {
-            if (component.isReceiver) {
-                this.tradeInventory.setItem(TRADE_SLOT_INDEX, component.targetItem.copy());
-            } else { this.tradeInventory.setItem(TRADE_SLOT_INDEX, component.putItem.copy()); }
-        }
+        // The server slot owns the item. Mirrored component stacks are display data only.
         this.addSlot(new TradeSlot(this.tradeInventory, TRADE_SLOT_INDEX, 80, 35));
         for (int col = 0; col < 9; col++) { this.addSlot(new Slot(playerInventory, col, 8 + col * 18, 95)); }
     }
@@ -67,30 +63,27 @@ public class PostmanScreenHandler extends AbstractContainerMenu {
         return stack;
     }
     @Override public boolean stillValid(Player player) {
-        AyayayaPlayerComponent component = ModComponents.AYAYAYA.get(player);
-        return component.isDeliveryActive();
+        if (player.level().isClientSide) return true;
+        var component = ModComponents.AYAYAYA.peek(player);
+        return component != null && targetPlayerUuid != null && targetPlayerUuid.equals(component.deliveryTarget);
     }
     @Override public void removed(Player player) {
         super.removed(player);
         if (player.level().isClientSide)
             return;
-        AyayayaPlayerComponent component = ModComponents.AYAYAYA.get(player);
-        if (!component.isDeliveryActive()) {
-            this.tradeInventory.removeItemNoUpdate(TRADE_SLOT_INDEX);
-            return;
-        }
-        ItemStack slotItem = this.tradeInventory.removeItemNoUpdate(TRADE_SLOT_INDEX);
+        ItemStack slotItem = takeTradeItem();
         if (!slotItem.isEmpty()) { player.getInventory().placeItemBackInInventory(slotItem); }
-        UUID targetUuid = component.deliveryTarget;
+        var component = ModComponents.AYAYAYA.peek(player);
+        if (component == null || targetPlayerUuid == null || !targetPlayerUuid.equals(component.deliveryTarget)) return;
         component.init();
-        if (targetUuid != null) {
-            Player target = player.level().getPlayerByUUID(targetUuid);
-            if (target != null) {
-                AyayayaPlayerComponent targetComp = ModComponents.AYAYAYA.get(target);
-                if (targetComp.isDeliveryActive() && player.getUUID().equals(targetComp.deliveryTarget)) {
-                    if (target instanceof net.minecraft.server.level.ServerPlayer serverTarget) {
-                        serverTarget.closeContainer();
-                    }
+        if (player.level().getPlayerByUUID(targetPlayerUuid) instanceof ServerPlayer partner) {
+            var other = ModComponents.AYAYAYA.peek(partner);
+            if (other != null && player.getUUID().equals(other.deliveryTarget)) {
+                if (partner.containerMenu instanceof PostmanScreenHandler menu
+                        && player.getUUID().equals(menu.getTargetPlayerUuid())) {
+                    partner.closeContainer();
+                } else {
+                    other.init();
                 }
             }
         }
@@ -175,29 +168,17 @@ public class PostmanScreenHandler extends AbstractContainerMenu {
         private void syncSlotToComponents() {
             if (player.level().isClientSide)
                 return;
-            AyayayaPlayerComponent component = ModComponents.AYAYAYA.get(player);
-            if (component.isDeliveryActive() && component.deliveryTarget != null) {
-                ItemStack stack = this.getItem().copy();
+            AyayayaPlayerComponent component = ModComponents.AYAYAYA.peek(player);
+            if (component != null && targetPlayerUuid != null && targetPlayerUuid.equals(component.deliveryTarget)) {
+                ItemStack stack = this.getItem();
                 boolean isPostman = !component.isReceiver;
                 Player target = player.level().getPlayerByUUID(component.deliveryTarget);
-                AyayayaPlayerComponent targetComp = target != null ? ModComponents.AYAYAYA.get(target) : null;
-                if (isPostman) {
-                    component.putItem = stack;
-                    component.senderConfirmed = false;
-                    if (targetComp != null) {
-                        targetComp.putItem = stack;
-                        targetComp.senderConfirmed = false;
-                    }
-                } else {
-                    component.targetItem = stack;
-                    component.targetConfirmed = false;
-                    if (targetComp != null) {
-                        targetComp.targetItem = stack;
-                        targetComp.targetConfirmed = false;
-                    }
+                AyayayaPlayerComponent targetComp = target != null ? ModComponents.AYAYAYA.peek(target) : null;
+                if (ItemStack.matches(stack, isPostman ? component.putItem : component.targetItem)) return;
+                component.setItem(stack, isPostman);
+                if (targetComp != null && player.getUUID().equals(targetComp.deliveryTarget)) {
+                    targetComp.setItem(stack, isPostman);
                 }
-                component.sync();
-                if (targetComp != null) { targetComp.sync(); }
             }
         }
     }
