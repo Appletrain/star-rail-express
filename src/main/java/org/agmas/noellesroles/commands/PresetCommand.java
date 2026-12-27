@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package org.agmas.noellesroles.commands;
+import io.wifi.starrailexpress.content.command.SharedCommands;
 import com.mojang.brigadier.arguments.StringArgumentType;
 import com.mojang.brigadier.builder.ArgumentBuilder;
 import com.mojang.brigadier.context.CommandContext;
@@ -16,7 +17,7 @@ public class PresetCommand {
             var presetCommand = Commands.literal("noellesroles").requires(source -> source.hasPermission(2))
                     .then(Commands.literal("preset").then(registerApplySubcommand()).then(registerListSubcommand())
                             .then(registerCreateSubcommand()).then(registerDeleteSubcommand()).then(registerSaveSubcommand()));
-            dispatcher.register(presetCommand);
+            SharedCommands.register(dispatcher, presetCommand);
         });
     }
     private static ArgumentBuilder<CommandSourceStack, ?> registerApplySubcommand() {

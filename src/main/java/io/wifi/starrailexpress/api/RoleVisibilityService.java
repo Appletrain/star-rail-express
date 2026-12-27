@@ -33,7 +33,7 @@ public final class RoleVisibilityService {
     private final Map<UUID, Set<UUID>> sentInstinctHidden = new HashMap<>();
     private final Map<UUID, Set<UUID>> sentHiddenWhenEnabled = new HashMap<>();
     private final Map<UUID, Map<UUID, Integer>> sentInstinctColors = new HashMap<>();
-    private final Set<UUID> bodyReaders = new HashSet<>();
+    private final Map<UUID, BodyAccess> bodyReaders = new HashMap<>();
     private final Map<UUID, Map<UUID, Grant>> grants = new HashMap<>();
     private boolean settled;
     private boolean instinctDirty;
@@ -141,6 +141,24 @@ public final class RoleVisibilityService {
             return game.getModeRuntime().allowSpectatorRoles(viewer) ? Access.OBSERVER : Access.SELF;
         }
         return Access.PLAYING;
+    }
+
+    public record BodyAccess(boolean role, boolean reason, boolean killer, boolean category) {
+        private static final BodyAccess NONE = new BodyAccess(false, false, false, false);
+    }
+
+    public BodyAccess bodyAccess(ServerPlayer viewer) {
+        return bodyAccess(viewer, access(viewer));
+    }
+
+    private BodyAccess bodyAccess(ServerPlayer viewer, Access access) {
+        if (access == Access.OBSERVER || access == Access.FINAL) return new BodyAccess(true, true, true, false);
+        if (access != Access.PLAYING) return BodyAccess.NONE;
+        var role = SREGameWorldComponent.KEY.get(world).getRole(viewer);
+        var cfg = io.wifi.starrailexpress.SREConfig.instance();
+        boolean reason = role != null && role.canSeeBodyDeathReason(viewer);
+        return new BodyAccess(canInspectBodies(viewer, access), reason, reason && role.canSeeBodyKiller(),
+                !reason && cfg.enableForensicEvidence && cfg.forensicShowWeaponCategory);
     }
 
     public boolean canInspectBodies(ServerPlayer viewer) {
@@ -320,8 +338,10 @@ public final class RoleVisibilityService {
         for (ServerPlayer viewer : players) {
             UUID id = viewer.getUUID();
             Access access = access(viewer);
-            boolean canRead = canInspectBodies(viewer, access);
-            if (canRead ? bodyReaders.add(id) : bodyReaders.remove(id)) {
+            BodyAccess permissions = bodyAccess(viewer, access);
+            BodyAccess previousBody = permissions.equals(BodyAccess.NONE)
+                    ? bodyReaders.remove(id) : bodyReaders.put(id, permissions);
+            if (!permissions.equals(previousBody == null ? BodyAccess.NONE : previousBody)) {
                 for (var body : world.getEntities(TMMEntities.PLAYER_BODY, body -> PlayerLookup.tracking(body).contains(viewer))) {
                     PlayerBodyEntityComponent.KEY.syncWith(viewer, body.asComponentProvider());
                 }

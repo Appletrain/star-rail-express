@@ -115,7 +115,7 @@ public class VoteManager {
     public static boolean resumeCurrentVote() {
         if (currentSession == null || currentSession.isEnded() || !currentSession.isPaused())
             return false;
-        currentSession.resume(server.getTickCount());
+        currentSession.resume(getCurrentTick());
         broadcastUpdate();
         return true;
     }

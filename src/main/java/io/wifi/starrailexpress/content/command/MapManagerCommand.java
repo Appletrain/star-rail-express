@@ -104,7 +104,7 @@ public class MapManagerCommand {
                           .withStyle(ChatFormatting.RED));
                       return 0;
                     })))));
-    dispatcher.register(Commands.literal("sre:area_manager").requires(source -> source.hasPermission(2))
+    SharedCommands.register(dispatcher, Commands.literal("sre:area_manager").requires(source -> source.hasPermission(2))
             .then(Commands.literal("create_new").requires(source -> source.hasPermission(3))
                 .executes(ctx -> createNew(ctx.getSource(), "new_area"))
                 .then(Commands.argument("mapName", MapLoadArgumentType.string())
@@ -429,6 +429,8 @@ public class MapManagerCommand {
   }
   private static int executeRemove(CommandSourceStack source, String mapName)
       throws CommandSyntaxException {
+    if (!source.hasPermission(3) || mapName.isBlank() || mapName.equals(".") || mapName.equals("..")
+        || mapName.contains("/") || mapName.contains("\\") || mapName.contains(":")) return 0;
     ServerLevel serverWorld = source.getLevel();
     SREGameWorldComponent gameComponent = SREGameWorldComponent.KEY.get(serverWorld);
     if (gameComponent.isRunning()) {

@@ -33,7 +33,7 @@ public record NunchuckHitPayload(int targetId, int direction) implements CustomP
     public static void onHurt(ServerPlayer attacker, Player target, int direction_) {
         if (!RoundRules.active().allowNunchuck(target)) return;
         if (direction_ < 0 || direction_ > 3) { return; }
-        if (!GameUtils.isPlayerAliveAndSurvival(attacker)) { return; }
+        if (!io.wifi.starrailexpress.network.ServerPacketPreconditions.canCombatAction(attacker, true, true)) return;
         if (attacker.getCooldowns().isOnCooldown(TMMItems.NUNCHUCK)) { return; }
         if (!attacker.getMainHandItem().is(TMMItems.NUNCHUCK) && !attacker.getOffhandItem().is(TMMItems.NUNCHUCK)) { return; }
         if (target == null || target == attacker) { return; }

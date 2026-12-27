@@ -20,14 +20,16 @@ public class PlayerModInfoStorage {
 	private static final Path STORAGE_DIR = FabricLoader.getInstance().getConfigDir().resolve("mod_whitelist/player_mods");
 	private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
 	private static final DateTimeFormatter TIMESTAMP_FORMATTER = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss");
-	static final ExecutorService STORAGE_EXECUTOR = Executors.newSingleThreadExecutor(new ThreadFactory() {
+	static final ExecutorService STORAGE_EXECUTOR = new java.util.concurrent.ThreadPoolExecutor(
+			1, 1, 0L, java.util.concurrent.TimeUnit.SECONDS, new java.util.concurrent.ArrayBlockingQueue<>(128),
+			new ThreadFactory() {
 		private int index = 1;
 		@Override public Thread newThread(Runnable runnable) {
 			Thread thread = new Thread(runnable, "mw-storage-" + index++);
 			thread.setDaemon(true);
 			return thread;
 		}
-	});
+	}, (task, pool) -> MWLogger.LOGGER.warn("Whitelist storage backlog full, skipping audit write"));
 	static {
 		try {
 			Files.createDirectories(STORAGE_DIR);

@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package io.wifi.starrailexpress.client.gui.screen;
+import org.agmas.noellesroles.client.MinigameTrace;
+import org.agmas.noellesroles.packet.MinigameChallenge;
 import com.mojang.math.Axis;
 import io.wifi.starrailexpress.client.gui.NocturnalUiMotion;
 import io.wifi.starrailexpress.client.gui.TrainHudChrome;
@@ -27,6 +29,7 @@ public class PhysicalQuestMinigameScreen extends Screen {
     private static final int YELLOW = MinigameUI.YELLOW;
     private static final int GREEN = MinigameUI.GREEN;
     private static final int INTRO_TICKS = 7;
+    private final MinigameTrace trace;
     private final Runnable onSuccess;
     private final Kind kind;
     private int ticks;
@@ -66,6 +69,7 @@ public class PhysicalQuestMinigameScreen extends Screen {
         super(Component.translatable("minigame.starrailexpress." + kind.id));
         this.onSuccess = onSuccess;
         this.kind = kind;
+        trace = MinigameTrace.take(kind == Kind.EXTINGUISH ? MinigameChallenge.Kind.DEBRIS : null);
     }
     @Override protected void init() {
         int l = left(), t = top();
@@ -77,6 +81,7 @@ public class PhysicalQuestMinigameScreen extends Screen {
         lastShakeY = 0;
         pouring = false;
         pourProgress = 0;
+        trace.reset();
         fireSize = 1f;
         score = 0;
         ballActive = false;
@@ -391,6 +396,7 @@ public class PhysicalQuestMinigameScreen extends Screen {
         switch (kind) {
             case EXTINGUISH -> {
                 extinguisherHeld = inRect(mouseX, mouseY, l + 320, t + 90, 60, 60);
+                trace.add(extinguisherHeld ? 1 : 0);
                 lastMouseX = mouseX; lastMouseY = mouseY;
             }
             case PACHINKO -> plungerHeld = inRect(mouseX, mouseY, l + W - 78, t + 56, 24, 170);
@@ -422,6 +428,7 @@ public class PhysicalQuestMinigameScreen extends Screen {
         switch (kind) {
             case EXTINGUISH -> {
                 if (extinguisherHeld && mouseX < l + 240) {
+                    trace.add(2);
                     fireSize = Math.max(0f, fireSize - 0.018f);
                     if (fireSize <= 0f) complete();
                 }
@@ -478,10 +485,11 @@ public class PhysicalQuestMinigameScreen extends Screen {
             }
             default -> {}
         }
+        if (extinguisherHeld) trace.add(0);
         extinguisherHeld = false; plungerHeld = false; pumpHeld = false;
         return true;
     }
-    private void complete() { if (successTicks >= 0) return; successTicks = 0; onSuccess.run(); }
+    private void complete() { if (successTicks >= 0) return; successTicks = 0; trace.submit(); onSuccess.run(); }
     private static boolean inRect(double x, double y, double rx, double ry, double rw, double rh) {
         return x >= rx && x <= rx + rw && y >= ry && y <= ry + rh;
     }

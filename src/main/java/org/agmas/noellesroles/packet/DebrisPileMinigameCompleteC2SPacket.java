@@ -23,6 +23,7 @@ public record DebrisPileMinigameCompleteC2SPacket(BlockPos pos) implements Custo
         if (!player.isCreative() && !io.wifi.starrailexpress.network.ServerPacketPreconditions.canCombatAction(player, true)) {
             return;
         }
+        if (!MinigameSessions.repair(player, MinigameChallenge.Kind.DEBRIS, payload.pos())) return;
         ServerLevel level = player.serverLevel();
         if (!org.agmas.noellesroles.scene.SceneEventManager.isSabotageActive(level)) {
             return;

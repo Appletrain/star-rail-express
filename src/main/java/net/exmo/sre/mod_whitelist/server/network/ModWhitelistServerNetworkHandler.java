@@ -27,6 +27,15 @@ import java.util.stream.Collectors;
 public class ModWhitelistServerNetworkHandler {
 	private static final Set<java.util.UUID> initiallyVerifiedPlayers = java.util.concurrent.ConcurrentHashMap.newKeySet();
 	private static final Set<java.util.UUID> verificationInProgress = java.util.concurrent.ConcurrentHashMap.newKeySet();
+	// Each report type can arrive during the same login. Keep independent limits per connection.
+	private static final Map<ServerPlayer, long[]> reports = new WeakHashMap<>();
+	private static boolean throttled(ServerPlayer player, int kind) {
+		long now = System.nanoTime();
+		long[] times = reports.computeIfAbsent(player, ignored -> new long[4]);
+		if (times[kind] != 0 && now - times[kind] < (kind == 3 ? 30_000_000_000L : 1_000_000_000L)) return true;
+		times[kind] = now;
+		return false;
+	}
 	public static void initializeServer() {
 		ServerPlayNetworking.registerGlobalReceiver(ModWhitelistPayload.ID, ModWhitelistServerNetworkHandler::handleModWhitelistPayload);
 		ServerPlayNetworking.registerGlobalReceiver(ResourcePackWhitelistPayload.ID, ModWhitelistServerNetworkHandler::handleResourcePackWhitelistPayload);
@@ -83,6 +92,12 @@ public class ModWhitelistServerNetworkHandler {
 	private static void handleModWhitelistPayload(ModWhitelistPayload payload, ServerPlayNetworking.Context context) {
 		ServerPlayer player = context.player();
 		java.util.UUID playerUUID = player.getUUID();
+		if (!MWServerConfig.ENABLE_MOD_FILTER.value()) {
+			ModWhitelistTimeoutTracker.clearTimeout(playerUUID);
+			initiallyVerifiedPlayers.add(playerUUID);
+			return;
+		}
+		if (throttled(player, 0)) return;
 		ModWhitelistTimeoutTracker.clearTimeout(playerUUID);
 		if (verificationInProgress.contains(playerUUID)) {
 			MWLogger.LOGGER.warn("Player {} attempted verification while another is in progress", player.getName().getString());
@@ -92,16 +107,12 @@ public class ModWhitelistServerNetworkHandler {
 			verificationInProgress.add(playerUUID);
 			String playerIP = PlayerNetworkInfoUtil.getPlayerIP(player);
 			String playerMAC = PlayerNetworkInfoUtil.getPlayerMACAddress(player);
-			PlayerModInfoStorage.storePlayerMods(playerUUID, player.getName().getString(), payload.mods(), playerIP, playerMAC);
+			if (!throttled(player, 3)) {
+				PlayerModInfoStorage.storePlayerMods(playerUUID, player.getName().getString(), payload.mods(), playerIP, playerMAC);
+			}
 			if (MWServerConfig.SKIP_VERIFICATION_FOR_OPS.value() && player.hasPermissions(2)) {
 				initiallyVerifiedPlayers.add(playerUUID);
 				MWLogger.LOGGER.info("Player {} from IP: {} passed mod whitelist check because op", player.getName().getString(), playerIP);
-				return;
-			}
-			if (!MWServerConfig.ENABLE_MOD_FILTER.value()) {
-				initiallyVerifiedPlayers.add(playerUUID);
-				MWLogger.LOGGER.info("Player {} from IP: {} passed mod whitelist check (filter disabled)",
-						player.getName().getString(), playerIP);
 				return;
 			}
 			List<String> clientMods = payload.mods().stream().map(ModInfo::modId).collect(Collectors.toList());
@@ -165,12 +176,14 @@ public class ModWhitelistServerNetworkHandler {
 	private static void handleResourcePackWhitelistPayload(ResourcePackWhitelistPayload payload, ServerPlayNetworking.Context context) {
 		ServerPlayer player = context.player();
 		if (!MWServerConfig.ENABLE_MOD_FILTER.value() || !MWServerConfig.ENABLE_RESOURCE_PACK_VERIFICATION.value()) { return; }
+		if (throttled(player, 1)) return;
 		List<Pair<String, MismatchType>> mismatches = validateResourcePacks(payload.resourcePacks());
 		handleSecondaryVerificationResult(player, "resource pack", payload.resourcePacks().size(), mismatches);
 	}
 	private static void handleShaderPackWhitelistPayload(ShaderPackWhitelistPayload payload, ServerPlayNetworking.Context context) {
 		ServerPlayer player = context.player();
 		if (!MWServerConfig.ENABLE_MOD_FILTER.value() || !MWServerConfig.ENABLE_SHADER_PACK_VERIFICATION.value()) { return; }
+		if (throttled(player, 2)) return;
 		List<Pair<String, MismatchType>> mismatches = validateShaderPacks(payload.shaderPacks());
 		handleSecondaryVerificationResult(player, "shader pack", payload.shaderPacks().size(), mismatches);
 	}

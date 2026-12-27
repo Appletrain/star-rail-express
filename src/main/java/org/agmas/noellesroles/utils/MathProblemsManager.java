@@ -5,7 +5,9 @@ import java.util.Collections;
 import java.util.List;
 import java.util.Random;
 public class MathProblemsManager {
-    private static final Random random = new Random();
+    private final Random random;
+    public MathProblemsManager() { this(new Random().nextLong()); }
+    public MathProblemsManager(long seed) { random = new Random(seed); }
     private static final char[] OPERATORS = { '+', '-', '*', '/' };
     public MathProblem generateProblem(int difficulty) {
         int type = random.nextInt(30);
@@ -68,7 +70,7 @@ public class MathProblemsManager {
             }
         }
         options.addAll(wrongOptions.subList(0, Math.min(3, wrongOptions.size())));
-        Collections.shuffle(options);
+        Collections.shuffle(options, random);
         int correctIndex = options.indexOf(correctStr);
         return new MathProblem(question, options, correctIndex, 1);
     }
@@ -145,7 +147,7 @@ public class MathProblemsManager {
             }
         }
         options.addAll(wrongOptions);
-        Collections.shuffle(options);
+        Collections.shuffle(options, random);
         int correctIndex = options.indexOf(derivative);
         return new MathProblem(question, options, correctIndex, 2);
     }

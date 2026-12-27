@@ -63,8 +63,8 @@ public class AlchemistBuffPotionItem extends Item {
         final var blockPos = target.blockPosition();
         ((ServerLevel) world).playLocalSound(blockPos.getX(), blockPos.getY(), blockPos.getZ(),
                 SoundEvents.BREWING_STAND_BREW, SoundSource.PLAYERS, 1.4F, 1.0F, false);
-        serverPlayer.swing(InteractionHand.MAIN_HAND);
-        if (!serverPlayer.isCreative()) { serverPlayer.getMainHandItem().shrink(1); }
+        serverPlayer.swing(serverPlayer.getUsedItemHand());
+        if (!serverPlayer.isCreative()) { stack.shrink(1); }
     }
     private @Nullable EffectType applyEffect(Player targetPlayer) {
         EffectType effectType = pickEffectType(targetPlayer);

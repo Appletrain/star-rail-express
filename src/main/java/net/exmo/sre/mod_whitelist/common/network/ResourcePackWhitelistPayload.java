@@ -14,9 +14,9 @@ public record ResourcePackWhitelistPayload(List<ResourcePackInfo> resourcePacks,
 	public static final Type<ResourcePackWhitelistPayload> ID = new Type<>(SRE.id("resource_pack_whitelist"));
 	@SuppressWarnings("UnstableApiUsage")
 	public static final StreamCodec<FriendlyByteBuf, ResourcePackWhitelistPayload> CODEC = StreamCodec.composite(
-			ByteBufCodecs.collection(ArrayList::new, StreamCodec.composite(ByteBufCodecs.STRING_UTF8, ResourcePackInfo::packId,
-							ByteBufCodecs.STRING_UTF8, ResourcePackInfo::sha256, ResourcePackInfo::new
-					)
+			ByteBufCodecs.collection(ArrayList::new, StreamCodec.composite(ByteBufCodecs.stringUtf8(512), ResourcePackInfo::packId,
+							ByteBufCodecs.stringUtf8(512), ResourcePackInfo::sha256, ResourcePackInfo::new
+					), 2048
 			), ResourcePackWhitelistPayload::resourcePacks, ByteBufCodecs.BOOL, ResourcePackWhitelistPayload::includeHashes,
 			ResourcePackWhitelistPayload::new
 	);

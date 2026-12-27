@@ -160,7 +160,7 @@ public class VoteSession {
         remainingTicks = Math.max(0, endTick - VoteManager.getCurrentTick());
         paused = true;
     }
-    void resume(int serverTick) {
+    void resume(long serverTick) {
         if (!paused || ended)
             return;
         endTick = serverTick + remainingTicks;

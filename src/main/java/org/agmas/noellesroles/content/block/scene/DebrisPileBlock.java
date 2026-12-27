@@ -37,11 +37,12 @@ public class DebrisPileBlock extends BaseEntityBlock implements TaskInstinctShow
     }
     @Override
     protected InteractionResult useWithoutItem(BlockState state, Level level, BlockPos pos, Player player, BlockHitResult hit) {
-        if (level.isClientSide) {
-            if (state.getValue(ACTIVE) && !state.getValue(CLOSED) && openDebrisPileScreenCallback != null) {
-                openDebrisPileScreenCallback.accept(pos);
-            }
-            return InteractionResult.SUCCESS;
+        if (level.isClientSide) return InteractionResult.SUCCESS;
+        if (state.getValue(ACTIVE) && !state.getValue(CLOSED)
+                && player instanceof net.minecraft.server.level.ServerPlayer serverPlayer
+                && org.agmas.noellesroles.scene.SceneEventManager.isSabotageActive(serverPlayer.serverLevel())) {
+            org.agmas.noellesroles.packet.MinigameSessions.open(serverPlayer, org.agmas.noellesroles.packet.MinigameChallenge.Kind.DEBRIS, pos, null, 0);
+            return InteractionResult.CONSUME;
         }
         return InteractionResult.PASS;
     }

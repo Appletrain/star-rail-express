@@ -150,7 +150,7 @@ public class ForensicHud {
             ResourceLocation reason = (reasonStr == null || reasonStr.isBlank())
                     ? GameConstants.DeathReasons.GENERIC
                     : ResourceLocation.tryParse(reasonStr);
-            ForensicCategory category = ForensicCategory.fromDeathReason(reason);
+            ForensicCategory category = comp.getForensicCategory() != null ? comp.getForensicCategory() : ForensicCategory.fromDeathReason(reason);
             lines.add(new EvidenceLine(
                     Component.translatable("forensic.corpse.cause", Component.translatable(category.langKey)),
                     TrainHudChrome.TEXT_PRIMARY));

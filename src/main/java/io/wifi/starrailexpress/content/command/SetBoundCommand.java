@@ -9,7 +9,7 @@ import net.minecraft.network.chat.Component;
 import org.agmas.harpymodloader.Harpymodloader;
 public class SetBoundCommand {
   public static void register(CommandDispatcher<CommandSourceStack> dispatcher) {
-    dispatcher.register(Commands.literal("tmm:game").requires(source -> Harpymodloader.officialVerify && source.hasPermission(2))
+    SharedCommands.register(dispatcher, Commands.literal("tmm:game").requires(source -> Harpymodloader.officialVerify && source.hasPermission(2))
         .then(Commands.literal("bounds").then(Commands.argument("enabled", BoolArgumentType.bool())
                 .executes(context -> execute(context.getSource(), BoolArgumentType.getBool(context, "enabled"))))));
   }

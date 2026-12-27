@@ -40,11 +40,12 @@ public class WaterValveBlock extends PanelBlock implements EntityBlock, TaskInst
     }
     @Override
     protected InteractionResult useWithoutItem(BlockState state, Level level, BlockPos pos, Player player, BlockHitResult hit) {
-        if (level.isClientSide) {
-            if (state.getValue(ACTIVE) && !state.getValue(CLOSED) && openWaterValveScreenCallback != null) {
-                openWaterValveScreenCallback.accept(pos);
-            }
-            return InteractionResult.SUCCESS;
+        if (level.isClientSide) return InteractionResult.SUCCESS;
+        if (state.getValue(ACTIVE) && !state.getValue(CLOSED)
+                && player instanceof net.minecraft.server.level.ServerPlayer serverPlayer
+                && org.agmas.noellesroles.scene.SceneEventManager.isSabotageActive(serverPlayer.serverLevel())) {
+            org.agmas.noellesroles.packet.MinigameSessions.open(serverPlayer, org.agmas.noellesroles.packet.MinigameChallenge.Kind.VALVE, pos, null, 0);
+            return InteractionResult.CONSUME;
         }
         return InteractionResult.PASS;
     }

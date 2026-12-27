@@ -57,23 +57,18 @@ public class ServerUtilsCommands {
                 .then(Commands.argument("count", IntegerArgumentType.integer(0))
                     .executes(ServerUtilsCommands::setMaxPlayers)))));
   }
-  private static int getPermissionLevel(MinecraftServer server, GameProfile profile) {
-    return server.getProfilePermissions(profile);
-  }
-  private static int getPermissionLevel(MinecraftServer server, ServerPlayer player) {
-    return getPermissionLevel(server, player.getGameProfile());
-  }
   private static int changePlayerPermission(CommandContext<CommandSourceStack> ctx, GameProfile gameProfile,
       final int newPermissionLevel, final boolean bypassPlayerLimit) {
     final var server = ctx.getSource().getServer();
-    int runnerPermission = ctx.getSource().isPlayer() ? getPermissionLevel(server, ctx.getSource().getPlayer()) : 4;
+    int runnerPermission = 4;
+    while (runnerPermission > 0 && !ctx.getSource().hasPermission(runnerPermission)) runnerPermission--;
     if (gameProfile == null) { return 0; }
     if (server.isSingleplayerOwner(gameProfile) || server.isSingleplayer()) {
       ctx.getSource().sendFailure(Component.translatable("message.serverutils.permission.set.failed", gameProfile.getName(),
               Component.translatable("message.serverutils.permission.set.failed.singleplayer")));
       return 4;
     }
-    if (newPermissionLevel > runnerPermission) {
+    if (runnerPermission < 3 || newPermissionLevel > runnerPermission || server.getProfilePermissions(gameProfile) > runnerPermission) {
       ctx.getSource().sendFailure(Component.translatable("message.serverutils.permission.set.failed", gameProfile.getName(),
               Component.translatable("message.serverutils.permission.set.failed.permission_low", runnerPermission,
                   newPermissionLevel)));

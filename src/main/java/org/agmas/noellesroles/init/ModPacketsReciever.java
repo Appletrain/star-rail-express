@@ -179,6 +179,7 @@ public class ModPacketsReciever {
       if (player.hasEffect(ModEffects.SAFE_TIME)
           || !ServerPacketPreconditions.isInRunningMatchAlive(player)) { return; }
       boolean isForced = payload.forced();
+      if (!MinigameSessions.exam(player, isForced, payload.success())) return;
       if (isForced) {
         if (!ServerPacketPreconditions.consumeForcedProblemSet(
             player.getUUID(), player.serverLevel().getGameTime())) { return; }
@@ -263,7 +264,8 @@ public class ModPacketsReciever {
         if (player.hasEffect(ModEffects.SKILL_BANED) || player.hasEffect(ModEffects.SKILL_FREEZED)) return;
         if (!SREGameWorldComponent.KEY.get(player.level()).isRole(player, ModRoles.CHEF)) return;
       }
-      if (payload.cookInfo() == null || payload.cookInfo().isEmpty()) return;
+      var effects = MinigameSessions.cook(player);
+      if (effects.isEmpty()) return;
       if (SREItemUtils.countItem(player, ModPacketsReciever::isChefCookableFood) < 1
           || SREItemUtils.countItem(player, ModItems.FOOD_STUFF) < 2) {
         player.displayClientMessage(Component.translatable("screen.noellesroles.chef.not_enough_food_stuff")
@@ -273,7 +275,7 @@ public class ModPacketsReciever {
       shrinkMatchingItems(player, ModPacketsReciever::isChefCookableFood, 1);
       shrinkMatchingItems(player, foodStuff -> foodStuff.is(ModItems.FOOD_STUFF), 2);
       var cooked_food = ModItems.COOKED_FOOD.getDefaultInstance();
-      cooked_food.set(ModDataComponentTypes.COOKED, ModDataComponentTypes.cookedFood(payload.cookInfo()));
+      cooked_food.set(ModDataComponentTypes.COOKED, ModDataComponentTypes.cookedFood(effects));
       ChefFoodItem.randomModel(cooked_food);
       RoleUtils.giveOrDropItem(player, cooked_food);
     });

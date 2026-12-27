@@ -162,6 +162,14 @@ public class SREPlayerPoisonComponent implements RoleComponent, ServerTickingCom
             this.initialPoisonTicks = ticks;
         this.sync();
     }
+    @Override public void writeToSyncNbtWithPlayer(CompoundTag tag, HolderLookup.Provider lookup, ServerPlayer recipient) {
+        writeToSyncNbt(tag, lookup);
+        var role = SREGameWorldComponent.KEY.get(recipient.level()).getRole(recipient);
+        if (role == null || !canSyncedRolePaths.contains(role.identifier().getPath())) {
+            tag.remove("poisoner");
+            tag.remove("fakePoison");
+        }
+    }
     @Override public void writeToSyncNbt(@NotNull CompoundTag tag, HolderLookup.Provider registryLookup) {
         if (this.poisoner != null) {
             tag.putUUID("poisoner", this.poisoner);

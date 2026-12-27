@@ -100,6 +100,18 @@ public class C4BackComponent implements AutoSyncedComponent {
             }
         }
     }
+    @Override public void writeSyncPacket(net.minecraft.network.RegistryFriendlyByteBuf buf, ServerPlayer recipient) {
+        // The renderer needs only the carrier set. Timers and attribution stay in the level save.
+        CompoundTag tag = new CompoundTag();
+        ListTag list = new ListTag();
+        for (UUID id : carriers.keySet()) {
+            CompoundTag entry = new CompoundTag();
+            entry.putString("uuid", id.toString());
+            list.add(entry);
+        }
+        tag.put("carriers", list);
+        buf.writeNbt(tag);
+    }
     @Override public void writeToNbt(CompoundTag tag, HolderLookup.Provider lookup) {
         ListTag list = new ListTag();
         for (Map.Entry<UUID, Long> e : carriers.entrySet()) {

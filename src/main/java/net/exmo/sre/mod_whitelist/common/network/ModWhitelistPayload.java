@@ -17,16 +17,16 @@ public record ModWhitelistPayload(List<ModInfo> mods, boolean includeHashes, Lis
 	public static final Type<ModWhitelistPayload> ID = new Type<>(SRE.id("mod_whitelist"));
 	@SuppressWarnings("UnstableApiUsage")
 	public static final StreamCodec<FriendlyByteBuf, ModWhitelistPayload> CODEC = StreamCodec.composite(
-			ByteBufCodecs.collection(ArrayList::new, StreamCodec.composite(ByteBufCodecs.STRING_UTF8, ModInfo::modId,
-							ByteBufCodecs.STRING_UTF8, ModInfo::sha256, ModInfo::new
-					)
+			ByteBufCodecs.collection(ArrayList::new, StreamCodec.composite(ByteBufCodecs.stringUtf8(512), ModInfo::modId,
+							ByteBufCodecs.stringUtf8(512), ModInfo::sha256, ModInfo::new
+					), 2048
 			), ModWhitelistPayload::mods, ByteBufCodecs.BOOL, ModWhitelistPayload::includeHashes, ByteBufCodecs.collection(ArrayList::new,
-					StreamCodec.composite(ByteBufCodecs.STRING_UTF8, ResourcePackInfo::packId, ByteBufCodecs.STRING_UTF8,
+					StreamCodec.composite(ByteBufCodecs.stringUtf8(512), ResourcePackInfo::packId, ByteBufCodecs.stringUtf8(512),
 							ResourcePackInfo::sha256, ResourcePackInfo::new
-					)
+					), 2048
 			), ModWhitelistPayload::resourcePacks, ByteBufCodecs.collection(ArrayList::new, StreamCodec.composite(
-							ByteBufCodecs.STRING_UTF8, ShaderPackInfo::packId, ByteBufCodecs.STRING_UTF8, ShaderPackInfo::sha256, ShaderPackInfo::new
-					)
+							ByteBufCodecs.stringUtf8(512), ShaderPackInfo::packId, ByteBufCodecs.stringUtf8(512), ShaderPackInfo::sha256, ShaderPackInfo::new
+					), 2048
 			), ModWhitelistPayload::shaderPacks, ModWhitelistPayload::new
 	);
 	@Override public @NotNull Type<? extends CustomPacketPayload> type() { return ID; }

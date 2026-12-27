@@ -116,6 +116,6 @@ public final class BreakingAndFakeBlockCommand {
               }
               return 0;
             }))));
-    dispatcher.register(Commands.literal("sre:fake_block").redirect(t));
+    dispatcher.register(Commands.literal("sre:fake_block").requires(t::canUse).redirect(t));
   }
 }

@@ -286,6 +286,67 @@ public final class RoleVisibilityGameTest implements FabricGameTest {
     }
 
     @GameTest(template = EMPTY_STRUCTURE)
+    public void privateComponentsKeepSaveAndWireDataSeparate(GameTestHelper helper) {
+        var world = helper.getLevel();
+        var game = SREGameWorldComponent.KEY.get(world);
+        var buf = new RegistryFriendlyByteBuf(Unpooled.buffer(), world.registryAccess());
+        var previous = game.gameMode;
+        try (var viewer = new TestPlayer(world, "field_viewer"); var owner = new TestPlayer(world, "field_owner")) {
+            game.gameMode = SREGameModes.MURDER;
+            viewer.setGameMode(GameType.ADVENTURE);
+            game.addRole(viewer, TMMRoles.CIVILIAN, false);
+            game.setGameStatus(GameStatus.ACTIVE);
+            var body = new io.wifi.starrailexpress.content.entity.PlayerBodyEntity(
+                    io.wifi.starrailexpress.index.TMMEntities.PLAYER_BODY, world);
+            var data = body.getComponent();
+            data.setKillerUuid(owner.getUUID(), false);
+            data.setConspiratorEvidenceUuid(owner.getUUID(), false);
+            data.setDeathReason("test:reason", false);
+            data.isFakeBody = true;
+            var save = new CompoundTag();
+            data.writeToNbtFromBody(save, world.registryAccess());
+            data.writeSyncPacket(buf, viewer);
+            var wire = buf.readNbt();
+            for (var key : List.of("playerRole", "Killer", "ConspiratorEvidence", "isFakeBody", "DeathReason")) {
+                helper.assertTrue(save.contains(key) && !wire.contains(key), "Wrong corpse visibility: " + key);
+            }
+            helper.assertTrue(body.getArmorSlots().iterator().hasNext(), "Missing armor slots");
+            var poison = new io.wifi.starrailexpress.cca.SREPlayerPoisonComponent(viewer);
+            poison.poisoner = owner.getUUID();
+            poison.poisonTicks = 80;
+            poison.fakePoison = true;
+            poison.writeSyncPacket(buf, viewer);
+            wire = buf.readNbt();
+            helper.assertTrue(wire.getInt("poisonTicks") == 80 && !wire.contains("poisoner") && !wire.contains("fakePoison"),
+                    "Victim lost poison effects or learned their source");
+            var morph = new org.agmas.noellesroles.game.roles.killer.morphling.MorphlingPlayerComponent(owner);
+            morph.disguise = viewer.getUUID();
+            morph.morphTicks = 245;
+            morph.writeSyncPacket(buf, viewer);
+            wire = buf.readNbt();
+            helper.assertTrue(wire.hasUUID("disguise") && wire.getInt("morphTicks") > 0
+                    && wire.getInt("morphTicks") != 245, "Observer received private duration or lost disguise");
+            morph.writeSyncPacket(buf, owner);
+            helper.assertTrue(buf.readNbt().getInt("morphTicks") == 245, "Owner lost disguise timer");
+            var c4 = new org.agmas.noellesroles.cca.C4BackComponent(world);
+            c4.addC4(viewer.getUUID(), owner.getUUID());
+            c4.writeSyncPacket(buf, viewer);
+            var carrier = buf.readNbt().getList("carriers", 10).getCompound(0);
+            helper.assertTrue(carrier.getString("uuid").equals(viewer.getUUID().toString()) && carrier.size() == 1,
+                    "Unexpected public C4 fields");
+            save = new CompoundTag();
+            c4.writeToNbt(save, world.registryAccess());
+            helper.assertTrue(save.getList("carriers", 10).getCompound(0).contains("planter"), "Missing C4 owner in save");
+        } finally {
+            buf.release();
+            game.gameMode = previous;
+            game.clearRoleMap(false);
+            game.setGameStatus(GameStatus.INACTIVE);
+        }
+        helper.succeed();
+    }
+
+    @GameTest(template = EMPTY_STRUCTURE)
     public void modeControlsClientDataAndResults(GameTestHelper helper) {
         var world = helper.getLevel();
         var game = SREGameWorldComponent.KEY.get(world);

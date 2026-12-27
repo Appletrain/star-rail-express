@@ -1,6 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package org.agmas.noellesroles.client.screen;
 
+import org.agmas.noellesroles.client.MinigameTrace;
+import org.agmas.noellesroles.packet.MinigameChallenge.Kind;
+import org.agmas.noellesroles.packet.MinigameRules;
 import io.wifi.starrailexpress.client.gui.NocturnalUiMotion;
 import io.wifi.starrailexpress.client.gui.SleeperModalChrome;
 import io.wifi.starrailexpress.client.gui.TrainHudChrome;
@@ -13,7 +16,6 @@ import net.minecraft.core.Vec3i;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.Mth;
-import net.minecraft.util.RandomSource;
 import net.minecraft.world.phys.Vec2;
 import org.agmas.noellesroles.client.animation.AbstractAnimation;
 import org.agmas.noellesroles.client.animation.BezierAnimation;
@@ -90,12 +92,16 @@ public class LockGameScreen extends Screen {
     private final Vec3i lockPos;
     private final int lockInterval = 5;
     private int curIdx = 0;
+    private final MinigameTrace trace = MinigameTrace.take(Kind.LOCK);
+    private final java.util.Random resistance = new java.util.Random(~trace.seed());
+    private final int[] pins;
     private int unlockingIdx = 0;
 
     public LockGameScreen(Vec3i pos, LockEntity lockEntity) {
         super(Component.translatable("screen.noellesroles.lock_game"));
         this.lockPos = pos;
         this.lockEntity = lockEntity;
+        this.pins = MinigameRules.pins(trace.seed(), lockEntity == null ? 0 : lockEntity.getLength());
         this.lockCores = new ArrayList<>();
         this.animations = new ArrayDeque<>();
         this.lockPick = new LockPickWidget();
@@ -161,7 +167,7 @@ public class LockGameScreen extends Screen {
             return false;
         }
         for (int i = 0; i < unlockingIdx; i++) {
-            if (pinIdx == lockEntity.getSeriesUnlockIdx(i)) {
+            if (pinIdx == pins[i]) {
                 return true;
             }
         }
@@ -232,19 +238,21 @@ public class LockGameScreen extends Screen {
                 }
                 animations.add(new BezierAnimation(lockPick, new Vec2(0, -upMovement * pixelSize),
                         new Vec2(0, -upMovement * pixelSize), new Vec2(0, 0), 5));
-                if (curIdx == lockEntity.getSeriesUnlockIdx(unlockingIdx)) {
+                trace.add(curIdx);
+                if (curIdx == pins[unlockingIdx]) {
                     animations.add(new BezierAnimation(lockCores.get(curIdx), new Vec2(0, -upMovement * pixelSize),
                             new Vec2(0, -upMovement * pixelSize), new Vec2(0, -upMovement * pixelSize), 5));
                     ++unlockingIdx;
                     if (unlockingIdx == lockEntity.getLength()) {
+                        trace.submit();
                         ClientPlayNetworking.send(new LockGameC2Packet(new BlockPos(lockPos), lockEntity.getId(), true));
                         onClose();
                     }
                 } else {
                     animations.add(new BezierAnimation(lockCores.get(curIdx), new Vec2(0, -upMovement * pixelSize),
                             new Vec2(0, -upMovement * pixelSize), new Vec2(0, 0), 5));
-                    RandomSource entityRandom = lockEntity.getRandom();
-                    if (entityRandom.nextFloat() < lockEntity.getResistance()) {
+                    if (resistance.nextFloat() < trace.resistance(lockEntity.getResistance())) {
+                        trace.submit();
                         ClientPlayNetworking.send(new LockGameC2Packet(new BlockPos(lockPos), lockEntity.getId(), false));
                         onClose();
                     }

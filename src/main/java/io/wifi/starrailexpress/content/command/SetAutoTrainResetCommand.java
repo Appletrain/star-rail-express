@@ -8,7 +8,7 @@ import net.minecraft.commands.Commands;
 import net.minecraft.network.chat.Component;
 public class SetAutoTrainResetCommand {
   public static void register(CommandDispatcher<CommandSourceStack> dispatcher) {
-    dispatcher.register(Commands.literal("tmm:config").requires(source -> source.hasPermission(2))
+    SharedCommands.register(dispatcher, Commands.literal("tmm:config").requires(source -> source.hasPermission(2))
             .then(Commands.literal("autoTrainReset").then(Commands.argument("enabled", BoolArgumentType.bool()).executes(
                             context -> execute(context.getSource(), BoolArgumentType.getBool(context, "enabled"))))));
   }

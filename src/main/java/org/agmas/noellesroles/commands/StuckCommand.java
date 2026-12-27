@@ -27,7 +27,7 @@ public class StuckCommand {
             ServerPlayer player = context.getSource().getPlayer();
             if (player == null)
                 return 0;
-            ServerLevel level = context.getSource().getLevel();
+            ServerLevel level = player.serverLevel();
             if (SREGameWorldComponent.KEY.get(level).getGameStatus() == GameStatus.INACTIVE) {
                 BlockPos spawn = level.getSharedSpawnPos();
                 float angle = level.getSharedSpawnAngle();
@@ -52,6 +52,7 @@ public class StuckCommand {
             }
             if (checkPos(level, player, player.getBoundingBox())) {
                 {
+                    lastEscape.put(player, level.getGameTime());
                     player.teleportTo(player.getX(), player.getY() + 1, player.getZ());
                     player.displayClientMessage(Component.translatable("message.noellesroles.commands.stuck.success")
                                     .withStyle(ChatFormatting.GREEN), true);
@@ -67,7 +68,14 @@ public class StuckCommand {
             return 0;
         }
     }
+    private static final java.util.Map<ServerPlayer, Long> lastEscape = new java.util.WeakHashMap<>();
     private static boolean checkPos(ServerLevel level, ServerPlayer player, AABB area) {
-        return (level.noBlockCollision(player, area));
+        Long previous = lastEscape.get(player);
+        if (previous != null && level.getGameTime() - previous < 100) return false;
+        AABB destination = area.move(0, 1, 0);
+        return !level.noBlockCollision(player, area.deflate(1.0E-5))
+                && destination.maxY <= level.getMaxBuildHeight() && destination.minY >= level.getMinBuildHeight()
+                && level.getWorldBorder().isWithinBounds(destination)
+                && level.noCollision(player, destination);
     }
 }
