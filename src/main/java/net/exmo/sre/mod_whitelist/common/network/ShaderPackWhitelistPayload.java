@@ -14,9 +14,9 @@ public record ShaderPackWhitelistPayload(List<ShaderPackInfo> shaderPacks, boole
 	public static final Type<ShaderPackWhitelistPayload> ID = new Type<>(SRE.id("shader_pack_whitelist"));
 	@SuppressWarnings("UnstableApiUsage")
 	public static final StreamCodec<FriendlyByteBuf, ShaderPackWhitelistPayload> CODEC = StreamCodec.composite(
-			ByteBufCodecs.collection(ArrayList::new, StreamCodec.composite(ByteBufCodecs.STRING_UTF8, ShaderPackInfo::packId,
-							ByteBufCodecs.STRING_UTF8, ShaderPackInfo::sha256, ShaderPackInfo::new
-					)
+			ByteBufCodecs.collection(ArrayList::new, StreamCodec.composite(ByteBufCodecs.stringUtf8(512), ShaderPackInfo::packId,
+							ByteBufCodecs.stringUtf8(512), ShaderPackInfo::sha256, ShaderPackInfo::new
+					), 2048
 			), ShaderPackWhitelistPayload::shaderPacks, ByteBufCodecs.BOOL, ShaderPackWhitelistPayload::includeHashes,
 			ShaderPackWhitelistPayload::new
 	);

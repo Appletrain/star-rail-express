@@ -114,6 +114,10 @@ public final class ServerPacketPreconditions {
         return true;
     }
     public static boolean canCombatAction(ServerPlayer player, boolean checkSafeTime) {
+        return canCombatAction(player, checkSafeTime, false);
+    }
+
+    public static boolean canCombatAction(ServerPlayer player, boolean checkSafeTime, boolean allowActiveZone) {
         if (player == null || !GameUtils.isPlayerAliveAndSurvival(player)) { return false; }
         if (player.hasEffect(ModEffects.USED_BANED)) { return false; }
         if (player.hasEffect(ModEffects.TIME_STOP) && !TimeStopEffect.canMovePlayers.contains(player.getUUID())) {
@@ -121,6 +125,6 @@ public final class ServerPacketPreconditions {
         }
         if (checkSafeTime && player.hasEffect(ModEffects.SAFE_TIME)) { return false; }
         SREGameWorldComponent gameWorld = SREGameWorldComponent.KEY.get(player.serverLevel());
-        return gameWorld != null && gameWorld.isRunning();
+        return gameWorld != null && (allowActiveZone ? gameWorld.isGameRunning(player) : gameWorld.isRunning());
     }
 }

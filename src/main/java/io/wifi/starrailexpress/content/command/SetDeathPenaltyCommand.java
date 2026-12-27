@@ -16,7 +16,7 @@ import org.agmas.harpymodloader.Harpymodloader;
 import org.agmas.noellesroles.component.DeathPenaltyComponent;
 public class SetDeathPenaltyCommand {
   public static void register(CommandDispatcher<CommandSourceStack> dispatcher) {
-    dispatcher.register(Commands.literal("tmm:game").requires(source -> Harpymodloader.officialVerify && source.hasPermission(2))
+    SharedCommands.register(dispatcher, Commands.literal("tmm:game").requires(source -> Harpymodloader.officialVerify && source.hasPermission(2))
             .then(Commands.literal("penalty").requires(source -> source.isPlayer())
                 .then(Commands.literal("stop").executes((ctx) -> {
                   CommandSourceStack source = ctx.getSource();

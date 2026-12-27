@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package org.agmas.noellesroles.commands;
+import io.wifi.starrailexpress.content.command.SharedCommands;
 import com.mojang.brigadier.arguments.IntegerArgumentType;
 import io.wifi.starrailexpress.api.SRERole;
 import io.wifi.starrailexpress.api.TMMRoles;
@@ -51,7 +52,7 @@ public class SetRoleMaxCommand {
                                                         Component.literal("Set max " + roleId + " to " + value));
                                                 return 1;
                                             }))));
-            dispatcher.register(setmaxCommand);
+            SharedCommands.register(dispatcher, setmaxCommand);
         });
     }
     private static @NotNull Field getField(String rolePath) throws NoSuchFieldException {

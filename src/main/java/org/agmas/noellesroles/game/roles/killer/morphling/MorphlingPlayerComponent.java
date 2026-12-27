@@ -121,6 +121,13 @@ public class MorphlingPlayerComponent implements RoleComponent, ServerTickingCom
         this.morphTicks = ticks;
         this.sync();
     }
+    @Override public void writeToSyncNbtWithPlayer(CompoundTag tag, HolderLookup.Provider lookup, ServerPlayer recipient) {
+        writeToSyncNbt(tag, lookup);
+        if (recipient != player) {
+            // Remote renderers use the sign only. The server syncs again when the disguise ends.
+            tag.putInt("morphTicks", tag.hasUUID("disguise") ? Integer.MAX_VALUE : 0);
+        }
+    }
     public void writeToSyncNbt(@NotNull CompoundTag tag, HolderLookup.Provider registryLookup) {
         tag.putInt("morphTicks", this.morphTicks);
         if (this.morphTicks > 0 && disguise != null) { tag.putUUID("disguise", this.disguise); }

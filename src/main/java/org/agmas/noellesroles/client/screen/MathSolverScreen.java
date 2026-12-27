@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package org.agmas.noellesroles.client.screen;
 
+import org.agmas.noellesroles.client.MinigameTrace;
+import org.agmas.noellesroles.packet.MinigameChallenge.Kind;
 import io.wifi.starrailexpress.client.gui.NocturnalUiMotion;
 import io.wifi.starrailexpress.client.gui.SleeperModalChrome;
 import io.wifi.starrailexpress.client.gui.TrainHudChrome;
@@ -28,6 +30,7 @@ public class MathSolverScreen extends Screen {
 
     private final List<MathProblem> MathProblems = new ArrayList<>();
     private int totalPages = 5;
+    private final MinigameTrace trace;
     private int maxTime = 20 * 20;
     private boolean haveSendPacket = false;
     private int currentIndex = 0;
@@ -45,6 +48,7 @@ public class MathSolverScreen extends Screen {
     public MathSolverScreen(boolean forced, int maxTrial) {
         super(Component.translatable("screen.math_solver.title"));
         this.forced = forced;
+        trace = MinigameTrace.take(forced ? Kind.FORCED : Kind.EXAM);
         this.maxTrial = maxTrial;
         this.hasStarted = false;
         this.currentIndex = -1;
@@ -63,6 +67,7 @@ public class MathSolverScreen extends Screen {
     }
 
     public void startMathSolving() {
+        trace.start(attempt);
         this.hasStarted = true;
         if (this.minecraft != null && this.minecraft.level != null) {
             this.startTime = this.minecraft.level.getGameTime();
@@ -77,9 +82,10 @@ public class MathSolverScreen extends Screen {
         this.startMathSolving();
     }
 
+    private int attempt;
     private void resetProblems() {
         this.MathProblems.clear();
-        MathProblemsManager manager = new MathProblemsManager();
+        MathProblemsManager manager = new MathProblemsManager(trace.seed() + attempt++);
         int maxT = 0;
         for (int i = 0; i < totalPages; i++) {
             var newP = manager.generateProblem(forced ? 1 : 2);
@@ -99,6 +105,7 @@ public class MathSolverScreen extends Screen {
             return;
         }
         haveSendPacket = true;
+        trace.submit();
         ClientPlayNetworking.send(new ProblemSetEventC2SPacket(false, forced));
     }
 
@@ -127,6 +134,7 @@ public class MathSolverScreen extends Screen {
             return;
         }
         haveSendPacket = true;
+        trace.submit();
         ClientPlayNetworking.send(new ProblemSetEventC2SPacket(true, forced));
     }
 
@@ -355,6 +363,7 @@ public class MathSolverScreen extends Screen {
         if (this.currentIndex < 0 || this.currentIndex >= this.MathProblems.size()) {
             return;
         }
+        trace.add(selectionIndex - 1);
         var currentMath = this.MathProblems.get(this.currentIndex);
         if (currentMath.getCorrectIndex() + 1 == selectionIndex) {
             this.nextProblem();

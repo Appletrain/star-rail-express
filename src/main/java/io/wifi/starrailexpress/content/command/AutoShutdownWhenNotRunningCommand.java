@@ -17,7 +17,7 @@ public class AutoShutdownWhenNotRunningCommand {
   private static int execute(CommandSourceStack source, boolean enabled) {
     autoShutdownWhenGameNotRunning = enabled;
     ServerLevel level = source.getLevel();
-    if (!SREGameWorldComponent.KEY.get(level).isRunning()){ level.getServer().halt(false); }
+    if (enabled && !SREGameWorldComponent.KEY.get(level).isRunning()){ level.getServer().halt(false); }
     source.sendSuccess(() -> Component.literal("Auto stop server: " + (enabled ? "On" : "Off")), true);
     return 1;
   }

@@ -13,8 +13,8 @@ public class PanItem extends Item {
     @Override public InteractionResultHolder<ItemStack> use(Level world, Player user, InteractionHand hand){
         ItemStack stack = user.getItemInHand(hand);
         if (!GameUtils.isPlayerAliveAndSurvival(user)) { return InteractionResultHolder.fail(stack); }
-        if (world.isClientSide()) {
-            if (openScreenCallback != null) { openScreenCallback.run(); }
+        if (user instanceof net.minecraft.server.level.ServerPlayer serverPlayer) {
+            org.agmas.noellesroles.packet.MinigameSessions.open(serverPlayer, org.agmas.noellesroles.packet.MinigameChallenge.Kind.COOK, net.minecraft.core.BlockPos.ZERO, null, 1);
         }
         return InteractionResultHolder.success(stack);
     }

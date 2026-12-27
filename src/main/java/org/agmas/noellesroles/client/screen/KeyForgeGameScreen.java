@@ -1,6 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package org.agmas.noellesroles.client.screen;
 
+import org.agmas.noellesroles.client.MinigameTrace;
+import org.agmas.noellesroles.packet.MinigameChallenge.Kind;
+import org.agmas.noellesroles.packet.MinigameRules;
 import io.wifi.starrailexpress.client.gui.NocturnalUiMotion;
 import io.wifi.starrailexpress.client.gui.NocturnalUiMotion.VectorBatch;
 import io.wifi.starrailexpress.client.gui.SleeperModalChrome;
@@ -17,11 +20,11 @@ import java.util.Random;
 
 public class KeyForgeGameScreen extends Screen {
     private static final int MAX_DIFFICULTY = 6;
-    private static final float[] ZONE_HALF_WIDTH = {0.28f, 0.22f, 0.18f, 0.14f, 0.11f, 0.09f};
-    private static final float[] MARKER_SPEED = {0.030f, 0.038f, 0.045f, 0.053f, 0.060f, 0.068f};
+    private int elapsed;
     private static final int MAX_TOLERANCE_MISS = 5;
     private static final int HEADER_H = 24;
 
+    private final MinigameTrace trace = MinigameTrace.take(Kind.FORGE);
     private int selectedDifficulty = 1;
     private boolean playing = false;
     private int hitCount = 0;
@@ -49,12 +52,10 @@ public class KeyForgeGameScreen extends Screen {
     protected void init() {
         super.init();
         entrySpring.open();
-        this.playing = false;
-        this.hitCount = 0;
-        this.missCount = 0;
-        this.markerPos = 0f;
-        this.markerVelocity = MARKER_SPEED[this.selectedDifficulty - 1];
-        randomizeTarget();
+        if (!playing) {
+            this.markerVelocity = MinigameRules.speed(this.selectedDifficulty);
+            randomizeTarget();
+        }
         rebuildControls();
     }
 
@@ -89,7 +90,7 @@ public class KeyForgeGameScreen extends Screen {
 
     private void adjustDifficulty(int delta) {
         this.selectedDifficulty = Math.max(1, Math.min(MAX_DIFFICULTY, this.selectedDifficulty + delta));
-        this.markerVelocity = MARKER_SPEED[this.selectedDifficulty - 1];
+        this.markerVelocity = MinigameRules.speed(this.selectedDifficulty);
     }
 
     private void tryStartForging() {
@@ -102,25 +103,20 @@ public class KeyForgeGameScreen extends Screen {
             }
             return;
         }
+        trace.start(this.selectedDifficulty);
+        this.rng.setSeed(trace.seed());
+        elapsed = 0;
         this.playing = true;
         this.hitCount = 0;
         this.missCount = 0;
         this.markerPos = 0f;
-        this.markerVelocity = MARKER_SPEED[this.selectedDifficulty - 1];
+        this.markerVelocity = MinigameRules.speed(this.selectedDifficulty);
         randomizeTarget();
         rebuildControls();
     }
 
     private int getInspirationCost() {
-        return switch (this.selectedDifficulty) {
-            case 1 -> 2;
-            case 2 -> 3;
-            case 3 -> 4;
-            case 4 -> 7;
-            case 5 -> 8;
-            case 6 -> 9;
-            default -> 0;
-        };
+        return MinigameRules.cost(this.selectedDifficulty);
     }
 
     @Override
@@ -129,6 +125,7 @@ public class KeyForgeGameScreen extends Screen {
         if (!this.playing) {
             return;
         }
+        elapsed++;
         this.markerPos += this.markerVelocity;
         if (this.markerPos >= 1f) {
             this.markerPos = 1f;
@@ -155,8 +152,9 @@ public class KeyForgeGameScreen extends Screen {
                 return true;
             }
         } else if (keyCode == GLFW.GLFW_KEY_SPACE) {
+            trace.add(elapsed);
             float distance = Math.abs(this.markerPos - this.targetCenter);
-            if (distance <= ZONE_HALF_WIDTH[this.selectedDifficulty - 1]) {
+            if (distance <= MinigameRules.width(this.selectedDifficulty)) {
                 this.hitCount++;
                 if (this.hitCount >= getInspirationCost()) {
                     submitResult(true);
@@ -182,12 +180,13 @@ public class KeyForgeGameScreen extends Screen {
     }
 
     private void submitResult(boolean success) {
+        trace.submit();
         ClientPlayNetworking.send(new KeyForgeGameC2Packet(this.selectedDifficulty, success));
         this.onClose();
     }
 
     private void randomizeTarget() {
-        this.targetCenter = 0.15f + this.rng.nextFloat() * 0.70f;
+        this.targetCenter = MinigameRules.target(this.rng);
     }
 
     @Override
@@ -253,8 +252,8 @@ public class KeyForgeGameScreen extends Screen {
         int barY = yCursor + 60;
         MinigameUI.drawWell(g, barX - 4, barY - 4, barWidth + 8, barHeight + 8);
 
-        int zoneStart = barX + Math.round((this.targetCenter - ZONE_HALF_WIDTH[this.selectedDifficulty - 1]) * barWidth);
-        int zoneEnd = barX + Math.round((this.targetCenter + ZONE_HALF_WIDTH[this.selectedDifficulty - 1]) * barWidth);
+        int zoneStart = barX + Math.round((this.targetCenter - MinigameRules.width(this.selectedDifficulty)) * barWidth);
+        int zoneEnd = barX + Math.round((this.targetCenter + MinigameRules.width(this.selectedDifficulty)) * barWidth);
 
         VectorBatch geo = VectorBatch.begin(g);
         geo.fillChamferGradientOctagon(

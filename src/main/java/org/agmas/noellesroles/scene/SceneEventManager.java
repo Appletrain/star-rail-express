@@ -46,10 +46,12 @@ public final class SceneEventManager {
     private static final Map<ResourceKey<Level>, Long> ALARM_LAST_TICK = new HashMap<>();
     private static final long ALARM_INTERVAL = 40;
     public static void startSabotage(ServerLevel level, int durationTicks) {
+        org.agmas.noellesroles.packet.MinigameSessions.clear(level, true);
         long until = durationTicks < 0 ? Long.MAX_VALUE : level.getGameTime() + durationTicks;
         SABOTAGE_UNTIL.put(level.dimension(), until);
     }
     public static void stopSabotage(ServerLevel level) {
+        org.agmas.noellesroles.packet.MinigameSessions.clear(level, true);
         SABOTAGE_UNTIL.remove(level.dimension());
         SABOTAGE_TIMEOUT_HANDLED.remove(level.dimension());
         ALARM_LAST_TICK.remove(level.dimension());

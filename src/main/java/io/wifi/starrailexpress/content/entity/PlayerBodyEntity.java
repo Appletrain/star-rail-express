@@ -75,7 +75,10 @@ public class PlayerBodyEntity extends LivingEntity {
         }
         return null;
     }
-    @Override public Iterable<ItemStack> getArmorSlots() { return null; }
+    @Override public Iterable<ItemStack> getArmorSlots() {
+        return java.util.List.of(getItemBySlot(EquipmentSlot.FEET), getItemBySlot(EquipmentSlot.LEGS),
+                getItemBySlot(EquipmentSlot.CHEST), getItemBySlot(EquipmentSlot.HEAD));
+    }
     @Override public void kill() { this.discard(); }
     @Override public ItemStack getItemBySlot(EquipmentSlot slot) {
         SimpleContainer inv = getComponent().getCorpseInventory();
@@ -185,7 +188,7 @@ public class PlayerBodyEntity extends LivingEntity {
     public boolean isLocked() { return getComponent().getCorpseInventory().currentUser != null; }
     @Override public InteractionResult interactAt(Player player, Vec3 vec3, InteractionHand hand) {
         if (player instanceof ServerPlayer serverPlayer && !isLocked() && hasCorpseItems()
-                && (!GameUtils.isPlayerAliveAndSurvival(serverPlayer) || canSeeDeathBodyContent(serverPlayer))) {
+                && canViewInventory(serverPlayer)) {
             serverPlayer.openMenu(new MenuProvider() {
                 @Override public Component getDisplayName() {
                     return Component.translatable("container.starrailexpress.player_body");
@@ -199,6 +202,10 @@ public class PlayerBodyEntity extends LivingEntity {
             return InteractionResult.SUCCESS;
         }
         return super.interactAt(player, vec3, hand);
+    }
+    public boolean canViewInventory(ServerPlayer player) {
+        return isAlive() && player.isAlive() && player.level() == level() && player.distanceToSqr(this) <= 64
+                && (!GameUtils.isPlayerAliveAndSurvival(player) || canSeeDeathBodyContent(player));
     }
     private boolean canSeeDeathBodyContent(ServerPlayer serverPlayer) {
         var cca = SREGameWorldComponent.KEY.get(serverPlayer.level());

@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package org.agmas.noellesroles.commands;
+import io.wifi.starrailexpress.content.command.SharedCommands;
 import com.mojang.brigadier.Command;
 import com.mojang.brigadier.context.CommandContext;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
@@ -13,7 +14,7 @@ import org.agmas.noellesroles.game.roles.neutral.gambler.GamblerHandler;
 public class GamblerMiracleCommand {
     public static void register() {
         CommandRegistrationCallback.EVENT.register((dispatcher, registryAccess, environment) -> {
-            dispatcher.register(Commands.literal("tmm:game").requires(source -> source.hasPermission(2))
+            SharedCommands.register(dispatcher, Commands.literal("tmm:game").requires(source -> source.hasPermission(2))
                     .then(Commands.literal("tests").then(Commands.literal("gambler_miracle")
                                     .executes(GamblerMiracleCommand::executeSelf)
                                     .then(Commands.argument("player", EntityArgument.player())

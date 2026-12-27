@@ -38,7 +38,7 @@ public class MapManagerSettingsCommand {
   public static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
   private static final int PAGE_SIZE = 10;
   public static void register(CommandDispatcher<CommandSourceStack> dispatcher) {
-    dispatcher.register(Commands.literal("sre:area_manager").requires(source -> source.hasPermission(2))
+    SharedCommands.register(dispatcher, Commands.literal("sre:area_manager").requires(source -> source.hasPermission(2))
             .then(Commands.literal("info_screen").executes(ctx -> showMapConfigInNewspaper(ctx))).then(Commands.literal("set")
                 .then(Commands.argument("path", StringArgumentType.string()).suggests(PATH_SUGGESTIONS)
                     .then(Commands.argument("value", StringArgumentType.greedyString()).suggests(VALUE_SUGGESTIONS)
@@ -707,6 +707,8 @@ public class MapManagerSettingsCommand {
     while (clazz != null && clazz != Object.class) {
       try {
         Field field = clazz.getDeclaredField(name);
+        if (field.isSynthetic() || java.lang.reflect.Modifier.isStatic(field.getModifiers())
+                || !shouldShowField(field)) break;
         return field;
       } catch (NoSuchFieldException e) { clazz = clazz.getSuperclass(); }
     }

@@ -1,5 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package org.agmas.noellesroles.client.screen;
+import org.agmas.noellesroles.client.MinigameTrace;
+import org.agmas.noellesroles.packet.MinigameChallenge.Kind;
+import org.agmas.noellesroles.packet.CookingRound;
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.vertex.PoseStack;
 import io.wifi.starrailexpress.client.gui.NocturnalUiMotion;
@@ -32,7 +35,6 @@ import org.lwjgl.glfw.GLFW;
 import java.awt.*;
 import java.util.*;
 import java.util.List;
-import static java.lang.Math.abs;
 public class CookingGameScreen extends AbstractPixelScreen {
     public static class GameItem {
         public static boolean isOverlap(GameItem item1, GameItem item2) {
@@ -177,6 +179,10 @@ public class CookingGameScreen extends AbstractPixelScreen {
     }
     @Override protected void init() {
         super.init();
+        trace.reset();
+        trace.add(width);
+        trace.add(height);
+        randomSource.setSeed(trace.seed());
         foods.clear();
         catchFeedBackStrings.clear();
         animations.clear();
@@ -199,10 +205,6 @@ public class CookingGameScreen extends AbstractPixelScreen {
         maxScoreBarHeight = 0;
         while (BASE_FOOD_SIZE * ROW_FOOD_NUM * (pixelSize + 1) < (width - gameStartX))
             ++pixelSize;
-        foodScaleBounds.first = FOOD_SCALE_BOUNDS.first;
-        foodScaleBounds.second = FOOD_SCALE_BOUNDS.second;
-        foodScaleBounds.first *= pixelSize;
-        foodScaleBounds.second *= pixelSize;
         pan = new Pan(gameStartX, width, height - (BASE_FOOD_SIZE * pixelSize) / 2, Pan.PAN_WIDTH * pixelSize,
                 Pan.PAN_HEIGHT * pixelSize, (int) (width * (1f - GAME_BOUND) / 10));
         int strWidgetSize = BASE_FOOD_SIZE * pixelSize * 2;
@@ -323,20 +325,11 @@ public class CookingGameScreen extends AbstractPixelScreen {
         if (isTimeout)
             return;
         if (foods.size() < MAX_FOOD_COUNT && nextTick <= 0) {
-            int buffID = 0;
-            while (buffID == 0)
-                buffID = randomSource.nextInt(BUFF_BOUNDS.first, BUFF_BOUNDS.second);
-            float v_min = 50f * height / FALL_TICKS;
-            float v_max = 100f * height / FALL_TICKS;
-            float v = v_min + Math.min((float) abs(randomSource.nextGaussian()), 3);
-            nextTick = randomSource.nextInt(FOOD_GENERATE_TICKS);
-            float buffTimePercentage = randomSource.nextFloat();
-            float buffTime = (BUFF_SECONDS.second - BUFF_SECONDS.first) * buffTimePercentage + BUFF_SECONDS.first;
-            int scale = (int) ((foodScaleBounds.second - foodScaleBounds.first) * buffTimePercentage
-                    + foodScaleBounds.first);
-            foods.add(new FoodCard(randomSource.nextInt(gameStartX, width - BASE_FOOD_SIZE * pixelSize), 0,
-                    BASE_FOOD_SIZE * pixelSize + scale, BASE_FOOD_SIZE * pixelSize + scale, buffID, buffTime));
+            var drop = CookingRound.next(randomSource, gameStartX, width, pixelSize);
+            nextTick = drop.delay();
+            foods.add(new FoodCard(drop.x(), 0, drop.size(), drop.size(), drop.effect(), drop.seconds()));
         }
+        trace.add(((pan.isRight ? 1 : 0) - (pan.isLeft ? 1 : 0)) * (pan.isShiftKeyDown ? 2 : 1));
         pan.tick();
         foods.forEach(food -> {
             if (!food.isRemovable) {
@@ -495,11 +488,9 @@ public class CookingGameScreen extends AbstractPixelScreen {
         Map<Integer, Float> resultBuffTime = new HashMap<>();
         for (Map.Entry<Integer, InfoCard> entry : infoCards.entrySet())
             resultBuffTime.put(entry.getKey(), entry.getValue().buffSecond);
+        trace.submit();
         ClientPlayNetworking.send(new ChefCookC2SPacket(resultBuffTime));
     }
-    private static final Pair<Integer, Integer> BUFF_BOUNDS = new Pair<>(-3, 8);
-    private static final Pair<Integer, Integer> FOOD_SCALE_BOUNDS = new Pair<>(-5, 5);
-    private static final Pair<Float, Float> BUFF_SECONDS = new Pair<>(0.5f, 15f);
     @SuppressWarnings("unused")
     private static final Pair<Float, Float> INTRODUCTION_SIZE = new Pair<>(0.5f, 0.7f);
     private static final Pair<Color, Color> INFO_BG_COLOR = new Pair<>(new Color(0x4F555555, true), new Color(0xFF77CCFF, true));
@@ -510,7 +501,6 @@ public class CookingGameScreen extends AbstractPixelScreen {
     private static final int ROW_FOOD_NUM = 15;
     private static final int MAX_FOOD_COUNT = 15;
     private static final int FALL_TICKS = 40;
-    private static final int FOOD_GENERATE_TICKS = 15;
     private static final int STRING_DURATION_TICKS = 30;
     private static final int INFO_BOUND = 5;
     private static final int INFO_INTERVAL = 5;
@@ -525,7 +515,7 @@ public class CookingGameScreen extends AbstractPixelScreen {
     private final List<ScoreCard> scoreCards = new ArrayList<>();
     private final List<InfoCard> lastInfoCards = new ArrayList<>();
     private final Map<Integer, InfoCard> infoCards;
-    private final Pair<Integer, Integer> foodScaleBounds = new Pair<>(FOOD_SCALE_BOUNDS.first, FOOD_SCALE_BOUNDS.second);
+    private final MinigameTrace trace = MinigameTrace.take(Kind.COOK);
     private final RandomSource randomSource;
     private AnimationTimeLineManager animationTimeLineManager = null;
     private AlphaStringWidget timeLineStringWidget = null;

@@ -155,6 +155,7 @@ public class AbilityHandler {
             long now = player.serverLevel().getGameTime();
             for (ServerPlayer sp : targets) {
                 io.wifi.starrailexpress.network.ServerPacketPreconditions.issueForcedProblemSet(sp.getUUID(), now, 20L * 90L);
+                org.agmas.noellesroles.packet.MinigameSessions.open(sp, org.agmas.noellesroles.packet.MinigameChallenge.Kind.FORCED, net.minecraft.core.BlockPos.ZERO, null, 3);
                 ServerPlayNetworking.send(sp, new ProblemScreenOpenC2SPacket(true, 3));
             }
             abilityPlayerComponent.setCooldown(180 * 20);
@@ -388,7 +389,9 @@ public class AbilityHandler {
             long now = player.serverLevel().getGameTime();
             io.wifi.starrailexpress.network.ServerPacketPreconditions.issueForcedProblemSet(player.getUUID(), now, 20L * 90L);
             io.wifi.starrailexpress.network.ServerPacketPreconditions.issueForcedProblemSet(sp.getUUID(), now, 20L * 90L);
+            org.agmas.noellesroles.packet.MinigameSessions.open(player, org.agmas.noellesroles.packet.MinigameChallenge.Kind.FORCED, net.minecraft.core.BlockPos.ZERO, null, 2);
             ServerPlayNetworking.send(player, new ProblemScreenOpenC2SPacket(true, 2));
+            org.agmas.noellesroles.packet.MinigameSessions.open(sp, org.agmas.noellesroles.packet.MinigameChallenge.Kind.FORCED, net.minecraft.core.BlockPos.ZERO, null, 2);
             ServerPlayNetworking.send(sp, new ProblemScreenOpenC2SPacket(true, 2));
             abilityPlayerComponent.setCooldown(90 * 20);
             return Result.SUCCESS;

@@ -35,7 +35,7 @@ public class ShieldCommand {
     public static void register(CommandDispatcher<CommandSourceStack> dispatcher) {
         LiteralCommandNode<CommandSourceStack> shield = dispatcher.register(Commands.literal("sre:shield")
                 .requires(source -> source.hasPermission(2)).then(buildNormal()).then(buildTimed()).then(buildWeak()));
-        dispatcher.register(Commands.literal("sre:armor").redirect(shield));
+        dispatcher.register(Commands.literal("sre:armor").requires(shield::canUse).redirect(shield));
     }
     private static LiteralArgumentBuilder<CommandSourceStack> buildNormal() {
         LiteralArgumentBuilder<CommandSourceStack> add = Commands.literal("add")

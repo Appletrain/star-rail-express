@@ -35,9 +35,13 @@ public class PlayerBodyChestMenu extends AbstractContainerMenu implements Custom
         for (int col = 0; col < 9; ++col) { this.addSlot(new Slot(playerInventory, col, 8 + col * 18, 161 + i)); }
     }
     public void setCorpseEntity(PlayerBodyEntity entity) { this.corpseEntity = entity; }
-    @Override public boolean stillValid(Player player) { return container.stillValid(player); }
+    @Override public boolean stillValid(Player player) {
+        if (!(player instanceof net.minecraft.server.level.ServerPlayer serverPlayer)) return container.stillValid(player);
+        return corpseEntity != null && container.currentUser == player && corpseEntity.canViewInventory(serverPlayer)
+                && corpseEntity.getComponent().getCorpseInventory() == container && container.stillValid(player);
+    }
     @Override public ItemStack quickMoveStack(Player player, int index) {
-        if (!container.canGetBodyContent(player))
+        if (!stillValid(player) || !container.canGetBodyContent(player))
             return ItemStack.EMPTY;
         if (!container.quickMoveStack(player, index))
             return ItemStack.EMPTY;
@@ -65,6 +69,7 @@ public class PlayerBodyChestMenu extends AbstractContainerMenu implements Custom
     }
     public Container getContainer() { return container; }
     @Override public void clicked(int slotId, int button, ClickType clickType, Player player) {
+        if (!stillValid(player)) return;
         if (!container.canClickedBodyContent(slotId, button, clickType, player, container, rows, this.slots))
             return;
         super.clicked(slotId, button, clickType, player);

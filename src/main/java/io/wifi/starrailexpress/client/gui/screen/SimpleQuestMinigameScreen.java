@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package io.wifi.starrailexpress.client.gui.screen;
+import org.agmas.noellesroles.client.MinigameTrace;
+import org.agmas.noellesroles.packet.MinigameChallenge;
 import com.mojang.blaze3d.systems.RenderSystem;
 import io.wifi.starrailexpress.client.gui.NocturnalUiMotion;
 import io.wifi.starrailexpress.client.gui.TrainHudChrome;
@@ -71,6 +73,7 @@ public class SimpleQuestMinigameScreen extends Screen {
         new ItemStack(Items.MELON_SLICE), new ItemStack(Items.PUMPKIN), new ItemStack(Items.SWEET_BERRIES),
         new ItemStack(Items.GLOW_BERRIES),
     };
+    private final MinigameTrace trace;
     private final Runnable onSuccess;
     private final Mode mode;
     private final Random rng = new Random();
@@ -206,6 +209,8 @@ public class SimpleQuestMinigameScreen extends Screen {
         super(Component.translatable("minigame.starrailexpress." + mode.id));
         this.onSuccess = onSuccess;
         this.mode = mode;
+        trace = MinigameTrace.take(mode == Mode.REACTOR_TEMPERATURE ? MinigameChallenge.Kind.REACTOR
+                : mode == Mode.WATER_VALVE ? MinigameChallenge.Kind.VALVE : null);
     }
     private Component tr(String key) { return Component.translatable("minigame.starrailexpress." + key); }
     private Component tr(String key, Object... args) { return Component.translatable("minigame.starrailexpress." + key, args); }
@@ -217,6 +222,7 @@ public class SimpleQuestMinigameScreen extends Screen {
     }
     @Override protected void init() {
         super.init();
+        trace.reset();
         pieces.clear();
         dots.clear();
         targets.clear();
@@ -285,8 +291,9 @@ public class SimpleQuestMinigameScreen extends Screen {
         int top = panelTop();
         switch (mode) {
             case REACTOR_TEMPERATURE -> {
-                targetTemp = 110 + rng.nextInt(11);
-                currentTemp = 140 + rng.nextInt(11);
+                var temperatures = new java.util.Random(trace.seed());
+                targetTemp = 110 + temperatures.nextInt(11);
+                currentTemp = 140 + temperatures.nextInt(11);
             }
             case BOX_SORT -> {
                 int y = top + 200;
@@ -409,7 +416,7 @@ public class SimpleQuestMinigameScreen extends Screen {
                 targetTemp = 46 + rng.nextInt(12);
             }
             case WATER_VALVE -> {
-                valveClockwise = rng.nextBoolean();
+                valveClockwise = new java.util.Random(trace.seed()).nextBoolean();
                 valveTotalRotation = 0;
                 valveAngle = 0;
             }
@@ -1207,8 +1214,8 @@ public class SimpleQuestMinigameScreen extends Screen {
     private void clickTemperature(double mouseX, double mouseY) {
         int left = panelLeft();
         int top = panelTop();
-        if (inRect(mouseX, mouseY, left + 260, top + 72, 72, 44)) currentTemp++;
-        if (inRect(mouseX, mouseY, left + 260, top + 142, 72, 44)) currentTemp--;
+        if (inRect(mouseX, mouseY, left + 260, top + 72, 72, 44)) { currentTemp++; trace.add(1); }
+        if (inRect(mouseX, mouseY, left + 260, top + 142, 72, 44)) { currentTemp--; trace.add(-1); }
         if (currentTemp == targetTemp) complete();
     }
     private void clickWire(double mouseX, double mouseY) {
@@ -1572,7 +1579,7 @@ public class SimpleQuestMinigameScreen extends Screen {
     private int panelTop() { return (height - PANEL_H) / 2; }
     private void complete() {
         if (successTicks >= 0) { return; }
-        onSuccess.run();
+        trace.submit(); onSuccess.run();
         successTicks = 0;
         if (minecraft != null && minecraft.player != null) {
             minecraft.player.playSound(net.minecraft.sounds.SoundEvents.PLAYER_LEVELUP, 0.6F, 1.3F);
@@ -2033,6 +2040,7 @@ public class SimpleQuestMinigameScreen extends Screen {
         double delta = currentAngle - valveLastMouseAngle;
         if (delta > Math.PI) delta -= 2.0 * Math.PI;
         if (delta < -Math.PI) delta += 2.0 * Math.PI;
+        if (delta != 0) trace.add(Float.floatToIntBits((float) delta));
         boolean correct = valveClockwise ? (delta < 0) : (delta > 0);
         if (correct) {
             valveTotalRotation += Math.abs(delta);

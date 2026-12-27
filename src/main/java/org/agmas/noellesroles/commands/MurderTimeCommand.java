@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package org.agmas.noellesroles.commands;
+import io.wifi.starrailexpress.content.command.SharedCommands;
 import com.mojang.brigadier.arguments.BoolArgumentType;
 import com.mojang.brigadier.arguments.IntegerArgumentType;
 import com.mojang.brigadier.arguments.StringArgumentType;
@@ -21,8 +22,7 @@ import java.util.Locale;
 import java.util.concurrent.CompletableFuture;
 public class MurderTimeCommand {
     public static void register() {
-        CommandRegistrationCallback.EVENT.register((dispatcher, registryAccess, environment) -> dispatcher.register(
-                Commands.literal("tmm:game").requires(source -> Harpymodloader.officialVerify && source.hasPermission(2))
+        CommandRegistrationCallback.EVENT.register((dispatcher, registryAccess, environment) -> SharedCommands.register(dispatcher, Commands.literal("tmm:game").requires(source -> Harpymodloader.officialVerify && source.hasPermission(2))
                         .then(Commands.literal("murder_time").executes(MurderTimeCommand::status)
                                 .then(Commands.literal("status").executes(MurderTimeCommand::status))
                                 .then(Commands.literal("enabled").then(Commands.argument("value", BoolArgumentType.bool())

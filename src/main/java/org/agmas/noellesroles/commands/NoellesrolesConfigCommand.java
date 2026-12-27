@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package org.agmas.noellesroles.commands;
+import io.wifi.starrailexpress.content.command.SharedCommands;
 import com.mojang.brigadier.arguments.BoolArgumentType;
 import com.mojang.brigadier.arguments.IntegerArgumentType;
 import com.mojang.brigadier.arguments.StringArgumentType;
@@ -21,7 +22,7 @@ import java.util.stream.Collectors;
 public class NoellesrolesConfigCommand {
   public static void register() {
     CommandRegistrationCallback.EVENT.register((dispatcher, registryAccess, environment) -> {
-      dispatcher.register(Commands.literal("tmm:config")
+      SharedCommands.register(dispatcher, Commands.literal("tmm:config")
           .requires(c -> c.hasPermission(SREConfig.instance().spawnInfoConfigRequiredPermission))
           .then(Commands.literal("spawn_info").then(Commands.literal("role")
                   .then(Commands.argument("id", RoleArgumentType.create()).executes((ctx) -> {
@@ -389,7 +390,7 @@ public class NoellesrolesConfigCommand {
                                 + (value ? "Enabled" : "Disabled")).withStyle(net.minecraft.ChatFormatting.GREEN));
                         return 1;
                       }))));
-      dispatcher.register(configCommand);
+      SharedCommands.register(dispatcher, configCommand);
     });
   }
 }

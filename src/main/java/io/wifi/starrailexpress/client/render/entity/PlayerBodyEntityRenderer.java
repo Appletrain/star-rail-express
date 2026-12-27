@@ -166,13 +166,7 @@ public class PlayerBodyEntityRenderer<T extends LivingEntity, M extends EntityMo
             PlayerInfo skinBodyInfo = ClientSkinCache.getCachedPlayerInfo(skinUuid);
             if (skinBodyInfo != null) { playerListEntry = skinBodyInfo; }
         }
-        if (SREClient.getLooseEndPenalty()) {
-            PlayerSkin.Model model = playerListEntry.getSkin().model();
-            boolean isSLIM = (model == PlayerSkin.Model.SLIM);
-            if (isSLIM) {
-                return DEFAULT_TEXTURE;
-            } else { return DEFAULT_TEXTURE; }
-        }
+        if (SREClient.getLooseEndPenalty()) return DEFAULT_TEXTURE;
         if (playerListEntry != null) {
             return playerListEntry.getSkin().texture();
         } else { return DEFAULT_TEXTURE; }

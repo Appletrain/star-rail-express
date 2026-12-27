@@ -40,7 +40,7 @@ import java.util.concurrent.CompletableFuture;
 public class ConfigCommand {
     static Gson gson = new Gson();
     public static void register(CommandDispatcher<CommandSourceStack> dispatcher) {
-        dispatcher.register(Commands.literal("tmm:config").requires(source -> source.hasPermission(3))
+        SharedCommands.register(dispatcher, Commands.literal("tmm:config").requires(source -> source.hasPermission(3))
                 .executes(ConfigCommand::showConfig).then(Commands.literal("config").requires(source -> source.hasPermission(3))
                         .then(Commands.argument("config", StringArgumentType.string())
                                 .suggests(ConfigCommand::suggestConfigNames).then(Commands.argument("entry",

@@ -76,6 +76,8 @@ public class RiceReceiverRegister {
                 if (lockPick.is(item)) { isLockPick = true; break; }
             }
             if (!isLockPick) return;
+            if (LockEntityManager.getInstance().getLockEntity(payload.pos()) != lockEntity
+                    || !org.agmas.noellesroles.packet.MinigameSessions.unlock(player, payload.pos(), lockEntity, payload.result())) return;
             if (payload.result()) {
                 player.displayClientMessage(Component.translatable("message.lock.unlock").withStyle(ChatFormatting.GREEN), true);
                 context.server().execute(() -> player.playNotifySound(SoundEvents.ANVIL_PLACE, SoundSource.BLOCKS, 0.5f, 2f));
@@ -105,32 +107,11 @@ public class RiceReceiverRegister {
             ServerPlayer player = context.player();
             if (!GameUtils.isPlayerAliveAndSurvival(player) && !player.isCreative()) return;
             if (!player.isCreative() && !ServerPacketPreconditions.canCombatAction(player, true)) return;
+            if (!player.isCreative() && !SREGameWorldComponent.KEY.get(player.level()).isRole(player, ModRoles.LOCKSMITH)) return;
             int difficulty = payload.difficulty();
             if (difficulty < 1 || difficulty > 6) { return; }
-            int inspirationCost;
-            switch (difficulty) {
-                case 1:
-                    inspirationCost = 2;
-                    break;
-                case 2:
-                    inspirationCost = 3;
-                    break;
-                case 3:
-                    inspirationCost = 4;
-                    break;
-                case 4:
-                    inspirationCost = 7;
-                    break;
-                case 5:
-                    inspirationCost = 8;
-                    break;
-                case 6:
-                    inspirationCost = 9;
-                    break;
-                default:
-                    inspirationCost = 0;
-                    break;
-            }
+            if (!org.agmas.noellesroles.packet.MinigameSessions.forge(player, difficulty, payload.success())) return;
+            int inspirationCost = org.agmas.noellesroles.packet.MinigameRules.cost(difficulty);
             ItemStack mainHand = player.getItemInHand(InteractionHand.MAIN_HAND);
             ItemStack offHand = player.getItemInHand(InteractionHand.OFF_HAND);
             InteractionHand consumeHand = null;

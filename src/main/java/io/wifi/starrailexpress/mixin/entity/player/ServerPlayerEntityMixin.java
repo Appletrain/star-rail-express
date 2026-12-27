@@ -45,7 +45,7 @@ public abstract class ServerPlayerEntityMixin {
     @WrapOperation(method = "startSleepInBed", at = @At(value = "INVOKE", target = "Lnet/minecraft/server/level/ServerPlayer;setRespawnPosition(Lnet/minecraft/resources/ResourceKey;Lnet/minecraft/core/BlockPos;FZZ)V"))
     public void tmm$disableSetSpawnpoint(ServerPlayer instance, ResourceKey<Level> dimension, @Nullable BlockPos pos,
             float angle, boolean forced, boolean sendMessage, Operation<Void> original) {
-        if (SRE.isLobby) { original.call(dimension, pos, angle, forced, sendMessage); }
+        if (SRE.isLobby) { original.call(instance, dimension, pos, angle, forced, sendMessage); }
     }
     @Inject(method = "attack", at = @At("HEAD"), cancellable = true)
     public void attack(Entity ctarget, CallbackInfo ci) {

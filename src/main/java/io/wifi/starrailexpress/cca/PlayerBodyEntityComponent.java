@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package io.wifi.starrailexpress.cca;
 import io.wifi.starrailexpress.SRE;
+import io.wifi.starrailexpress.game.forensic.ForensicCategory;
 import io.wifi.starrailexpress.api.RoleComponent;
 import io.wifi.starrailexpress.api.RoleVisibilityService;
 import io.wifi.starrailexpress.api.TMMRoles;
@@ -29,6 +30,8 @@ public class PlayerBodyEntityComponent implements RoleComponent, ServerTickingCo
     private String ownerName;
     private UUID killer;
     private UUID conspiratorEvidence;
+    private ForensicCategory category;
+    public ForensicCategory getForensicCategory() { return category; }
     private String deathReason = "";
     private final PlayerBodyEntityContainer corpseInventory = new PlayerBodyEntityContainer(54);
     public UUID skinUuid = null;
@@ -128,20 +131,22 @@ public class PlayerBodyEntityComponent implements RoleComponent, ServerTickingCo
     }
     @Override public void writeToSyncNbtWithPlayer(CompoundTag tag, HolderLookup.Provider registryLookup, ServerPlayer recipient) {
         writeToSyncNbt(tag, registryLookup);
-        if (!vultured && playerRole != null && playerBodyEntity.level() == recipient.level()
-                && RoleVisibilityService.get(recipient.serverLevel()).canInspectBodies(recipient)) {
-            tag.putString("playerRole", playerRole.toString());
+        if (vultured || playerBodyEntity.level() != recipient.level()) return;
+        var access = RoleVisibilityService.get(recipient.serverLevel()).bodyAccess(recipient);
+        if (access.role() && playerRole != null) tag.putString("playerRole", playerRole.toString());
+        if (access.killer() && killer != null) tag.putUUID("Killer", killer);
+        if (access.reason()) {
+            tag.putBoolean("isFakeBody", isFakeBody);
+            if (conspiratorEvidence != null) tag.putUUID("ConspiratorEvidence", conspiratorEvidence);
+            if (deathReason != null) tag.putString("DeathReason", deathReason);
+        } else if (access.category() && deathReason != null) {
+            var cause = ForensicCategory.fromDeathReason(ResourceLocation.tryParse(deathReason));
+            tag.putString("category", cause.name());
         }
     }
     @Override public void writeToSyncNbt(CompoundTag tag, HolderLookup.Provider registryLookup) {
-        if (ownerName != null)
-            tag.putString("oname", ownerName);
+        if (ownerName != null) tag.putString("oname", ownerName);
         tag.putBoolean("vultured", vultured);
-        tag.putBoolean("isFakeBody", isFakeBody);
-        if (killer != null) { tag.putUUID("Killer", killer); }
-        if (conspiratorEvidence != null) { tag.putUUID("ConspiratorEvidence", conspiratorEvidence); }
-        if (deathReason != null)
-            tag.putString("DeathReason", deathReason);
         if (skinUuid != null) { tag.putUUID("skin", skinUuid); }
     }
     @Override public void readFromSyncNbt(CompoundTag tag, HolderLookup.Provider registryLookup) {
@@ -158,8 +163,13 @@ public class PlayerBodyEntityComponent implements RoleComponent, ServerTickingCo
         if (tag.hasUUID("ConspiratorEvidence")) {
             conspiratorEvidence = tag.getUUID("ConspiratorEvidence");
         } else { conspiratorEvidence = null; }
-        if (tag.contains("DeathReason"))
-            deathReason = tag.getString("DeathReason");
+        deathReason = tag.getString("DeathReason");
+        category = null;
+        if (tag.contains("category")) {
+            for (var value : ForensicCategory.values()) {
+                if (value.name().equals(tag.getString("category"))) category = value;
+            }
+        }
     }
     @Override public void serverTick() {
     }

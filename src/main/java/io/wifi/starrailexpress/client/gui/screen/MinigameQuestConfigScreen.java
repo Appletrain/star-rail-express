@@ -110,9 +110,8 @@ public class MinigameQuestConfigScreen extends Screen {
         int totalHeight = allMinigames.size() * (ITEM_HEIGHT + ITEM_SPACING);
         maxScroll = Math.max(0, totalHeight - listHeight);
     }
-    @Override public void render(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
-        this.renderBackground(g, mouseX, mouseY, partialTick);
-        super.render(g, mouseX, mouseY, partialTick);
+    @Override public void renderBackground(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
+        super.renderBackground(g, mouseX, mouseY, partialTick);
         g.drawCenteredString(this.font, this.title, this.width / 2, 8, 0xFFFFFF);
         int left = panelLeft(), top = panelTop(), right = panelRight(), bottom = panelBottom();
         int listR = left + LIST_WIDTH;

@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package org.agmas.noellesroles.commands;
+import io.wifi.starrailexpress.content.command.SharedCommands;
 import com.google.common.collect.Lists;
 import com.mojang.brigadier.CommandDispatcher;
 import com.mojang.brigadier.arguments.BoolArgumentType;
@@ -80,7 +81,7 @@ public class GameUtilsCommand {
                                   String.format("%.2f", time / 20d), item.getDescription(), player.getName()), true);
                       return 1;
                     })))));
-    dispatcher.register(Commands.literal("tmm:game").requires(source -> Harpymodloader.officialVerify
+    SharedCommands.register(dispatcher, Commands.literal("tmm:game").requires(source -> Harpymodloader.officialVerify
                 && source.hasPermission(SREConfig.instance().gameUtilsRequiredPermission)).then(Commands.literal("role")
                 .requires(p -> p.hasPermission(SREConfig.instance().changeRoleRequiredPermission))
                 .then(Commands.literal("silent_change")

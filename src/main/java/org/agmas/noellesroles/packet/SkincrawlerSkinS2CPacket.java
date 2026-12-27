@@ -10,8 +10,8 @@ public record SkincrawlerSkinS2CPacket(UUID skincrawlerId, UUID stolenSkinId) im
     public static final Type<SkincrawlerSkinS2CPacket> ID = new Type<>(
             ResourceLocation.fromNamespaceAndPath(Noellesroles.MOD_ID, "skincrawler_skin"));
     public static final StreamCodec<RegistryFriendlyByteBuf, SkincrawlerSkinS2CPacket> CODEC = StreamCodec.of((buf, p) -> {
-                buf.writeBoolean(p.stolenSkinId != null);
-                if (p.stolenSkinId != null)
+                buf.writeBoolean(p.skincrawlerId != null);
+                if (p.skincrawlerId != null)
                     buf.writeUUID(p.skincrawlerId);
                 buf.writeBoolean(p.stolenSkinId != null);
                 if (p.stolenSkinId != null)

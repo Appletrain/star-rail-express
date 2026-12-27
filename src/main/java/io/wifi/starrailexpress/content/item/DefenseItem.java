@@ -13,14 +13,15 @@ import net.minecraft.world.item.UseAnim;
 import net.minecraft.world.level.Level;
 import java.util.ArrayList;
 public class DefenseItem extends Item {
-    public SREGameWorldComponent gameWorldComponent = null;
+    /** @deprecated Retained for addon binary compatibility. Never cache a world on a registered item. */
+    @Deprecated public SREGameWorldComponent gameWorldComponent;
     public static ArrayList<String> canUseByRightClickRolePaths = new ArrayList<>();
     public DefenseItem(Properties properties) { super(properties); }
     @Override public UseAnim getUseAnimation(ItemStack itemStack) { return UseAnim.DRINK; }
     @Override public int getUseDuration(ItemStack itemStack, LivingEntity livingEntity) { return 20; }
     @Override public InteractionResultHolder<ItemStack> use(Level level, Player player, InteractionHand interactionHand) {
         ItemStack itemStack = player.getItemInHand(interactionHand);
-        if (gameWorldComponent == null) { gameWorldComponent = SREGameWorldComponent.KEY.get(level); }
+        var gameWorldComponent = SREGameWorldComponent.KEY.get(level);
         if (gameWorldComponent != null) {
             var role = gameWorldComponent.getRole(player);
             if (role != null) {
@@ -33,7 +34,7 @@ public class DefenseItem extends Item {
         return InteractionResultHolder.pass(player.getItemInHand(interactionHand));
     }
     @Override public ItemStack finishUsingItem(ItemStack itemStack, Level level, LivingEntity livingEntity) {
-        if (gameWorldComponent == null) { gameWorldComponent = SREGameWorldComponent.KEY.get(level); }
+        var gameWorldComponent = SREGameWorldComponent.KEY.get(level);
         if (gameWorldComponent != null) {
             var role = gameWorldComponent.getRole(livingEntity.getUUID());
             if (role != null) {

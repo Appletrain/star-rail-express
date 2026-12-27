@@ -558,6 +558,17 @@ public class NoellesrolesClient implements ClientModInitializer {
                         YouluFreeCamClient.enter(context.client());
                     } else { YouluFreeCamClient.exit(); }
                 }));
+        ClientPlayNetworking.registerGlobalReceiver(MinigameChallenge.ID, (challenge, context) -> {
+            MinigameTrace.receive(challenge);
+            switch (challenge.kind()) {
+                case EXAM -> ProblemSetItem.openScreenCallback.run();
+                case COOK -> PanItem.openScreenCallback.run();
+                case REACTOR -> org.agmas.noellesroles.content.block.scene.ReactorBlock.openReactorScreenCallback.accept(challenge.pos());
+                case VALVE -> org.agmas.noellesroles.content.block.scene.WaterValveBlock.openWaterValveScreenCallback.accept(challenge.pos());
+                case DEBRIS -> org.agmas.noellesroles.content.block.scene.DebrisPileBlock.openDebrisPileScreenCallback.accept(challenge.pos());
+                default -> {} // Followed by the existing opening packet containing the rest of the UI data.
+            }
+        });
         ClientPlayNetworking.registerGlobalReceiver(ProblemScreenOpenC2SPacket.ID, (payload, context) -> {
             var client = context.client();
             client.execute(() -> {

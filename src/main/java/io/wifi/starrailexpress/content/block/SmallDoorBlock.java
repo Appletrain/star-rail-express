@@ -269,6 +269,7 @@ public class SmallDoorBlock extends DoorPartBlock {
                             var lockEntity = LockEntityManager.getInstance().getLockEntity(lockPos);
                             if (lockEntity != null) {
                                 if (player instanceof ServerPlayer serverPlayer) {
+                                    org.agmas.noellesroles.packet.MinigameSessions.open(serverPlayer, org.agmas.noellesroles.packet.MinigameChallenge.Kind.LOCK, lockPos, lockEntity.getUUID(), 0);
                                     ServerPlayNetworking.send(serverPlayer, new OpenLockGuiS2CPacket(lockPos,
                                             lockEntity.getUUID(), lockEntity.getLength()));
                                 }
