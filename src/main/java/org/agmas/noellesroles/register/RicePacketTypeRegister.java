@@ -28,6 +28,7 @@ public class RicePacketTypeRegister {
         PayloadTypeRegistry.playC2S().register(BuilderAbilityC2SPacket.ID, BuilderAbilityC2SPacket.CODEC);
         PayloadTypeRegistry.playS2C().register(BuilderWallS2CPacket.ID, BuilderWallS2CPacket.CODEC);
         PayloadTypeRegistry.playS2C().register(BuilderRemoveWallS2CPacket.ID, BuilderRemoveWallS2CPacket.CODEC);
+        PayloadTypeRegistry.playS2C().register(HurricaneS2CPacket.ID, HurricaneS2CPacket.CODEC);
         PayloadTypeRegistry.playS2C().register(SingerMusicS2CPacket.ID, SingerMusicS2CPacket.CODEC);
         PayloadTypeRegistry.playC2S().register(LockGameC2Packet.ID, LockGameC2Packet.CODEC);
         PayloadTypeRegistry.playC2S().register(KeyForgeGameC2Packet.ID, KeyForgeGameC2Packet.CODEC);

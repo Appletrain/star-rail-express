@@ -24,6 +24,7 @@ import java.util.*;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.Predicate;
+import java.util.function.IntSupplier;
 
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -273,15 +274,10 @@ class CollisionPerformanceOptimizationTest {
         int warmOpt = runOptimizedSimulation(playerCount, 200, boxes, slots, legacyCantPush, legacyCantCollide);
         assertEquals(warmLegacy, warmOpt, "Optimized 40-player collision/push truth count must match legacy 100%");
 
-        long t0 = System.nanoTime();
-        int legacyMatches = runLegacySimulation(playerCount, ticks, boxes, legacyCantPush, legacyCantCollide);
-        long legacyNanos = System.nanoTime() - t0;
-
-        long t1 = System.nanoTime();
-        int optMatches = runOptimizedSimulation(playerCount, ticks, boxes, slots, legacyCantPush, legacyCantCollide);
-        long optNanos = System.nanoTime() - t1;
-
-        assertEquals(legacyMatches, optMatches, "Exact parity required across all 40x39x1500 pair evaluations");
+        var crammed = compare(
+                () -> runLegacySimulation(playerCount, ticks, boxes, legacyCantPush, legacyCantCollide),
+                () -> runOptimizedSimulation(playerCount, ticks, boxes, slots, legacyCantPush, legacyCantCollide));
+        long legacyNanos = crammed.legacy, optNanos = crammed.optimized;
         double speedup = (double) legacyNanos / Math.max(1L, optNanos);
         System.out.printf(Locale.ROOT,
                 "[SRE-40P-BENCH-CRAMMED] ticks=%d pairs_per_tick=%d legacy=%.2f ms (%.1f us/tick) optimized=%.2f ms (%.1f us/tick) speedup=%.2fx%n",
@@ -320,15 +316,10 @@ class CollisionPerformanceOptimizationTest {
         int warmSpreadOpt = runOptimizedSpreadPushScan(40, 200, spreadBoxes, isPushable, sectionX, sectionBuckets, slots, legacyCantPush, legacyCantCollide);
         assertEquals(warmSpreadLeg, warmSpreadOpt, "Warmup spread area pushable count must match 100%");
 
-        long s0 = System.nanoTime();
-        int legacySpreadHits = runLegacySpreadPushScan(40, 65, ticks, spreadBoxes, isPushable, sectionX, sectionBuckets, legacyCantPush);
-        long legacySpreadNs = System.nanoTime() - s0;
-
-        long s1 = System.nanoTime();
-        int optSpreadHits = runOptimizedSpreadPushScan(40, ticks, spreadBoxes, isPushable, sectionX, sectionBuckets, slots, legacyCantPush, legacyCantCollide);
-        long optSpreadNs = System.nanoTime() - s1;
-
-        assertEquals(legacySpreadHits, optSpreadHits, "Spread area scan pushable count must match 100%");
+        var spread = compare(
+                () -> runLegacySpreadPushScan(40, 65, ticks, spreadBoxes, isPushable, sectionX, sectionBuckets, legacyCantPush),
+                () -> runOptimizedSpreadPushScan(40, ticks, spreadBoxes, isPushable, sectionX, sectionBuckets, slots, legacyCantPush, legacyCantCollide));
+        long legacySpreadNs = spread.legacy, optSpreadNs = spread.optimized;
         double spreadSpeedup = (double) legacySpreadNs / Math.max(1L, optSpreadNs);
         System.out.printf(Locale.ROOT,
                 "[SRE-40P-BENCH-AREA] ticks=%d entities=65 legacy=%.2f ms (%.1f us/tick) optimized=%.2f ms (%.1f us/tick) speedup=%.2fx%n",
@@ -339,6 +330,25 @@ class CollisionPerformanceOptimizationTest {
         if (!"true".equalsIgnoreCase(System.getenv("CI"))) {
             assertTrue(spreadSpeedup > 1.5, "Expected spatial + cache speedup, got " + spreadSpeedup + "x");
         }
+    }
+
+    private record Pair(long legacy, long optimized) {}
+
+    // Compare the median paired speedup. Alternate order to reduce warmup and scheduling bias.
+    private static Pair compare(IntSupplier legacy, IntSupplier optimized) {
+        var pairs = new ArrayList<Pair>();
+        for (int round = -2; round < 7; round++) {
+            boolean reverse = (round & 1) != 0;
+            long start = System.nanoTime();
+            int first = (reverse ? optimized : legacy).getAsInt();
+            long mid = System.nanoTime();
+            int second = (reverse ? legacy : optimized).getAsInt();
+            long end = System.nanoTime();
+            assertEquals(first, second, "Collision counts must match in every paired trial");
+            if (round >= 0) pairs.add(reverse ? new Pair(end - mid, mid - start) : new Pair(mid - start, end - mid));
+        }
+        pairs.sort(Comparator.comparingDouble(pair -> (double) pair.legacy / Math.max(1L, pair.optimized)));
+        return pairs.get(pairs.size() / 2);
     }
 
     private static int runLegacySpreadPushScan(

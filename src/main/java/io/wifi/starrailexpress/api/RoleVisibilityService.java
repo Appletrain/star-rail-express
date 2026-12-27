@@ -213,11 +213,15 @@ public final class RoleVisibilityService {
                 publicSkinRoles, access == Access.FINAL, access != Access.NONE);
         if (access == Access.NONE) return view;
         var roles = SRERoleWorldComponent.KEY.get(world).roleView();
+        // Keep the scoped player list (including training ground filters) local to this one view.
+        var audience = world.players();
+        var byId = HashMap.<UUID, ServerPlayer>newHashMap(audience.size());
+        for (var player : audience) byId.putIfAbsent(player.getUUID(), player);
         for (var entry : roles.entrySet()) {
             UUID target = entry.getKey();
             SRERole role = entry.getValue();
             if (target == null || role == null) continue;
-            Player targetPlayer = world.getPlayerByUUID(target);
+            Player targetPlayer = byId.get(target);
             if (hasPublicFixedSkin(role, targetPlayer)) {
                 publicSkinRoles.put(target, role.identifier());
             }
@@ -254,7 +258,8 @@ public final class RoleVisibilityService {
                 var disguise = DISGUISES.get(role.identifier());
                 SRERole seenRole = role;
                 if (disguise != null) {
-                    seenRole = world.getPlayerByUUID(target) instanceof ServerPlayer player ? disguise.apply(player) : null;
+                    var player = byId.get(target);
+                    seenRole = player != null ? disguise.apply(player) : null;
                 }
                 if (seenRole != null && (game.isConverted(target) || seenRole.isVisibleKillerTeammate())) {
                     teammates.add(target);

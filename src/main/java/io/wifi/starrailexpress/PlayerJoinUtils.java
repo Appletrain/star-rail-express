@@ -16,6 +16,7 @@ import io.wifi.starrailexpress.cca.SREGameWorldComponent;
 import io.wifi.starrailexpress.cca.SREGameWorldComponent.GameStatus;
 import io.wifi.starrailexpress.cca.SRERoleWorldComponent;
 import io.wifi.starrailexpress.event.OnGameInitialized;
+import io.wifi.starrailexpress.game.ServerDisconnect;
 import io.wifi.starrailexpress.network.SyncMapConfigPayload;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
 import net.minecraft.core.BlockPos;
@@ -47,6 +48,7 @@ public class PlayerJoinUtils {
     }
     public static void register() {
         ServerTickEvents.END_SERVER_TICK.register(PlayerJoinUtils::tick);
+        ServerDisconnect.connection((handler, server) -> SRE.REPLAY_MANAGER.onPlayerDisconnect(handler.player.getUUID()));
         // A successful revival supersedes the delayed spectator placement from login.
         PlayerEliminationEvents.AFTER_REVIVE.register(player -> pendingJoins.remove(player.getUUID()));
         net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents.SERVER_STOPPED.register(server -> pendingJoins.clear());

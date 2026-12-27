@@ -13,18 +13,37 @@ import java.util.*;
 public final class ReplaySession {
     private final MinecraftServer server;
     private GameReplayData data;
-    private final List<ReplayTimelineEvent> timeline = new ArrayList<>();
+    // Append only. A callback may retain its exact prefix across appends, resizes and round resets.
+    private ReplayTimelineEvent[] timeline = new ReplayTimelineEvent[16];
+    private int timelineSize;
+    private static final class TimelinePrefix extends AbstractList<ReplayTimelineEvent> implements RandomAccess {
+        private final ReplayTimelineEvent[] events;
+        private final int size;
+        TimelinePrefix(ReplayTimelineEvent[] events, int size) {
+            this.events = events;
+            this.size = size;
+        }
+        @Override public int size() { return size; }
+        @Override public ReplayTimelineEvent get(int index) { return events[Objects.checkIndex(index, size)]; }
+    }
     public ReplaySession(MinecraftServer server, GameReplayData data) {
         this.server = server;
         this.data = data;
     }
     public void reset(GameReplayData data) {
         this.data = data;
-        this.timeline.clear();
+        this.timeline = new ReplayTimelineEvent[16];
+        this.timelineSize = 0;
     }
     public GameReplayData data() { return data; }
-    public void addTimelineEvent(ReplayTimelineEvent event) { timeline.add(event); }
-    public List<ReplayTimelineEvent> timelineSnapshot() { return List.copyOf(timeline); }
+    public void addTimelineEvent(ReplayTimelineEvent event) {
+        Objects.requireNonNull(event);
+        if (timelineSize == timeline.length) { timeline = Arrays.copyOf(timeline, timelineSize * 2); }
+        timeline[timelineSize++] = event;
+    }
+    public List<ReplayTimelineEvent> timelineSnapshot() {
+        return timelineSize == 0 ? List.of() : Collections.unmodifiableList(new TimelinePrefix(timeline, timelineSize));
+    }
     public long startTimestamp() { return ReplayDisplayUtils.findGameStartTime(data); }
     public ReplayPlayerProfile profile(@Nullable UUID uuid) {
         if (uuid == null) { return ReplayPlayerProfile.unknown(); }

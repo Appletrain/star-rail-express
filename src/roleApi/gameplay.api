@@ -890,3 +890,6 @@ class pro/fazeclan/river/stupid_express/utils/StupidRoleUtils public org/agmas/n
 class io/wifi/starrailexpress/util/WeaponRaycastUtils public,final java/lang/Object - -
   method tracePlayers public,static (Lnet/minecraft/world/entity/player/Player;D)Lnet/minecraft/world/phys/HitResult; - -
   method isPassThroughBarrier public,static (Lnet/minecraft/world/level/Level;Lnet/minecraft/core/BlockPos;)Z - -
+
+class io/wifi/starrailexpress/contract/player/PlayerSaves public,final java/lang/Object - -
+  method save public,static (Lnet/minecraft/server/level/ServerPlayer;)V - -

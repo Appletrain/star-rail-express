@@ -13,14 +13,14 @@ import net.minecraft.world.item.ArmorMaterial;
 import net.minecraft.world.item.ItemStack;
 import org.agmas.noellesroles.init.ModItems;
 import org.agmas.noellesroles.role.ModRoles;
-import java.util.HashMap;
-import java.util.Map;
+import java.util.HashSet;
+import java.util.Set;
 import java.util.UUID;
 public class JetpackItem extends ArmorItem {
     public static final int MAX_DURABILITY = 60;
     private static final int LEVITATION_DURATION = 20 * 60 * 10;
-    private static final Map<UUID, Boolean> wasSneaking = new HashMap<>();
-    private static final Map<UUID, Boolean> wasWearingJetpack = new HashMap<>();
+    private static final Set<UUID> wasSneaking = new HashSet<>();
+    private static final Set<UUID> wasWearingJetpack = new HashSet<>();
     public JetpackItem(Holder<ArmorMaterial> holder, Type type, Properties properties) { super(holder, type, properties); }
     @Override public Holder<SoundEvent> getEquipSound() { return SoundEvents.ARMOR_EQUIP_IRON; }
     @Override public ItemStack getDefaultInstance() {
@@ -45,27 +45,33 @@ public class JetpackItem extends ArmorItem {
         var role = gameWorld.getRole(player);
         return role != null && role.isKillerTeam();
     }
+    public static void forgetPlayer(UUID id) {
+        wasSneaking.remove(id);
+        wasWearingJetpack.remove(id);
+    }
+    public static void resetTracking() {
+        wasSneaking.clear();
+        wasWearingJetpack.clear();
+    }
     public static void tickJetpackEffect(Player player) {
         if (player == null) { return; }
         if (player.isSpectator() || !player.isAlive()) {
-            wasSneaking.remove(player.getUUID());
-            wasWearingJetpack.remove(player.getUUID());
+            forgetPlayer(player.getUUID());
             return;
         }
         ItemStack chestplate = player.getInventory().getArmor(2);
         boolean isWearingJetpack = chestplate.is(ModItems.JETPACK);
         if (!isWearingJetpack) {
-            boolean prevWearing = wasWearingJetpack.getOrDefault(player.getUUID(), false);
-            if (prevWearing) {
+            if (wasWearingJetpack.remove(player.getUUID())) {
+                wasSneaking.remove(player.getUUID());
                 if (player.hasEffect(MobEffects.LEVITATION)) {
                     MobEffectInstance levitation = player.getEffect(MobEffects.LEVITATION);
                     if (levitation != null && levitation.getDuration() > 100) { player.removeEffect(MobEffects.LEVITATION); }
                 }
             }
-            wasWearingJetpack.put(player.getUUID(), false);
             return;
         }
-        wasWearingJetpack.put(player.getUUID(), true);
+        wasWearingJetpack.add(player.getUUID());
         if (player.isShiftKeyDown()) {
             int currentDamage = chestplate.getDamageValue();
             int remainingDurability = MAX_DURABILITY - currentDamage;
@@ -97,16 +103,10 @@ public class JetpackItem extends ArmorItem {
                     }
                 }
             }
-        } else {
-            Boolean prevSneaking = wasSneaking.getOrDefault(player.getUUID(), false);
-            if (prevSneaking) {
-                if (player.hasEffect(MobEffects.LEVITATION)) {
-                    MobEffectInstance levitation = player.getEffect(MobEffects.LEVITATION);
-                    if (levitation != null && levitation.getDuration() > 100) { player.removeEffect(MobEffects.LEVITATION); }
-                }
-                wasSneaking.put(player.getUUID(), false);
-            }
+            wasSneaking.add(player.getUUID());
+        } else if (wasSneaking.remove(player.getUUID())) {
+            MobEffectInstance levitation = player.getEffect(MobEffects.LEVITATION);
+            if (levitation != null && levitation.getDuration() > 100) { player.removeEffect(MobEffects.LEVITATION); }
         }
-        wasSneaking.put(player.getUUID(), player.isShiftKeyDown());
     }
 }

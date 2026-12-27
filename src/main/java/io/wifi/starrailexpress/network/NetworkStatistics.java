@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package io.wifi.starrailexpress.network;
 import io.wifi.starrailexpress.cca.NetworkStatsComponent;
+import io.wifi.starrailexpress.game.ServerDisconnect;
+import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents;
 import net.minecraft.network.protocol.PacketFlow;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
@@ -12,6 +14,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import java.util.Comparator;
 import java.util.List;
+import java.util.LinkedHashSet;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicLong;
@@ -26,12 +29,28 @@ public class NetworkStatistics {
     private final ConcurrentHashMap<String, NetworkStatsComponent.PacketStats> serverPacketStats = new ConcurrentHashMap<>();
     private final ConcurrentHashMap<String, NetworkStatsComponent.PacketStats> clientPacketStats = new ConcurrentHashMap<>();
     private final ConcurrentHashMap<String, NetworkStatsComponent.PlayerPacketStats> playerPacketStats = new ConcurrentHashMap<>();
+    // Only offline detail is bounded. Totals and online players are independent of this queue.
+    static final int OFFLINE_LIMIT = 64;
+    private final LinkedHashSet<String> offlineNames = new LinkedHashSet<>();
     public static NetworkStatistics getInstance() { return INSTANCE; }
     public void initialize() {
         ServerPlayConnectionEvents.JOIN.register((handler, sender, server) -> {
+            playerJoined(handler.player.getScoreboardName());
+            playerJoined(handler.player.getName().getString());
         });
+        ServerDisconnect.connection((handler, server) -> {
+            playerDisconnected(handler.player.getScoreboardName());
+            playerDisconnected(handler.player.getName().getString());
+        });
+        ServerLifecycleEvents.SERVER_STOPPED.register(server -> resetStats());
         registerPacketListeners();
         LOGGER.info("Network Statistics initialized");
+    }
+    synchronized void playerJoined(String name) { offlineNames.remove(name); }
+    synchronized void playerDisconnected(String name) {
+        if (!playerPacketStats.containsKey(name)) { return; }
+        offlineNames.addLast(name);
+        if (offlineNames.size() > OFFLINE_LIMIT) { playerPacketStats.remove(offlineNames.removeFirst()); }
     }
     private void registerPacketListeners() {
     }
@@ -129,7 +148,8 @@ public class NetworkStatistics {
                 Comparator.comparingDouble(packetStats -> packetStats.getAverageSize())).reversed()).limit(limit)
             .map(Map.Entry::getKey).collect(Collectors.toList());
     }
-    public void resetStats() {
+    public synchronized void resetStats() {
+        offlineNames.clear();
         totalPacketsSent.set(0);
         totalPacketsReceived.set(0);
         totalBytesSent.set(0);
