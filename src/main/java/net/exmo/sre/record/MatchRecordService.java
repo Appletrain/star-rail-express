@@ -46,6 +46,7 @@ public final class MatchRecordService {
         String attempt = "before-id";
         try {
             MatchRecord record = build(manager, manager.currentReplayData, level.registryAccess());
+            record.matchId = MatchRecordStorageSpi.allocateMatchId(level).toString();
             attempt = record.matchId;
             record.matchId = MatchRecordStorageSpi.BEFORE_STORE.invoker().resolveMatchId(level, record.matchId);
             String id = record.matchId;
@@ -65,7 +66,7 @@ public final class MatchRecordService {
     }
     private static MatchRecord build(GameReplayManager manager, GameReplayData data, RegistryAccess registryAccess) {
         MatchRecord record = new MatchRecord();
-        record.matchId = UUID.randomUUID().toString();
+        record.matchId = MatchRecordStorageSpi.allocateMatchId(null).toString();
         record.createdAt = System.currentTimeMillis();
         record.winningTeam = data.getWinningTeam();
         MutableComponent title = data.getWinningTitle();
