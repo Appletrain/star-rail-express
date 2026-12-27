@@ -2319,8 +2319,15 @@ public final class TrainHudChrome {
      * 在原版标准快捷栏坐标 {@code (x = guiWidth/2 - 91, y = guiHeight - 22, 182×22)} 绘制暗皮革双层黄铜底座。
      * 9 个 18×18 凹槽中心严格对齐原版物品坐标 {@code (x + 3 + i * 20, y + 3)} 与 {@code HotbarCooldownRenderer}。
      */
+    @SuppressWarnings("deprecation")
     public static void renderTrainHotbar(GuiGraphics g, Font font, int x, int y, int width, int height,
                                          @Nullable LocalPlayer player) {
+        // Keep vanilla's GUI buffer and draw order, but don't flush each rectangle separately.
+        g.drawManaged(() -> drawHotbar(g, font, x, y, width, height, player));
+    }
+
+    private static void drawHotbar(GuiGraphics g, Font font, int x, int y, int width, int height,
+                                   @Nullable LocalPlayer player) {
         int x1 = x + width;
         int y1 = y + height;
         int selected = player != null ? player.getInventory().selected : -1;
@@ -2419,14 +2426,21 @@ public final class TrainHudChrome {
             g.fill(sx, sy1 - 1, sx1, sy1, slotEdgeBot);
             g.fill(sx, sy + 1, sx + 1, sy1 - 1, slotEdgeTop);
             g.fill(sx1 - 1, sy + 1, sx1, sy1 - 1, slotEdgeBot);
+        }
 
-            // 左上角 0.5f 缩放的 1~9 暗铜色微标（与 TicketMenuTray.renderStrip 呼应）
-            if (font != null) {
-                int labelCol = sel ? withFixedAlpha(brassHi, 0xCC) : withFixedAlpha(brassDim, 0x8C);
-                g.pose().pushPose();
-                g.pose().translate(sx + 1.5f, sy + 1.5f, 0.0f);
+        // Keep the nine labels together. Switching from GUI quads to the font atlas
+        // between slots can end the shared buffer even inside drawManaged.
+        if (font != null) {
+            int selectedInk = withFixedAlpha(brassHi, 0xCC);
+            int idleInk = withFixedAlpha(brassDim, 0x8C);
+            g.pose().pushPose();
+            try {
+                g.pose().translate(x + 3.5f, y + 3.5f, 0.0f);
                 g.pose().scale(0.5f, 0.5f, 1.0f);
-                g.drawString(font, HOTBAR_LABELS[i], 0, 0, labelCol, false);
+                for (int i = 0; i < 9; i++) {
+                    g.drawString(font, HOTBAR_LABELS[i], i * 40, 0, i == selected ? selectedInk : idleInk, false);
+                }
+            } finally {
                 g.pose().popPose();
             }
         }
@@ -2436,7 +2450,13 @@ public final class TrainHudChrome {
      * 在原版选中框坐标 {@code (selX = hotbarX - 1 + selected * 20, selY = hotbarY - 1, 24×23)}
      * 绘制双层高光拉丝黄铜选中框、柔和呼吸暖金光晕与上下对称 3×2px 黄铜定位卡扣。
      */
+    @SuppressWarnings("deprecation")
     public static void renderTrainHotbarSelection(GuiGraphics g, int selX, int selY, int width, int height) {
+        // The selection has its own vanilla draw point, after the hotbar and before the items.
+        g.drawManaged(() -> drawHotbarSelection(g, selX, selY));
+    }
+
+    private static void drawHotbarSelection(GuiGraphics g, int selX, int selY) {
         // selX + 3, selY + 3 精确对应当前选中槽的 18×18 外框左上角
         int sx = selX + 3;
         int sy = selY + 3;

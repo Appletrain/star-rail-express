@@ -12,6 +12,7 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.ComponentUtils;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import java.text.CollationKey;
 import java.text.Collator;
 import java.util.ArrayList;
 import org.agmas.harpymodloader.component.WorldModifierComponent;
@@ -27,24 +28,25 @@ public class ListRoleInRoundCommand {
         WorldModifierComponent worldModifierComponent = WorldModifierComponent.KEY.get(level);
         boolean first = true;
         var texts = Component.literal("");
-        var players = new ArrayList<>(level.players());
         var rolecca = SRERoleWorldComponent.KEY.get(level);
         Collator collator = Collator.getInstance();
-        players.sort((pa, pb) -> {
-            boolean alive = GameUtils.isPlayerAliveAndSurvival(pa);
-            boolean blive = GameUtils.isPlayerAliveAndSurvival(pb);
-            if (alive && !blive) {
-                return -1;
-            } else if (blive && !alive) { return 1; }
-            var ra = rolecca.getRole(pa.getUUID());
-            var rb = rolecca.getRole(pb.getUUID());
-            int rta = RoleUtils.getRoleType(ra);
-            int rtb = RoleUtils.getRoleType(rb);
-            if (rta == rtb) { return collator.compare(pa.getScoreboardName(), pb.getScoreboardName()); }
-            return -Integer.compare(rta, rtb);
+        // This also runs on the safe-time transition tick. Evaluate the sort keys
+        // once per player and never retain role or participation data across calls.
+        record Row(ServerPlayer player, boolean alive, int type, CollationKey name) {}
+        var players = new ArrayList<Row>(level.players().size());
+        for (ServerPlayer player : level.players()) {
+            players.add(new Row(player, GameUtils.isPlayerAliveAndSurvival(player),
+                    RoleUtils.getRoleType(rolecca.getRole(player.getUUID())),
+                    collator.getCollationKey(player.getScoreboardName())));
+        }
+        players.sort((a, b) -> {
+            if (a.alive() != b.alive()) return a.alive() ? -1 : 1;
+            if (a.type() != b.type()) return Integer.compare(b.type(), a.type());
+            return a.name().compareTo(b.name());
         });
-        for (ServerPlayer player : players) {
-            boolean alive = GameUtils.isPlayerAliveAndSurvival(player);
+        for (Row row : players) {
+            ServerPlayer player = row.player();
+            boolean alive = row.alive();
             var role = gameWorldComponent.getRole(player);
             var name = RoleUtils.getRoleOrModifierNameWithColor(role);
             var modifierTexts = Component.literal("");
