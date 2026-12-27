@@ -6,6 +6,7 @@ import io.wifi.starrailexpress.api.RoleVisibilityService;
 import io.wifi.starrailexpress.api.TMMRoles;
 import io.wifi.starrailexpress.cca.SREGameWorldComponent;
 import io.wifi.starrailexpress.cca.SREPlayerPsychoComponent;
+import io.wifi.starrailexpress.cca.SREWorldBlackoutComponent;
 import io.wifi.starrailexpress.game.GameConstants;
 import io.wifi.starrailexpress.game.GameUtils;
 import io.wifi.starrailexpress.network.TriggerStatusBarPayload;
@@ -16,7 +17,11 @@ import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.effect.MobEffectInstance;
+import net.minecraft.world.effect.MobEffects;
+import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.ItemStack;
 import org.agmas.noellesroles.Noellesroles;
 import org.agmas.noellesroles.init.ModItems;
 import org.agmas.noellesroles.role.ModRoles;
@@ -29,10 +34,13 @@ import pro.fazeclan.river.stupid_express.constants.SERoles;
 import java.util.ArrayList;
 import java.util.Collections;
 public class MagicianPlayerComponent implements RoleComponent, ServerTickingComponent {
+    private static final int BLACKOUT_NIGHT_VISION_DURATION_TICKS = 260;
+    private static final int BLACKOUT_NIGHT_VISION_REFRESH_THRESHOLD_TICKS = 220;
     public static final io.wifi.starrailexpress.api.SparseRoleSlotKey<MagicianPlayerComponent> KEY = io.wifi.starrailexpress.api.SparseRoleSlotKey.getOrCreate(
             ResourceLocation.fromNamespaceAndPath(Noellesroles.MOD_ID, "magician"), MagicianPlayerComponent.class, MagicianPlayerComponent::new);
     private final Player player;
     public ResourceLocation disguiseRoleId = null;
+    private boolean blackoutNightVisionGranted = false;
     @Override public Player getPlayer() { return player; }
     public MagicianPlayerComponent(Player player) { this.player = player; }
     public static void registerVisibility() {
@@ -41,6 +49,34 @@ public class MagicianPlayerComponent implements RoleComponent, ServerTickingComp
                 var state = KEY.getNullable(target);
                 return state == null || state.disguiseRoleId == null ? null : TMMRoles.ROLES.get(state.disguiseRoleId);
             });
+        }
+    }
+    private static boolean isWearingWorkingNightGlasses(ServerPlayer serverPlayer) {
+        ItemStack head = serverPlayer.getItemBySlot(EquipmentSlot.HEAD);
+        return head.is(ModItems.NIGHT_VISION_GLASSES) && head.getDamageValue() < head.getMaxDamage();
+    }
+    public static void syncBlackoutEffects(ServerPlayer serverPlayer, boolean blackoutActive) {
+        if (serverPlayer == null) { return; }
+        SREGameWorldComponent gw = SREGameWorldComponent.KEY.get(serverPlayer.level());
+        boolean eligible = blackoutActive && gw.isRunning()
+                && gw.isRole(serverPlayer, ModRoles.MAGICIAN)
+                && GameUtils.isPlayerAliveAndSurvival(serverPlayer);
+        MagicianPlayerComponent comp = eligible ? KEY.get(serverPlayer) : KEY.getNullable(serverPlayer);
+        if (eligible) {
+            serverPlayer.removeEffect(MobEffects.DARKNESS);
+            serverPlayer.removeEffect(MobEffects.BLINDNESS);
+            MobEffectInstance currentNv = serverPlayer.getEffect(MobEffects.NIGHT_VISION);
+            if (currentNv == null
+                    || (!currentNv.isInfiniteDuration() && currentNv.getDuration() < BLACKOUT_NIGHT_VISION_REFRESH_THRESHOLD_TICKS)) {
+                serverPlayer.addEffect(new MobEffectInstance(
+                        MobEffects.NIGHT_VISION, BLACKOUT_NIGHT_VISION_DURATION_TICKS, 0, false, false, false));
+            }
+            if (comp != null) { comp.blackoutNightVisionGranted = true; }
+        } else if (comp != null && comp.blackoutNightVisionGranted) {
+            comp.blackoutNightVisionGranted = false;
+            if (!isWearingWorkingNightGlasses(serverPlayer)) {
+                serverPlayer.removeEffect(MobEffects.NIGHT_VISION);
+            }
         }
     }
     @Override public boolean shouldSyncWith(ServerPlayer sp) { return player == sp; }
@@ -112,12 +148,15 @@ public class MagicianPlayerComponent implements RoleComponent, ServerTickingComp
         SREGameWorldComponent.KEY.get(player.level()).syncRoles();
     }
     @Override public void serverTick() {
+        if (!(player instanceof ServerPlayer serverPlayer)) { return; }
         // Assignment may precede the switch out of spectator mode. Retry until assigned.
-        if (disguiseRoleId == null && player instanceof ServerPlayer serverPlayer
+        if (disguiseRoleId == null
                 && SREGameWorldComponent.KEY.get(serverPlayer.level()).getGameStatus()
                         == SREGameWorldComponent.GameStatus.ACTIVE) {
             startDisguiseRandomRole();
         }
+        SREWorldBlackoutComponent blackout = SREWorldBlackoutComponent.KEY.getNullable(serverPlayer.level());
+        syncBlackoutEffects(serverPlayer, blackout != null && blackout.isBlackoutActive());
     }
     @Override public void readFromSyncNbt(@NotNull CompoundTag tag, HolderLookup.Provider registryLookup) {
         if (tag.contains("DisguiseRoleId")) {
@@ -129,6 +168,12 @@ public class MagicianPlayerComponent implements RoleComponent, ServerTickingComp
     }
     @Override public void init() {
         disguiseRoleId = null;
+        if (blackoutNightVisionGranted) {
+            blackoutNightVisionGranted = false;
+            if (player instanceof ServerPlayer serverPlayer && !isWearingWorkingNightGlasses(serverPlayer)) {
+                serverPlayer.removeEffect(MobEffects.NIGHT_VISION);
+            }
+        }
         sync();
     }
     public void sync() {

@@ -50,7 +50,7 @@ import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
 
 public final class WorldCycleTest implements ClientModInitializer {
-    private enum Step { OPEN, JOIN, VOTE, RESULT, PAUSED, RESUMED, ENDED, LEAVE, TITLE, DONE }
+    private enum Step { OPEN, JOIN, BUGFIX, VOTE, RESULT, PAUSED, RESUMED, ENDED, LEAVE, TITLE, DONE }
 
     private final List<String> maps = List.of("alpha", "beta", "alpha");
     private final String prefix = "cycle_" + UUID.randomUUID() + "_";
@@ -63,6 +63,7 @@ public final class WorldCycleTest implements ClientModInitializer {
     private long deadline;
     private CompletableFuture<Void> serverCheck;
     private Scheduler.ScheduledTask delayed;
+    private BugfixClientTest bugfixClientTest;
 
     @Override public void onInitializeClient() {
         SREGameModes.registerGameMode(addon);
@@ -130,7 +131,18 @@ public final class WorldCycleTest implements ClientModInitializer {
                 check(RoundTextRenderer.lastRole.isEmpty() && SREGameWorldComponent.KEY.get(client.level).getRoles().isEmpty(),
                         "Previous role view on join");
                 verifySeats(client);
-                if (visit == 0) MapHelperClientTest.run(client);
+                if (visit == 0) {
+                    MapHelperClientTest.run(client);
+                    bugfixClientTest = new BugfixClientTest();
+                    advance(Step.BUGFIX);
+                    return;
+                }
+                serverCheck = server.submit(() -> startVote(server, map));
+                advance(Step.VOTE);
+            }
+            case BUGFIX -> {
+                if (!bugfixClientTest.tick(client)) return;
+                var server = client.getSingleplayerServer();
                 serverCheck = server.submit(() -> startVote(server, map));
                 advance(Step.VOTE);
             }

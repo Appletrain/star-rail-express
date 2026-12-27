@@ -4,6 +4,10 @@ import io.wifi.starrailexpress.content.item.KnifeItem;
 import io.wifi.starrailexpress.content.item.api.SREItemProperties.TrainWeapon;
 import io.wifi.starrailexpress.index.TMMItems;
 import io.wifi.starrailexpress.index.tag.TMMItemTags;
+import net.minecraft.core.UUIDUtil;
+import net.minecraft.network.RegistryFriendlyByteBuf;
+import net.minecraft.network.codec.ByteBufCodecs;
+import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.Container;
 import net.minecraft.world.SimpleContainer;
@@ -20,22 +24,43 @@ import org.agmas.noellesroles.init.ModItems;
 import pro.fazeclan.river.stupid_express.constants.SEItems;
 import java.util.UUID;
 public class PostmanScreenHandler extends AbstractContainerMenu {
+    public record OpenData(UUID partnerUuid, String partnerName, boolean isReceiver) {
+        public static final StreamCodec<RegistryFriendlyByteBuf, OpenData> STREAM_CODEC = StreamCodec.composite(
+                UUIDUtil.STREAM_CODEC, OpenData::partnerUuid,
+                ByteBufCodecs.STRING_UTF8, OpenData::partnerName,
+                ByteBufCodecs.BOOL, OpenData::isReceiver,
+                OpenData::new);
+    }
     private final Container tradeInventory;
     private final Player player;
     private final UUID targetPlayerUuid;
+    private final String initialPartnerName;
+    private final boolean initialReceiver;
     public static final int TRADE_SLOT_INDEX = 0;
     public static final int HOTBAR_START = 1;
     public ItemStack takeTradeItem() { return this.tradeInventory.removeItemNoUpdate(TRADE_SLOT_INDEX); }
+    public PostmanScreenHandler(int syncId, Inventory playerInventory, OpenData openData) {
+        this(syncId, playerInventory,
+                openData == null ? null : openData.partnerUuid(),
+                openData == null ? "" : openData.partnerName(),
+                openData != null && openData.isReceiver());
+    }
     public PostmanScreenHandler(int syncId, Inventory playerInventory, UUID targetPlayerUuid) {
+        this(syncId, playerInventory, targetPlayerUuid, "", false);
+    }
+    public PostmanScreenHandler(int syncId, Inventory playerInventory, UUID targetPlayerUuid,
+                                String initialPartnerName, boolean initialReceiver) {
         super(ModScreenHandlers.POSTMAN_SCREEN_HANDLER, syncId);
         this.player = playerInventory.player;
         this.targetPlayerUuid = targetPlayerUuid;
+        this.initialPartnerName = initialPartnerName == null ? "" : initialPartnerName;
+        this.initialReceiver = initialReceiver;
         this.tradeInventory = new SimpleContainer(1);
         // The server slot owns the item. Mirrored component stacks are display data only.
         this.addSlot(new TradeSlot(this.tradeInventory, TRADE_SLOT_INDEX, 80, 35));
         for (int col = 0; col < 9; col++) { this.addSlot(new Slot(playerInventory, col, 8 + col * 18, 95)); }
     }
-    public PostmanScreenHandler(int syncId, Inventory playerInventory) { this(syncId, playerInventory, null); }
+    public PostmanScreenHandler(int syncId, Inventory playerInventory) { this(syncId, playerInventory, (UUID) null); }
     @Override public void clicked(int i, int j, ClickType clickType, Player player) {
         if ((clickType == ClickType.PICKUP || clickType == ClickType.QUICK_MOVE) && (j == 0 || j == 1)) {
             if (i == -999) {
@@ -183,5 +208,7 @@ public class PostmanScreenHandler extends AbstractContainerMenu {
         }
     }
     public UUID getTargetPlayerUuid() { return this.targetPlayerUuid; }
+    public String getInitialPartnerName() { return this.initialPartnerName; }
+    public boolean isInitialReceiver() { return this.initialReceiver; }
     public Container getTradeInventory() { return this.tradeInventory; }
 }

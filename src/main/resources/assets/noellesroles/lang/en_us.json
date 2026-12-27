@@ -2008,7 +2008,7 @@
   "item.noellesroles.camera_shears.tooltip": "Right-click a camera to break it!",
   "item.noellesroles.rope": "Rope",
   "item.noellesroles.rope.tooltip.durability": "Durability: %s/%s",
-  "item.noellesroles.rope.tooltip.use": "Right-click: Pull the nearest player within a 10-block straight line towards you",
+  "item.noellesroles.rope.tooltip.use": "Right-click: Pull the nearest player within a 20-block straight line towards you (works through walls)",
   "item.noellesroles.rope.no_durability": "Rope is broken!",
   "item.noellesroles.rope.on_cooldown": "Rope on cooldown!",
   "item.noellesroles.rope.no_target": "No target to pull in front!",

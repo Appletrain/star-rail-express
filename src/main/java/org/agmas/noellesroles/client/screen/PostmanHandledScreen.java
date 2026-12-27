@@ -19,7 +19,6 @@ import org.agmas.noellesroles.packet.PostmanC2SPacket;
 public class PostmanHandledScreen extends AbstractContainerScreen<PostmanScreenHandler> {
     private AyayayaPlayerComponent postmanComponent;
     private Button confirmButton;
-    private int initialSyncTicks = 20;
 
     public PostmanHandledScreen(PostmanScreenHandler handler, Inventory inventory, Component title) {
         super(handler, inventory, title);
@@ -85,12 +84,15 @@ public class PostmanHandledScreen extends AbstractContainerScreen<PostmanScreenH
             return;
         }
         this.postmanComponent = AyayayaPlayerComponent.KEY.getNullable(minecraft.player);
-        if (!hasMatchingDelivery()) return;
+        boolean synced = hasMatchingDelivery();
+        if (!synced && menu.getTargetPlayerUuid() == null) return;
 
         Component hdr = Component.translatable("screen.noellesroles.postman.title");
         MinigameUI.drawHeaderTitle(g, this.font, hdr, this.leftPos - 8, this.topPos - 6, this.imageWidth + 16, 22);
 
-        String targetName = postmanComponent.targetName != null ? postmanComponent.targetName : "";
+        String targetName = synced && postmanComponent.targetName != null && !postmanComponent.targetName.isEmpty()
+                ? postmanComponent.targetName
+                : menu.getInitialPartnerName();
         String targetStr = TrainHudChrome.cleanPlainText(
                 Component.translatable("screen.noellesroles.postman.trade_with", targetName));
         NocturnalUiMotion.drawSafeString(
@@ -106,9 +108,10 @@ public class PostmanHandledScreen extends AbstractContainerScreen<PostmanScreenH
                 this.topPos + 54, SleeperModalChrome.TEXT_MUTED, false
         );
 
-        boolean isReceiver = postmanComponent.isReceiver;
-        boolean myConfirmed = isReceiver ? postmanComponent.targetConfirmed : postmanComponent.senderConfirmed;
-        boolean otherConfirmed = isReceiver ? postmanComponent.senderConfirmed : postmanComponent.targetConfirmed;
+        boolean isReceiver = synced ? postmanComponent.isReceiver : menu.isInitialReceiver();
+        boolean myConfirmed = synced && (isReceiver ? postmanComponent.targetConfirmed : postmanComponent.senderConfirmed);
+        boolean otherConfirmed = synced && (isReceiver ? postmanComponent.senderConfirmed : postmanComponent.targetConfirmed);
+        boolean bothConfirmed = synced && postmanComponent.isBothConfirmed();
 
         String myStr = TrainHudChrome.cleanPlainText(myConfirmed
                 ? Component.translatable("screen.noellesroles.postman.you_confirm")
@@ -122,7 +125,7 @@ public class PostmanHandledScreen extends AbstractContainerScreen<PostmanScreenH
         NocturnalUiMotion.drawSafeString(g, this.font, otherStr, this.leftPos + 8, this.topPos + 76,
                 otherConfirmed ? MinigameUI.GREEN : SleeperModalChrome.TEXT_DANGER_SOFT, false);
 
-        String hintStr = TrainHudChrome.cleanPlainText(postmanComponent.isBothConfirmed()
+        String hintStr = TrainHudChrome.cleanPlainText(bothConfirmed
                 ? Component.translatable("screen.noellesroles.postman.exchanging")
                 : Component.translatable("screen.noellesroles.postman.hint"));
         String fitHint = SleeperModalChrome.truncatePlain(this.font, hintStr, this.imageWidth);
@@ -130,7 +133,7 @@ public class PostmanHandledScreen extends AbstractContainerScreen<PostmanScreenH
                 g, this.font, fitHint,
                 this.leftPos + (this.imageWidth - this.font.width(fitHint)) / 2,
                 this.topPos + this.imageHeight + 2,
-                postmanComponent.isBothConfirmed() ? MinigameUI.GREEN : SleeperModalChrome.TEXT_MUTED, false
+                bothConfirmed ? MinigameUI.GREEN : SleeperModalChrome.TEXT_MUTED, false
         );
 
         updateButtonState();
@@ -144,14 +147,14 @@ public class PostmanHandledScreen extends AbstractContainerScreen<PostmanScreenH
 
     private void updateButtonState() {
         if (confirmButton == null) return;
-        if (!hasMatchingDelivery()) {
+        if (menu.getTargetPlayerUuid() == null) {
             confirmButton.active = false;
             return;
         }
-        initialSyncTicks = 0;
-        boolean isReceiver = postmanComponent.isReceiver;
-        boolean myConfirmed = isReceiver ? postmanComponent.targetConfirmed : postmanComponent.senderConfirmed;
-        boolean bothConfirmed = postmanComponent.isBothConfirmed();
+        boolean synced = hasMatchingDelivery();
+        boolean isReceiver = synced ? postmanComponent.isReceiver : menu.isInitialReceiver();
+        boolean myConfirmed = synced && (isReceiver ? postmanComponent.targetConfirmed : postmanComponent.senderConfirmed);
+        boolean bothConfirmed = synced && postmanComponent.isBothConfirmed();
         confirmButton.active = !myConfirmed && !bothConfirmed;
         if (myConfirmed) {
             confirmButton.setMessage(Component.translatable("screen.noellesroles.postman.confirmed"));
@@ -161,7 +164,7 @@ public class PostmanHandledScreen extends AbstractContainerScreen<PostmanScreenH
     }
 
     private void onConfirm() {
-        if (!hasMatchingDelivery()) return;
+        if (menu.getTargetPlayerUuid() == null) return;
         ClientPlayNetworking.send(new PostmanC2SPacket(PostmanC2SPacket.Action.CONFIRM, menu.getTargetPlayerUuid()));
         updateButtonState();
     }
@@ -172,10 +175,8 @@ public class PostmanHandledScreen extends AbstractContainerScreen<PostmanScreenH
         if (minecraft != null && minecraft.player != null) {
             this.postmanComponent = AyayayaPlayerComponent.KEY.getNullable(minecraft.player);
         }
+        // Server stillValid() owns container closure so delayed sparse-slot sync never auto-closes the screen.
         updateButtonState();
-        if (!hasMatchingDelivery() && initialSyncTicks-- <= 0) {
-            this.onClose();
-        }
     }
 
     @Override

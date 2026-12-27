@@ -362,6 +362,9 @@ class io/wifi/starrailexpress/cca/SREWorldBlackoutComponent public java/lang/Obj
   method triggerBlackout public (Lnet/minecraft/core/BlockPos;IZI)Z - -
   method triggerBlackout public (ZI)Z - -
   method sync public ()V - -
+  method shouldAffectPlayer public (Lnet/minecraft/server/level/ServerPlayer;)Z - -
+  method isIndependentNeutralWithKillerInstinct public,static (Lio/wifi/starrailexpress/api/SRERole;)Z - -
+  method isBlackoutExemptRole public,static (Lio/wifi/starrailexpress/api/SRERole;Lnet/minecraft/world/entity/player/Player;)Z - -
   method getMaxDuration public,static (Lnet/minecraft/world/level/Level;)I - -
   method getInstance public,static (Lnet/minecraft/world/entity/player/Player;)Lio/wifi/starrailexpress/cca/SREWorldBlackoutComponent; - -
   method getInstance public,static (Lnet/minecraft/world/level/Level;)Lio/wifi/starrailexpress/cca/SREWorldBlackoutComponent; - -

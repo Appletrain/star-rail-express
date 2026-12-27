@@ -2119,7 +2119,7 @@
   "item.noellesroles.camera_shears.tooltip": "右鍵點擊攝像頭將其破壞！",
   "item.noellesroles.rope": "繩索",
   "item.noellesroles.rope.tooltip.durability": "耐久度: %s/%s",
-  "item.noellesroles.rope.tooltip.use": "右鍵：將前方直線距離10格內最近的玩家拉到自己身前",
+  "item.noellesroles.rope.tooltip.use": "右鍵：將前方直線距離20格內最近的玩家隔牆拉到自己身前",
   "item.noellesroles.rope.no_durability": "繩索已損壞！",
   "item.noellesroles.rope.on_cooldown": "繩索正在冷卻中！",
   "item.noellesroles.rope.no_target": "前方沒有可拉取的目標！",

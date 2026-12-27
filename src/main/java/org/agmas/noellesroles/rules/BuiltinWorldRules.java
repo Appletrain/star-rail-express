@@ -92,13 +92,21 @@ public final class BuiltinWorldRules implements RoleWorldRules {
         }
         if (SRE.isLobby)
             return null;
-        if (!viewee.isInvisible())
-            return null;
         if (viewer.isCreative() && viewer.hasPermissions(2)) {
             return false;
         }
         var gamecca = SREGameWorldComponent.getInstance(viewer.level());
         if (!gamecca.isRunning())
+            return null;
+        if (viewee != viewer && !viewer.isSpectator() && viewee.hasEffect(ModEffects.WRAITH_DIMENSION)) {
+            if (viewee.hasEffect(ModEffects.WRAITH_MANIFEST)
+                    || org.agmas.noellesroles.game.roles.killer.wraith_assassin.WraithAssassinPlayerComponent
+                            .canPerceiveWraith(viewer)) {
+                return false;
+            }
+            return true;
+        }
+        if (!viewee.isInvisible())
             return null;
         if (!viewer.isSpectator()) {
             if (gamecca.isKillerTeam(viewee) && gamecca.isKillerTeam(viewer) && gamecca.canSeeKillerTeammate(viewer)) {

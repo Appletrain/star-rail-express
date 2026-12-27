@@ -806,7 +806,7 @@ public class ModRoles {
     public static SRERole MAGICIAN = new NormalRole(MAGICIAN_ID, new Color(255, 165, 0).getRGB(), true,
             false, SRERole.MoodType.REAL, TMMRoles.CIVILIAN.getMaxSprintTime(), false
     ).setComponentKey(MagicianPlayerComponent.KEY).setCanPickUpRevolver(true).setCanSeeCoin(true)
-            .setCanSeeTeammateKillerRole(false).setNeutrals(false)
+            .setCanSeeTeammateKillerRole(false).setNeutrals(false).setCanIgnoreBlackout(true)
             .setKillerTeammateScreenVisibility(true, true).setCanBeRandomedByOtherRoles(false).setDefaultEnableChance(2500)
             .setDefaultEnableNeededPlayerCount(16).setHiddenForRoleRotation(true);
     public static SRERole CLOCKMAKER = new NormalRole(CLOCKMAKER_ID, new Color(218, 165, 32).getRGB(), true,

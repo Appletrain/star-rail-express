@@ -108,7 +108,7 @@
   "item.noellesroles.dream_blackout.desc": "Dream's exclusive ability (takes effect on purchase, never enters the inventory). Buying it instantly extinguishes all lights within a 30-block radius around you, triggering the standard blackout blindness. Same cooldown as the regular blackout.",
   "item.noellesroles.dream_wine.desc": "Wine brewed with Dream's Brew skill. Drink to turn invisible for 10s, during which you can neither attack nor be hurt.",
   "item.noellesroles.throwing_knife.desc": "Press Q to throw. Right-click to raise the knife and perform a kill.",
-  "item.noellesroles.rope.desc": "Exclusive item for Rescuer. Right-click to pull the closest player in a straight line in front of you towards you.",
+  "item.noellesroles.rope.desc": "Exclusive item for Rescuer. Right-click to pull the closest player within a 20-block straight line in front of you towards you (works through walls).",
   "item.noellesroles.extinguisher.desc": "Exclusive item for Firefighter. Has 5 durability. Right-click or hold right-click to spray a player. Sprayed players receive Slowness and Blindness. Can remove gasoline poured by Arsonist.",
   "item.noellesroles.passbook.desc": "Exclusive item for Accountant. Right-click to deposit money (max 300 gold). The passbook is passed to a nearby good player when the Accountant dies. The passbook can be dropped.",
   "item.noellesroles.alchemy_material.desc": "Exclusive item for Alchemist, used to craft potions.",

@@ -215,7 +215,7 @@ public final class NocturnalBlackoutLighting {
         SRERole role = SREClient.gameComponent != null
                 ? SREClient.gameComponent.getDisplayRole(player)
                 : SREClient.getCachedPlayerRole();
-        if (role != null && (role.canUseKiller() || role.isNeutralForKiller() || role.canIgnoreBlackout(player))) {
+        if (SREWorldBlackoutComponent.isBlackoutExemptRole(role, player)) {
             return true;
         }
         return SREClient.instinctLightLevel > 0.02f

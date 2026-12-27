@@ -7,6 +7,7 @@ import io.wifi.starrailexpress.cca.SREPlayerShopComponent;
 import io.wifi.starrailexpress.cca.SRERoleDataPlayerComponent;
 import io.wifi.starrailexpress.game.GameConstants;
 import io.wifi.starrailexpress.game.GameLifecycleManager;
+import io.wifi.starrailexpress.game.GameUtils;
 import io.wifi.starrailexpress.index.tag.TMMItemTags;
 import io.wifi.starrailexpress.progression.ProgressionDataManager;
 import net.minecraft.resources.ResourceLocation;
@@ -78,7 +79,7 @@ public class RoleMethodDispatcher {
                     for (int i = 0, n = levelPlayers.size(); i < n; i++) {
                         Player a = levelPlayers.get(i);
                         SRERole aRole = getCurrentRole(a);
-                        if (aRole != null && aRole.canUseKiller() && !aRole.isNeutrals() && !aRole.isInnocent()) {
+                        if (GameUtils.isPlayerAliveAndSurvival(a) && aRole != null && aRole.isKiller()) {
                             var killerShop = SREPlayerShopComponent.KEY.get(a);
                             killerShop.award(killerGain, LedgerCategory.QUEST_REWARD);
                         }
@@ -88,6 +89,22 @@ public class RoleMethodDispatcher {
             role.onFinishQuest(player, quest);
         }
         QuestEvents.AFTER_QUEST.invoker().finish(player, quest, taskStreak, isParallelTask);
+    }
+    public static boolean awardAliveKillersForMinigame(ServerPlayer completer) {
+        if (completer == null) return false;
+        SRERole completerRole = getCurrentRole(completer);
+        if (completerRole == null || !completerRole.isKiller()) return false;
+        int killerGain = SREConfig.instance().killerTaskIncome;
+        if (killerGain <= 0) return true;
+        List<ServerPlayer> levelPlayers = completer.serverLevel().players();
+        for (int i = 0, n = levelPlayers.size(); i < n; i++) {
+            ServerPlayer candidate = levelPlayers.get(i);
+            SRERole candidateRole = getCurrentRole(candidate);
+            if (GameUtils.isPlayerAliveAndSurvival(candidate) && candidateRole != null && candidateRole.isKiller()) {
+                SREPlayerShopComponent.KEY.get(candidate).award(killerGain, LedgerCategory.MINIGAME_REWARD);
+            }
+        }
+        return true;
     }
     public static void callOnFinishQuest(Player player, String quest) { callOnFinishQuest(player, quest, 0); }
     public static void onStartGame(ServerLevel serverLevel) { resetAllRoleStates(serverLevel); }

@@ -455,10 +455,14 @@ public class TouhouHandlers {
           final var level = player.serverLevel();
           final var gw = SREGameWorldComponent.KEY.getNullable(level);
           if (gw == null || !gw.isRunning() || !GameUtils.isPlayerAliveAndSurvival(player)) { return false; }
-          var target = PlayerAim.find(player, 20.0D, candidate -> !candidate.hasEffect(ModEffects.SAFE_TIME)
+          var target = PlayerAim.find(player, 20.0D, 0.5D, candidate -> !candidate.hasEffect(ModEffects.SAFE_TIME)
               && !TargetSelectionFilter.isServerTargetBlocked(player, candidate.getUUID()));
-          if (target == null) { return false; }
-          // The caster is solid on the server. Test the landing space in front, never the caster's own box.
+          if (target == null) {
+            player.displayClientMessage(
+                Component.translatable("item.noellesroles.rope.no_target").withStyle(ChatFormatting.YELLOW), true);
+            return false;
+          }
+          // Prefer an unobstructed spot in front of the caster; when hugging a wall, fall back to the caster's position.
           var forward = Vec3.directionFromRotation(0.0F, player.getYHeadRot());
           for (double distance : new double[]{1.0D, 0.8D, 0.65D}) {
             var destination = player.position().add(forward.scale(distance));
@@ -469,7 +473,13 @@ public class TouhouHandlers {
             RopeItem.teleportPlayer(target, destination.x, destination.y, destination.z);
             return true;
           }
-          return false;
+          var fallbackPos = player.position();
+          var fallbackBox = target.getBoundingBox().move(fallbackPos.subtract(target.position()));
+          if (!level.getWorldBorder().isWithinBounds(fallbackBox)) { return false; }
+          target.setLastHurtByMob(player);
+          target.setLastHurtByPlayer(player);
+          RopeItem.teleportPlayer(target, fallbackPos.x, fallbackPos.y, fallbackPos.z);
+          return true;
         }).cooldownSeconds(90).announceToSelf(true).showOnHud(true).shifted(true).build());
     RoleSkill.register(MountainRoles.NITORI, RoleSkill.skill(SRE.id("nitori_exchange"), "skill.noellesroles.nitori_exchange",
         context -> {

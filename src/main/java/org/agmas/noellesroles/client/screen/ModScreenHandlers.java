@@ -8,11 +8,11 @@ import net.minecraft.resources.ResourceLocation;
 import org.agmas.noellesroles.Noellesroles;
 import java.util.UUID;
 public class ModScreenHandlers {
-    public static final ExtendedScreenHandlerType<PostmanScreenHandler, UUID> POSTMAN_SCREEN_HANDLER =
+    public static final ExtendedScreenHandlerType<PostmanScreenHandler, PostmanScreenHandler.OpenData> POSTMAN_SCREEN_HANDLER =
         Registry.register(BuiltInRegistries.MENU, ResourceLocation.fromNamespaceAndPath(Noellesroles.MOD_ID, "postman"),
             new ExtendedScreenHandlerType<>(
                 (syncId, playerInventory, data) -> new PostmanScreenHandler(syncId, playerInventory, data),
-                UUIDUtil.STREAM_CODEC.cast()
+                PostmanScreenHandler.OpenData.STREAM_CODEC
             )
         );
     public static final ExtendedScreenHandlerType<DetectiveInspectScreenHandler, UUID> DETECTIVE_INSPECT_SCREEN_HANDLER =

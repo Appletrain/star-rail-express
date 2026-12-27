@@ -80,35 +80,71 @@ public final class BugfixWave2GameTest implements FabricGameTest {
     public void onlyKillerTasksPayEveryKillerOnce(GameTestHelper helper) {
         var world = helper.getLevel();
         var game = SREGameWorldComponent.KEY.get(world);
+        var areas = io.wifi.starrailexpress.cca.AreasWorldComponent.KEY.get(world);
         var config = SREConfig.instance();
         int previousIncome = config.killerTaskIncome;
+        boolean previousMinigameEnabled = areas.areasSettings.minigameQuestEnabled;
+        var previousStatus = game.getGameStatus();
         try (var first = new TestPlayer(world, "quest_killer1");
              var second = new TestPlayer(world, "quest_killer2");
+             var deadKiller = new TestPlayer(world, "quest_killer_dead");
              var civilian = new TestPlayer(world, "quest_civilian");
              var neutral = new TestPlayer(world, "quest_neutral")) {
             config.killerTaskIncome = 5;
+            game.setGameStatus(GameStatus.ACTIVE);
+            first.setGameMode(GameType.ADVENTURE);
+            second.setGameMode(GameType.ADVENTURE);
+            deadKiller.setGameMode(GameType.SPECTATOR);
+            civilian.setGameMode(GameType.ADVENTURE);
+            neutral.setGameMode(GameType.ADVENTURE);
             game.addRole(first, TMMRoles.KILLER, false);
             game.addRole(second, TMMRoles.KILLER, false);
+            game.addRole(deadKiller, TMMRoles.KILLER, false);
             game.addRole(civilian, TMMRoles.CIVILIAN, false);
             game.addRole(neutral, ModRoles.COMMANDER, false);
-            var shops = List.of(first, second, civilian, neutral).stream().map(SREPlayerShopComponent.KEY::get).toList();
+            var shops = List.of(first, second, deadKiller, civilian, neutral).stream()
+                    .map(SREPlayerShopComponent.KEY::get).toList();
             shops.forEach(shop -> shop.initializeBalance(0));
             int personal = config.civilianTaskReward;
 
             RoleMethodDispatcher.callOnFinishQuest(first, "sleep", 3, false);
-            helper.assertTrue(shops.stream().map(shop -> shop.balance).toList().equals(List.of(5, 5, 0, 0)),
-                    "Killer and teammate must each get five coins without a streak bonus");
+            helper.assertTrue(shops.stream().map(shop -> shop.balance).toList().equals(List.of(5, 5, 0, 0, 0)),
+                    "Only alive killers must each get five coins without a streak bonus");
             RoleMethodDispatcher.callOnFinishQuest(civilian, "sleep");
-            helper.assertTrue(shops.stream().map(shop -> shop.balance).toList().equals(List.of(5, 5, personal, 0)),
+            helper.assertTrue(shops.stream().map(shop -> shop.balance).toList().equals(List.of(5, 5, 0, personal, 0)),
                     "Civilian task must pay only the civilian");
             RoleMethodDispatcher.callOnFinishQuest(neutral, "sleep");
-            helper.assertTrue(shops.stream().map(shop -> shop.balance).toList().equals(List.of(5, 5, personal, personal)),
+            helper.assertTrue(shops.stream().map(shop -> shop.balance).toList().equals(List.of(5, 5, 0, personal, personal)),
                     "Neutral task must pay only the neutral");
             RoleMethodDispatcher.callOnFinishQuest(second, "sleep", 0, true);
-            helper.assertTrue(shops.stream().map(shop -> shop.balance).toList().equals(List.of(10, 10, personal, personal)),
-                    "Parallel killer task must also pay both killers exactly once");
+            helper.assertTrue(shops.stream().map(shop -> shop.balance).toList().equals(List.of(10, 10, 0, personal, personal)),
+                    "Parallel killer task must pay all alive killers once and skip dead killers");
+
+            areas.areasSettings.minigameQuestEnabled = true;
+            var minigame = io.wifi.starrailexpress.cca.SREPlayerMinigameTaskComponent.KEY.get(first);
+            minigame.init();
+            minigame.pendingMinigameTasks = 1;
+            minigame.targetMinigameId = "test_minigame";
+            BlockPos taskPos = first.blockPosition();
+            minigame.beginQuestSession(first, taskPos, "test_minigame", false);
+            // Advance session opened timestamp past MIN_COMPLETION_TICKS by stepping the server level or overriding openedAt
+            // via direct tick progression isn't needed if we advance world time; run 12 ticks on level.
+            long prevTime = world.getGameTime();
+            try {
+                var f = io.wifi.starrailexpress.cca.SREPlayerMinigameTaskComponent.class.getDeclaredField("activeSessionOpenedAt");
+                f.setAccessible(true);
+                f.setLong(minigame, prevTime - io.wifi.starrailexpress.cca.SREPlayerMinigameTaskComponent.MIN_COMPLETION_TICKS - 1L);
+            } catch (ReflectiveOperationException e) {
+                throw new AssertionError(e);
+            }
+            helper.assertTrue(minigame.onMinigameBlockCompleted(first, taskPos, 1, "test_minigame"),
+                    "Killer minigame completion should settle");
+            helper.assertTrue(shops.stream().map(shop -> shop.balance).toList().equals(List.of(15, 15, 0, personal, personal)),
+                    "Killer minigame completion must also pay every alive killer five coins and skip dead killers");
         } finally {
             config.killerTaskIncome = previousIncome;
+            areas.areasSettings.minigameQuestEnabled = previousMinigameEnabled;
+            game.setGameStatus(previousStatus);
             game.clearRoleMap(false);
         }
         helper.succeed();

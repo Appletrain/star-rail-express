@@ -2,6 +2,7 @@
 package io.wifi.starrailexpress.cca;
 
 import io.wifi.starrailexpress.api.RoundRules;
+import io.wifi.starrailexpress.api.SRERole;
 import io.wifi.starrailexpress.SRE;
 import io.wifi.starrailexpress.game.GameConstants;
 import io.wifi.starrailexpress.game.GameUtils;
@@ -28,7 +29,10 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import org.agmas.noellesroles.game.roles.innocence.fool.TarotAssemblyManager;
+import org.agmas.noellesroles.game.roles.innocence.magician.MagicianPlayerComponent;
+import org.agmas.noellesroles.role.ModRoles;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 import org.ladysnake.cca.api.v3.component.ComponentKey;
 import org.ladysnake.cca.api.v3.component.ComponentRegistry;
 import org.ladysnake.cca.api.v3.component.sync.AutoSyncedComponent;
@@ -54,12 +58,14 @@ public class SREWorldBlackoutComponent implements AutoSyncedComponent, ServerTic
         this.blackouts.clear();
         this.blackOutRemainingTicks = 0;
         this.blackoutEffectRemainingTicks = 0;
+        maintainExemptBlackoutEffects(false);
         sync();
     }
     @Override public void serverTick() {
         if (!world.isClientSide) {
             if (world.getServer().tickRateManager().isFrozen()) { return; }
         }
+        boolean wasActive = this.blackOutRemainingTicks > 0;
         this.blackOutRemainingTicks = 0;
         if (!this.blackouts.isEmpty()) {
             for (int i = 0; i < this.blackouts.size(); i++) {
@@ -74,13 +80,18 @@ public class SREWorldBlackoutComponent implements AutoSyncedComponent, ServerTic
             if (this.blackouts.isEmpty()) {
                 this.blackOutRemainingTicks = 0;
                 this.blackoutEffectRemainingTicks = 0;
+                maintainExemptBlackoutEffects(false);
                 sync();
             } else {
                 this.blackoutEffectRemainingTicks = stepBlackoutEffectRemaining(
                         this.blackoutEffectRemainingTicks, this.blackOutRemainingTicks, true);
+                maintainExemptBlackoutEffects(true);
             }
         } else {
             this.blackoutEffectRemainingTicks = 0;
+            if (wasActive) {
+                maintainExemptBlackoutEffects(false);
+            }
         }
     }
     public boolean isBlackoutActive() { return this.blackOutRemainingTicks > 0; }
@@ -103,6 +114,9 @@ public class SREWorldBlackoutComponent implements AutoSyncedComponent, ServerTic
         }
         if (haveSound)
             playBlackoutSound();
+        if (isBlackoutActive()) {
+            maintainExemptBlackoutEffects(true);
+        }
         sync();
         return true;
     }
@@ -122,16 +136,66 @@ public class SREWorldBlackoutComponent implements AutoSyncedComponent, ServerTic
         }
         if (haveSound)
             playBlackoutSound();
+        if (isBlackoutActive()) {
+            maintainExemptBlackoutEffects(true);
+        }
         sync();
         return true;
     }
     public void sync() { KEY.sync(this.world); }
+    public static boolean isIndependentNeutralWithKillerInstinct(@Nullable SRERole role) {
+        return role != null
+                && !role.isInnocent()
+                && !role.canUseKiller()
+                && !role.isNeutralForKiller()
+                && !role.isNeutralForInnocent()
+                && role.canUseInstinct();
+    }
+    public static boolean isBlackoutExemptRole(@Nullable SRERole role, @Nullable Player player) {
+        return role != null && (role.canUseKiller()
+                || role.isNeutralForKiller()
+                || role.canIgnoreBlackout(player)
+                || isIndependentNeutralWithKillerInstinct(role));
+    }
+    private static void cleanseBlackoutDebuffs(ServerPlayer player) {
+        if (player.hasEffect(MobEffects.DARKNESS)) {
+            player.removeEffect(MobEffects.DARKNESS);
+        }
+        if (player.hasEffect(MobEffects.BLINDNESS)) {
+            player.removeEffect(MobEffects.BLINDNESS);
+        }
+    }
+    private void maintainExemptBlackoutEffects(boolean blackoutActive) {
+        if (!(this.world instanceof ServerLevel serverWorld)) {
+            return;
+        }
+        SREGameWorldComponent gw = SREGameWorldComponent.KEY.get(serverWorld);
+        for (ServerPlayer player : serverWorld.players()) {
+            if (!blackoutActive) {
+                MagicianPlayerComponent.syncBlackoutEffects(player, false);
+                continue;
+            }
+            if (!GameUtils.isPlayerAliveAndSurvival(player)) {
+                MagicianPlayerComponent.syncBlackoutEffects(player, false);
+                continue;
+            }
+            SRERole role = gw.getRole(player);
+            if (role == null) {
+                continue;
+            }
+            if (ModRoles.MAGICIAN_ID.equals(role.identifier())) {
+                MagicianPlayerComponent.syncBlackoutEffects(player, true);
+            } else if (isIndependentNeutralWithKillerInstinct(role)) {
+                cleanseBlackoutDebuffs(player);
+            }
+        }
+    }
     public boolean shouldAffectPlayer(ServerPlayer player) {
         if (player == null || !GameUtils.isPlayerAliveAndSurvival(player)) {
             return false;
         }
         final var role = SREGameWorldComponent.KEY.get(this.world).getRole(player);
-        return role != null && !role.canUseKiller() && !role.isNeutralForKiller() && !role.canIgnoreBlackout(player);
+        return role != null && !isBlackoutExemptRole(role, player);
     }
     private static boolean applyAtLeastDuration(ServerPlayer player, Holder<MobEffect> effect, int durationTicks) {
         if (durationTicks <= 0) {
@@ -172,6 +236,7 @@ public class SREWorldBlackoutComponent implements AutoSyncedComponent, ServerTic
             this.blackoutEffectRemainingTicks = Math.max(this.blackoutEffectRemainingTicks, effectTicks);
         }
         if (this.world instanceof ServerLevel serverWorld) {
+            SREGameWorldComponent gw = SREGameWorldComponent.KEY.get(serverWorld);
             for (ServerPlayer player : serverWorld.players()) {
                 if (!GameUtils.isPlayerAliveAndSurvival(player)) {
                     continue;
@@ -179,9 +244,16 @@ public class SREWorldBlackoutComponent implements AutoSyncedComponent, ServerTic
                 if (TarotAssemblyManager.isInTarotMeeting(player)) {
                     continue;
                 }
+                SRERole role = gw.getRole(player);
                 if (shouldAffectPlayer(player)) {
                     applyAtLeastDuration(player, MobEffects.BLINDNESS, effectTicks);
                     applyAtLeastDuration(player, MobEffects.DARKNESS, effectTicks);
+                } else if (role != null) {
+                    if (ModRoles.MAGICIAN_ID.equals(role.identifier())) {
+                        MagicianPlayerComponent.syncBlackoutEffects(player, true);
+                    } else if (isIndependentNeutralWithKillerInstinct(role)) {
+                        cleanseBlackoutDebuffs(player);
+                    }
                 }
                 sendBlackoutSound(player);
             }

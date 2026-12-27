@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package org.agmas.noellesroles.content.item;
 import io.wifi.starrailexpress.SRE;
+import io.wifi.starrailexpress.api.TargetSelectionFilter;
+import io.wifi.starrailexpress.game.GameUtils;
 import io.wifi.starrailexpress.util.AdventureUsable;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.particles.ParticleTypes;
@@ -18,11 +20,12 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.TooltipFlag;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.AABB;
+import org.agmas.noellesroles.init.ModEffects;
 import java.util.List;
 public class RopeItem extends Item implements AdventureUsable {
     private static final int MAX_DURABILITY = 2;
     private static final int SUCCESS_COOLDOWN = 5 * 20;
-    private static final int MAX_DISTANCE = 12;
+    public static final int MAX_DISTANCE = 20;
     private static final int TARGET_IMMUNITY_DURATION = 10 * 20;
     private static final java.util.Map<java.util.UUID, Long> ropeImmunityMap = new java.util.HashMap<>();
     public RopeItem(Properties settings) { super(settings); }
@@ -67,34 +70,37 @@ public class RopeItem extends Item implements AdventureUsable {
         return InteractionResultHolder.success(stack);
     }
     public static Player findTargetedPlayerInView(Level world, Player player, double bestDistance) {
+        double maxRange = Math.min(bestDistance, MAX_DISTANCE);
+        double closestDistance = maxRange + 1.0E-6;
         Player targetedPlayer = null;
         var eyePos = player.getEyePosition(1.0f);
         var viewVector = player.getViewVector(1.0f);
         for (Player target : world.players()) {
             if (target == player)
                 continue;
-            if (!target.isAlive())
+            if (!target.isAlive() || target.isCreative() || target.isSpectator())
                 continue;
-            if (target.isCreative())
+            if (!GameUtils.isPlayerAliveAndSurvival(target) || target.hasEffect(ModEffects.SAFE_TIME))
                 continue;
-            if (target.isSpectator())
+            if (player instanceof ServerPlayer sp
+                    && TargetSelectionFilter.isServerTargetBlocked(sp, target.getUUID()))
                 continue;
             Long lastPulledTime = ropeImmunityMap.get(target.getUUID());
             if (lastPulledTime != null) {
                 long timeSincePulled = System.currentTimeMillis() - lastPulledTime;
-                if (timeSincePulled < TARGET_IMMUNITY_DURATION * 50) { continue; }
+                if (timeSincePulled < TARGET_IMMUNITY_DURATION * 50L) { continue; }
             }
             double distance = player.distanceTo(target);
-            if (distance > MAX_DISTANCE || !player.hasLineOfSight(target))
+            if (distance > maxRange)
                 continue;
             var targetBB = target.getBoundingBox().inflate(0.5);
-            if (isLineIntersectsBox(eyePos, viewVector, targetBB, distance)) {
+            if (isLineIntersectsBox(eyePos, viewVector, targetBB, maxRange + 1.0)) {
                 var toEyePos = target.position().subtract(eyePos);
                 double projection = toEyePos.dot(viewVector);
                 var closestPointOnRay = eyePos.add(viewVector.scale(projection));
                 double perpendicularDistance = target.position().distanceTo(closestPointOnRay);
-                if (perpendicularDistance < 2.0 && distance < bestDistance) {
-                    bestDistance = distance;
+                if (perpendicularDistance < 2.0 && distance <= closestDistance) {
+                    closestDistance = distance;
                     targetedPlayer = target;
                 }
             }
@@ -149,7 +155,7 @@ public class RopeItem extends Item implements AdventureUsable {
             double height = dimensions.height();
             var candidateBox = new AABB(targetPos.x - width / 2, targetPos.y, targetPos.z - width / 2,
                     targetPos.x + width / 2, targetPos.y + height, targetPos.z + width / 2);
-            if (level.noCollision(target, candidateBox)) {
+            if (level.getWorldBorder().isWithinBounds(candidateBox) && level.noCollision(target, candidateBox)) {
                 lastValidBox = candidateBox;
                 lastValidPos = targetPos;
             } else {

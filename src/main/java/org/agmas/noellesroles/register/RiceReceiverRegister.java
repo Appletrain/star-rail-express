@@ -506,7 +506,8 @@ public class RiceReceiverRegister {
                 // Normal sparse-slot sync is batched. Send each owner their state before the menu packet.
                 ModComponents.AYAYAYA.syncWith(sender, sender.asComponentProvider());
                 ModComponents.AYAYAYA.syncWith(serverTarget, serverTarget.asComponentProvider());
-                if (!openDeliveryMenu(sender, serverTarget.getUUID()) || !openDeliveryMenu(serverTarget, sender.getUUID())) {
+                if (!openDeliveryMenu(sender, serverTarget.getUUID(), serverTarget.getName().getString(), false)
+                        || !openDeliveryMenu(serverTarget, sender.getUUID(), sender.getName().getString(), true)) {
                     closeAndCancelDelivery(sender, postmanComp);
                     closeAndCancelDelivery(serverTarget, targetComp);
                     deliveryError(sender, "delivery_cancelled");
@@ -580,16 +581,17 @@ public class RiceReceiverRegister {
                 .withStyle(ChatFormatting.RED), true);
     }
 
-    private static boolean openDeliveryMenu(ServerPlayer owner, UUID partner) {
-        return owner.openMenu(new ExtendedScreenHandlerFactory<UUID>() {
+    private static boolean openDeliveryMenu(ServerPlayer owner, UUID partner, String partnerName, boolean isReceiver) {
+        var openData = new PostmanScreenHandler.OpenData(partner, partnerName == null ? "" : partnerName, isReceiver);
+        return owner.openMenu(new ExtendedScreenHandlerFactory<PostmanScreenHandler.OpenData>() {
             @Override public Component getDisplayName() {
                 return Component.translatable("screen.noellesroles.postman.title");
             }
             @Override public PostmanScreenHandler createMenu(int syncId,
                     net.minecraft.world.entity.player.Inventory inventory, Player player) {
-                return new PostmanScreenHandler(syncId, inventory, partner);
+                return new PostmanScreenHandler(syncId, inventory, openData);
             }
-            @Override public UUID getScreenOpeningData(ServerPlayer player) { return partner; }
+            @Override public PostmanScreenHandler.OpenData getScreenOpeningData(ServerPlayer player) { return openData; }
         }).isPresent();
     }
 

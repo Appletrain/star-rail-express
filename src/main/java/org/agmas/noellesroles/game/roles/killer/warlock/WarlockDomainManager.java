@@ -129,13 +129,23 @@ public final class WarlockDomainManager {
         ServerLevel level = warlock.serverLevel();
         WarlockDomainSceneBuilder.buildOnce(level, BlockPos.containing(DOMAIN_X, DOMAIN_Y, DOMAIN_Z));
         ActiveDomain domain = new ActiveDomain(warlock.getUUID(), level, level.getGameTime() + DURATION_TICKS);
-        pullIn(domain, warlock, DOMAIN_X, DOMAIN_Z, true);
+        domain.returnPositions.put(warlock.getUUID(), new ReturnPos(
+                warlock.getX(), warlock.getY(), warlock.getZ(), warlock.getYRot(), warlock.getXRot()));
+        domain.returnPositions.put(victim.getUUID(), new ReturnPos(
+                victim.getX(), victim.getY(), victim.getZ(), victim.getYRot(), victim.getXRot()));
+        domain.victims.add(victim.getUUID());
+        // Register active domain membership before teleporting so any synchronous OOB hook already sees immunity.
+        ACTIVE.put(warlock.getUUID(), domain);
+        try {
+            pullIn(domain, warlock, DOMAIN_X, DOMAIN_Z, true);
+            pullIn(domain, victim, DOMAIN_X + 8.0D, DOMAIN_Z, false);
+        } catch (RuntimeException failure) {
+            ACTIVE.remove(warlock.getUUID());
+            throw failure;
+        }
         // 保留诅咒标记直至领域结束（并确保至少持续到领域结束），以便域内击杀触发咒杀赏金
         comp.cursedPlayers.merge(victim.getUUID(), domain.endTick, Math::max);
         comp.essences.remove(victim.getUUID());
-        domain.victims.add(victim.getUUID());
-        pullIn(domain, victim, DOMAIN_X + 8.0D, DOMAIN_Z, false);
-        ACTIVE.put(warlock.getUUID(), domain);
         comp.domainOpen = true;
         comp.domainEndTick = domain.endTick;
         comp.sync();
@@ -215,45 +225,48 @@ public final class WarlockDomainManager {
         player.removeEffect(MobEffects.MOVEMENT_SPEED);
     }
     private static void end(ActiveDomain domain, MinecraftServer server, boolean brokenByDeath) {
-        ACTIVE.remove(domain.warlock);
         ServerLevel level = domain.level;
-        for (Map.Entry<UUID, ReturnPos> entry : domain.returnPositions.entrySet()) {
-            UUID participantUuid = entry.getKey();
-            ServerPlayer participant = server.getPlayerList().getPlayer(participantUuid);
-            ReturnPos pos = entry.getValue();
-            if (participant == null || participant.hasDisconnected()) {
-                PENDING_OFFLINE_RETURNS.put(participantUuid, new OfflineReturn(
-                        level.dimension(), pos.x(), pos.y(), pos.z(), pos.yaw(), pos.pitch()));
-                continue;
-            }
-            PENDING_OFFLINE_RETURNS.remove(participantUuid);
-            removeDomainEffects(participant);
-            if (!participant.isSpectator()) {
-                participant.teleportTo(level, pos.x(), pos.y(), pos.z(), Set.of(), pos.yaw(), pos.pitch());
-                participant.setDeltaMovement(0.0D, 0.0D, 0.0D);
-                participant.fallDistance = 0.0F;
-                participant.addEffect(new MobEffectInstance(ModEffects.BLACK_MONITOR, 15, 0, false, false, false));
-                participant.displayClientMessage(Component.translatable(brokenByDeath
-                                ? "message.noellesroles.warlock.domain_broken"
-                                : "message.noellesroles.warlock.domain_end").withStyle(ChatFormatting.GRAY), true);
-            }
-        }
-        for (PlayerBodyEntity body : level.getEntities(TMMEntities.PLAYER_BODY, domainBounds().inflate(8.0D), e -> true)) {
-            UUID owner = body.getPlayerUuid();
-            ReturnPos pos = owner == null ? null : domain.returnPositions.get(owner);
-            if (pos != null) { body.teleportTo(pos.x(), pos.y(), pos.z()); }
-        }
-        ServerPlayer warlock = server.getPlayerList().getPlayer(domain.warlock);
-        if (warlock != null) {
-            WarlockPlayerComponent comp = WarlockPlayerComponent.KEY.getNullable(warlock);
-            if (comp != null) {
-                for (UUID victimUuid : domain.victims) {
-                    comp.cursedPlayers.remove(victimUuid);
+        try {
+            for (Map.Entry<UUID, ReturnPos> entry : domain.returnPositions.entrySet()) {
+                UUID participantUuid = entry.getKey();
+                ServerPlayer participant = server.getPlayerList().getPlayer(participantUuid);
+                ReturnPos pos = entry.getValue();
+                if (participant == null || participant.hasDisconnected()) {
+                    PENDING_OFFLINE_RETURNS.put(participantUuid, new OfflineReturn(
+                            level.dimension(), pos.x(), pos.y(), pos.z(), pos.yaw(), pos.pitch()));
+                    continue;
                 }
-                comp.domainOpen = false;
-                comp.domainEndTick = 0;
-                comp.sync();
+                PENDING_OFFLINE_RETURNS.remove(participantUuid);
+                removeDomainEffects(participant);
+                if (!participant.isSpectator()) {
+                    participant.teleportTo(level, pos.x(), pos.y(), pos.z(), Set.of(), pos.yaw(), pos.pitch());
+                    participant.setDeltaMovement(0.0D, 0.0D, 0.0D);
+                    participant.fallDistance = 0.0F;
+                    participant.addEffect(new MobEffectInstance(ModEffects.BLACK_MONITOR, 15, 0, false, false, false));
+                    participant.displayClientMessage(Component.translatable(brokenByDeath
+                                    ? "message.noellesroles.warlock.domain_broken"
+                                    : "message.noellesroles.warlock.domain_end").withStyle(ChatFormatting.GRAY), true);
+                }
             }
+            for (PlayerBodyEntity body : level.getEntities(TMMEntities.PLAYER_BODY, domainBounds().inflate(8.0D), e -> true)) {
+                UUID owner = body.getPlayerUuid();
+                ReturnPos pos = owner == null ? null : domain.returnPositions.get(owner);
+                if (pos != null) { body.teleportTo(pos.x(), pos.y(), pos.z()); }
+            }
+            ServerPlayer warlock = server.getPlayerList().getPlayer(domain.warlock);
+            if (warlock != null) {
+                WarlockPlayerComponent comp = WarlockPlayerComponent.KEY.getNullable(warlock);
+                if (comp != null) {
+                    for (UUID victimUuid : domain.victims) {
+                        comp.cursedPlayers.remove(victimUuid);
+                    }
+                    comp.domainOpen = false;
+                    comp.domainEndTick = 0;
+                    comp.sync();
+                }
+            }
+        } finally {
+            ACTIVE.remove(domain.warlock);
         }
     }
     public static void forceEnd(UUID warlockUuid, MinecraftServer server) {

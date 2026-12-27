@@ -16,6 +16,7 @@ import io.wifi.starrailexpress.cca.SREPlayerPoisonComponent;
 import io.wifi.starrailexpress.cca.SREPlayerPsychoComponent;
 import io.wifi.starrailexpress.cca.SREPlayerShopComponent;
 import io.wifi.starrailexpress.cca.SREWeakArmorPlayerComponent;
+import io.wifi.starrailexpress.cca.SREWorldBlackoutComponent;
 import io.wifi.starrailexpress.event.OnPlayerDeathWithKiller;
 import io.wifi.starrailexpress.event.OnPlayerKilledPlayer;
 import io.wifi.starrailexpress.event.OnPlayerKilledPlayerIdentifier;
@@ -23,8 +24,10 @@ import io.wifi.starrailexpress.event.OnRevolverUsed;
 import io.wifi.starrailexpress.event.OnRoleSkillUse;
 import io.wifi.starrailexpress.game.LifecycleGameTest.TestPlayer;
 import io.wifi.starrailexpress.game.roles.SpecialGameModeRoles;
+import io.wifi.starrailexpress.index.TMMBlocks;
 import io.wifi.starrailexpress.index.TMMEntities;
 import io.wifi.starrailexpress.index.TMMItems;
+import io.wifi.starrailexpress.index.TMMProperties;
 import io.wifi.starrailexpress.index.TMMSounds;
 import io.wifi.starrailexpress.network.original.GunShootPayload;
 import io.wifi.starrailexpress.stats.PlayerStatsManager;
@@ -42,12 +45,15 @@ import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.effect.MobEffectInstance;
+import net.minecraft.world.effect.MobEffects;
+import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.UseAnim;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import org.agmas.harpymodloader.component.WorldModifierComponent;
 import org.agmas.noellesroles.client.screen.PostmanScreenHandler;
 import org.agmas.noellesroles.component.InfectedPlayerComponent;
@@ -239,9 +245,13 @@ public final class BuiltinSkillGameTest implements FabricGameTest {
                         "Missed six-block ray from " + sender.getEyePosition() + " along " + sender.getViewVector(1)
                                 + " to " + receiver.getBoundingBox());
                 senderNetwork.handle(open);
-                helper.assertTrue(sender.containerMenu instanceof PostmanScreenHandler
-                        && receiver.containerMenu instanceof PostmanScreenHandler
-                        && sender.getCooldowns().isOnCooldown(ModItems.DELIVERY_BOX), "Missing paired menus or cooldown");
+                helper.assertTrue(sender.containerMenu instanceof PostmanScreenHandler sm
+                        && receiver.containerMenu instanceof PostmanScreenHandler rm
+                        && sm.getInitialPartnerName().equals(receiver.getName().getString())
+                        && !sm.isInitialReceiver()
+                        && rm.getInitialPartnerName().equals(sender.getName().getString())
+                        && rm.isInitialReceiver()
+                        && sender.getCooldowns().isOnCooldown(ModItems.DELIVERY_BOX), "Missing paired menus, open data or cooldown");
                 sender.containerMenu.getSlot(0).set(new ItemStack(Items.APPLE));
                 receiver.closeContainer();
                 helper.assertTrue(sender.getInventory().countItem(Items.APPLE) == 1
@@ -266,7 +276,7 @@ public final class BuiltinSkillGameTest implements FabricGameTest {
     }
 
     @GameTest(template = EMPTY_STRUCTURE, batch = "role_items")
-    public void komachiCanPullThroughWallsButRopeCannot(GameTestHelper helper) {
+    public void komachiAndRopeCanPullThroughWallsUpToTwentyBlocks(GameTestHelper helper) {
         withTarget(helper, "pull_probe", (skills, target) -> {
             skills.as(THMiscRoles.KOMACHI);
             var player = skills.player;
@@ -281,22 +291,38 @@ public final class BuiltinSkillGameTest implements FabricGameTest {
             var landing = player.blockPosition().offset(0, 1, 1);
             var originalLanding = level.getBlockState(landing);
             try {
-                target.setPos(start.add(0, 0, 12.1));
-                helper.assertTrue(RopeItem.findTargetedPlayerInView(level, player, 20) == null, "Rope exceeded 12 blocks");
+                target.setPos(start.add(0, 0, 20.1));
+                helper.assertTrue(RopeItem.findTargetedPlayerInView(level, player, 25) == null,
+                        "Rope exceeded 20 blocks");
                 level.setBlockAndUpdate(wall, Blocks.STONE.defaultBlockState());
                 target.setPos(start.add(0, 0, 6));
                 helper.assertTrue(!player.hasLineOfSight(target)
-                        && RopeItem.findTargetedPlayerInView(level, player, 12) == null
-                        && PlayerAim.find(player, 6, player::hasLineOfSight) == null, "Wall failed to block rope or package");
+                        && PlayerAim.find(player, 6, player::hasLineOfSight) == null,
+                        "Wall failed to block line-of-sight package check");
+                helper.assertTrue(RopeItem.findTargetedPlayerInView(level, player, RopeItem.MAX_DISTANCE) == target,
+                        "Rope must target players through walls within 20 blocks (6 blocks)");
+                target.setPos(start.add(0, 0, 20));
+                helper.assertTrue(RopeItem.findTargetedPlayerInView(level, player, RopeItem.MAX_DISTANCE) == target,
+                        "Rope must target players through walls at 20 blocks");
+                player.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(ModItems.ROPE));
+                var ropeUse = ModItems.ROPE.use(level, player, InteractionHand.MAIN_HAND);
+                helper.assertTrue(ropeUse.getResult().consumesAction()
+                        && target.position().distanceTo(start) <= 2.0,
+                        "Rope failed to pull 20-block through-wall target");
+
                 target.setPos(start.add(0, 0, 20.1));
                 skills.shift("komachi_pull", false);
                 target.setPos(start.add(0, 0, 20));
-                helper.assertTrue(PlayerAim.find(player, 20, candidate -> true) == target,
+                helper.assertTrue(PlayerAim.find(player, 20, 0.5, candidate -> true) == target,
                         "Missed 20-block ray from " + player.getEyePosition() + " along " + player.getViewVector(1)
                                 + " to " + target.getBoundingBox());
                 level.setBlockAndUpdate(landing, Blocks.STONE.defaultBlockState());
-                skills.shift("komachi_pull", false);
+                skills.shift("komachi_pull", true);
+                helper.assertTrue(target.position().distanceTo(start) < 0.01,
+                        "Wall-adjacent Komachi pull must fall back to caster position");
+                skills.ability.init(false);
                 level.setBlockAndUpdate(landing, originalLanding);
+                target.setPos(start.add(0, 0, 20));
                 skills.shift("komachi_pull", true);
                 helper.assertTrue(target.position().distanceTo(start.add(0, 0, 1)) < 0.01, "Wrong pull destination");
             } finally {
@@ -338,18 +364,104 @@ public final class BuiltinSkillGameTest implements FabricGameTest {
             skills.as(TMMRoles.CIVILIAN);
             var viewer = skills.player;
             // Leave the target's role as civilian to model a client without the real role ID.
+            target.addEffect(new MobEffectInstance(MobEffects.INVISIBILITY, 60));
             target.addEffect(new MobEffectInstance(ModEffects.WRAITH_DIMENSION, 60));
             var mood = SREPlayerMoodComponent.KEY.get(viewer);
             for (int san : new int[]{40, 39, 30, 29, 20, 19, 30, 40}) {
                 mood.setMood(san / 100.0F);
                 helper.assertTrue(WraithAssassinPlayerComponent.canPerceiveWraith(viewer) == (san < 40)
+                        && target.isInvisibleTo(viewer) == (san >= 40)
                         && WraithAssassinPlayerComponent.shouldOutlineWraith(viewer, target) == (san < 30),
                         "Wrong visibility at SAN " + san);
             }
             target.removeEffect(ModEffects.WRAITH_DIMENSION);
+            target.removeEffect(MobEffects.INVISIBILITY);
             mood.setMood(0.1F);
             helper.assertTrue(!WraithAssassinPlayerComponent.shouldOutlineWraith(viewer, target), "Ordinary player highlighted");
         });
+    }
+
+    @GameTest(template = EMPTY_STRUCTURE, batch = "role_items")
+    public void magicianAndInstinctNeutralBlackoutImmunity(GameTestHelper helper) {
+        var level = helper.getLevel();
+        var game = SREGameWorldComponent.KEY.get(level);
+        var blackout = SREWorldBlackoutComponent.KEY.get(level);
+        var previousStatus = game.getGameStatus();
+        BlockPos lampPos = helper.absolutePos(new BlockPos(2, 10, 2));
+        var originalBlock = level.getBlockState(lampPos);
+        boolean addedLamp = false;
+        try (var magician = new TestPlayer(level, "blackout_magician");
+             var arsonist = new TestPlayer(level, "blackout_arsonist");
+             var pelican = new TestPlayer(level, "blackout_pelican");
+             var amon = new TestPlayer(level, "blackout_amon");
+             var civilian = new TestPlayer(level, "blackout_civilian")) {
+            game.setGameStatus(GameStatus.ACTIVE);
+            for (var p : java.util.List.of(magician, arsonist, pelican, amon, civilian)) {
+                p.setGameMode(GameType.ADVENTURE);
+            }
+            game.addRole(magician, ModRoles.MAGICIAN, false);
+            game.addRole(arsonist, SERoles.ARSONIST, false);
+            game.addRole(pelican, ModRoles.PELICAN, false);
+            game.addRole(amon, ModRoles.AMON, false);
+            game.addRole(civilian, TMMRoles.CIVILIAN, false);
+
+            level.setBlockAndUpdate(lampPos, TMMBlocks.TRIMMED_LANTERN.defaultBlockState()
+                    .setValue(BlockStateProperties.LIT, true)
+                    .setValue(TMMProperties.ACTIVE, true));
+            addedLamp = GameUtils.resetPoints.add(lampPos);
+
+            for (var p : java.util.List.of(magician, arsonist, pelican)) {
+                p.addEffect(new MobEffectInstance(MobEffects.DARKNESS, 200));
+                p.addEffect(new MobEffectInstance(MobEffects.BLINDNESS, 200));
+            }
+
+            blackout.reset();
+            blackout.triggerBlackout(true, 100);
+            helper.assertTrue(blackout.isBlackoutActive(), "Blackout did not activate with lamp registered");
+            helper.assertTrue(!magician.hasEffect(MobEffects.DARKNESS) && !magician.hasEffect(MobEffects.BLINDNESS)
+                    && magician.hasEffect(MobEffects.NIGHT_VISION),
+                    "Magician must immediately cleanse darkness/blindness and gain night vision during blackout");
+            helper.assertTrue(!arsonist.hasEffect(MobEffects.DARKNESS) && !arsonist.hasEffect(MobEffects.BLINDNESS),
+                    "Arsonist (independent neutral with killer instinct) must cleanse darkness/blindness");
+            helper.assertTrue(!pelican.hasEffect(MobEffects.DARKNESS) && !pelican.hasEffect(MobEffects.BLINDNESS),
+                    "Pelican (independent neutral with killer instinct) must cleanse darkness/blindness");
+            helper.assertTrue(amon.hasEffect(MobEffects.DARKNESS) && amon.hasEffect(MobEffects.BLINDNESS),
+                    "Amon (neutral without killer instinct) must still receive blackout darkness/blindness");
+            helper.assertTrue(civilian.hasEffect(MobEffects.DARKNESS) && civilian.hasEffect(MobEffects.BLINDNESS),
+                    "Civilian must still receive blackout darkness/blindness");
+
+            // Re-applying darkness/blindness mid-blackout must be continuously cleansed on subsequent ticks.
+            for (var p : java.util.List.of(magician, arsonist, pelican)) {
+                p.addEffect(new MobEffectInstance(MobEffects.DARKNESS, 120));
+                p.addEffect(new MobEffectInstance(MobEffects.BLINDNESS, 120));
+            }
+            blackout.serverTick();
+            helper.assertTrue(!magician.hasEffect(MobEffects.DARKNESS) && !magician.hasEffect(MobEffects.BLINDNESS)
+                    && magician.hasEffect(MobEffects.NIGHT_VISION),
+                    "Magician must keep cleansing darkness/blindness and retain night vision across blackout ticks");
+            helper.assertTrue(!arsonist.hasEffect(MobEffects.DARKNESS) && !arsonist.hasEffect(MobEffects.BLINDNESS)
+                    && !pelican.hasEffect(MobEffects.DARKNESS) && !pelican.hasEffect(MobEffects.BLINDNESS),
+                    "Independent neutrals with killer instinct must stay immune/cleansed across blackout ticks");
+
+            blackout.reset();
+            helper.assertTrue(!magician.hasEffect(MobEffects.NIGHT_VISION),
+                    "Magician blackout night vision must clear when blackout ends");
+
+            // Wearing intact night vision glasses must keep night vision after blackout ends.
+            magician.setItemSlot(EquipmentSlot.HEAD, new ItemStack(ModItems.NIGHT_VISION_GLASSES));
+            blackout.triggerBlackout(true, 100);
+            helper.assertTrue(magician.hasEffect(MobEffects.NIGHT_VISION), "Magician should have night vision during blackout");
+            blackout.reset();
+            helper.assertTrue(magician.hasEffect(MobEffects.NIGHT_VISION),
+                    "Intact night vision glasses must not be stripped when blackout ends");
+        } finally {
+            blackout.reset();
+            if (addedLamp) GameUtils.resetPoints.remove(lampPos);
+            level.setBlockAndUpdate(lampPos, originalBlock);
+            game.setGameStatus(previousStatus);
+            game.clearRoleMap(false);
+        }
+        helper.succeed();
     }
 
     @GameTest(template = EMPTY_STRUCTURE, batch = "role_items")

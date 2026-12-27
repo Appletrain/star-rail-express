@@ -281,7 +281,8 @@ public class SREPlayerMinigameTaskComponent implements RoleComponent, ServerTick
         this.pendingMinigameTasks--;
         this.targetMinigameId = null;
         addTokens(reward);
-        if (isRotationModeActive(serverLevel)) {
+        if (!io.wifi.starrailexpress.api.RoleMethodDispatcher.awardAliveKillersForMinigame(sp)
+                && isRotationModeActive(serverLevel)) {
             SREPlayerShopComponent shop = SREPlayerShopComponent.KEY.get(sp);
             if (shop != null) {
                 shop.award(SREConfig.instance().minigameRotationCoinBonus, LedgerCategory.MINIGAME_REWARD);
