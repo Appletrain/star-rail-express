@@ -60,7 +60,7 @@ public class ClientUtilScreen extends Screen {
 
     private void requestClose() {
         clearFocus();
-        if (SleeperModalChrome.isLowMotion()) {
+        if (SleeperModalChrome.isMotionDisabled()) {
             onClose();
             return;
         }

@@ -345,7 +345,7 @@ public class TicketOfficeShopScreen extends Screen {
 
     private void requestClose() {
         flushPendingPurchaseIfNeeded();
-        if (SleeperModalChrome.isLowMotion()) {
+        if (SleeperModalChrome.isMotionDisabled()) {
             onClose();
             return;
         }

@@ -151,6 +151,11 @@ public final class SleeperModalChrome {
             }
         } catch (Throwable ignored) {
         }
+        return isMotionDisabled();
+    }
+
+    /** Zero vanilla screen effects takes priority over the lightweight F6 animation budget. */
+    public static boolean isMotionDisabled() {
         try {
             Minecraft mc = Minecraft.getInstance();
             if (mc != null && mc.options != null && mc.options.screenEffectScale().get() <= 0.01) {
@@ -159,6 +164,10 @@ public final class SleeperModalChrome {
         } catch (Throwable ignored) {
         }
         return false;
+    }
+
+    public static boolean useLightTransitions() {
+        return isLowMotion() && !isMotionDisabled();
     }
 
     public static boolean handleGlobalHotkeys(int keyCode) {
@@ -1338,7 +1347,7 @@ public final class SleeperModalChrome {
 
     public static void drawBackdrop(GuiGraphics g, int screenW, int screenH, long openedAtMs) {
         float fade = 1.0f;
-        if (!isLowMotion() && openedAtMs > 0L) {
+        if (!isMotionDisabled() && openedAtMs > 0L) {
             float t = Mth.clamp((Util.getMillis() - openedAtMs) / 115.0f, 0.0f, 1.0f);
             float inv = 1.0f - t;
             fade = 1.0f - inv * inv * inv;

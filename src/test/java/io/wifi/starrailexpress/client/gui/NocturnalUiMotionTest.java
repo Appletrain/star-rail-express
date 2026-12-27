@@ -22,6 +22,37 @@ class NocturnalUiMotionTest {
     }
 
     @Test
+    void lightweightShellFadesWithoutStaggerAndClosesOnceFromItsCurrentOpacity() {
+        SleeperModalChrome.setLowMotionSupplier(() -> true);
+        ModalTransition mt = SleeperModalChrome.newModalTransition();
+        mt.update(100L, true);
+        float first = mt.alpha();
+        mt.update(145L, true);
+        float partial = mt.alpha();
+        assertTrue(first > 0.0f && first < partial && partial < 1.0f);
+        assertEquals(1.0f, SleeperModalChrome.computeCardStaggerAlpha(mt, 9));
+        assertEquals(0, SleeperModalChrome.computeCardStaggerOffsetY(mt, 9));
+        int[] closed = {0};
+        mt.beginClose(() -> closed[0]++, true);
+        assertEquals(partial, mt.alpha(), 1.0e-5f);
+        mt.step(0.07f, true);
+        assertTrue(mt.alpha() > 0.0f && mt.alpha() < partial);
+        assertEquals(0, closed[0]);
+        mt.step(0.07f, true);
+        mt.forceFinishClose();
+        assertEquals(1, closed[0]);
+        assertEquals(0.0f, mt.alpha());
+
+        mt.open(true);
+        for (int i = 0; i < 5; i++) mt.step(0.04f, true);
+        assertEquals(1.0f, mt.alpha());
+        mt.step(0.01f, false);
+        mt.step(0.01f, true);
+        assertEquals(1.0f, mt.alpha());
+        SleeperModalChrome.resetSessionState();
+    }
+
+    @Test
     void chamferInsetConstantProducesExactUniformPerpendicularBevelThickness() {
         float expectedK = 2.0f - (float) Math.sqrt(2.0);
         assertEquals(expectedK, NocturnalUiMotion.CHAMFER_INSET_K, 1.0e-6f);

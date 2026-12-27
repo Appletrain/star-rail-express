@@ -667,8 +667,8 @@ public final class NocturnalPauseConsole {
             return false;
         }
         if (keyCode == GLFW.GLFW_KEY_ESCAPE && pauseScreen.showsPauseMenu()) {
-            if (SleeperModalChrome.isLowMotion()) {
-                return true; // Immediate 0ms close in F6 low-motion mode
+            if (SleeperModalChrome.isMotionDisabled()) {
+                return true;
             }
             if (state.transition.isClosing()) {
                 state.transition.forceFinishClose();

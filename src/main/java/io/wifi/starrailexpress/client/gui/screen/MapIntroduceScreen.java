@@ -1029,7 +1029,7 @@ public class MapIntroduceScreen extends Screen {
 
     private static void drawNeutralBackdrop(GuiGraphics g, int screenW, int screenH, long openedAtMs, boolean lowMotion) {
         float fade = 1.0f;
-        if (!lowMotion && openedAtMs > 0L) {
+        if (!SleeperModalChrome.isMotionDisabled() && openedAtMs > 0L) {
             float t = Mth.clamp((Util.getMillis() - openedAtMs) / 115.0f, 0.0f, 1.0f);
             float inv = 1.0f - t;
             fade = 1.0f - inv * inv * inv;

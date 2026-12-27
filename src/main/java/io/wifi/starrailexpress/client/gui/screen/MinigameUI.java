@@ -472,7 +472,7 @@ public final class MinigameUI {
 
         public void open() {
             lastMs = Util.getMillis();
-            if (SleeperModalChrome.isLowMotion()) {
+            if (SleeperModalChrome.isMotionDisabled()) {
                 spring.snap(1.0f);
             } else {
                 spring.snap(0.0f);
@@ -483,6 +483,10 @@ public final class MinigameUI {
             long now = Util.getMillis();
             float dt = lastMs < 0L ? 0.016f : Mth.clamp((now - lastMs) / 1000.0f, 0.0f, 0.1f);
             lastMs = now;
+            if (SleeperModalChrome.useLightTransitions()) {
+                spring.snap(Mth.clamp(spring.pos() + dt / 0.14f, 0.0f, 1.0f));
+                return spring.pos();
+            }
             return spring.step(1.0f, dt, 26.0f, 0.88f, SleeperModalChrome.isLowMotion());
         }
 
@@ -494,7 +498,7 @@ public final class MinigameUI {
         }
 
         public float alpha() {
-            return SleeperModalChrome.isLowMotion() ? 1.0f : Mth.clamp(0.25f + 0.75f * spring.pos(), 0.0f, 1.0f);
+            return SleeperModalChrome.isMotionDisabled() ? 1.0f : Mth.clamp(0.25f + 0.75f * spring.pos(), 0.0f, 1.0f);
         }
     }
 

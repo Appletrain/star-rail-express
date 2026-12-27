@@ -134,10 +134,10 @@ public class SubtitleHUD {
 
         int totalTicks = current.totalTicks();
         float age = Math.min(tick + Mth.clamp(partialTicks, 0.0f, 1.0f), totalTicks);
-        float intro = lowMotion ? 1.0f : easeOutCubic(Mth.clamp(age / current.fadeInTicks, 0.0f, 1.0f));
+        float intro = SleeperModalChrome.isMotionDisabled() ? 1.0f : easeOutCubic(Mth.clamp(age / current.fadeInTicks, 0.0f, 1.0f));
         float exitProgress = Mth.clamp(
                 (age - current.fadeInTicks - current.durationTicks) / current.fadeOutTicks, 0.0f, 1.0f);
-        float outro = lowMotion && exitProgress < 0.99f ? 1.0f : (1.0f - easeInOutCubic(exitProgress));
+        float outro = SleeperModalChrome.isMotionDisabled() && exitProgress < 0.99f ? 1.0f : (1.0f - easeInOutCubic(exitProgress));
         float alpha = intro * outro;
         if (alpha * 255.0f < MIN_TEXT_ALPHA) {
             return;

@@ -796,7 +796,7 @@ public class FilterSelectionScreen extends Screen {
             this.searchWidget.setFocused(false);
         }
         setFocused(null);
-        if (SleeperModalChrome.isLowMotion() || this.minecraft == null) {
+        if (SleeperModalChrome.isMotionDisabled() || this.minecraft == null) {
             onClose();
             return;
         }

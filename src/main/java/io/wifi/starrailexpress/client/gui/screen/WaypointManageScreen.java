@@ -335,7 +335,7 @@ public class WaypointManageScreen extends Screen {
 
     private void requestClose() {
         setFocused(null);
-        if (SleeperModalChrome.isLowMotion() || this.minecraft == null) {
+        if (SleeperModalChrome.isMotionDisabled() || this.minecraft == null) {
             onClose();
             return;
         }

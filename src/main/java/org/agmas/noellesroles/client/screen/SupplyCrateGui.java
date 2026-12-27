@@ -560,7 +560,7 @@ public class SupplyCrateGui extends Screen {
     }
 
     private void requestClose() {
-        if (SleeperModalChrome.isLowMotion()) {
+        if (SleeperModalChrome.isMotionDisabled()) {
             onClose();
             return;
         }

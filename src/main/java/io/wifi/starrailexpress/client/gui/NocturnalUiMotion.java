@@ -738,6 +738,7 @@ public final class NocturnalUiMotion {
         private static final int MAX_STAGGER_SLOTS = 12;
 
         private final Spring1D entrySpring = new Spring1D(0.0f);
+        private static final float LIGHT_ENTER_SEC = 0.16f;
         private float elapsedEntrySec = 0.0f;
         private boolean closing = false;
         private boolean closeCompleted = false;
@@ -759,7 +760,7 @@ public final class NocturnalUiMotion {
             this.exitStartVisual = 1.0f;
             this.lastFrameMs = -1L;
             this.auditFrozen = false;
-            if (lowMotion) {
+            if (lowMotion && !SleeperModalChrome.useLightTransitions()) {
                 this.entrySpring.snap(1.0f);
                 this.elapsedEntrySec = 10.0f;
             } else {
@@ -781,7 +782,7 @@ public final class NocturnalUiMotion {
             if (lastFrameMs < 0L) {
                 lastFrameMs = nowMs;
                 // Advance an initial 8ms slice on first render frame so entrance begins immediately without a blank frame
-                step(lowMotion ? 0.0f : 0.008f, lowMotion);
+                step(0.008f, lowMotion);
                 return;
             }
             float dt = Mth.clamp((nowMs - lastFrameMs) / 1000.0f, 0.0f, Spring1D.MAX_DT_SEC);
@@ -793,7 +794,7 @@ public final class NocturnalUiMotion {
             if (auditFrozen || closeCompleted) {
                 return;
             }
-            if (lowMotion) {
+            if (lowMotion && !SleeperModalChrome.useLightTransitions()) {
                 if (closing) {
                     exitElapsedSec = EXIT_DURATION_SEC;
                     entrySpring.snap(0.0f);
@@ -807,7 +808,13 @@ public final class NocturnalUiMotion {
             float dt = Mth.clamp(dtSec, 0.0f, Spring1D.MAX_DT_SEC);
             if (!closing) {
                 elapsedEntrySec += dt;
-                entrySpring.step(1.0f, dt, ENTRY_OMEGA, ENTRY_ZETA, false);
+                if (lowMotion) {
+                    // Fade just the shared shell. Never restart a settled modal on an F6 switch.
+                    float fade = easeOutCubic(Mth.clamp(elapsedEntrySec / LIGHT_ENTER_SEC, 0.0f, 1.0f));
+                    entrySpring.snap(Math.min(1.0f, Math.max(entrySpring.pos(), fade)));
+                } else {
+                    entrySpring.step(1.0f, dt, ENTRY_OMEGA, ENTRY_ZETA, false);
+                }
             } else {
                 exitElapsedSec += dt;
                 if (exitElapsedSec >= EXIT_DURATION_SEC) {
@@ -826,7 +833,7 @@ public final class NocturnalUiMotion {
                 return;
             }
             this.auditFrozen = false;
-            if (lowMotion) {
+            if (lowMotion && !SleeperModalChrome.useLightTransitions()) {
                 this.closing = true;
                 this.exitStartVisual = 0.0f;
                 this.exitElapsedSec = EXIT_DURATION_SEC;
@@ -840,9 +847,10 @@ public final class NocturnalUiMotion {
                 }
                 return;
             }
+            // Capture the entry value before visualProgress switches to the exit clock.
+            this.exitStartVisual = Mth.clamp(visualProgress(), 0.0f, 1.0f);
             this.closing = true;
             this.exitElapsedSec = 0.0f;
-            this.exitStartVisual = Mth.clamp(visualProgress(), 0.08f, 1.0f);
             this.onClosedCallback = onClosed;
         }
 

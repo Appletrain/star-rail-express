@@ -128,7 +128,7 @@ public class ChatDialogueScreen extends Screen {
     protected void init() {
         long now = Util.getMillis();
         this.lastFrameMs = now;
-        boolean lowMotion = SleeperModalChrome.isLowMotion() || instantRevealOverride;
+        boolean lowMotion = SleeperModalChrome.isMotionDisabled() || instantRevealOverride;
         if (lowMotion) {
             this.slideSpring.snap(1.0f);
             this.lineStartTime = instantRevealOverride ? 0L : now;
@@ -160,7 +160,7 @@ public class ChatDialogueScreen extends Screen {
         if (closingAnim) {
             cameraProgress = Math.max(cameraProgress - 0.08F, 0.0F);
             applyCameraFocus();
-            long limit = SleeperModalChrome.isLowMotion() ? 0L : SLIDE_OUT_DURATION_MS;
+            long limit = SleeperModalChrome.isMotionDisabled() ? 0L : SLIDE_OUT_DURATION_MS;
             if (Util.getMillis() - closeStartTime >= limit) {
                 restoreCamera();
                 this.minecraft.setScreen(null);
@@ -217,12 +217,15 @@ public class ChatDialogueScreen extends Screen {
         boolean lowMotion = SleeperModalChrome.isLowMotion();
         float slideProgress;
         if (closingAnim) {
-            if (lowMotion) {
+            if (SleeperModalChrome.isMotionDisabled()) {
                 slideProgress = 0.0f;
             } else {
                 float t = Mth.clamp((now - closeStartTime) / (float) SLIDE_OUT_DURATION_MS, 0.0f, 1.0f);
-                slideProgress = 1.0f - (t * t * t);
+                slideProgress = lowMotion ? 1.0f - t : 1.0f - (t * t * t);
             }
+        } else if (!instantRevealOverride && SleeperModalChrome.useLightTransitions()) {
+            slideProgress = Mth.clamp(slideSpring.pos() + dt / 0.16f, 0.0f, 1.0f);
+            slideSpring.snap(slideProgress);
         } else {
             slideProgress = instantRevealOverride
                     ? 1.0f

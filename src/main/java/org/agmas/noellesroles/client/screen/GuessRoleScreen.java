@@ -100,7 +100,7 @@ public class GuessRoleScreen extends Screen {
             searchWidget.setFocused(false);
         }
         setFocused(null);
-        if (SleeperModalChrome.isLowMotion()) {
+        if (SleeperModalChrome.isMotionDisabled()) {
             onClose();
             return;
         }

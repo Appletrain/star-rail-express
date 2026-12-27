@@ -520,7 +520,7 @@ public class VendingMachinesGui extends AbstractPixelScreen {
             playClickSound(0.75f);
             return;
         }
-        if (SleeperModalChrome.isLowMotion()) {
+        if (SleeperModalChrome.isMotionDisabled()) {
             onClose();
             return;
         }

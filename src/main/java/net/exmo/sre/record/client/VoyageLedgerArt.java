@@ -378,7 +378,7 @@ public final class VoyageLedgerArt {
 
     public static void drawNeutralBackdrop(GuiGraphics g, int screenW, int screenH, long openedAtMs) {
         float fade = 1.0f;
-        if (!SleeperModalChrome.isLowMotion() && openedAtMs > 0L) {
+        if (!SleeperModalChrome.isMotionDisabled() && openedAtMs > 0L) {
             float t = Mth.clamp((Util.getMillis() - openedAtMs) / 110.0f, 0.0f, 1.0f);
             float inv = 1.0f - t;
             fade = 1.0f - inv * inv * inv;

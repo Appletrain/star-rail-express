@@ -289,7 +289,7 @@ public class BackpackScreen extends Screen {
 
     private void requestClose() {
         flushPendingActivationIfNeeded();
-        if (SleeperModalChrome.isLowMotion()) {
+        if (SleeperModalChrome.isMotionDisabled()) {
             onClose();
             return;
         }

@@ -132,8 +132,9 @@ public final class MeetingHud {
         int h = g.guiHeight();
         boolean lowMotion = SleeperModalChrome.isLowMotion();
 
-        float barT = lowMotion
-                ? 1.0F
+        boolean still = SleeperModalChrome.isMotionDisabled();
+        float barT = still ? 1.0F : lowMotion
+                ? MeetingClientHandler.easeOutCubic(Mth.clamp(sincePhase / 180.0F, 0.0F, 1.0F))
                 : MeetingClientHandler.easeOutCubic(Mth.clamp(sincePhase / 450.0F, 0.0F, 1.0F));
         int barH = (int) (h * 0.16F * barT);
         g.fillGradient(0, 0, w, barH, 0xF4060A14, 0xCC091020);
@@ -164,7 +165,7 @@ public final class MeetingHud {
             shakeX = Math.round(shake * Mth.sin(sincePhase * 0.9F));
             shakeY = Math.round(shake * Mth.cos(sincePhase * 1.3F));
         }
-        int titleAlpha = lowMotion ? 255 : (int) (255 * Mth.clamp(sincePhase / 180.0F, 0.0F, 1.0F));
+        int titleAlpha = still ? 255 : (int) (255 * Mth.clamp(sincePhase / 180.0F, 0.0F, 1.0F));
         var font = client.font;
 
         // Strictly integer 2.0f scale (or 1.0f if title exceeds viewport width)
@@ -183,8 +184,8 @@ public final class MeetingHud {
             g.pose().popPose();
         }
 
-        if (lowMotion || titleT > 0.35F) {
-            float lineT = lowMotion ? 1.0F : MeetingClientHandler.easeOutCubic((titleT - 0.35F) / 0.65F);
+        if ((lowMotion && titleAlpha >= 8) || titleT > 0.35F) {
+            float lineT = lowMotion ? barT : MeetingClientHandler.easeOutCubic((titleT - 0.35F) / 0.65F);
             int lineHalf = (int) (w * 0.18F * lineT);
             int ly = titleBaseY + 16;
             g.fill(w / 2 - lineHalf, ly, w / 2 + lineHalf, ly + 1, TrainHudChrome.activeBrass());
@@ -194,7 +195,7 @@ public final class MeetingHud {
         }
 
         if (lowMotion || sincePhase > 420) {
-            int subAlpha = lowMotion ? 255 : (int) (255 * Mth.clamp((sincePhase - 420) / 260.0F, 0.0F, 1.0F));
+            int subAlpha = lowMotion ? titleAlpha : (int) (255 * Mth.clamp((sincePhase - 420) / 260.0F, 0.0F, 1.0F));
             int subColor = (subAlpha << 24) | (TrainHudChrome.TEXT_PRIMARY & 0x00FFFFFF);
             if ((subColor >>> 24) >= 8) {
                 drawReportInfo(g, client, subtitle, w / 2, titleBaseY + 25, subColor, w - 28, false);
