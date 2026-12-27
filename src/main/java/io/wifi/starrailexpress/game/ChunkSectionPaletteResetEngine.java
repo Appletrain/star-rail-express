@@ -966,6 +966,17 @@ public final class ChunkSectionPaletteResetEngine {
             } else {
                 next = state.setValue(SmallDoorBlock.OPEN, false);
             }
+        } else if (block instanceof TicketGateBlock) {
+            if (state.getValue(TicketGateBlock.HALF) == DoubleBlockHalf.LOWER
+                    && chunk.getBlockEntity(pos, LevelChunk.EntityCreationType.IMMEDIATE) instanceof TicketGateBlockEntity be) {
+                boolean beChanged = be.resetForNewRound();
+                next = state.setValue(TicketGateBlock.OPEN, false);
+                if (beChanged || next != state) {
+                    syncNonDoorBe = true;
+                }
+            } else {
+                next = state.setValue(TicketGateBlock.OPEN, false);
+            }
         } else if (block instanceof ToiletBlock) {
             if (chunk.getBlockEntity(pos, LevelChunk.EntityCreationType.IMMEDIATE) instanceof ToiletBlockEntity be) {
                 be.setHasPoison(false, null);
@@ -1034,7 +1045,8 @@ public final class ChunkSectionPaletteResetEngine {
 
     public static boolean isResettableBlock(ServerLevel level, BlockState state, BlockEntity be) {
         Block b = state.getBlock();
-        if (b instanceof LockableButtonBlock || b instanceof SmallDoorBlock || b instanceof ToiletBlock
+        if (b instanceof LockableButtonBlock || b instanceof SmallDoorBlock || b instanceof TicketGateBlock
+                || b instanceof ToiletBlock
                 || b instanceof FoodPlatterBlock || b instanceof SprinklerBlock || b instanceof NeonPillarBlock
                 || b instanceof NeonTubeBlock || b instanceof LightBlockInterface
                 || b instanceof ToggleableFacingLightBlock || b instanceof VentHatchBlock

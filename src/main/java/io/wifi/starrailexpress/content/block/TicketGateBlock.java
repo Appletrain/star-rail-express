@@ -71,6 +71,7 @@ public class TicketGateBlock extends DoorBlock implements EntityBlock {
     private InteractionResult handleGateOpen(BlockState state, Level level, BlockPos pos, Player player) {
         BlockPos lowerPos = state.getValue(HALF) == DoubleBlockHalf.LOWER ? pos : pos.below();
         if (!(level.getBlockEntity(lowerPos) instanceof TicketGateBlockEntity gate)) { return InteractionResult.FAIL; }
+        if (gate.isBlasted()) { return InteractionResult.FAIL; }
         if (!gate.hasTicket()) {
             if (!level.isClientSide) {
                 player.displayClientMessage(Component.translatable("message.starrailexpress.ticket_gate.not_bound"), true);

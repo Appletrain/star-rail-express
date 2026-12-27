@@ -162,9 +162,20 @@ public abstract class DoorBlockEntity extends SyncingBlockEntity {
         if (this.open) { this.toggle(false); }
         if (this.level != null && !this.level.isClientSide) { this.sync(); }
     }
-    public void blast() {
+    public void blast() { blast(false); }
+    public void blast(boolean silent) {
         this.setJammed(0);
-        if (!this.open) { this.toggle(false); }
+        this.setCooldown(0);
+        BlockState currentState = this.level != null ? this.level.getBlockState(this.worldPosition) : this.getBlockState();
+        boolean stateOpen = currentState.getOptionalValue(BlockStateProperties.OPEN).orElse(this.open);
+        if (!this.open || !stateOpen) {
+            if (this.level != null && this.level.getGameTime() == this.lastUpdate) {
+                this.lastUpdate = this.level.getGameTime() - 1L;
+            }
+            this.blasted = false;
+            this.open = false;
+            this.toggle(silent);
+        }
         this.setBlasted(true);
         recordTamper((byte) 1);
         if (this.level != null && !this.level.isClientSide) { this.sync(); }

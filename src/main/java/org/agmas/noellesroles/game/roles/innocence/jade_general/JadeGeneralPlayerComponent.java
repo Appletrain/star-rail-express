@@ -2,24 +2,14 @@
 package org.agmas.noellesroles.game.roles.innocence.jade_general;
 import io.wifi.starrailexpress.api.RoleComponent;
 import io.wifi.starrailexpress.cca.SREGameWorldComponent;
-import io.wifi.starrailexpress.content.block.SmallDoorBlock;
-import io.wifi.starrailexpress.content.block.TrainDoorBlock;
-import io.wifi.starrailexpress.content.block_entity.SmallDoorBlockEntity;
-import io.wifi.starrailexpress.event.AllowPlayerOpenLockedDoor;
-import io.wifi.starrailexpress.event.DisallowPlayerOpenDoor;
 import io.wifi.starrailexpress.game.GameConstants;
 import io.wifi.starrailexpress.game.GameUtils;
-import io.wifi.starrailexpress.index.TMMItems;
 import io.wifi.starrailexpress.util.PlayerStaminaGetter;
 import net.minecraft.ChatFormatting;
-import net.minecraft.core.BlockPos;
-import net.minecraft.core.Direction;
 import net.minecraft.core.HolderLookup;
-import net.minecraft.core.component.DataComponents;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.protocol.game.ClientboundSetEntityMotionPacket;
-import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
@@ -27,21 +17,14 @@ import net.minecraft.world.InteractionHand;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.player.Player;
-import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.item.component.ItemLore;
 import net.minecraft.world.level.ClipContext;
-import net.minecraft.world.level.block.state.BlockState;
-import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
 import org.agmas.noellesroles.component.ModComponents;
 import org.agmas.noellesroles.config.NoellesRolesConfig;
-import org.agmas.noellesroles.content.entity.LockEntityManager;
-import org.agmas.noellesroles.content.item.ReinforcementItem;
 import org.agmas.noellesroles.role.ModRoles;
 import org.jetbrains.annotations.NotNull;
-import io.wifi.starrailexpress.api.SparseRoleSlotKey;
 import org.ladysnake.cca.api.v3.component.tick.ServerTickingComponent;
 public class JadeGeneralPlayerComponent implements RoleComponent, ServerTickingComponent {
     public static final io.wifi.starrailexpress.api.SparseRoleSlotKey<JadeGeneralPlayerComponent> KEY = ModComponents.JADE_GENERAL;
@@ -72,7 +55,10 @@ public class JadeGeneralPlayerComponent implements RoleComponent, ServerTickingC
             performKick(sp, pointBlank);
             this.hitThisDash = true;
             this.dashTicks = 0;
-        } else { applyDashVelocity(sp); }
+        } else {
+            JadeGeneralDoorKicker.kickOpenNearbyDoors(sp);
+            applyDashVelocity(sp);
+        }
         sp.setSprinting(false);
         if (player instanceof PlayerStaminaGetter stamina) { stamina.starrailexpress$setStamina(0f); }
         sp.serverLevel().playSound(null, sp.getX(), sp.getY(), sp.getZ(),
@@ -87,8 +73,8 @@ public class JadeGeneralPlayerComponent implements RoleComponent, ServerTickingC
             dashTicks = 0;
             return;
         }
+        JadeGeneralDoorKicker.kickOpenNearbyDoors(sp);
         applyDashVelocity(sp);
-        kickOpenNearbyDoors(sp);
         if (!hitThisDash) {
             Player target = findTargetInFront(sp);
             if (target != null) {
@@ -178,83 +164,6 @@ public class JadeGeneralPlayerComponent implements RoleComponent, ServerTickingC
         BlockHitResult hit = target.level().clip(new ClipContext(from, to,
                 ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, target));
         return hit.getType() == HitResult.Type.BLOCK;
-    }
-    private void kickOpenNearbyDoors(ServerPlayer sp) {
-        if (!(sp.level() instanceof ServerLevel level)) return;
-        BlockPos base = sp.blockPosition();
-        BlockPos.MutableBlockPos scanPos = new BlockPos.MutableBlockPos();
-        for (int dx = -1; dx <= 1; dx++) {
-            for (int dz = -1; dz <= 1; dz++) {
-                for (int dy = 0; dy <= 2; dy++) {
-                    scanPos.set(base.getX() + dx, base.getY() + dy, base.getZ() + dz);
-                    openBlock(sp, level, scanPos);
-                }
-            }
-        }
-    }
-    private static void openBlock(ServerPlayer sp, ServerLevel level, BlockPos pos) {
-        BlockState state = level.getBlockState(pos);
-        if (!(state.getBlock() instanceof SmallDoorBlock doorBlock)) return;
-        BlockPos lowerPos = doorBlock.getLowerHalfPos(state, pos);
-        BlockState lowerState = level.getBlockState(lowerPos);
-        if (!(lowerState.getBlock() instanceof SmallDoorBlock)) return;
-        if (!(level.getBlockEntity(lowerPos) instanceof SmallDoorBlockEntity doorEntity)) return;
-        if (!canKickOpenDoor(sp, level, doorBlock, lowerState, lowerPos, doorEntity)) return;
-        Direction facing = lowerState.getValue(SmallDoorBlock.FACING);
-        BlockPos neighborPos = lowerPos.relative(facing.getCounterClockWise());
-        BlockState neighborState = level.getBlockState(neighborPos);
-        if (neighborState.is(lowerState.getBlock()) && neighborState.getValue(SmallDoorBlock.FACING).getOpposite() == facing
-                && level.getBlockEntity(neighborPos) instanceof SmallDoorBlockEntity neighborEntity
-                && !canKickOpenDoor(sp, level, (SmallDoorBlock) neighborState.getBlock(), neighborState, neighborPos, neighborEntity)) {
-            return;
-        }
-        SmallDoorBlock.toggleDoorStatic(lowerState, level, doorEntity, lowerPos);
-    }
-    private static boolean canKickOpenDoor(ServerPlayer sp, ServerLevel level, SmallDoorBlock doorBlock,
-            BlockState lowerState, BlockPos lowerPos, SmallDoorBlockEntity doorEntity) {
-        if (doorEntity.isOpen() || lowerState.getOptionalValue(BlockStateProperties.OPEN).orElse(false)) return false;
-        if (doorEntity.isInCooldown() || doorEntity.isBlasted() || doorEntity.isJammed()) return false;
-        if (!sp.isCreative() && DisallowPlayerOpenDoor.EVENT.invoker().cantOpen(sp)) return false;
-        if (LockEntityManager.isDoorLocked(doorEntity)
-                || LockEntityManager.getInstance().getNearByLockPos(lowerPos.above(), level) != null) {
-            return false;
-        }
-        if (sp.isCreative() || AllowPlayerOpenLockedDoor.EVENT.invoker().allowOpen(sp)) {
-            return true;
-        }
-        if (doorBlock instanceof TrainDoorBlock) {
-            return false;
-        }
-        String keyName = doorEntity.getKeyName();
-        if (keyName == null || keyName.isEmpty()) {
-            return true;
-        }
-        if (keyName.contains("reinforced:") || keyName.contains("locked:")) {
-            return false;
-        }
-        String baseKey = ReinforcementItem.getBaseKeyName(keyName);
-        if (baseKey.isEmpty()) {
-            return true;
-        }
-        Integer room = GameUtils.roomToPlayer.get(sp.getUUID());
-        if (room != null && String.valueOf(room).equals(baseKey)) {
-            return true;
-        }
-        return hasMatchingDoorKey(sp, baseKey);
-    }
-    private static boolean hasMatchingDoorKey(ServerPlayer sp, String baseKey) {
-        for (ItemStack stack : sp.getInventory().items) {
-            if (isMatchingKeyStack(stack, baseKey)) return true;
-        }
-        for (ItemStack stack : sp.getInventory().offhand) {
-            if (isMatchingKeyStack(stack, baseKey)) return true;
-        }
-        return false;
-    }
-    private static boolean isMatchingKeyStack(ItemStack stack, String baseKey) {
-        if (!stack.is(TMMItems.KEY)) return false;
-        ItemLore lore = stack.get(DataComponents.LORE);
-        return lore != null && !lore.lines().isEmpty() && lore.lines().getFirst().getString().equals(baseKey);
     }
     private static Vec3 flatten(Vec3 v) { return new Vec3(v.x, 0, v.z); }
     @Override public void writeToSyncNbt(@NotNull CompoundTag tag, HolderLookup.Provider p) {

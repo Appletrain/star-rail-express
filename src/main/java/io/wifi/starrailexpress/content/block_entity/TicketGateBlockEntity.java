@@ -15,7 +15,9 @@ public class TicketGateBlockEntity extends SyncingBlockEntity {
     private String ticketId = "";
     private String ticketName = "";
     private int openTicks = 0;
-    public TicketGateBlockEntity(BlockPos pos, BlockState state) { super(TMMBlockEntities.TICKET_GATE, pos, state); }
+    private boolean blasted = false;
+    public TicketGateBlockEntity(BlockPos pos, BlockState state) { this(TMMBlockEntities.TICKET_GATE, pos, state); }
+    public TicketGateBlockEntity(net.minecraft.world.level.block.entity.BlockEntityType<?> type, BlockPos pos, BlockState state) { super(type, pos, state); }
     public String getTicketId() { return ticketId == null ? "" : ticketId; }
     public String getTicketName() { return ticketName == null ? "" : ticketName; }
     public void setTicketInfo(String ticketId, String ticketName) {
@@ -24,8 +26,21 @@ public class TicketGateBlockEntity extends SyncingBlockEntity {
         sync();
     }
     public boolean hasTicket() { return !getTicketId().isBlank(); }
+    public boolean isBlasted() { return blasted; }
+    public void blast() {
+        this.blasted = true;
+        this.openTicks = 0;
+        if (this.level != null && !this.level.isClientSide) { sync(); }
+    }
+    public boolean resetForNewRound() {
+        boolean changed = this.blasted || this.openTicks != 0;
+        this.blasted = false;
+        this.openTicks = 0;
+        if (changed) { this.setChanged(); }
+        return changed;
+    }
     public static void serverTick(Level level, BlockPos pos, BlockState state, TicketGateBlockEntity entity) {
-        if (state.getValue(DoorBlock.OPEN)) {
+        if (state.getValue(DoorBlock.OPEN) && !entity.isBlasted()) {
             entity.openTicks++;
             if (entity.openTicks >= AUTO_CLOSE_TICKS) {
                 entity.openTicks = 0;
@@ -44,10 +59,12 @@ public class TicketGateBlockEntity extends SyncingBlockEntity {
         super.saveAdditional(tag, registryLookup);
         tag.putString("TicketId", getTicketId());
         tag.putString("TicketName", getTicketName());
+        tag.putBoolean("Blasted", this.blasted);
     }
     @Override protected void loadAdditional(CompoundTag tag, HolderLookup.Provider registryLookup) {
         super.loadAdditional(tag, registryLookup);
         this.ticketId = tag.getString("TicketId");
         this.ticketName = tag.getString("TicketName");
+        this.blasted = tag.getBoolean("Blasted");
     }
 }
