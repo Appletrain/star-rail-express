@@ -59,7 +59,8 @@ public abstract class ServerPlayerEntityMixin {
             ci.cancel();
             return;
         }
-        if (io.wifi.starrailexpress.api.registry.RoleWorldRules.get().blockAttack(self, ctarget)) {
+        if (io.wifi.starrailexpress.api.registry.RoleWorldRules.get().blockAttack(self, ctarget)
+                || !io.wifi.starrailexpress.contract.match.PlayerRuleEvents.ALLOW_ATTACK_ENTITY.invoker().allow(self, ctarget)) {
             ci.cancel();
             return;
         }
@@ -134,10 +135,14 @@ public abstract class ServerPlayerEntityMixin {
         var player = (ServerPlayer) (Object) this;
         var selected = player.getInventory().getSelected();
         if (!player.isCreative() && io.wifi.starrailexpress.game.modes.SREGamblerGameMode.isStarterRevolver(selected)) {
+            sre$resyncInventoryAfterRejectedDrop(player);
             cir.setReturnValue(false);
             return;
         }
-        if (RoleEquipment.blockDrop(player, selected, true, entire, false)) cir.setReturnValue(false);
+        if (RoleEquipment.blockDrop(player, selected, true, entire, false)) {
+            sre$resyncInventoryAfterRejectedDrop(player);
+            cir.setReturnValue(false);
+        }
     }
 
     @Inject(method = "drop(Lnet/minecraft/world/item/ItemStack;ZZ)Lnet/minecraft/world/entity/item/ItemEntity;",
@@ -149,6 +154,24 @@ public abstract class ServerPlayerEntityMixin {
             return;
         }
         if (RoleEquipment.blockDrop(player, stack, false, random, retain)) cir.setReturnValue(null);
+    }
+
+    @Unique
+    private static void sre$resyncInventoryAfterRejectedDrop(ServerPlayer player) {
+        if (player.connection == null) return;
+        player.containerMenu.sendAllDataToRemote();
+        if (player.containerMenu != player.inventoryMenu) {
+            player.inventoryMenu.sendAllDataToRemote();
+        }
+    }
+
+    @Inject(method = "openMenu(Lnet/minecraft/world/MenuProvider;)Ljava/util/OptionalInt;",
+            at = @At("HEAD"), cancellable = true)
+    private void sre$guardOpenMenu(@Nullable net.minecraft.world.MenuProvider menu,
+            CallbackInfoReturnable<java.util.OptionalInt> cir) {
+        if (menu != null && !RoleBehaviorEvents.CAN_OPEN_CONTAINER.invoker().allow((ServerPlayer) (Object) this, menu)) {
+            cir.setReturnValue(java.util.OptionalInt.empty());
+        }
     }
 
     @Inject(method = "stopSleepInBed", at = @At("HEAD"), cancellable = true)

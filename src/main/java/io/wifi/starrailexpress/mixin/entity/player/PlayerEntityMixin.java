@@ -54,9 +54,11 @@ import net.minecraft.world.item.HoneyBottleItem;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.PotionItem;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.phys.Vec3;
 import org.agmas.noellesroles.content.entity.WheelchairEntity;
 import org.agmas.noellesroles.init.ModEffects;
 import org.jetbrains.annotations.NotNull;
+import org.objectweb.asm.Opcodes;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.Unique;
@@ -410,6 +412,25 @@ public abstract class PlayerEntityMixin extends LivingEntity implements PlayerSt
     @Inject(method = "tick", at = @At("HEAD"))
     private void sre$beforeTick(CallbackInfo ci) {
         if ((Object) this instanceof ServerPlayer player) RoleWorldRules.get().playerTick(player);
+    }
+
+    @Inject(method = "tick", at = @At(value = "FIELD",
+            target = "Lnet/minecraft/world/entity/player/Player;noPhysics:Z",
+            opcode = Opcodes.PUTFIELD, shift = At.Shift.AFTER))
+    private void sre$keepNoPhysics(CallbackInfo ci) {
+        if (!this.noPhysics && RoleBehaviorEvents.KEEP_NO_PHYSICS.invoker().matches((Player) (Object) this)) {
+            this.noPhysics = true;
+        }
+    }
+
+    @Inject(method = "travel", at = @At("HEAD"), cancellable = true)
+    private void sre$lockTravel(Vec3 travelVector, CallbackInfo ci) {
+        Player player = (Player) (Object) this;
+        if (RoleBehaviorEvents.LOCK_TRAVEL.invoker().matches(player)) {
+            player.setDeltaMovement(Vec3.ZERO);
+            player.resetFallDistance();
+            ci.cancel();
+        }
     }
 
     @Inject(method = "die", at = @At("HEAD"), cancellable = true)

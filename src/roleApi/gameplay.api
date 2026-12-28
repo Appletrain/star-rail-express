@@ -328,8 +328,21 @@ class io/wifi/starrailexpress/rules/ChatHudRules public java/lang/Object - -
   field cantUseChatHud public,static Ljava/util/List; Ljava/util/List<Ljava/util/function/Predicate<Lnet/minecraft/world/entity/player/Player;>;>;
 
 class io/wifi/starrailexpress/rules/CollisionRules public java/lang/Object - -
+  inner io/wifi/starrailexpress/rules/CollisionRules$CacheableRulePredicate public,static,interface,abstract io/wifi/starrailexpress/rules/CollisionRules CacheableRulePredicate
   field cantCollide public,static Ljava/util/List; Ljava/util/List<Ljava/util/function/Predicate<Lnet/minecraft/world/entity/player/Player;>;>;
+  field cantPushableBy public,static Ljava/util/List; Ljava/util/List<Ljava/util/function/Predicate<Lnet/minecraft/world/entity/Entity;>;>;
+  field canCollideEntity public,static Ljava/util/List; Ljava/util/List<Ljava/util/function/Predicate<Lnet/minecraft/world/entity/Entity;>;>;
+  field notPushable public,static Ljava/util/List; Ljava/util/List<Ljava/util/function/Predicate<Lnet/minecraft/world/entity/Entity;>;>;
+  field noPush public,static Ljava/util/List; Ljava/util/List<Ljava/util/function/Predicate<Lnet/minecraft/world/entity/Entity;>;>;
   method cacheable public,static (Ljava/util/function/Predicate;)Ljava/util/function/Predicate; <T:Ljava/lang/Object;>(Ljava/util/function/Predicate<TT;>;)Ljava/util/function/Predicate<TT;>; -
+  method hasCantPushableByRules public,static ()Z - -
+  method hasCanCollideEntityRules public,static ()Z - -
+  method hasCantCollideRules public,static ()Z - -
+  method hasNotPushableRules public,static ()Z - -
+  method hasNoPushRules public,static ()Z - -
+
+class io/wifi/starrailexpress/rules/CollisionRules$CacheableRulePredicate public,interface,abstract java/lang/Object java/util/function/Predicate <T:Ljava/lang/Object;>Ljava/lang/Object;Ljava/util/function/Predicate<TT;>;
+  inner io/wifi/starrailexpress/rules/CollisionRules$CacheableRulePredicate public,static,interface,abstract io/wifi/starrailexpress/rules/CollisionRules CacheableRulePredicate
 
 class io/wifi/starrailexpress/rules/DropRules public java/lang/Object - -
   field canDropItem public,static Ljava/util/ArrayList; Ljava/util/ArrayList<Ljava/lang/String;>;

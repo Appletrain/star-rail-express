@@ -94,6 +94,13 @@ public abstract class LivingEntityMixin extends EntityMixin {
         }
     }
 
+    @Inject(method = "isPushable", at = @At("HEAD"), cancellable = true)
+    private void sre$livingNotPushable(CallbackInfoReturnable<Boolean> cir) {
+        if (CollisionRules.hasNotPushableRules() && CollisionRuntimeCache.isNotPushable((Entity) (Object) this)) {
+            cir.setReturnValue(false);
+        }
+    }
+
     @Inject(method = "pushEntities", at = @At("HEAD"), cancellable = true)
     private void sre$preFilterPushEntities(CallbackInfo ci) {
         LivingEntity self = (LivingEntity) (Object) this;
@@ -101,7 +108,8 @@ public abstract class LivingEntityMixin extends EntityMixin {
             ci.cancel();
             return;
         }
-        if (CollisionRules.hasCantPushableByRules() && CollisionRuntimeCache.isCantPushableBy(self)) {
+        if ((CollisionRules.hasCantPushableByRules() && CollisionRuntimeCache.isCantPushableBy(self))
+                || (CollisionRules.hasNoPushRules() && CollisionRuntimeCache.isNoPush(self))) {
             ci.cancel();
             return;
         }

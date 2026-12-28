@@ -33,6 +33,8 @@ class CollisionPerformanceOptimizationTest {
     private final List<Predicate<Player>> savedCantCollide = new ArrayList<>(CollisionRules.cantCollide);
     private final List<Predicate<Entity>> savedCantPushableBy = new ArrayList<>(CollisionRules.cantPushableBy);
     private final List<Predicate<Entity>> savedCanCollideEntity = new ArrayList<>(CollisionRules.canCollideEntity);
+    private final List<Predicate<Entity>> savedNotPushable = new ArrayList<>(CollisionRules.notPushable);
+    private final List<Predicate<Entity>> savedNoPush = new ArrayList<>(CollisionRules.noPush);
 
     @AfterEach
     void restoreRules() {
@@ -42,6 +44,10 @@ class CollisionPerformanceOptimizationTest {
         CollisionRules.cantPushableBy.addAll(savedCantPushableBy);
         CollisionRules.canCollideEntity.clear();
         CollisionRules.canCollideEntity.addAll(savedCanCollideEntity);
+        CollisionRules.notPushable.clear();
+        CollisionRules.notPushable.addAll(savedNotPushable);
+        CollisionRules.noPush.clear();
+        CollisionRules.noPush.addAll(savedNoPush);
     }
 
     @Test

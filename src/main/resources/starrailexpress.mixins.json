@@ -152,6 +152,7 @@
     "compat.voicechat.VoiceReferencePointMixin",
     "client.RawKeyboardMixin",
     "client.PlayerHeldItemLayerMixin",
+    "client.PlayerModelPoseMixin",
     "client.ItemModelMixin"
   ]
 }

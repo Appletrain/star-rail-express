@@ -292,6 +292,7 @@ public class SREClient implements ClientModInitializer {
 
     @Override public void onInitializeClient() {
         RoleViewEvents.BLOCK_SCREEN.register(SREClient::blockedInventory);
+        CarryEntityClientRuntime.install();
         io.wifi.starrailexpress.contract.client.BlackoutPresentation.install(
                 io.wifi.starrailexpress.client.gui.NocturnalBlackoutLighting::setLightingPhaseAndHud,
                 io.wifi.starrailexpress.client.gui.NocturnalBlackoutLighting::reset,

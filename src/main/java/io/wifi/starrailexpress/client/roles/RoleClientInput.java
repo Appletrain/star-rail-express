@@ -36,6 +36,17 @@ public final class RoleClientInput {
         if (RoleEquipment.inputFrozen(player) || RoleViewRules.get().frozen()) {
             input.up = input.down = input.left = input.right = input.jumping = input.shiftKeyDown = false;
             input.leftImpulse = input.forwardImpulse = 0;
+        } else {
+            if (io.wifi.starrailexpress.contract.match.PlayerRuleEvents.LOCK_MOVEMENT_INPUT.invoker().test(player)) {
+                input.up = input.down = input.left = input.right = false;
+                input.leftImpulse = input.forwardImpulse = 0;
+            }
+            if (io.wifi.starrailexpress.contract.match.PlayerRuleEvents.LOCK_JUMP_INPUT.invoker().test(player)) {
+                input.jumping = false;
+            }
+            if (io.wifi.starrailexpress.contract.match.PlayerRuleEvents.LOCK_SNEAK_INPUT.invoker().test(player)) {
+                input.shiftKeyDown = false;
+            }
         }
     }
 

@@ -29,12 +29,30 @@ public class ContainerClickMixin {
 
     @Inject(method = "doClick", at = @At("HEAD"), cancellable = true)
     private void sre$filterClick(int i, int j, ClickType clickType, Player player, CallbackInfo ci) {
-        if (RoleWorldRules.get().blockContainer((AbstractContainerMenu) (Object) this, player)) ci.cancel();
+        AbstractContainerMenu menu = (AbstractContainerMenu) (Object) this;
+        if (RoleWorldRules.get().blockContainer(menu, player)) {
+            sre$resyncOnReject(menu, player);
+            ci.cancel();
+        }
     }
 
     @Inject(method = "clicked", at = @At("HEAD"), cancellable = true)
     private void sre$beforeClick(int slot, int button, ClickType type, Player player, CallbackInfo ci) {
-        if (RoleEquipment.blockClick((AbstractContainerMenu) (Object) this, player, slot, button, type)) ci.cancel();
+        AbstractContainerMenu menu = (AbstractContainerMenu) (Object) this;
+        if (RoleEquipment.blockClick(menu, player, slot, button, type)) {
+            sre$resyncOnReject(menu, player);
+            ci.cancel();
+        }
+    }
+
+    @org.spongepowered.asm.mixin.Unique
+    private static void sre$resyncOnReject(AbstractContainerMenu menu, Player player) {
+        if (player instanceof ServerPlayer server && server.connection != null) {
+            menu.sendAllDataToRemote();
+            if (server.inventoryMenu != null && server.inventoryMenu != menu) {
+                server.inventoryMenu.sendAllDataToRemote();
+            }
+        }
     }
 
     @Inject(method = "clicked", at = @At("RETURN"))

@@ -213,10 +213,19 @@ public class CollisionRules {
     private static final TrackedRuleList<Player> CANT_COLLIDE_TRACKED = new TrackedRuleList<>();
     private static final TrackedRuleList<Entity> CANT_PUSHABLE_BY_TRACKED = new TrackedRuleList<>();
     private static final TrackedRuleList<Entity> CAN_COLLIDE_ENTITY_TRACKED = new TrackedRuleList<>();
+    private static final TrackedRuleList<Entity> NOT_PUSHABLE_TRACKED = new TrackedRuleList<>();
+    private static final TrackedRuleList<Entity> NO_PUSH_TRACKED = new TrackedRuleList<>();
 
+    /** Players matching any predicate do not collide with other players. */
     public static List<Predicate<Player>> cantCollide = CANT_COLLIDE_TRACKED;
+    /** Entities matching any predicate are filtered out of {@code EntitySelector.pushableBy} and {@code pushEntities}. */
     public static List<Predicate<Entity>> cantPushableBy = CANT_PUSHABLE_BY_TRACKED;
+    /** Entities matching any predicate force {@code Entity#canCollideWith} to return {@code true}. */
     public static List<Predicate<Entity>> canCollideEntity = CAN_COLLIDE_ENTITY_TRACKED;
+    /** Entities matching any predicate return {@code false} from {@link Entity#isPushable()}. */
+    public static List<Predicate<Entity>> notPushable = NOT_PUSHABLE_TRACKED;
+    /** Entities matching any predicate cancel {@link Entity#push(Entity)} bidirectionally (either self or other). */
+    public static List<Predicate<Entity>> noPush = NO_PUSH_TRACKED;
 
     public static boolean hasCantPushableByRules() {
         return cantPushableBy == CANT_PUSHABLE_BY_TRACKED
@@ -234,6 +243,18 @@ public class CollisionRules {
         return cantCollide == CANT_COLLIDE_TRACKED
                 ? CANT_COLLIDE_TRACKED.hasAny()
                 : !cantCollide.isEmpty();
+    }
+
+    public static boolean hasNotPushableRules() {
+        return notPushable == NOT_PUSHABLE_TRACKED
+                ? NOT_PUSHABLE_TRACKED.hasAny()
+                : !notPushable.isEmpty();
+    }
+
+    public static boolean hasNoPushRules() {
+        return noPush == NO_PUSH_TRACKED
+                ? NO_PUSH_TRACKED.hasAny()
+                : !noPush.isEmpty();
     }
 
     public static boolean evaluateCacheableCantPushableBy(Entity entity) {
@@ -288,6 +309,42 @@ public class CollisionRules {
             return CANT_COLLIDE_TRACKED.matchesAllUncached(player);
         }
         return matchesListIndexed(cantCollide, player);
+    }
+
+    public static boolean evaluateCacheableNotPushable(Entity entity) {
+        return notPushable == NOT_PUSHABLE_TRACKED && NOT_PUSHABLE_TRACKED.matchesCacheable(entity);
+    }
+
+    public static boolean evaluateCustomNotPushable(Entity entity) {
+        if (notPushable == NOT_PUSHABLE_TRACKED) {
+            return NOT_PUSHABLE_TRACKED.matchesCustom(entity);
+        }
+        return matchesListIndexed(notPushable, entity);
+    }
+
+    public static boolean evaluateAllNotPushableUncached(Entity entity) {
+        if (notPushable == NOT_PUSHABLE_TRACKED) {
+            return NOT_PUSHABLE_TRACKED.matchesAllUncached(entity);
+        }
+        return matchesListIndexed(notPushable, entity);
+    }
+
+    public static boolean evaluateCacheableNoPush(Entity entity) {
+        return noPush == NO_PUSH_TRACKED && NO_PUSH_TRACKED.matchesCacheable(entity);
+    }
+
+    public static boolean evaluateCustomNoPush(Entity entity) {
+        if (noPush == NO_PUSH_TRACKED) {
+            return NO_PUSH_TRACKED.matchesCustom(entity);
+        }
+        return matchesListIndexed(noPush, entity);
+    }
+
+    public static boolean evaluateAllNoPushUncached(Entity entity) {
+        if (noPush == NO_PUSH_TRACKED) {
+            return NO_PUSH_TRACKED.matchesAllUncached(entity);
+        }
+        return matchesListIndexed(noPush, entity);
     }
 
     private static <T> boolean matchesListIndexed(List<Predicate<T>> rules, T target) {

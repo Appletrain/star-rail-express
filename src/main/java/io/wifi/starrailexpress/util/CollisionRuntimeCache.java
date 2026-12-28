@@ -246,6 +246,12 @@ public final class CollisionRuntimeCache {
         if (entity instanceof Player player && CollisionRules.evaluateCacheableCantCollide(player)) {
             flags |= SRECollisionCacheHolder.FLAG_CANT_COLLIDE_PLAYER;
         }
+        if (CollisionRules.evaluateCacheableNotPushable(entity)) {
+            flags |= SRECollisionCacheHolder.FLAG_NOT_PUSHABLE;
+        }
+        if (CollisionRules.evaluateCacheableNoPush(entity)) {
+            flags |= SRECollisionCacheHolder.FLAG_NO_PUSH;
+        }
         holder.sre$setCollisionCacheFlags(flags);
         holder.sre$setCollisionCacheKey(key);
         return flags;
@@ -267,6 +273,41 @@ public final class CollisionRuntimeCache {
 
     public static boolean canCandidateBePushed(@Nullable Entity candidate) {
         return !isCantPushableBy(candidate);
+    }
+
+    public static boolean isNotPushable(@Nullable Entity entity) {
+        if (entity == null || !CollisionRules.hasNotPushableRules()) {
+            return false;
+        }
+        if (entity instanceof SRECollisionCacheHolder holder && entity.level() != null) {
+            int flags = getOrPopulateCollisionFlags(entity, holder);
+            if ((flags & SRECollisionCacheHolder.FLAG_NOT_PUSHABLE) != 0) {
+                return true;
+            }
+            return CollisionRules.evaluateCustomNotPushable(entity);
+        }
+        return CollisionRules.evaluateAllNotPushableUncached(entity);
+    }
+
+    public static boolean isNoPush(@Nullable Entity entity) {
+        if (entity == null || !CollisionRules.hasNoPushRules()) {
+            return false;
+        }
+        if (entity instanceof SRECollisionCacheHolder holder && entity.level() != null) {
+            int flags = getOrPopulateCollisionFlags(entity, holder);
+            if ((flags & SRECollisionCacheHolder.FLAG_NO_PUSH) != 0) {
+                return true;
+            }
+            return CollisionRules.evaluateCustomNoPush(entity);
+        }
+        return CollisionRules.evaluateAllNoPushUncached(entity);
+    }
+
+    public static boolean blocksPush(@Nullable Entity self, @Nullable Entity other) {
+        if (!CollisionRules.hasNoPushRules()) {
+            return false;
+        }
+        return isNoPush(self) || isNoPush(other);
     }
 
     public static boolean isCanCollideEntity(@Nullable Entity entity) {

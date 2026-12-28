@@ -2,7 +2,11 @@
 
 Role subclasses, skill handlers and component keys need the same binary type identities as the game. The `:role-api` classifier describes the supported Java surface of those native types. It is compile-only. Install the normal SRE mod at runtime. The classifier contains no entrypoint or working game logic.
 
-Use `:api` for general integrations. In particular, use `PlayerParticipation.isActive`, `RoundTime.ticks` and `ClientCosmetics.current()` for round membership, timing and appearance. Role extensions can additionally use `RoleClient` and `RoleRuntime` for live queries. Never cache a server or world beyond its lifetime.
+## Export boundary: `:api` vs `:role-api`
+
+- **`:api` (`src/api/java`)** contains stable, implementation-isolated contracts under `io.wifi.starrailexpress.contract.*` and `io.wifi.starrailexpress.api.registry.*` (including `RoleBehaviorEvents`, `PlayerRuleEvents`, `CarryEntityApi`, `PlayerPoseRenderRegistry`, `ClientRoleController`, `InventoryRules`, `RoleBootstrap`, `RoleClientBootstrap`, `PlayerParticipation`, `RoundTime`, and `ClientCosmetics`).
+- **`:role-api` (`src/roleApi/*.api`)** exports compile-only stubs for native game types that role subclasses and gameplay rules reference directly (such as `SRERole`, `RoleData`, `CollisionRules` including `cantCollide` / `cantPushableBy` / `canCollideEntity` / `notPushable` / `noPush`, `CanCollideWith`, `ShopEntry`, `GameUtils`, `RoleClient`, and `RoleRuntime`). Never cache a server or world beyond its lifetime.
+- **Event wiring contract**: Every `Event` declared under `:api` is directly invoked by StarRailExpress unless its Javadoc explicitly notes an optional `habitrain_core` bridge (currently only `ClientWeaponEffectEvents.SOUND` and `RoleBehaviorEvents.AFTER_REVIVAL`). This invariant is enforced in CI by `ApiEventWiringAuditTest` so un-wired placeholder events cannot mislead downstream add-ons.
 
 ## Reading a shop quote or winner label
 
@@ -17,7 +21,7 @@ in different namespaces. A translation is for display only and cannot decide the
 
 ## Maintaining the declarations
 
-- The seven files in this directory are the complete export list in the project's named namespace. The compiler takes only these files as inputs. Adding a public class or member to the game does not export it.
+- The seven files in this directory (`client.api`, `events.api`, `gameplay.api`, `registry.api`, `roles.api`, `runtime.api`, `state.api`) are the complete export list in the project's named namespace. The compiler takes only these files as inputs. Adding a public class or member to the game does not export it.
 - One blank line separates types. Names use JVM internal form. Flags are comma-separated ASM access names in lower case. A dash denotes an empty list or absent generic signature. Fields can carry a literal constant after the signature.
 - Include the declarations required by Java inheritance, default methods, generic bounds and both sides of named inner classes. Do not export a mod initializer, a Mixin, a mutable service implementation or a retired entry point to fix a missing import. Prefer a narrow operation in the base API.
 - Use `./gradlew build publishToMavenLocal --no-daemon` or the Windows wrapper. The `verifyRoleApi` task checks the remapped declarations against the game, including class hierarchy, descriptors, generic types, exceptions and constants. Rebuild consumers through the workspace so Loom refreshes its cache.

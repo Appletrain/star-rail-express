@@ -241,4 +241,20 @@ public class EntityMixin implements SRECollisionCacheHolder {
     private boolean sre$viewerVisibility(boolean original, Player viewer) {
         return original && !RoleWorldRules.get().seeInvisible(viewer);
     }
+
+    @Inject(method = "isPushable", at = @At("HEAD"), cancellable = true)
+    private void sre$entityNotPushable(CallbackInfoReturnable<Boolean> cir) {
+        if (io.wifi.starrailexpress.rules.CollisionRules.hasNotPushableRules()
+                && CollisionRuntimeCache.isNotPushable((Entity) (Object) this)) {
+            cir.setReturnValue(false);
+        }
+    }
+
+    @Inject(method = "push(Lnet/minecraft/world/entity/Entity;)V", at = @At("HEAD"), cancellable = true)
+    private void sre$noPush(Entity other, CallbackInfo ci) {
+        if (io.wifi.starrailexpress.rules.CollisionRules.hasNoPushRules()
+                && CollisionRuntimeCache.blocksPush((Entity) (Object) this, other)) {
+            ci.cancel();
+        }
+    }
 }

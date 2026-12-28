@@ -3,7 +3,10 @@ package org.agmas.noellesroles.content.effects;
 
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
+import net.minecraft.SharedConstants;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.server.Bootstrap;
+import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 import org.objectweb.asm.ClassReader;
 import org.objectweb.asm.tree.ClassNode;
@@ -20,6 +23,11 @@ import java.util.List;
 import static org.junit.jupiter.api.Assertions.*;
 
 class TimeStopFreezeRegressionTest {
+    @BeforeAll
+    static void bootstrap() {
+        SharedConstants.tryDetectVersion();
+        Bootstrap.bootStrap();
+    }
 
     private static ClassNode readClass(String internalName) throws IOException {
         try (var stream = TimeStopFreezeRegressionTest.class.getResourceAsStream("/" + internalName + ".class")) {

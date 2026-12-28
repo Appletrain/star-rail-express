@@ -117,6 +117,7 @@ public class SRE extends StarRailExpressID implements ModInitializer {
         initCCAAuto();
         SpecialGameModeRoles.init();
         SpecialGameModeModifiers.init();
+        io.wifi.starrailexpress.api.registry.CarryEntityRuntime.install();
         io.wifi.starrailexpress.api.registry.RolePacks.installLifecycle();
         if (!io.wifi.starrailexpress.api.registry.RolePacks.hasExtensionHost()) {
             io.wifi.starrailexpress.api.registry.RolePacks.bootstrapExtensions(null);

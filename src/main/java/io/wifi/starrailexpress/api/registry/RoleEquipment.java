@@ -161,10 +161,45 @@ public final class RoleEquipment {
         return test.attack;
     }
 
+    public static boolean preventInteractOrAttack(ServerPlayer player, ServerboundInteractPacket packet) {
+        var target = packet.getTarget(player.serverLevel());
+        if (target == null) return false;
+        var decision = new InteractDecision(player, target);
+        packet.dispatch(decision);
+        return decision.blocked;
+    }
+
     private static final class AttackTest implements ServerboundInteractPacket.Handler {
         private boolean attack;
         @Override public void onInteraction(InteractionHand hand) {}
         @Override public void onInteraction(InteractionHand hand, Vec3 location) {}
         @Override public void onAttack() { attack = true; }
+    }
+
+    private static final class InteractDecision implements ServerboundInteractPacket.Handler {
+        private final ServerPlayer player;
+        private final net.minecraft.world.entity.Entity target;
+        private boolean blocked;
+
+        private InteractDecision(ServerPlayer player, net.minecraft.world.entity.Entity target) {
+            this.player = player;
+            this.target = target;
+        }
+
+        @Override public void onInteraction(InteractionHand hand) {
+            if (!io.wifi.starrailexpress.contract.match.PlayerRuleEvents.ALLOW_INTERACT_ENTITY.invoker().allow(player, target, hand)) {
+                blocked = true;
+            }
+        }
+
+        @Override public void onInteraction(InteractionHand hand, Vec3 location) {
+            onInteraction(hand);
+        }
+
+        @Override public void onAttack() {
+            if (!io.wifi.starrailexpress.contract.match.PlayerRuleEvents.ALLOW_ATTACK_ENTITY.invoker().allow(player, target)) {
+                blocked = true;
+            }
+        }
     }
 }

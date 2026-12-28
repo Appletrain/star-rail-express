@@ -16,6 +16,8 @@ public interface SRECollisionCacheHolder {
     int FLAG_CANT_PUSHABLE_BY = 1;
     int FLAG_CAN_COLLIDE_ENTITY = 1 << 1;
     int FLAG_CANT_COLLIDE_PLAYER = 1 << 2;
+    int FLAG_NOT_PUSHABLE = 1 << 3;
+    int FLAG_NO_PUSH = 1 << 4;
 
     long sre$getCollisionCacheKey();
 
