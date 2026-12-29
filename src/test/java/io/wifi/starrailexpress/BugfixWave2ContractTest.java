@@ -131,10 +131,14 @@ final class BugfixWave2ContractTest {
         String serverInstinct = readSource("src/main/java/org/agmas/noellesroles/init/NRInstinctVisibility.java");
         String clientInstinct = readSource("src/main/java/org/agmas/noellesroles/client/RoleInstinctRegister.java");
         assertTrue(serverInstinct.contains("FURANDORU_PACHURI_GREEN")
+                && serverInstinct.contains("FURANDORU_SAME_ROLE_PINK")
                 && serverInstinct.contains("RoleUtils.compareRole(viewerRole, RedHouseRoles.PACHURI)"),
-                "NRInstinctVisibility must provide server colors for Furandoru->Pachuri and Pachuri->Furandoru");
-        assertTrue(clientInstinct.contains("getInstinctColorOverride(targetPlayer.getUUID())"),
-                "RoleInstinctRegister must consume server instinct color overrides");
+                "NRInstinctVisibility must provide server colors for Furandoru->Pachuri, Furandoru->Furandoru, and Pachuri->Furandoru");
+        assertTrue(serverInstinct.indexOf("FURANDORU_SAME_ROLE_PINK") < serverInstinct.indexOf("getFurandoruSafeLine()"),
+                "Furandoru->Furandoru pink highlight must run before furandoruSafeTime hide check");
+        assertTrue(clientInstinct.contains("getInstinctColorOverride(targetPlayer.getUUID())")
+                && clientInstinct.contains("RoleUtils.compareRole(targetRole, RedHouseRoles.FURANDORU)"),
+                "RoleInstinctRegister must consume server instinct color overrides and keep Furandoru->Furandoru pink fallback");
     }
 
     @Test

@@ -76,8 +76,19 @@ import java.util.UUID;
 
 public final class BugfixWave2GameTest implements FabricGameTest {
 
+    private static final java.util.concurrent.atomic.AtomicReference<UUID> BLOCKED_MINIGAME_KILLER =
+            new java.util.concurrent.atomic.AtomicReference<>();
+    private static boolean killerMinigameTestGateRegistered = false;
+
     @GameTest(template = EMPTY_STRUCTURE)
     public void onlyKillerTasksPayEveryKillerOnce(GameTestHelper helper) {
+        if (!killerMinigameTestGateRegistered) {
+            killerMinigameTestGateRegistered = true;
+            io.wifi.starrailexpress.contract.economy.QuestEvents.ALLOW_KILLER_MINIGAME_REWARD.register(player -> {
+                UUID blocked = BLOCKED_MINIGAME_KILLER.get();
+                return blocked == null || player == null || !blocked.equals(player.getUUID());
+            });
+        }
         var world = helper.getLevel();
         var game = SREGameWorldComponent.KEY.get(world);
         var areas = io.wifi.starrailexpress.cca.AreasWorldComponent.KEY.get(world);
@@ -87,38 +98,47 @@ public final class BugfixWave2GameTest implements FabricGameTest {
         var previousStatus = game.getGameStatus();
         try (var first = new TestPlayer(world, "quest_killer1");
              var second = new TestPlayer(world, "quest_killer2");
+             var killerNeutral = new TestPlayer(world, "quest_killer_neutral");
              var deadKiller = new TestPlayer(world, "quest_killer_dead");
+             var deadKillerNeutral = new TestPlayer(world, "quest_kneutral_dead");
              var civilian = new TestPlayer(world, "quest_civilian");
-             var neutral = new TestPlayer(world, "quest_neutral")) {
+             var soloNeutral = new TestPlayer(world, "quest_solo_neutral")) {
             config.killerTaskIncome = 5;
             game.setGameStatus(GameStatus.ACTIVE);
             first.setGameMode(GameType.ADVENTURE);
             second.setGameMode(GameType.ADVENTURE);
+            killerNeutral.setGameMode(GameType.ADVENTURE);
             deadKiller.setGameMode(GameType.SPECTATOR);
+            deadKillerNeutral.setGameMode(GameType.SPECTATOR);
             civilian.setGameMode(GameType.ADVENTURE);
-            neutral.setGameMode(GameType.ADVENTURE);
+            soloNeutral.setGameMode(GameType.ADVENTURE);
             game.addRole(first, TMMRoles.KILLER, false);
             game.addRole(second, TMMRoles.KILLER, false);
+            game.addRole(killerNeutral, ModRoles.COMMANDER, false);
             game.addRole(deadKiller, TMMRoles.KILLER, false);
+            game.addRole(deadKillerNeutral, ModRoles.VULTURE, false);
             game.addRole(civilian, TMMRoles.CIVILIAN, false);
-            game.addRole(neutral, ModRoles.COMMANDER, false);
-            var shops = List.of(first, second, deadKiller, civilian, neutral).stream()
+            game.addRole(soloNeutral, ModRoles.PELICAN, false);
+            var shops = List.of(first, second, killerNeutral, deadKiller, deadKillerNeutral, civilian, soloNeutral).stream()
                     .map(SREPlayerShopComponent.KEY::get).toList();
             shops.forEach(shop -> shop.initializeBalance(0));
             int personal = config.civilianTaskReward;
 
             RoleMethodDispatcher.callOnFinishQuest(first, "sleep", 3, false);
-            helper.assertTrue(shops.stream().map(shop -> shop.balance).toList().equals(List.of(5, 5, 0, 0, 0)),
-                    "Only alive killers must each get five coins without a streak bonus");
+            helper.assertTrue(shops.stream().map(shop -> shop.balance).toList().equals(List.of(5, 5, 5, 0, 0, 0, 0)),
+                    "Only alive killer-team members (including killer neutrals) must each get five coins without a streak bonus");
             RoleMethodDispatcher.callOnFinishQuest(civilian, "sleep");
-            helper.assertTrue(shops.stream().map(shop -> shop.balance).toList().equals(List.of(5, 5, 0, personal, 0)),
+            helper.assertTrue(shops.stream().map(shop -> shop.balance).toList().equals(List.of(5, 5, 5, 0, 0, personal, 0)),
                     "Civilian task must pay only the civilian");
-            RoleMethodDispatcher.callOnFinishQuest(neutral, "sleep");
-            helper.assertTrue(shops.stream().map(shop -> shop.balance).toList().equals(List.of(5, 5, 0, personal, personal)),
-                    "Neutral task must pay only the neutral");
+            RoleMethodDispatcher.callOnFinishQuest(soloNeutral, "sleep");
+            helper.assertTrue(shops.stream().map(shop -> shop.balance).toList().equals(List.of(5, 5, 5, 0, 0, personal, personal)),
+                    "Independent neutral task must pay only the independent neutral");
+            RoleMethodDispatcher.callOnFinishQuest(killerNeutral, "sleep");
+            helper.assertTrue(shops.stream().map(shop -> shop.balance).toList().equals(List.of(10, 10, 10, 0, 0, personal, personal)),
+                    "Killer-neutral task must pay all alive killer-team members five coins and skip dead members");
             RoleMethodDispatcher.callOnFinishQuest(second, "sleep", 0, true);
-            helper.assertTrue(shops.stream().map(shop -> shop.balance).toList().equals(List.of(10, 10, 0, personal, personal)),
-                    "Parallel killer task must pay all alive killers once and skip dead killers");
+            helper.assertTrue(shops.stream().map(shop -> shop.balance).toList().equals(List.of(15, 15, 15, 0, 0, personal, personal)),
+                    "Parallel killer task must pay all alive killer-team members once and skip dead members");
 
             areas.areasSettings.minigameQuestEnabled = true;
             var minigame = io.wifi.starrailexpress.cca.SREPlayerMinigameTaskComponent.KEY.get(first);
@@ -127,8 +147,6 @@ public final class BugfixWave2GameTest implements FabricGameTest {
             minigame.targetMinigameId = "test_minigame";
             BlockPos taskPos = first.blockPosition();
             minigame.beginQuestSession(first, taskPos, "test_minigame", false);
-            // Advance session opened timestamp past MIN_COMPLETION_TICKS by stepping the server level or overriding openedAt
-            // via direct tick progression isn't needed if we advance world time; run 12 ticks on level.
             long prevTime = world.getGameTime();
             try {
                 var f = io.wifi.starrailexpress.cca.SREPlayerMinigameTaskComponent.class.getDeclaredField("activeSessionOpenedAt");
@@ -139,9 +157,48 @@ public final class BugfixWave2GameTest implements FabricGameTest {
             }
             helper.assertTrue(minigame.onMinigameBlockCompleted(first, taskPos, 1, "test_minigame"),
                     "Killer minigame completion should settle");
-            helper.assertTrue(shops.stream().map(shop -> shop.balance).toList().equals(List.of(15, 15, 0, personal, personal)),
-                    "Killer minigame completion must also pay every alive killer five coins and skip dead killers");
+            helper.assertTrue(shops.stream().map(shop -> shop.balance).toList().equals(List.of(20, 20, 20, 0, 0, personal, personal)),
+                    "Killer minigame completion must also pay every alive killer-team member five coins and skip dead members");
+
+            var neutralMg = io.wifi.starrailexpress.cca.SREPlayerMinigameTaskComponent.KEY.get(killerNeutral);
+            neutralMg.init();
+            neutralMg.pendingMinigameTasks = 1;
+            neutralMg.targetMinigameId = "test_minigame";
+            BlockPos neutralPos = killerNeutral.blockPosition();
+            neutralMg.beginQuestSession(killerNeutral, neutralPos, "test_minigame", false);
+            try {
+                var f = io.wifi.starrailexpress.cca.SREPlayerMinigameTaskComponent.class.getDeclaredField("activeSessionOpenedAt");
+                f.setAccessible(true);
+                f.setLong(neutralMg, prevTime - io.wifi.starrailexpress.cca.SREPlayerMinigameTaskComponent.MIN_COMPLETION_TICKS - 1L);
+            } catch (ReflectiveOperationException e) {
+                throw new AssertionError(e);
+            }
+            helper.assertTrue(neutralMg.onMinigameBlockCompleted(killerNeutral, neutralPos, 1, "test_minigame"),
+                    "Killer-neutral minigame completion should settle");
+            helper.assertTrue(shops.stream().map(shop -> shop.balance).toList().equals(List.of(25, 25, 25, 0, 0, personal, personal)),
+                    "Killer-neutral minigame completion must also pay every alive killer-team member five coins");
+
+            // Blocked killer (e.g. Mime Killer via ALLOW_KILLER_MINIGAME_REWARD): nobody receives coins
+            BLOCKED_MINIGAME_KILLER.set(second.getUUID());
+            var blockedMg = io.wifi.starrailexpress.cca.SREPlayerMinigameTaskComponent.KEY.get(second);
+            blockedMg.init();
+            blockedMg.pendingMinigameTasks = 1;
+            blockedMg.targetMinigameId = "test_minigame";
+            BlockPos blockedPos = second.blockPosition();
+            blockedMg.beginQuestSession(second, blockedPos, "test_minigame", false);
+            try {
+                var f = io.wifi.starrailexpress.cca.SREPlayerMinigameTaskComponent.class.getDeclaredField("activeSessionOpenedAt");
+                f.setAccessible(true);
+                f.setLong(blockedMg, prevTime - io.wifi.starrailexpress.cca.SREPlayerMinigameTaskComponent.MIN_COMPLETION_TICKS - 1L);
+            } catch (ReflectiveOperationException e) {
+                throw new AssertionError(e);
+            }
+            helper.assertTrue(blockedMg.onMinigameBlockCompleted(second, blockedPos, 1, "test_minigame"),
+                    "Blocked killer minigame completion should still settle");
+            helper.assertTrue(shops.stream().map(shop -> shop.balance).toList().equals(List.of(25, 25, 25, 0, 0, personal, personal)),
+                    "When ALLOW_KILLER_MINIGAME_REWARD blocks a killer (Mime Killer), no killer-team member may gain coins");
         } finally {
+            BLOCKED_MINIGAME_KILLER.set(null);
             config.killerTaskIncome = previousIncome;
             areas.areasSettings.minigameQuestEnabled = previousMinigameEnabled;
             game.setGameStatus(previousStatus);
@@ -833,22 +890,32 @@ public final class BugfixWave2GameTest implements FabricGameTest {
     public void furandoruAndPachuriServerInstinctOverridesSyncUnderRoleViewV2(GameTestHelper helper) {
         var world = helper.getLevel();
         var game = SREGameWorldComponent.KEY.get(world);
+        var clock = SREGameTimeComponent.KEY.get(world);
         var prevMode = game.gameMode;
+        int prevTime = clock.getTime();
         var service = RoleVisibilityService.get(world);
         try (var furan = new TestPlayer(world, "instinct_furan");
+             var secondFuran = new TestPlayer(world, "instinct_furan2");
              var pachuri = new TestPlayer(world, "instinct_pachuri")) {
             var furanWire = new RoleViewCapture(furan);
+            var secondFuranWire = new RoleViewCapture(secondFuran);
             var pachuriWire = new RoleViewCapture(pachuri);
             BlockPos origin = helper.absolutePos(new BlockPos(2, 2, 2));
             furan.setGameMode(GameType.ADVENTURE);
+            secondFuran.setGameMode(GameType.ADVENTURE);
             pachuri.setGameMode(GameType.ADVENTURE);
             furan.teleportTo(origin.getX() + 0.5, origin.getY() + 0.5, origin.getZ() + 0.5);
+            secondFuran.teleportTo(origin.getX() + 6.5, origin.getY() + 0.5, origin.getZ() + 0.5);
             pachuri.teleportTo(origin.getX() + 0.5, origin.getY() + 0.5, origin.getZ() + 3.5);
 
             game.gameMode = SREGameModes.MURDER;
             game.addRole(furan, RedHouseRoles.FURANDORU, false);
+            game.addRole(secondFuran, RedHouseRoles.FURANDORU, false);
             game.addRole(pachuri, RedHouseRoles.PACHURI, false);
             game.setGameStatus(GameStatus.ACTIVE);
+
+            // Check inside furandoru safe time: Furandoru must STILL see another Furandoru in pink (not hidden)
+            clock.setTime(GameConstants.getFurandoruSafeLine());
             service.markInstinctDirty();
             service.tick();
 
@@ -857,20 +924,32 @@ public final class BugfixWave2GameTest implements FabricGameTest {
             helper.assertTrue(Integer.valueOf(0xFF02E002).equals(furanToPachuri),
                     "Furandoru must receive green instinct override for Pachuri, got " + furanToPachuri);
 
-            // 2. Pachuri within 5 blocks sees Furandoru override
+            // 2. Two Furandorus always see each other in pink (0xFFFFAFAF), even during safe time
+            helper.assertTrue(!furanWire.view().isInstinctHidden(secondFuran.getUUID())
+                            && Integer.valueOf(0xFFFFAFAF).equals(furanWire.view().getInstinctColorOverride(secondFuran.getUUID())),
+                    "Furandoru must see another Furandoru in pink during safe time without hiding");
+            helper.assertTrue(!secondFuranWire.view().isInstinctHidden(furan.getUUID())
+                            && Integer.valueOf(0xFFFFAFAF).equals(secondFuranWire.view().getInstinctColorOverride(furan.getUUID())),
+                    "Second Furandoru must see first Furandoru in pink during safe time without hiding");
+
+            // 3. Pachuri within 5 blocks sees Furandoru override
             Integer pachuriToFuranNear = pachuriWire.view().getInstinctColorOverride(furan.getUUID());
             helper.assertTrue(Integer.valueOf(RedHouseRoles.FURANDORU.color()).equals(pachuriToFuranNear),
                     "Pachuri within 5 blocks must receive Furandoru instinct override, got " + pachuriToFuranNear);
 
-            // 3. Move > 5 blocks away: Furandoru STILL sees Pachuri green, Pachuri loses proximity override
+            // 4. Past safe line and > 5 blocks away: Furandoru keeps green for Pachuri and pink for second Furandoru
+            clock.setTime(GameConstants.getFurandoruSafeLine() - 1);
             pachuri.teleportTo(origin.getX() + 0.5, origin.getY() + 0.5, origin.getZ() + 12.5);
             service.markInstinctDirty();
             service.tick();
             helper.assertTrue(Integer.valueOf(0xFF02E002).equals(furanWire.view().getInstinctColorOverride(pachuri.getUUID())),
                     "Furandoru must keep persistent green override for Pachuri at any distance");
+            helper.assertTrue(Integer.valueOf(0xFFFFAFAF).equals(furanWire.view().getInstinctColorOverride(secondFuran.getUUID())),
+                    "Furandoru must keep persistent pink override for another Furandoru after safe time");
             helper.assertTrue(pachuriWire.view().getInstinctColorOverride(furan.getUUID()) == null,
                     "Pachuri beyond 5 blocks should not keep proximity Furandoru override");
         } finally {
+            clock.setTime(prevTime);
             game.gameMode = prevMode;
             game.clearRoleMap(false);
             game.setGameStatus(GameStatus.INACTIVE);

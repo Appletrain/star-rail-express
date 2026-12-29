@@ -92,3 +92,4 @@ accessible field com/mojang/blaze3d/audio/SoundBuffer data Ljava/nio/ByteBuffer;
 accessible field com/mojang/blaze3d/audio/SoundBuffer format Ljavax/sound/sampled/AudioFormat;
 accessible field net/minecraft/server/players/PlayerList maxPlayers I
 mutable field net/minecraft/server/players/PlayerList maxPlayers I
+accessible method net/minecraft/server/players/PlayerList save (Lnet/minecraft/server/level/ServerPlayer;)V

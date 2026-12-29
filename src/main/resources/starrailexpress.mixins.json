@@ -42,7 +42,6 @@
     "server.LoginAdmissionMixin",
     "server.WorldAdmissionMixin",
     "server.MotdMixin",
-    "server.PlayerListInvoker",
     "server.ScheduledSaveMixin",
     "server.DisconnectFlushMixin",
     "server.DisconnectStorageMixin",

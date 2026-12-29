@@ -67,24 +67,24 @@ public class RoleMethodDispatcher {
         if (role != null) {
             int streakBonus = Math.min(taskStreak * GameConstants.STREAK_BONUS_PER_LEVEL, GameConstants.MAX_STREAK_BONUS);
             float rewardMultiplier = isParallelTask ? GameConstants.PARALLEL_TASK_REWARD_MULTIPLIER : 1f;
-            if (role.isInnocent() || role.isNeutrals()) {
-                var shop = SREPlayerShopComponent.KEY.get(player);
-                int reward = (int) ((SREConfig.instance().civilianTaskReward + streakBonus) * rewardMultiplier);
-                int adjusted = QuestEvents.MODIFY_QUEST_REWARD.invoker().modify(player, quest, reward);
-                shop.award(QuestEvents.ADJUST_REWARD.invoker().adjust(player, quest, adjusted, isParallelTask), LedgerCategory.QUEST_REWARD);
-            } else if (role.isKiller()) {
+            if (role.isKillerTeam()) {
                 int killerGain = (int) (SREConfig.instance().killerTaskIncome * rewardMultiplier);
                 if (killerGain > 0) {
                     List<? extends Player> levelPlayers = player.level().players();
                     for (int i = 0, n = levelPlayers.size(); i < n; i++) {
                         Player a = levelPlayers.get(i);
                         SRERole aRole = getCurrentRole(a);
-                        if (GameUtils.isPlayerAliveAndSurvival(a) && aRole != null && aRole.isKiller()) {
+                        if (GameUtils.isPlayerAliveAndSurvival(a) && aRole != null && aRole.isKillerTeam()) {
                             var killerShop = SREPlayerShopComponent.KEY.get(a);
                             killerShop.award(killerGain, LedgerCategory.QUEST_REWARD);
                         }
                     }
                 }
+            } else if (role.isInnocent() || role.isNeutrals()) {
+                var shop = SREPlayerShopComponent.KEY.get(player);
+                int reward = (int) ((SREConfig.instance().civilianTaskReward + streakBonus) * rewardMultiplier);
+                int adjusted = QuestEvents.MODIFY_QUEST_REWARD.invoker().modify(player, quest, reward);
+                shop.award(QuestEvents.ADJUST_REWARD.invoker().adjust(player, quest, adjusted, isParallelTask), LedgerCategory.QUEST_REWARD);
             }
             role.onFinishQuest(player, quest);
         }
@@ -93,14 +93,15 @@ public class RoleMethodDispatcher {
     public static boolean awardAliveKillersForMinigame(ServerPlayer completer) {
         if (completer == null) return false;
         SRERole completerRole = getCurrentRole(completer);
-        if (completerRole == null || !completerRole.isKiller()) return false;
+        if (completerRole == null || !completerRole.isKillerTeam()) return false;
+        if (!QuestEvents.ALLOW_KILLER_MINIGAME_REWARD.invoker().allow(completer)) return true;
         int killerGain = SREConfig.instance().killerTaskIncome;
         if (killerGain <= 0) return true;
         List<ServerPlayer> levelPlayers = completer.serverLevel().players();
         for (int i = 0, n = levelPlayers.size(); i < n; i++) {
             ServerPlayer candidate = levelPlayers.get(i);
             SRERole candidateRole = getCurrentRole(candidate);
-            if (GameUtils.isPlayerAliveAndSurvival(candidate) && candidateRole != null && candidateRole.isKiller()) {
+            if (GameUtils.isPlayerAliveAndSurvival(candidate) && candidateRole != null && candidateRole.isKillerTeam()) {
                 SREPlayerShopComponent.KEY.get(candidate).award(killerGain, LedgerCategory.MINIGAME_REWARD);
             }
         }

@@ -361,6 +361,8 @@ public class RoleInstinctRegister {
                             return TrueFalseAndCustomResult.custom(serverColor);
                         }
                         var targetRole = SREClient.gameComponent.getRole(targetPlayer);
+                        if (targetPlayer != viewer && RoleUtils.compareRole(targetRole, RedHouseRoles.FURANDORU))
+                            return TrueFalseAndCustomResult.custom(Color.PINK.getRGB());
                         if (RoleUtils.compareRole(targetRole, RedHouseRoles.PACHURI))
                             return TrueFalseAndCustomResult.custom(new Color(2, 224, 2).getRGB());
                         if (isInstinctEnabled)

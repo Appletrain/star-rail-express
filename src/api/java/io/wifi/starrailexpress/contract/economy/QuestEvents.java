@@ -73,6 +73,7 @@ public final class QuestEvents {
             });
 
     public static final Event<Gate> ALLOW_MINIGAME = gate();
+    public static final Event<Gate> ALLOW_KILLER_MINIGAME_REWARD = gate();
     public static final Event<Gate> ALLOW_SKILL_USE = gate();
 
     private static Event<Gate> gate() {

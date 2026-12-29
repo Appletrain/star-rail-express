@@ -26,6 +26,7 @@ public final class NRInstinctVisibility {
     private static final int DIO_JOJO_CYAN = 0xFF00FFFF;
     private static final int MEATBALL_BLUE = 0xFF0000B4;
     private static final int FURANDORU_PACHURI_GREEN = 0xFF02E002;
+    private static final int FURANDORU_SAME_ROLE_PINK = 0xFFFFAFAF;
     private static boolean registered = false;
 
     private NRInstinctVisibility() {}
@@ -63,6 +64,12 @@ public final class NRInstinctVisibility {
         if (RoleUtils.compareRole(viewerRole, RedHouseRoles.FURANDORU)
                 && RoleUtils.compareRole(targetRole, RedHouseRoles.PACHURI)) {
             return InstinctOverride.color(FURANDORU_PACHURI_GREEN);
+        }
+        // Furandoru always sees another Furandoru highlighted in pink (persistent, even during safe time)
+        if (!viewer.equals(target)
+                && RoleUtils.compareRole(viewerRole, RedHouseRoles.FURANDORU)
+                && RoleUtils.compareRole(targetRole, RedHouseRoles.FURANDORU)) {
+            return InstinctOverride.color(FURANDORU_SAME_ROLE_PINK);
         }
         // Pachuri within 5 blocks of Furandoru (when not in safe time)
         if (RoleUtils.compareRole(viewerRole, RedHouseRoles.PACHURI)

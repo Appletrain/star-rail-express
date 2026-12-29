@@ -152,7 +152,7 @@ class CombatEconomyContractTest {
             var code = method.instructions;
             for (var op : code) {
                 if (!(op instanceof MethodInsnNode call) || !call.owner.endsWith("/SRERole")
-                        || !call.name.equals("isKiller")) continue;
+                        || !call.name.equals("isKillerTeam")) continue;
                 var guard = assertInstanceOf(JumpInsnNode.class, call.getNext());
                 assertEquals(Opcodes.IFEQ, guard.getOpcode());
                 for (var step = guard.getNext(); step != null && step != guard.label; step = step.getNext()) {
@@ -160,7 +160,7 @@ class CombatEconomyContractTest {
                 }
             }
         }
-        fail("Only a killer completing a task may trigger killerTaskIncome");
+        fail("Only a killer-team member completing a task may trigger killerTaskIncome");
     }
 
     @Test
