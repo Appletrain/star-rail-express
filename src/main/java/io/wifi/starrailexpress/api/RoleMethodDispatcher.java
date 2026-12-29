@@ -67,7 +67,8 @@ public class RoleMethodDispatcher {
         if (role != null) {
             int streakBonus = Math.min(taskStreak * GameConstants.STREAK_BONUS_PER_LEVEL, GameConstants.MAX_STREAK_BONUS);
             float rewardMultiplier = isParallelTask ? GameConstants.PARALLEL_TASK_REWARD_MULTIPLIER : 1f;
-            if (role.isKillerTeam()) {
+            // Killer neutrals receive team payouts but earn personal rewards for their own tasks.
+            if (role.isKiller()) {
                 int killerGain = (int) (SREConfig.instance().killerTaskIncome * rewardMultiplier);
                 if (killerGain > 0) {
                     List<? extends Player> levelPlayers = player.level().players();
@@ -93,7 +94,7 @@ public class RoleMethodDispatcher {
     public static boolean awardAliveKillersForMinigame(ServerPlayer completer) {
         if (completer == null) return false;
         SRERole completerRole = getCurrentRole(completer);
-        if (completerRole == null || !completerRole.isKillerTeam()) return false;
+        if (completerRole == null || !completerRole.isKiller()) return false;
         if (!QuestEvents.ALLOW_KILLER_MINIGAME_REWARD.invoker().allow(completer)) return true;
         int killerGain = SREConfig.instance().killerTaskIncome;
         if (killerGain <= 0) return true;
