@@ -148,6 +148,15 @@ class CombatEconomyContractTest {
     void killerTaskIncomeIsGuardedByTheCompletersKillerRole() throws IOException {
         var dispatcher = read("io/wifi/starrailexpress/api/RoleMethodDispatcher");
         for (var method : dispatcher.methods) {
+            if (!method.name.equals("callOnFinishQuest") && !method.name.equals("awardAliveKillersForMinigame")) continue;
+            for (var op : method.instructions) {
+                if (op instanceof MethodInsnNode call && call.owner.endsWith("/SRERole")
+                        && call.name.equals("isKillerTeam")) {
+                    fail(method.name + " must restrict +5 killer task payouts to pure killers (isKiller), not isKillerTeam");
+                }
+            }
+        }
+        for (var method : dispatcher.methods) {
             if (!method.name.equals("callOnFinishQuest")) continue;
             var code = method.instructions;
             for (var op : code) {

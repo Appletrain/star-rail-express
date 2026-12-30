@@ -67,7 +67,7 @@ public class RoleMethodDispatcher {
         if (role != null) {
             int streakBonus = Math.min(taskStreak * GameConstants.STREAK_BONUS_PER_LEVEL, GameConstants.MAX_STREAK_BONUS);
             float rewardMultiplier = isParallelTask ? GameConstants.PARALLEL_TASK_REWARD_MULTIPLIER : 1f;
-            // Killer neutrals receive team payouts but earn personal rewards for their own tasks.
+            // Pure killers share +5 only among alive pure killers; killer neutrals keep personal task rewards.
             if (role.isKiller()) {
                 int killerGain = (int) (SREConfig.instance().killerTaskIncome * rewardMultiplier);
                 if (killerGain > 0) {
@@ -75,7 +75,7 @@ public class RoleMethodDispatcher {
                     for (int i = 0, n = levelPlayers.size(); i < n; i++) {
                         Player a = levelPlayers.get(i);
                         SRERole aRole = getCurrentRole(a);
-                        if (GameUtils.isPlayerAliveAndSurvival(a) && aRole != null && aRole.isKillerTeam()) {
+                        if (GameUtils.isPlayerAliveAndSurvival(a) && aRole != null && aRole.isKiller()) {
                             var killerShop = SREPlayerShopComponent.KEY.get(a);
                             killerShop.award(killerGain, LedgerCategory.QUEST_REWARD);
                         }
@@ -102,7 +102,7 @@ public class RoleMethodDispatcher {
         for (int i = 0, n = levelPlayers.size(); i < n; i++) {
             ServerPlayer candidate = levelPlayers.get(i);
             SRERole candidateRole = getCurrentRole(candidate);
-            if (GameUtils.isPlayerAliveAndSurvival(candidate) && candidateRole != null && candidateRole.isKillerTeam()) {
+            if (GameUtils.isPlayerAliveAndSurvival(candidate) && candidateRole != null && candidateRole.isKiller()) {
                 SREPlayerShopComponent.KEY.get(candidate).award(killerGain, LedgerCategory.MINIGAME_REWARD);
             }
         }

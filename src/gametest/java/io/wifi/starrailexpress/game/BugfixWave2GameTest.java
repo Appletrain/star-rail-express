@@ -129,20 +129,20 @@ public final class BugfixWave2GameTest implements FabricGameTest {
             int personal = config.civilianTaskReward;
 
             RoleMethodDispatcher.callOnFinishQuest(first, "sleep", 3, false);
-            helper.assertTrue(shops.stream().map(shop -> shop.balance).toList().equals(List.of(5, 5, 5, 0, 0, 0, 0)),
-                    "Only alive killer-team members (including killer neutrals) must each get five coins without a streak bonus");
+            helper.assertTrue(shops.stream().map(shop -> shop.balance).toList().equals(List.of(5, 5, 0, 0, 0, 0, 0)),
+                    "Only alive pure killers must each get five coins without a streak bonus or paying killer neutrals");
             RoleMethodDispatcher.callOnFinishQuest(civilian, "sleep");
-            helper.assertTrue(shops.stream().map(shop -> shop.balance).toList().equals(List.of(5, 5, 5, 0, 0, personal, 0)),
+            helper.assertTrue(shops.stream().map(shop -> shop.balance).toList().equals(List.of(5, 5, 0, 0, 0, personal, 0)),
                     "Civilian task must pay only the civilian");
             RoleMethodDispatcher.callOnFinishQuest(soloNeutral, "sleep");
-            helper.assertTrue(shops.stream().map(shop -> shop.balance).toList().equals(List.of(5, 5, 5, 0, 0, personal, personal)),
+            helper.assertTrue(shops.stream().map(shop -> shop.balance).toList().equals(List.of(5, 5, 0, 0, 0, personal, personal)),
                     "Independent neutral task must pay only the independent neutral");
             RoleMethodDispatcher.callOnFinishQuest(killerNeutral, "sleep");
-            helper.assertTrue(shops.stream().map(shop -> shop.balance).toList().equals(List.of(5, 5, 55, 0, 0, personal, personal)),
-                    "Killer neutral must keep the shared five and earn fifty personally without paying teammates");
+            helper.assertTrue(shops.stream().map(shop -> shop.balance).toList().equals(List.of(5, 5, personal, 0, 0, personal, personal)),
+                    "Killer neutral must earn fifty personally without receiving or triggering killer shared five");
             RoleMethodDispatcher.callOnFinishQuest(second, "sleep", 0, true);
-            helper.assertTrue(shops.stream().map(shop -> shop.balance).toList().equals(List.of(10, 10, 60, 0, 0, personal, personal)),
-                    "Parallel killer task must pay all alive killer-team members once and skip dead members");
+            helper.assertTrue(shops.stream().map(shop -> shop.balance).toList().equals(List.of(10, 10, personal, 0, 0, personal, personal)),
+                    "Parallel killer task must pay all alive pure killers once and skip dead members and killer neutrals");
 
             areas.areasSettings.minigameQuestEnabled = true;
             config.minigameTaskRotationMode = true;
@@ -163,8 +163,8 @@ public final class BugfixWave2GameTest implements FabricGameTest {
             }
             helper.assertTrue(minigame.onMinigameBlockCompleted(first, taskPos, 1, "test_minigame"),
                     "Killer minigame completion should settle");
-            helper.assertTrue(shops.stream().map(shop -> shop.balance).toList().equals(List.of(15, 15, 65, 0, 0, personal, personal)),
-                    "Killer minigame completion must also pay every alive killer-team member five coins and skip dead members");
+            helper.assertTrue(shops.stream().map(shop -> shop.balance).toList().equals(List.of(15, 15, personal, 0, 0, personal, personal)),
+                    "Killer minigame completion must also pay every alive pure killer five coins and skip dead members and killer neutrals");
 
             var neutralMg = io.wifi.starrailexpress.cca.SREPlayerMinigameTaskComponent.KEY.get(killerNeutral);
             neutralMg.init();
@@ -181,7 +181,7 @@ public final class BugfixWave2GameTest implements FabricGameTest {
             }
             helper.assertTrue(neutralMg.onMinigameBlockCompleted(killerNeutral, neutralPos, 1, "test_minigame"),
                     "Killer-neutral minigame completion should settle");
-            helper.assertTrue(shops.stream().map(shop -> shop.balance).toList().equals(List.of(15, 15, 115, 0, 0, personal, personal)),
+            helper.assertTrue(shops.stream().map(shop -> shop.balance).toList().equals(List.of(15, 15, personal + 50, 0, 0, personal, personal)),
                     "Killer-neutral minigame must pay only the configured personal bonus to the completer");
 
             // Blocked killer (e.g. Mime Killer via ALLOW_KILLER_MINIGAME_REWARD): nobody receives coins
@@ -201,8 +201,8 @@ public final class BugfixWave2GameTest implements FabricGameTest {
             }
             helper.assertTrue(blockedMg.onMinigameBlockCompleted(second, blockedPos, 1, "test_minigame"),
                     "Blocked killer minigame completion should still settle");
-            helper.assertTrue(shops.stream().map(shop -> shop.balance).toList().equals(List.of(15, 15, 115, 0, 0, personal, personal)),
-                    "When ALLOW_KILLER_MINIGAME_REWARD blocks a killer (Mime Killer), no killer-team member may gain coins");
+            helper.assertTrue(shops.stream().map(shop -> shop.balance).toList().equals(List.of(15, 15, personal + 50, 0, 0, personal, personal)),
+                    "When ALLOW_KILLER_MINIGAME_REWARD blocks a killer (Mime Killer), no killer may gain coins");
         } finally {
             BLOCKED_MINIGAME_KILLER.set(null);
             config.killerTaskIncome = previousIncome;
